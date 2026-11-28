@@ -576,3 +576,31 @@ plan_pause_set:
 plan_pause_clear:
   name: Wznów plan
   description: Kończy pauzę „Ignoruj plan” (administrator).
+
+quick_set:
+  name: Szybka akcja na czas
+  description: Sprzedaż z baterii (0,5 / 1 / 2 / 3 godz.) albo blokada ładowania z PV (1 / 2 / 3 / 4 / 6 godz.); po czasie EMS przywraca ustawienia (administrator).
+  fields:
+    kind:
+      name: Akcja
+      required: true
+      selector:
+        select:
+          options: ["sell", "pv"]
+    hours:
+      name: Godziny
+      required: true
+      selector:
+        number: {min: 0.5, max: 6, step: 0.5}
+
+quick_clear:
+  name: Zakończ szybką akcję
+  description: Kończy sprzedaż z baterii albo blokadę ładowania z PV od razu i przywraca ustawienia (administrator).
+  fields:
+    kind:
+      name: Akcja
+      required: true
+      selector:
+        select:
+          options: ["sell", "pv"]
+

@@ -1221,10 +1221,24 @@
     // =====================================================================
     const PLUS_CSS = `
       .px-note { font-size:11px; color:var(--muted); line-height:1.5; margin-top:8px; }
-      .px-pz { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
-      .px-pz .btn { padding:12px 0; font-size:15px; }
-      .px-pz-act { margin-top:12px; background:rgba(255,159,10,.14); border-radius:10px; padding:10px 12px; font-size:12px; color:var(--muted); line-height:1.5; }
-      .px-pz-act b { display:block; font-size:13px; color:var(--orange,#ff9f0a); margin-bottom:2px; }
+      .px-q-row { border-top:0.5px solid var(--line); border-radius:10px; }
+      .px-q-row:first-child { border-top:0; }
+      .px-q-row.on { background:rgba(255,159,10,.14); border-top-color:transparent; box-shadow:inset 3px 0 0 var(--orange,#ff9f0a); margin:2px 0; }
+      .px-q-hd { display:flex; align-items:center; gap:12px; padding:12px 8px; cursor:pointer; }
+      .px-q-ic { width:36px; height:36px; border-radius:8px; display:flex; align-items:center; justify-content:center; flex:none; background:rgba(128,128,128,.14); color:var(--muted); }
+      .px-q-row.on .px-q-ic { background:var(--orange,#ff9f0a); color:#fff; }
+      .px-q-tx { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+      .px-q-tx b { font-size:14px; font-weight:600; color:var(--text); }
+      .px-q-tx small { font-size:12px; color:var(--muted); line-height:1.35; }
+      .px-q-row.on .px-q-tx small { color:var(--orange,#ff9f0a); font-weight:600; }
+      .px-q-chev { color:var(--muted); font-size:14px; flex:none; }
+      .px-q-end { padding:6px 12px; font-size:12px; flex:none; }
+      .px-q-bd { padding:0 8px 12px 56px; }
+      .px-q-bd[hidden] { display:none; }
+      .px-q-ch { display:grid; gap:6px; }
+      .px-q-ch .btn { padding:10px 0; }
+      .px-q-sl { display:flex; justify-content:space-between; font-size:13px; color:var(--muted); margin-bottom:4px; }
+      .px-q-sl b { color:var(--text); }
       .px-fold > summary { cursor:pointer; padding:10px 4px; font-weight:600; font-size:13px; color:var(--text); list-style:none; }
       .px-fold > summary::before { content:"▸ "; color:var(--muted); } .px-fold[open] > summary::before { content:"▾ "; }
       .px-row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:8px 0; border-bottom:1px solid var(--line); }
@@ -1309,7 +1323,7 @@
         const root = this.shadowRoot; if (!root) return;
         if (!root.getElementById('exPlusStyle')) { const st = document.createElement('style'); st.id = 'exPlusStyle'; st.textContent = PLUS_CSS; root.appendChild(st); }
         if (this._tabNeeds('ems') || this._tabNeeds('charts')) {
-          this._safe(() => this._exPause());
+          this._safe(() => this._exQuick());
           this._safe(() => this._exOvr());
           this._safe(() => this._exTable());
           this._safe(() => this._exHist());
@@ -1365,32 +1379,78 @@
         }
       },
 
-      // ------------------------------------------------------------ „Ignoruj plan” na 4 / 8 / 12 / 24 h
-      _exPause() {
-        const box = this._el('exPauseBox'); if (!box) return;
+      // ------------------------------------------------------------ szybkie akcje (zakładka Plan): ignoruj plan, doładuj, sprzedaj, blokada PV
+      _exQuick() {
+        const box = this._el('exQuickBox'); if (!box) return;
+        const px = this._exPx();
+        if (!px.q) px.q = { open: '', target: 50 };
         const a = this._pvAttrs ? this._pvAttrs() : {};
-        const p = (a.pause && typeof a.pause === 'object') ? a.pause : { active: false, options: [4, 8, 12, 24] };
-        const opts = Array.isArray(p.options) && p.options.length ? p.options : [4, 8, 12, 24];
-        const key = JSON.stringify([p.active, p.until, TC('text')]);
+        const pz = (a.pause && typeof a.pause === 'object') ? a.pause : {};
+        const qk = (a.quick && typeof a.quick === 'object') ? a.quick : {};
+        const chg = (Array.isArray(a.overrides) ? a.overrides : []).find(o => o && o.kind === 'charge');
+        const hmOf = (ts) => { const d = new Date(Number(ts) * 1000); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+        const lbl = (h) => (Number(h) < 1 ? Math.round(Number(h) * 60) + ' min' : Number(h) + ' h');
+        const opt = (arr, d) => (Array.isArray(arr) && arr.length ? arr : d);
+        const rows = [
+          { id: 'plan', icon: 'M10 4H6v16h4V4zm8 0h-4v16h4V4z', title: 'Ignoruj plan', sub: 'EMS nie zmienia ustawień falownika', on: !!pz.active,
+            onSub: 'Plan ignorowany do ' + (pz.until_hm || '') + (pz.next_day ? ' jutro' : ''), end: 'plan', opts: opt(pz.options, [4, 8, 12, 24]), svc: 'plan_pause_set', arg: 'hours' },
+          { id: 'charge', icon: 'M7 2v11h3v9l7-12h-4l4-8z', title: 'Doładuj z sieci', sub: 'Do wybranego poziomu, potem samo się kończy', on: !!chg,
+            onSub: chg ? String(chg.text || 'Ładowanie z sieci').replace(/^Ręczne nadpisanie: /, '') : '', end: 'charge' },
+          { id: 'sell', icon: 'M13 2L3 14h8l-1 8 10-12h-8z', title: 'Sprzedaj z baterii', sub: 'Teraz, zatrzyma się na progu SOC', on: !!(qk.sell && qk.sell.active),
+            onSub: 'Sprzedaż do ' + ((qk.sell && qk.sell.until_hm) || ''), end: 'sell', opts: opt(qk.sell && qk.sell.options, [0.5, 1, 2, 3]), svc: 'quick_set', kind: 'sell' },
+          { id: 'pv', icon: 'M17 6h-1V4h-4v2H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V8a2 2 0 00-2-2zM3 3l18 18', title: 'Zablokuj ładowanie z PV', sub: 'PV idzie do domu i sieci', on: !!(qk.pv && qk.pv.active),
+            onSub: 'Blokada do ' + ((qk.pv && qk.pv.until_hm) || ''), end: 'pv', opts: opt(qk.pv && qk.pv.options, [1, 2, 3, 4, 6]), svc: 'quick_set', kind: 'pv' },
+        ];
+        const key = JSON.stringify([rows.map(r => [r.on, r.onSub]), px.q.open, TC('text')]);
         if (box.dataset.exKey === key) return;
         box.dataset.exKey = key;
-        box.innerHTML = `<div class="px-note" style="margin:0 0 10px;font-size:13px;">${p.active ? 'Plan wstrzymany.' : 'EMS działa wg planu. Wybierz, na jak długo ma go zignorować.'}</div>`
-          + `<div class="px-pz">${opts.map(h => `<button class="btn" data-pz-h="${exEsc(h)}">${exEsc(h)} godz.</button>`).join('')}</div>`
-          + (p.active ? `<div class="px-pz-act"><b>Plan ignorowany do ${exEsc(p.until_hm || '')}${p.next_day ? ' jutro' : ''}</b>`
-            + '<div>Nie zmieniam ustawień falownika i nie startuję ładowania ani sprzedaży z planu. Alarmy i zabezpieczenia działają dalej.</div>'
-            + '<button class="btn" data-pz-end="1" style="margin-top:8px;width:100%;">Wznów plan teraz</button></div>' : '');
+        const soc = this._num('soc'), rs = this._hass && this._hass.states[this._eid('sensor', 'reserve_soc')];
+        const cap = rs && rs.attributes ? Number(rs.attributes.capacity_kwh) : NaN;
+        const est = (t) => { if (!isFinite(cap) || cap <= 0 || typeof soc !== 'number' || t <= soc) return ''; const kwh = (t - soc) / 100 * cap / 0.9; return 'Ok. ' + kwh.toFixed(1).replace('.', ',') + ' kWh z sieci, kończy się samo po osiągnięciu celu.'; };
+        box.innerHTML = rows.map(r => {
+          const body = r.id === 'charge'
+            ? `<div class="px-q-sl"><span>Doładuj do</span><b id="exQv">${px.q.target}%</b></div><input type="range" id="exQr" min="30" max="100" step="5" value="${px.q.target}" style="width:100%" /><div class="px-note" id="exQe" style="margin:6px 0;">${exEsc(est(px.q.target))}</div><button class="btn" data-q-chg="1" style="width:100%;padding:10px 0;">Ładuj do <span id="exQb">${px.q.target}</span>%</button>`
+            : `<div class="px-q-ch" style="grid-template-columns:repeat(${r.opts.length},minmax(0,1fr));">${r.opts.map(h => `<button class="btn" data-q-do="${r.id}" data-q-h="${exEsc(h)}">${exEsc(lbl(h))}</button>`).join('')}</div>`;
+          return `<div class="px-q-row${r.on ? ' on' : ''}"><div class="px-q-hd" data-q-hd="${r.id}" role="button" tabindex="0" aria-expanded="${px.q.open === r.id}">`
+            + `<span class="px-q-ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${r.icon}"/></svg></span>`
+            + `<span class="px-q-tx"><b>${exEsc(r.title)}</b><small>${exEsc(r.on ? r.onSub : r.sub)}</small></span>`
+            + (r.on ? `<button class="btn px-q-end" data-q-end="${r.end}">Zakończ</button>` : '<span class="px-q-chev" aria-hidden="true">▾</span>')
+            + `</div><div class="px-q-bd" ${px.q.open === r.id ? '' : 'hidden'}>${body}</div></div>`;
+        }).join('');
         if (!box.dataset.exBound) {
           box.dataset.exBound = '1';
+          box.addEventListener('input', (ev) => {
+            if (ev.target && ev.target.id === 'exQr') {
+              px.q.target = Number(ev.target.value);
+              const v = this._el('exQv'), b = this._el('exQb'), e = this._el('exQe');
+              if (v) v.textContent = px.q.target + '%'; if (b) b.textContent = px.q.target; if (e) e.textContent = est(px.q.target);
+            }
+          });
           box.addEventListener('click', async (ev) => {
-            const h = ev.target.closest && ev.target.closest('[data-pz-h]'), end = ev.target.closest && ev.target.closest('[data-pz-end]');
-            if (!h && !end) return;
+            const t = ev.target, end = t.closest && t.closest('[data-q-end]'), doit = t.closest && t.closest('[data-q-do]'), chgB = t.closest && t.closest('[data-q-chg]'), hd = t.closest && t.closest('[data-q-hd]');
+            const done = (msg) => { px.q.open = ''; box.dataset.exKey = ''; this._showToast(msg); setTimeout(() => this._exPlus(), 1200); };
             try {
-              if (h) { await exCall(this, 'plan_pause_set', { hours: String(h.dataset.pzH) }); this._showToast('✅ Plan ignorowany przez ' + h.dataset.pzH + ' godz.'); }
-              else { await exCall(this, 'plan_pause_clear', {}); this._showToast('✅ Plan wznowiony'); }
-              box.dataset.exKey = '';
-              setTimeout(() => this._exPlus(), 1200);
+              if (end) {
+                const k = end.dataset.qEnd;
+                if (k === 'plan') await exCall(this, 'plan_pause_clear', {});
+                else if (k === 'charge') { const cur = this._pvAttrs ? this._pvAttrs() : {}; const o = (Array.isArray(cur.overrides) ? cur.overrides : []).find(x => x && x.kind === 'charge'); await exCall(this, 'override_clear', o ? { id: o.id } : {}); }
+                else await exCall(this, 'quick_clear', { kind: k });
+                done('✅ Zakończono');
+              } else if (doit) {
+                const r = rows.find(x => x.id === doit.dataset.qDo), h = doit.dataset.qH;
+                if (r.id === 'plan') await exCall(this, 'plan_pause_set', { hours: String(h) });
+                else await exCall(this, 'quick_set', { kind: r.kind, hours: Number(h) });
+                done('✅ ' + r.title + ': ' + lbl(h));
+              } else if (chgB) {
+                await exCall(this, 'override_set', { kind: 'charge', hours: 6, target: px.q.target });
+                done('✅ Ładowanie z sieci do ' + px.q.target + '%');
+              } else if (hd) {
+                px.q.open = px.q.open === hd.dataset.qHd ? '' : hd.dataset.qHd;
+                box.dataset.exKey = ''; this._exQuick();
+              }
             } catch (e) { this._showToast('❌ ' + exErr(e), true); }
           });
+          box.addEventListener('keydown', (ev) => { if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.dataset && ev.target.dataset.qHd) { ev.preventDefault(); ev.target.click(); } });
         }
       },
 

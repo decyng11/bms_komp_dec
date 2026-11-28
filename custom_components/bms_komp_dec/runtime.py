@@ -1821,6 +1821,83 @@ class BmsRuntime:
                 "next_day": bool(end and datetime.fromtimestamp(end, (now or dt_util.now()).tzinfo).date() != (now or dt_util.now()).date()),
                 "options": list(self.PAUSE_HOURS)}
 
+    # --------------------------------------------------- szybkie akcje: sprzedaż z baterii i blokada ładowania z PV na czas
+    QUICK = {
+        "sell": {"hours": (0.5, 1, 2, 3), "start": "sprzedaz_6000w", "label": "Sprzedaż z baterii"},
+        "pv": {"hours": (1, 2, 3, 4, 6), "start": "zablokuj_ladowanie", "label": "Blokada ładowania z PV"},
+    }
+
+    def _quick_items(self) -> dict[str, dict]:
+        q = self.state.get("quick")
+        return q if isinstance(q, dict) else {}
+
+    def quick_until(self, kind: str, now: datetime | None = None) -> float | None:
+        it = self._quick_items().get(kind)
+        end = it.get("until") if isinstance(it, dict) else None
+        if not isinstance(end, (int, float)) or isinstance(end, bool):
+            return None
+        return float(end) if end > (now or dt_util.now()).timestamp() else None
+
+    def quick_view(self, now: datetime | None = None) -> dict[str, Any]:
+        now = now or dt_util.now()
+        out: dict[str, Any] = {}
+        for kind, spec in self.QUICK.items():
+            end = self.quick_until(kind, now)
+            out[kind] = {"active": end is not None, "until": end, "until_hm": self._hm(end) if end else None,
+                         "options": list(spec["hours"]), "label": spec["label"]}
+        return out
+
+    async def quick_set(self, kind: str, hours: float) -> dict[str, Any]:
+        spec = self.QUICK.get(kind)
+        if spec is None:
+            raise ValueError("nieznana akcja")
+        h = float(hours)
+        if h not in spec["hours"]:
+            raise ValueError("wybierz jeden z czasów: " + ", ".join(str(x) for x in spec["hours"]))
+        await self.run_command(spec["start"], source="ręcznie (szybka akcja)")     # zakaz sprzedaży / błąd → HomeAssistantError, nic nie zapisujemy
+        now = dt_util.now()
+        q = dict(self._quick_items())
+        q[kind] = {"until": now.timestamp() + h * 3600, "hours": h, "since": now.timestamp()}
+        self.state["quick"] = q
+        self._save_state()
+        self.log.add("command", f"Szybka akcja: {spec['label']} na {h:g} godz. (do {self._hm(q[kind]['until'])})", "ok")
+        return self.quick_view(now)
+
+    async def _quick_end(self, kind: str, why: str) -> None:
+        q = dict(self._quick_items())
+        if q.pop(kind, None) is None:
+            return
+        self.state["quick"] = q
+        self._save_state()
+        label = self.QUICK[kind]["label"]
+        self.log.add("command", f"Szybka akcja zakończona: {label} ({why})", "ok")
+        try:
+            if kind == "sell":      # blokada PV (prąd 0 A) ma przetrwać koniec sprzedaży
+                await self.run_command("nadwyzka_9700w" if "pv" in q else "przywroc_ladowanie", source="szybka akcja: koniec", enforce_guard=False)
+            else:
+                await self.run_command("odblokuj_ladowanie", source="szybka akcja: koniec", enforce_guard=False)
+        except Exception as err:  # noqa: BLE001
+            self.log.add("command", f"Szybka akcja ({label}): nie udało się przywrócić ustawień: {err}", "error")
+
+    async def quick_clear(self, kind: str) -> dict[str, Any]:
+        if kind not in self.QUICK:
+            raise ValueError("nieznana akcja")
+        await self._quick_end(kind, "ręcznie")
+        return self.quick_view()
+
+    async def quick_tick(self, now: datetime) -> None:
+        """Co minutę: koniec czasu → przywrócenie ustawień; sprzedaż kończy się też, gdy zadziała zabezpieczenie albo SOC dojdzie do progu."""
+        for kind in list(self._quick_items()):
+            if self.quick_until(kind, now) is None:
+                await self._quick_end(kind, "minął czas")
+                continue
+            if kind == "sell":
+                soc, stop = self.soc(), number_value(self.hass, "minimalny_soc_dla_wylaczenia_sprzedazy", 20.0)
+                if soc is not None and soc <= stop:
+                    await self._quick_end(kind, f"SOC {soc:.0f}% — próg {stop:.0f}%")
+                elif self.sell_block_reason(strict_grid=False):
+                    await self._quick_end(kind, "zadziałało zabezpieczenie sprzedaży")
+
     def blocked_kinds(self) -> dict[str, str]:
         """Co plan ma teraz pomijać: {"sell"|"grid": powód} — z przełączników trybu prostego albo z ręcznych nadpisań."""
         out: dict[str, str] = {}
@@ -3184,6 +3261,7 @@ class BmsRuntime:
             ("ceny z PSE", self.pricefeed_tick),
             ("pełne ładowanie", self.fullcharge_tick),
             ("nadpisania", self.override_tick),
+            ("szybkie akcje", self.quick_tick),
             ("harmonogram", self.process_rules),
             ("zabezpieczenia", self.enforce_guard),
             ("kontrola zapisu", self.watch.tick),
