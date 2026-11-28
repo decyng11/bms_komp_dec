@@ -34,7 +34,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   await sr(() => __el.shadowRoot.getElementById('lookBtn').click());
   await sr(() => __el.shadowRoot.querySelector('#lookOv [data-look="edit"]').click());
   ok(await sr(() => __el.shadowRoot.getElementById('lookOv').hidden && __el.shadowRoot.querySelector('.app').hasAttribute('data-edit') && !__el.shadowRoot.getElementById('editBar').hidden), 'edycja: okno zamknięte, pasek edycji widoczny');
-  ok(await ctlN() === 3 + 11 + 8 + 1, 'edycja: sterowanie na kafelkach (3 + 11 + 8 + pogoda) = ' + await ctlN());
+  ok(await ctlN() === 3 + 12 + 8 + 1, 'edycja: sterowanie na kafelkach (3 + 12 + 8 + pogoda) = ' + await ctlN());
   ok(await sr(() => getComputedStyle(__el.shadowRoot.querySelector('[data-tile="main-plan"] .section-title')).pointerEvents === 'none'), 'edycja: zawartość kafelków nieklikalna (nic nie przełączysz przez pomyłkę)');
   ok(await sr(() => __el.shadowRoot.querySelector('[data-tile="main-active"] [data-lay="up"]').disabled && !__el.shadowRoot.querySelector('[data-tile="main-active"] [data-lay="down"]').disabled), 'edycja: pierwszy kafelek bez ↑');
   // ↓ na pierwszym
@@ -65,8 +65,8 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   for (let i = 1; i <= 12; i++) { await e.page.mouse.move(geo.handle[0], geo.handle[1] + (ty - geo.handle[1]) * i / 12); await sleep(30); }
   await e.page.mouse.up(); await sleep(200);
   const ch = await ids('charts');
-  ok(ch.indexOf('ch-plan24') === 2 && ch.slice(0, 2).join() === 'ch-hourly,ch-override', 'przeciągnięcie ⠿ przestawia kafelek: ' + ch.slice(0, 4).join());
-  ok(await sr(() => { const o = (JSON.parse(localStorage.getItem('bms_panel_layout') || '{}').order || {}).charts || []; return o.slice(0, 3).join() === 'ch-hourly,ch-override,ch-plan24'; }), 'po przeciągnięciu układ zapisany');
+  ok(ch.indexOf('ch-plan24') === 3 && ch.slice(0, 3).join() === 'ch-quick,ch-hourly,ch-override', 'przeciągnięcie ⠿ przestawia kafelek: ' + ch.slice(0, 4).join());
+  ok(await sr(() => { const o = (JSON.parse(localStorage.getItem('bms_panel_layout') || '{}').order || {}).charts || []; return o.slice(0, 4).join() === 'ch-quick,ch-hourly,ch-override,ch-plan24'; }), 'po przeciągnięciu układ zapisany');
   ok(await sr(() => !__el.shadowRoot.querySelector('.tile-drag')), 'po puszczeniu znacznik przeciągania zdjęty');
   // _layReveal: kafelek schowany pod paskiem edycji albo pod dolną krawędzią wraca w pole widzenia (bez scroll-margin)
   const rv = await sr(() => { const s = __el.shadowRoot, tiles = [...s.querySelectorAll('[data-tab-content="charts"] > [data-tile]')], t = tiles[4], bar = s.getElementById('editBar');
@@ -80,7 +80,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   ok(rv.before2 > rv.vh - 90 && rv.a2b <= rv.vh - 90 + 1, '_layReveal: kafelek spod dolnej krawędzi wraca na widok');
   // „Ta zakładka” cofa tylko bieżącą
   await sr(() => __el.shadowRoot.querySelector('#editBar [data-lay="reset-tab"]').click());
-  ok((await ids('charts'))[0] === 'ch-plan24' && await sr(() => localStorage.getItem('bms_panel_layout') === null || !JSON.parse(localStorage.getItem('bms_panel_layout')).order.charts), 'reset zakładki w pasku edycji');
+  ok((await ids('charts'))[1] === 'ch-plan24' && await sr(() => localStorage.getItem('bms_panel_layout') === null || !JSON.parse(localStorage.getItem('bms_panel_layout')).order.charts), 'reset zakładki w pasku edycji');
   // Zysk i log: kontrolki po narysowaniu
   await sr(() => __el.shadowRoot.querySelector('.tab[data-tab="log"]').click());
   await sleep(700);
