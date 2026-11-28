@@ -512,6 +512,12 @@ async def async_auto_apply(runtime, hass: HomeAssistant, result: dict[str, Any],
     proposals = result.get("proposals") or {}
     skipped: list[str] = []
 
+    # „Ignoruj plan” (4/8/12/24 h): automaty niczego nie zmieniają; ręczne zastosowanie przez użytkownika nadal działa.
+    if source != "manual":
+        paused = runtime.plan_pause_until() if hasattr(runtime, "plan_pause_until") else None
+        if paused:
+            return {"applied": {}, "skipped": [f"Plan ignorowany do {runtime._hm(paused)}"], "paused": True}
+
     # Zabezpieczenie 1: nie zmieniamy harmonogramu, gdy system właśnie coś wykonuje.
     busy = []
     if runtime.is_selling():

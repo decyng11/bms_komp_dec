@@ -1221,6 +1221,10 @@
     // =====================================================================
     const PLUS_CSS = `
       .px-note { font-size:11px; color:var(--muted); line-height:1.5; margin-top:8px; }
+      .px-pz { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+      .px-pz .btn { padding:12px 0; font-size:15px; }
+      .px-pz-act { margin-top:12px; background:rgba(255,159,10,.14); border-radius:10px; padding:10px 12px; font-size:12px; color:var(--muted); line-height:1.5; }
+      .px-pz-act b { display:block; font-size:13px; color:var(--orange,#ff9f0a); margin-bottom:2px; }
       .px-fold > summary { cursor:pointer; padding:10px 4px; font-weight:600; font-size:13px; color:var(--text); list-style:none; }
       .px-fold > summary::before { content:"▸ "; color:var(--muted); } .px-fold[open] > summary::before { content:"▾ "; }
       .px-row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:8px 0; border-bottom:1px solid var(--line); }
@@ -1305,6 +1309,7 @@
         const root = this.shadowRoot; if (!root) return;
         if (!root.getElementById('exPlusStyle')) { const st = document.createElement('style'); st.id = 'exPlusStyle'; st.textContent = PLUS_CSS; root.appendChild(st); }
         if (this._tabNeeds('ems') || this._tabNeeds('charts')) {
+          this._safe(() => this._exPause());
           this._safe(() => this._exOvr());
           this._safe(() => this._exTable());
           this._safe(() => this._exHist());
@@ -1355,6 +1360,35 @@
               await exCall(this, 'override_clear', { id: t.dataset.mpDel }); this._showToast('✅ Usunięto nadpisanie');
               box.dataset.exKey = '';
               setTimeout(() => this._exMain(), 1200);
+            } catch (e) { this._showToast('❌ ' + exErr(e), true); }
+          });
+        }
+      },
+
+      // ------------------------------------------------------------ „Ignoruj plan” na 4 / 8 / 12 / 24 h
+      _exPause() {
+        const box = this._el('exPauseBox'); if (!box) return;
+        const a = this._pvAttrs ? this._pvAttrs() : {};
+        const p = (a.pause && typeof a.pause === 'object') ? a.pause : { active: false, options: [4, 8, 12, 24] };
+        const opts = Array.isArray(p.options) && p.options.length ? p.options : [4, 8, 12, 24];
+        const key = JSON.stringify([p.active, p.until, TC('text')]);
+        if (box.dataset.exKey === key) return;
+        box.dataset.exKey = key;
+        box.innerHTML = `<div class="px-note" style="margin:0 0 10px;font-size:13px;">${p.active ? 'Plan wstrzymany.' : 'EMS działa wg planu. Wybierz, na jak długo ma go zignorować.'}</div>`
+          + `<div class="px-pz">${opts.map(h => `<button class="btn" data-pz-h="${exEsc(h)}">${exEsc(h)} godz.</button>`).join('')}</div>`
+          + (p.active ? `<div class="px-pz-act"><b>Plan ignorowany do ${exEsc(p.until_hm || '')}${p.next_day ? ' jutro' : ''}</b>`
+            + '<div>Nie zmieniam ustawień falownika i nie startuję ładowania ani sprzedaży z planu. Alarmy i zabezpieczenia działają dalej.</div>'
+            + '<button class="btn" data-pz-end="1" style="margin-top:8px;width:100%;">Wznów plan teraz</button></div>' : '');
+        if (!box.dataset.exBound) {
+          box.dataset.exBound = '1';
+          box.addEventListener('click', async (ev) => {
+            const h = ev.target.closest && ev.target.closest('[data-pz-h]'), end = ev.target.closest && ev.target.closest('[data-pz-end]');
+            if (!h && !end) return;
+            try {
+              if (h) { await exCall(this, 'plan_pause_set', { hours: String(h.dataset.pzH) }); this._showToast('✅ Plan ignorowany przez ' + h.dataset.pzH + ' godz.'); }
+              else { await exCall(this, 'plan_pause_clear', {}); this._showToast('✅ Plan wznowiony'); }
+              box.dataset.exKey = '';
+              setTimeout(() => this._exPlus(), 1200);
             } catch (e) { this._showToast('❌ ' + exErr(e), true); }
           });
         }

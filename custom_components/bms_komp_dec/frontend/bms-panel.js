@@ -115,7 +115,7 @@
   const LAYOUT_KEY = 'bms_panel_layout';
   const LAYOUT_TABS = [
     { tab: 'main', label: 'Główny', tiles: [['main-active', 'Aktywne funkcje'], ['main-flow', 'Schemat przepływu mocy (dom)'], ['main-plan', 'Plan dnia']] },
-    { tab: 'charts', label: 'Plan', tiles: [['ch-plan24', 'Plan na najbliższe 24 h'], ['ch-hourly', 'Plan godzina po godzinie'], ['ch-override', 'Ręczne nadpisanie planu'], ['ch-history7', 'Historia poziomu baterii (7 dni)'],
+    { tab: 'charts', label: 'Plan', tiles: [['ch-pause', 'Ignoruj plan'], ['ch-plan24', 'Plan na najbliższe 24 h'], ['ch-hourly', 'Plan godzina po godzinie'], ['ch-override', 'Ręczne nadpisanie planu'], ['ch-history7', 'Historia poziomu baterii (7 dni)'],
       ['ch-energy', 'Historia energii i cen'], ['ch-loadcons', 'Zużycie domu — wczoraj / dziś / jutro'], ['ch-fc7d', 'Prognoza 7-dniowa zużycia domu'], ['ch-hourly-today', 'Profil godzinowy dziś'],
       ['ch-hourly-tomorrow', 'Profil godzinowy jutra'], ['ch-pvprod', 'Produkcja PV dziś — rzeczywista vs prognoza'], ['ch-prices', 'Ceny sprzedaży prądu — dziś vs jutro']] },
     { tab: 'ems', label: 'EMS', tiles: [['ems-profiles', 'Profile pracy'], ['ems-backup', 'Kopia ustawień'], ['ems-schedule', 'Inteligentny harmonogram'], ['ems-sell', 'Przełączniki sprzedaży'], ['ems-pvblock', 'Blokada ładowania PV'], ['ems-export', 'Eksport z PV i blokada ładowania'],
@@ -3907,7 +3907,11 @@
         </div>
 
         <div class="tab-content" data-tab-content="charts" style="display:none;">
-          <div class="section" data-tile="ch-plan24" style="margin-top:6px;">
+          <div class="section" data-tile="ch-pause" style="margin-top:6px;">
+            <div class="section-title">⏸ Ignoruj plan</div>
+            <div class="chart-card full" style="padding:14px 16px;"><div id="exPauseBox"><div class="chart-empty">Ładowanie…</div></div></div>
+          </div>
+          <div class="section" data-tile="ch-plan24">
             <div class="section-title">📈 Plan na najbliższe 24 h</div>
             <div class="chart-card full" style="padding:14px 16px;"><div id="exPlanBox"><div class="chart-empty">Ładowanie planu…</div></div></div>
           </div>
@@ -4770,6 +4774,10 @@
       const socNow = this._num('soc');
       if (typeof socNow === 'number' && isFinite(socNow) && isFinite(Number(au.floor)) && socNow <= Number(au.floor) + 0.6) {
         el.textContent = `🔋 Bateria jest na progu ${f(au.floor)}% — dom (${f(au.load_w)} W) zasila sieć albo PV.`;
+        const tip = document.createElement('div');
+        tip.style.cssText = 'font-size:12px;color:var(--muted);margin-top:4px;line-height:1.5;';
+        tip.textContent = 'Zapas na zanik prądu: przy tym poziomie nie ma go prawie wcale. Podnieś próg SOC w programach falownika (np. na 50%), a EMS sam zaplanuje nocne ładowanie powyżej niego. Ile godzin starczy: Test zaniku sieci.';
+        el.append(tip);
         return;
       }
       el.append('🔋 Bateria starczy na ok. ', b, document.createTextNode(` — dom bierze ${f(au.load_w)} W, do progu ${f(au.floor)}%, bez PV i sieci.`));

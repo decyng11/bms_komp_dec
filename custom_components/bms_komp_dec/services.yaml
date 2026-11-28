@@ -561,3 +561,18 @@ settings_import:
       default: false
       selector:
         boolean:
+
+plan_pause_set:
+  name: Ignoruj plan
+  description: EMS przez wybrany czas niczego nie zapisuje do falownika z planu (administrator). Alarmy i zabezpieczenia działają dalej.
+  fields:
+    hours:
+      name: Godziny
+      required: true
+      selector:
+        select:
+          options: ["4", "8", "12", "24"]
+
+plan_pause_clear:
+  name: Wznów plan
+  description: Kończy pauzę „Ignoruj plan” (administrator).

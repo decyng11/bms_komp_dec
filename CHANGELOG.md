@@ -1,5 +1,11 @@
 # EMS komp-dec 0.9.6.4
 
+## Ignoruj plan na 4 / 8 / 12 / 24 godziny
+Nowy kafelek „Ignoruj plan” na górze zakładki Plan. Wybierasz 4, 8, 12 albo 24 godziny: przez ten czas EMS niczego nie zapisuje do falownika z planu (ani z auto-stosowania, ani z dziennej propozycji). Plan nadal się liczy i pokazuje. Alarmy, zabezpieczenia i ręczne zastosowanie propozycji działają jak zawsze. Kafelek pokazuje godzinę końca i przycisk „Wznów plan teraz”. Pauza wygasa sama i przeżywa restart Home Assistant. Usługi: `plan_pause_set` (hours: 4/8/12/24) i `plan_pause_clear`.
+
+## Podpowiedź „zapas na zanik prądu”
+Gdy bateria jest na progu falownika, pod komunikatem autonomii pojawia się wskazówka, jak mieć zapas na awarię sieci (podnieść próg SOC w falowniku; EMS sam zaplanuje nocne ładowanie powyżej niego).
+
 ## Komunikat autonomii
 Komunikat „Bateria starczy na ok. …” przy SOC na progu zastąpiło „Bateria jest na progu X% — dom zasila sieć albo PV”.
 

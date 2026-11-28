@@ -41,7 +41,7 @@ _SERVICES = (
     "watch_write", "watch_status", "watch_clear", "health_check", "monthly_report", "get_plan",
     "diag_store_get_all", "diag_store_set", "diag_store_delete",
     "notify_settings_get", "notify_settings_set", "notify_test", "inbox_action", "devices_get", "devices_set", "devices_discover", "insights_get", "pv_chart_get", "self_test", "diagnostic_report",
-    "override_set", "override_clear", "analysis_get", "analysis_set", "control_test", "settings_log_get",
+    "override_set", "override_clear", "plan_pause_set", "plan_pause_clear", "analysis_get", "analysis_set", "control_test", "settings_log_get",
     "profiles_get", "profile_apply", "profile_revert", "profile_save", "profile_delete", "profile_schedule", "profile_schedule_clear", "pv_caution_apply", "pv_caution_revert", "pv_caution_dismiss", "advice_apply", "advice_revert", "settings_export", "settings_import",
     "grid_outage_test", "expand_estimate", "fleet_get", "fleet_set",
 )
@@ -622,6 +622,18 @@ def _register_services(hass: HomeAssistant) -> None:
         await rt.override_tick(dt_util.now())
         return {"overrides": items}
 
+    async def handle_plan_pause_set(call):
+        await _require_admin(hass, call)
+        rt = _need_runtime(hass)
+        try:
+            return rt.plan_pause_set(float(call.data.get("hours") or 0))
+        except (ValueError, TypeError) as err:
+            raise HomeAssistantError(f"Ignoruj plan: {err}") from err
+
+    async def handle_plan_pause_clear(call):
+        await _require_admin(hass, call)
+        return _need_runtime(hass).plan_pause_clear()
+
     async def handle_analysis_get(call):
         rt = _need_runtime(hass)
         return rt.analysis_payload()
@@ -660,6 +672,8 @@ def _register_services(hass: HomeAssistant) -> None:
         ("diagnostic_report", handle_diagnostic_report, SupportsResponse.ONLY),
         ("override_set", handle_override_set, SupportsResponse.OPTIONAL),
         ("override_clear", handle_override_clear, SupportsResponse.OPTIONAL),
+        ("plan_pause_set", handle_plan_pause_set, SupportsResponse.OPTIONAL),
+        ("plan_pause_clear", handle_plan_pause_clear, SupportsResponse.OPTIONAL),
         ("analysis_get", handle_analysis_get, SupportsResponse.ONLY),
         ("analysis_set", handle_analysis_set, SupportsResponse.OPTIONAL),
         ("control_test", handle_control_test, SupportsResponse.OPTIONAL),

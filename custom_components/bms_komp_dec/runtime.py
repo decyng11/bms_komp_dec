@@ -1781,6 +1781,46 @@ class BmsRuntime:
         self._plan_ts = 0.0
         return self.state["overrides"]
 
+    # --------------------------------------------------- „Ignoruj plan” na 4 / 8 / 12 / 24 h
+    PAUSE_HOURS = (4, 8, 12, 24)
+
+    def plan_pause_until(self, now: datetime | None = None) -> float | None:
+        """Do kiedy (timestamp) EMS ignoruje plan; None, gdy pauza nie trwa. Wygasłą pauzę czyści."""
+        p = self.state.get("plan_pause")
+        end = p.get("until") if isinstance(p, dict) else None
+        if not isinstance(end, (int, float)) or isinstance(end, bool):
+            return None
+        ts = (now or dt_util.now()).timestamp()
+        if end <= ts:
+            self.state.pop("plan_pause", None)
+            self._save_state()
+            self.log.add("command", "Pauza planu minęła — EMS znów stosuje plan", "ok")
+            return None
+        return float(end)
+
+    def plan_pause_set(self, hours: float) -> dict[str, Any]:
+        h = float(hours)
+        if h not in self.PAUSE_HOURS:
+            raise ValueError("wybierz 4, 8, 12 albo 24 godziny")
+        now = dt_util.now()
+        until = now.timestamp() + h * 3600
+        self.state["plan_pause"] = {"until": until, "hours": h, "since": now.timestamp()}
+        self._save_state()
+        self.log.add("command", f"Ignoruj plan: {h:.0f} godz. (do {self._hm(until)}) — ręcznie", "ok")
+        return self.plan_pause_view(now)
+
+    def plan_pause_clear(self) -> dict[str, Any]:
+        if self.state.pop("plan_pause", None) is not None:
+            self._save_state()
+            self.log.add("command", "Wznowiono stosowanie planu (ręcznie)", "ok")
+        return self.plan_pause_view()
+
+    def plan_pause_view(self, now: datetime | None = None) -> dict[str, Any]:
+        end = self.plan_pause_until(now)
+        return {"active": end is not None, "until": end, "until_hm": self._hm(end) if end else None,
+                "next_day": bool(end and datetime.fromtimestamp(end, (now or dt_util.now()).tzinfo).date() != (now or dt_util.now()).date()),
+                "options": list(self.PAUSE_HOURS)}
+
     def blocked_kinds(self) -> dict[str, str]:
         """Co plan ma teraz pomijać: {"sell"|"grid": powód} — z przełączników trybu prostego albo z ręcznych nadpisań."""
         out: dict[str, str] = {}
@@ -3181,6 +3221,8 @@ class BmsRuntime:
 
     async def _plan_tick(self, now: datetime) -> None:
         await self.refresh_plan()
+        if self.plan_pause_until(now):          # „Ignoruj plan”: plan się liczy i pokazuje, ale niczego nie zapisujemy do falownika
+            return
         try:
             from .automation import async_live_apply, async_morning_guard, async_notify_sets_off
             await async_live_apply(self, self.hass, self._plan, now)
