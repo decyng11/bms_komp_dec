@@ -1125,13 +1125,14 @@ class LoadForecaster:
         # i przykrywała systematyczny błąd weekendów i świąt.
         if off is not None and len(typed_ratios) >= 3:
             ratios = typed_ratios
-            # błąd stale po jednej stronie → pewniejszy, korekta mocniejsza
-            if len(ratios) >= 3 and (all(r > 1.05 for r in ratios) or all(r < 0.95 for r in ratios)):
-                gain = min(1.0, gain + 0.3)
-            # Zaniżanie stale w jednym kierunku (każdy z ostatnich dni tego typu wyższy niż model) kosztuje najwięcej:
-            # sufit ±25% zostawiał np. weekendy zaniżone o kilkadziesiąt procent — tu może sięgnąć do +50%.
-            if len(ratios) >= 3 and all(r > 1.05 for r in ratios):
-                mx = max(mx, BIAS_MAX_UNDER - 1.0)
+        # błąd stale po jednej stronie → pewniejszy, korekta mocniejsza (także bez podziału na dni wolne / robocze: chłodny listopad
+        # zaniżał prognozę każdego dnia o 30–45%, a wspólna korekta ze stałym sufitem ±25% nie dochodziła do faktów)
+        if len(ratios) >= 3 and (all(r > 1.05 for r in ratios) or (off is not None and len(typed_ratios) >= 3 and all(r < 0.95 for r in ratios))):
+            gain = min(1.0, gain + 0.3)
+        # Zaniżanie stale w jednym kierunku (każdy z ostatnich dni wyższy niż model) kosztuje najwięcej:
+        # sufit ±25% zostawiał np. weekendy zaniżone o kilkadziesiąt procent — tu może sięgnąć do +50%.
+        if len(ratios) >= 3 and all(r > 1.05 for r in ratios):
+            mx = max(mx, BIAS_MAX_UNDER - 1.0)
         factor = 1.0
         min_samples = 3 if (off is not None and len(typed_ratios) >= 3) else (BIAS_MIN_SAMPLES if n_days >= 14 else 4)
         if len(ratios) >= min_samples and gain > 0:

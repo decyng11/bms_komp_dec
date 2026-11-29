@@ -6,6 +6,12 @@ Dotąd „Zapłaciłeś” liczyło tylko gotówkę (zakup minus sprzedaż), a s
 ## Szybkie akcje w nagłówku
 Przycisk ⚡ obok dzwonka otwiera okno z tymi samymi czterema akcjami co kafelek w zakładce Plan (który zostaje). Okno jest dostępne z każdej zakładki, na telefonie wysuwa się od dołu. Gdy coś działa, przycisk ma pomarańczową obwódkę i plakietkę z liczbą uruchomionych akcji.
 
+## Dokładniejsze prognozy w chłodnym listopadzie
+Oceny dobowe pokazywały, że surowa prognoza PV bywa zawyżona kilkukrotnie (do ok. 4–5 razy), a prognoza zużycia zaniżona o 30–45% przez kilka dni z rzędu. Poprawki:
+- Korekta prognozy PV może zejść niżej (dolny sufit mnożnika 0,12 zamiast 0,25, a korekta „na żywo” w ciągu dnia 0,3 zamiast 0,5), więc plan przestaje liczyć na słońce, którego nie ma.
+- Korekta prognozy zużycia: gdy model przez kolejne dni zaniża zużycie, wspólna korekta (bez podziału na dni robocze i wolne) ma większą wagę i sięga do +50% zamiast +25%, tak jak dotąd działało to tylko osobno dla dni wolnych.
+Korekty działają z opóźnieniem, bo uczą się z ostatnich dni; pełny efekt widać po 2–3 dniach.
+
 ## Sumy dnia „dotąd / prognoza” na schemacie przepływu
 Na ekranie głównym (wszystkie style) i na małej karcie przy PV, domu i sieci widać „dziś 3,2 / 5,1 kWh”: ile już było i ile wyjdzie do końca dnia. Prognoza to dotychczasowa suma plus reszta dnia z planu (bieżąca godzina proporcjonalnie). Bez planu zostaje sama suma dotychczasowa.
 

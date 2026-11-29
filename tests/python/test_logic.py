@@ -439,6 +439,13 @@ async def main():
     check("forecast: korekta obciążenia 0.875", abs(lf6._bias_factor(today4) - 0.875) < 1e-3, lf6._bias_factor(today4))
     # błąd stale po jednej stronie (wszystkie dni −25%) → mocniejsza korekta typowana (gain 0.8 → 0.8)
     check("forecast: korekta typowana przy stałym błędzie", abs(lf6._bias_factor(today4, False) - 0.8) < 1e-3, lf6._bias_factor(today4, False))
+    # model stale zaniża każdy dzień o ~40% (chłodny listopad): wspólna korekta sięga dalej niż ±25%
+    lf8 = lfm.LoadForecaster(hass, lambda: "sensor.x"); lf8._loaded = True
+    lf8._model_core = lambda t, td: 10.0
+    for i in range(1, 15):
+        lf8.days[(today4 - timedelta(days=i)).isoformat()] = 14.5
+    fb8 = lf8._bias_factor(today4)
+    check("forecast: stałe zaniżenie o ~45% → wspólna korekta > 1,25", fb8 > 1.3, fb8)
     # weekendy zaniżane, dni robocze trafione → korekta tylko dla dni wolnych
     lf7 = lfm.LoadForecaster(hass, lambda: "sensor.x"); lf7._loaded = True
     lf7._model_core = lambda t, td: 10.0
