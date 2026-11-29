@@ -6553,10 +6553,12 @@
     .mini-h { display: flex; align-items: baseline; gap: 8px; justify-content: space-between; margin-bottom: 10px; }
     .mini-t { font-size: 15px; font-weight: 700; } .mini-sub { font-size: 12px; color: var(--muted); text-align: right; }
     .mini-top { display: flex; align-items: center; gap: 14px; }
-    .mini-ring { flex: none; width: 104px; } .mini-ring svg { width: 100%; height: auto; display: block; }
+    .mini-ring { flex: none; }
     .mini-nums { flex: 1; min-width: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .mini-n { background: var(--surface); border-radius: 12px; padding: 8px 10px; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
     .mini-n i { font-style: normal; font-size: 14px; line-height: 1.2; } .mini-n b { font-size: 15px; white-space: nowrap; } .mini-n span { font-size: 11px; color: var(--muted); }
+    .mini-flow { width: 100%; height: auto; display: block; margin: 0 auto; max-width: 520px; }
+    .mini-flow text { font-family: inherit; }
     .mini-strip { display: flex; align-items: flex-end; gap: 2px; height: 46px; margin-top: 14px; }
     .mini-strip i { flex: 1; min-width: 0; border-radius: 3px 3px 1px 1px; opacity: .92; }
     .mini-strip i.now { outline: 2px solid var(--text); outline-offset: 1px; }
@@ -6618,16 +6620,26 @@
       this._miniKey = key;
       const E = bmsEsc, kw = (w) => (Math.abs(w) < 1000 ? Math.round(Math.abs(w)) + ' W' : (Math.abs(w) / 1000).toFixed(1).replace('.', ',') + ' kW');
       const TH = m.TH, bcol = o.batt > TH ? 'var(--green)' : (o.batt < -TH ? 'var(--orange)' : 'var(--accent)');
-      const r = 46, c = 2 * Math.PI * r, soc = Math.max(0, Math.min(100, o.soc)), at = (rad, p) => [60 + rad * Math.cos((p * 360 - 90) * Math.PI / 180), 60 + rad * Math.sin((p * 360 - 90) * Math.PI / 180)];
-      let ring = `<circle cx="60" cy="60" r="${r}" fill="none" style="stroke:var(--seg-bg)" stroke-width="13"/><circle cx="60" cy="60" r="${r}" fill="none" style="stroke:${bcol}" stroke-width="13" stroke-linecap="round" stroke-dasharray="${(c * soc / 100).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 60 60)"/>`;
-      if (m.hasFl) { const [x1, y1] = at(r - 9, m.flr / 100), [x2, y2] = at(r + 9, m.flr / 100); ring += `<path d="M${x1.toFixed(1)} ${y1.toFixed(1)}L${x2.toFixed(1)} ${y2.toFixed(1)}" style="stroke:var(--text)" stroke-width="2.4" stroke-linecap="round"><title>rezerwa falownika ${Math.round(m.flr)}%</title></path>`; }
-      ring += `<text x="60" y="70" text-anchor="middle" font-weight="700" font-size="30" style="fill:var(--text);font-family:inherit">${Math.round(soc)}<tspan font-size="15" dy="-10">%</tspan></text>`;
+      const soc = Math.max(0, Math.min(100, o.soc));
       const gl = o.grid > TH ? 'z sieci' : (o.grid < -TH ? 'do sieci' : 'sieć');
-      const nums = cfg.show_flow === false ? '' : `<div class="mini-nums">
-        <div class="mini-n"><i aria-hidden="true">☀️</i><b>${E(kw(o.pv))}</b><span>produkcja PV</span></div>
-        <div class="mini-n"><i aria-hidden="true">🏠</i><b>${E(kw(o.load))}</b><span>zużycie domu</span></div>
-        <div class="mini-n"><i aria-hidden="true">⚡</i><b>${E(kw(o.grid))}</b><span>${E(gl)}</span></div>
-        <div class="mini-n"><i aria-hidden="true">🔋</i><b>${E(kw(o.batt))}</b><span>${o.batt > TH ? 'ładowanie' : (o.batt < -TH ? 'rozładowanie' : 'spoczynek')}</span></div></div>`;
+      const bl = o.batt > TH ? 'ładowanie' : (o.batt < -TH ? 'rozładowanie' : 'spoczynek');
+      // schemat przepływu jak na ekranie głównym: PV u góry, dom i sieć po bokach, bateria na dole
+      const on = (v) => Math.abs(v) > TH, lc = (v, col) => (on(v) ? `style="stroke:${col}" stroke-width="4" stroke-dasharray="2 9" stroke-linecap="round"` : 'style="stroke:var(--line)" stroke-width="2" stroke-dasharray="2 7" stroke-linecap="round" opacity=".6"');
+      const rr = 30, cc = 2 * Math.PI * rr;
+      const node = (cx, cy, ico, col) => `<circle cx="${cx}" cy="${cy}" r="21" fill="none" style="stroke:${col}" stroke-width="2.5"/><text x="${cx}" y="${cy + 7}" text-anchor="middle" font-size="19">${ico}</text>`;
+      const lab = (cx, y, big, small) => `<text x="${cx}" y="${y}" text-anchor="middle" font-weight="700" font-size="15" style="fill:var(--text)">${E(big)}</text><text x="${cx}" y="${y + 14}" text-anchor="middle" font-size="11" style="fill:var(--muted)">${E(small)}</text>`;
+      const ringOnly = `<svg class="mini-flow mini-ring" viewBox="0 0 120 120" style="max-width:120px" role="img" aria-label="Poziom baterii ${Math.round(soc)}%"><circle cx="60" cy="60" r="46" fill="none" style="stroke:var(--seg-bg)" stroke-width="13"/><circle cx="60" cy="60" r="46" fill="none" style="stroke:${bcol}" stroke-width="13" stroke-linecap="round" stroke-dasharray="${(2 * Math.PI * 46 * soc / 100).toFixed(1)} ${(2 * Math.PI * 46).toFixed(1)}" transform="rotate(-90 60 60)"/><text x="60" y="70" text-anchor="middle" font-weight="700" font-size="30" style="fill:var(--text)">${Math.round(soc)}<tspan font-size="15" dy="-10">%</tspan></text></svg>`;
+      const flowSvg = cfg.show_flow === false ? ringOnly : `<svg class="mini-flow" viewBox="0 -8 360 214" role="img" aria-label="Przepływ energii: PV ${E(kw(o.pv))}, dom ${E(kw(o.load))}, sieć ${E(kw(o.grid))}, bateria ${Math.round(soc)}% (${E(bl)} ${E(kw(o.batt))})">
+        <path d="M54 80H180" fill="none" ${lc(o.load, 'var(--blue, #0a84ff)')}/><path d="M180 80H306" fill="none" ${lc(o.grid, 'var(--red, #ff453a)')}/>
+        <path d="M180 36V80" fill="none" ${lc(o.pv, 'var(--yellow, #ffd60a)')}/><path d="M180 80V120" fill="none" ${lc(o.batt, bcol)}/>
+        <circle cx="180" cy="80" r="4.5" style="fill:var(--card);stroke:var(--line)"/>
+        ${node(180, 18, '☀️', 'var(--yellow, #ffd60a)')}${node(33, 80, '🏠', 'var(--blue, #0a84ff)')}${node(327, 80, '⚡', 'var(--red, #ff453a)')}
+        <text x="210" y="16" font-weight="700" font-size="15" style="fill:var(--text)">${E(kw(o.pv))}</text><text x="210" y="30" font-size="11" style="fill:var(--muted)">produkcja PV</text>
+        ${lab(33, 122, kw(o.load), 'dom')}${lab(327, 122, kw(o.grid), gl)}
+        <circle cx="180" cy="168" r="${rr}" fill="none" style="stroke:var(--seg-bg)" stroke-width="9"/><circle cx="180" cy="168" r="${rr}" fill="none" style="stroke:${bcol}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(cc * soc / 100).toFixed(1)} ${cc.toFixed(1)}" transform="rotate(-90 180 168)"/>
+        <text x="180" y="176" text-anchor="middle" font-weight="700" font-size="22" style="fill:var(--text)">${Math.round(soc)}<tspan font-size="12" dy="-8">%</tspan></text>
+        <text x="226" y="164" font-weight="700" font-size="15" style="fill:var(--text)">${E((o.batt > TH ? '+' : o.batt < -TH ? '−' : '') + kw(o.batt))}</text><text x="226" y="178" font-size="11" style="fill:var(--muted)">${E(bl)}</text>
+      </svg>`;
       const cmap = { grid: '#0a84ff', sell: '#ff9f0a', pv: '#30d158', home: '#a78bfa', idle: 'var(--seg-bg)' };   // stałe kolory akcji — czytelne w każdym stylu
       const plan = m.plan;
       const strip = cfg.show_strip === false || plan.length < 6 ? '' : `<div class="mini-strip" role="img" aria-label="Plan baterii na najbliższe 24 godziny">${plan.map((p, i) => `<i class="${i === 0 ? 'now' : ''}" style="height:${Math.max(14, Math.min(100, isFinite(Number(p.soc)) ? Number(p.soc) : 0))}%;background:${cmap[p.action] || cmap.idle}" title="${String(p.h).padStart(2, '0')}:00 — ${E(p.label || '')}${isFinite(Number(p.soc)) ? ', SOC ' + Math.round(Number(p.soc)) + '%' : ''}"></i>`).join('')}</div>
@@ -6637,7 +6649,7 @@
       const sub = [m.battTxt, m.pace].filter(Boolean).join(' · ');
       box.innerHTML = `<div class="chart-card mini" ${nav ? 'data-nav="1" role="link" tabindex="0"' : ''} aria-label="${E(cfg.title || 'Centrum Energii')}">
         <div class="mini-h"><span class="mini-t">${E(cfg.title || 'Centrum Energii')}</span><span class="mini-sub">${E(sub)}</span></div>
-        <div class="mini-top"><div class="mini-ring"><svg viewBox="0 0 120 120" role="img" aria-label="Poziom baterii ${Math.round(soc)}%">${ring}</svg></div>${nums}</div>${strip}${sum}</div>`;
+        ${flowSvg}${strip}${sum}</div>`;
     }
   }
 

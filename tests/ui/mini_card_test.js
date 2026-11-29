@@ -30,8 +30,9 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   await sleep(500);
   const sh = (sel) => q((sel) => { const x = __mini.shadowRoot.querySelector(sel); return x ? x.textContent.replace(/\s+/g, ' ').trim() : null; }, sel);
   ok(await q(() => !!customElements.get('bms-mini-card') && window.customCards.some(c => c.type === 'bms-mini-card')), 'karta zarejestrowana w HA (customElements + customCards)');
-  ok(/67/.test(await sh('.mini-ring')) && await q(() => __mini.shadowRoot.querySelectorAll('.mini-n').length === 4), 'pierścień baterii (67%) i cztery wartości mocy');
-  ok(/3,2 kW/.test(await sh('.mini-nums')) && /1,1 kW/.test(await sh('.mini-nums')), 'moce PV i domu w kW');
+  ok(/67/.test(await sh('.mini-flow')) && await q(() => __mini.shadowRoot.querySelectorAll('.mini-flow circle').length >= 6), 'schemat przepływu: pierścień baterii (67%) i węzły PV, dom, sieć');
+  ok(/3,2 kW/.test(await sh('.mini-flow')) && /1,1 kW/.test(await sh('.mini-flow')), 'moce PV i domu w kW na schemacie');
+  ok(/dom/.test(await sh('.mini-flow')) && /produkcja PV/.test(await sh('.mini-flow')) && /aria-label="Przepływ energii/.test(await q(() => __mini.shadowRoot.querySelector('.mini-flow').outerHTML)), 'schemat: podpisy i opis dla czytników ekranu');
   ok(await q(() => __mini.shadowRoot.querySelectorAll('.mini-strip i').length === 24), 'pasek planu: 24 godziny');
   ok(await q(() => __mini.shadowRoot.querySelector('.mini-strip i.now') === __mini.shadowRoot.querySelector('.mini-strip i')), 'pasek planu: pierwsza kolumna oznaczona jako „teraz”');
   // opis planu — godziny liczone tak samo jak w karcie, niezależnie od strefy czasowej
@@ -72,7 +73,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   ok(await q(() => window.__nav.length === 0 && !__mini.shadowRoot.querySelector('.mini').hasAttribute('data-nav')), 'bez navigation_path: karta nie jest klikalna');
   // opcje
   await q(() => __mini.setConfig({ show_summary: false, show_strip: false, show_flow: false }));
-  ok(await q(() => !__mini.shadowRoot.querySelector('.ps') && !__mini.shadowRoot.querySelector('.mini-strip') && !__mini.shadowRoot.querySelector('.mini-nums') && !!__mini.shadowRoot.querySelector('.mini-ring')), 'show_summary / show_strip / show_flow: false chowają części, pierścień zostaje');
+  ok(await q(() => !__mini.shadowRoot.querySelector('.ps') && !__mini.shadowRoot.querySelector('.mini-strip') && !__mini.shadowRoot.querySelector('.mini-flow:not(.mini-ring)') && !!__mini.shadowRoot.querySelector('.mini-ring')), 'show_summary / show_strip / show_flow: false chowają części, pierścień zostaje');
   // brak planu i brak danych EMS
   await q(() => { __mini.setConfig({}); delete __states['sensor.bms_plan_view']; __mini.hass = __mk(); });
   ok(/Plan jeszcze nie jest policzony/.test(await sh('.ps')), 'bez planu: komunikat zamiast pustego miejsca');
