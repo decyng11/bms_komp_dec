@@ -6558,7 +6558,7 @@
     .mini-n { background: var(--surface); border-radius: 12px; padding: 8px 10px; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
     .mini-n i { font-style: normal; font-size: 14px; line-height: 1.2; } .mini-n b { font-size: 15px; white-space: nowrap; } .mini-n span { font-size: 11px; color: var(--muted); }
     .mini-flow { width: 100%; height: auto; display: block; margin: 0 auto; max-width: 520px; }
-    .mini-flow text { font-family: inherit; }
+    .mini-flow text { font-family: inherit; } .mini-flow .nf-dvw { font-size: 9.5px; }
     .mini-strip { display: flex; align-items: flex-end; gap: 2px; height: 46px; margin-top: 14px; }
     .mini-strip i { flex: 1; min-width: 0; border-radius: 3px 3px 1px 1px; opacity: .92; }
     .mini-strip i.now { outline: 2px solid var(--text); outline-offset: 1px; }
@@ -6615,7 +6615,7 @@
       }
       const o = this._flowNow(), m = this._homeModel(o), pvA = this._pvAttrs(), rows = Array.isArray(pvA.table) ? pvA.table : [];
       const hour = new Date().getHours(), nav = !!(cfg.navigation_path && typeof cfg.navigation_path === 'string');
-      const key = JSON.stringify([cfg, Math.round(o.pv / 50), Math.round(o.load / 50), Math.round(o.grid / 50), Math.round(o.batt / 50), Math.round(o.soc), m.flr, m.tgt, hour, pvA.generated_at, rows.length, THEME.mode, this.getAttribute('data-skin')]);
+      const key = JSON.stringify([cfg, Math.round(o.pv / 50), Math.round(o.load / 50), Math.round(o.grid / 50), Math.round(o.batt / 50), Math.round(o.soc), m.flr, m.tgt, hour, this._devNodes().sig, pvA.generated_at, rows.length, THEME.mode, this.getAttribute('data-skin')]);
       if (key === this._miniKey) return;
       this._miniKey = key;
       const E = bmsEsc, kw = (w) => (Math.abs(w) < 1000 ? Math.round(Math.abs(w)) + ' W' : (Math.abs(w) / 1000).toFixed(1).replace('.', ',') + ' kW');
@@ -6629,13 +6629,16 @@
       const node = (cx, cy, ico, col) => `<circle cx="${cx}" cy="${cy}" r="21" fill="none" style="stroke:${col}" stroke-width="2.5"/><text x="${cx}" y="${cy + 7}" text-anchor="middle" font-size="19">${ico}</text>`;
       const lab = (cx, y, big, small) => `<text x="${cx}" y="${y}" text-anchor="middle" font-weight="700" font-size="15" style="fill:var(--text)">${E(big)}</text><text x="${cx}" y="${y + 14}" text-anchor="middle" font-size="11" style="fill:var(--muted)">${E(small)}</text>`;
       const ringOnly = `<svg class="mini-flow mini-ring" viewBox="0 0 120 120" style="max-width:120px" role="img" aria-label="Poziom baterii ${Math.round(soc)}%"><circle cx="60" cy="60" r="46" fill="none" style="stroke:var(--seg-bg)" stroke-width="13"/><circle cx="60" cy="60" r="46" fill="none" style="stroke:${bcol}" stroke-width="13" stroke-linecap="round" stroke-dasharray="${(2 * Math.PI * 46 * soc / 100).toFixed(1)} ${(2 * Math.PI * 46).toFixed(1)}" transform="rotate(-90 60 60)"/><text x="60" y="70" text-anchor="middle" font-weight="700" font-size="30" style="fill:var(--text)">${Math.round(soc)}<tspan font-size="15" dy="-10">%</tspan></text></svg>`;
-      const flowSvg = cfg.show_flow === false ? ringOnly : `<svg class="mini-flow" viewBox="0 -8 360 214" role="img" aria-label="Przepływ energii: PV ${E(kw(o.pv))}, dom ${E(kw(o.load))}, sieć ${E(kw(o.grid))}, bateria ${Math.round(soc)}% (${E(bl)} ${E(kw(o.batt))})">
-        <path d="M54 80H180" fill="none" ${lc(o.load, 'var(--blue, #0a84ff)')}/><path d="M180 80H306" fill="none" ${lc(o.grid, 'var(--red, #ff453a)')}/>
+      // urządzenia z zakładki „Urządzenia” pod węzłem „dom” (jak na ekranie głównym; nic nie dodano → nic się nie zmienia)
+      const sat = cfg.show_flow === false ? { svg: '', bottom: 0 } : this._devSat(this._devNodes(), { cx: 62, top: 142, step: 38, r: 12, g1: 12, g2: 8, lh: 12, minX: 22, maxX: 136, st: { fill: 'var(--card)', on: '#34c759', off: 'var(--line)', flow: '#0a84ff' } });
+      const vbH = Math.max(214, Math.ceil(sat.bottom) + 10);
+      const flowSvg = cfg.show_flow === false ? ringOnly : `<svg class="mini-flow" viewBox="0 -8 360 ${vbH}" role="img" aria-label="Przepływ energii: PV ${E(kw(o.pv))}, dom ${E(kw(o.load))}, sieć ${E(kw(o.grid))}, bateria ${Math.round(soc)}% (${E(bl)} ${E(kw(o.batt))})">
+        <path d="M83 80H180" fill="none" ${lc(o.load, 'var(--blue, #0a84ff)')}/><path d="M180 80H277" fill="none" ${lc(o.grid, 'var(--red, #ff453a)')}/>
         <path d="M180 36V80" fill="none" ${lc(o.pv, 'var(--yellow, #ffd60a)')}/><path d="M180 80V120" fill="none" ${lc(o.batt, bcol)}/>
         <circle cx="180" cy="80" r="4.5" style="fill:var(--card);stroke:var(--line)"/>
-        ${node(180, 18, '☀️', 'var(--yellow, #ffd60a)')}${node(33, 80, '🏠', 'var(--blue, #0a84ff)')}${node(327, 80, '⚡', 'var(--red, #ff453a)')}
+        ${node(180, 18, '☀️', 'var(--yellow, #ffd60a)')}${node(62, 80, '🏠', 'var(--blue, #0a84ff)')}${node(298, 80, '⚡', 'var(--red, #ff453a)')}
         <text x="210" y="16" font-weight="700" font-size="15" style="fill:var(--text)">${E(kw(o.pv))}</text><text x="210" y="30" font-size="11" style="fill:var(--muted)">produkcja PV</text>
-        ${lab(33, 122, kw(o.load), 'dom')}${lab(327, 122, kw(o.grid), gl)}
+        ${lab(62, 122, kw(o.load), 'dom')}${lab(298, 122, kw(o.grid), gl)}${sat.svg}
         <circle cx="180" cy="168" r="${rr}" fill="none" style="stroke:var(--seg-bg)" stroke-width="9"/><circle cx="180" cy="168" r="${rr}" fill="none" style="stroke:${bcol}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(cc * soc / 100).toFixed(1)} ${cc.toFixed(1)}" transform="rotate(-90 180 168)"/>
         <text x="180" y="176" text-anchor="middle" font-weight="700" font-size="22" style="fill:var(--text)">${Math.round(soc)}<tspan font-size="12" dy="-8">%</tspan></text>
         <text x="226" y="164" font-weight="700" font-size="15" style="fill:var(--text)">${E((o.batt > TH ? '+' : o.batt < -TH ? '−' : '') + kw(o.batt))}</text><text x="226" y="178" font-size="11" style="fill:var(--muted)">${E(bl)}</text>

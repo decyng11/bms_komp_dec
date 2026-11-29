@@ -33,6 +33,8 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   ok(/67/.test(await sh('.mini-flow')) && await q(() => __mini.shadowRoot.querySelectorAll('.mini-flow circle').length >= 6), 'schemat przepływu: pierścień baterii (67%) i węzły PV, dom, sieć');
   ok(/3,2 kW/.test(await sh('.mini-flow')) && /1,1 kW/.test(await sh('.mini-flow')), 'moce PV i domu w kW na schemacie');
   ok(/dom/.test(await sh('.mini-flow')) && /produkcja PV/.test(await sh('.mini-flow')) && /aria-label="Przepływ energii/.test(await q(() => __mini.shadowRoot.querySelector('.mini-flow').outerHTML)), 'schemat: podpisy i opis dla czytników ekranu');
+  await q(() => { const t0 = new Date().toISOString(); __states['sensor.bms_devices'] = { state: '3', attributes: { devices: [{ id: 'a', name: 'Pompa ciepła', icon: '🔥', power: 642, running: true, today_kwh: 3 }, { id: 'b', name: 'Router', icon: '📶', power: 58, running: true, today_kwh: 1 }, { id: 'c', name: 'Pralka', icon: '🧺', power: 0, running: false, today_kwh: 0.5 }] }, last_updated: t0, last_changed: t0 }; __mini.hass = __mk(); }); await sleep(300);
+  ok(await q(() => __mini.shadowRoot.querySelectorAll('.mini-flow .nf-dv').length === 3) && /642 W/.test(await sh('.mini-flow')), 'schemat: urządzenia z zakładki „Urządzenia” pod domem (3 satelity, moc 642 W)');
   ok(await q(() => __mini.shadowRoot.querySelectorAll('.mini-strip i').length === 24), 'pasek planu: 24 godziny');
   ok(await q(() => __mini.shadowRoot.querySelector('.mini-strip i.now') === __mini.shadowRoot.querySelector('.mini-strip i')), 'pasek planu: pierwsza kolumna oznaczona jako „teraz”');
   // opis planu — godziny liczone tak samo jak w karcie, niezależnie od strefy czasowej
