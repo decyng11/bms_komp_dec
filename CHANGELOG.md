@@ -6,6 +6,9 @@ Dotąd „Zapłaciłeś” liczyło tylko gotówkę (zakup minus sprzedaż), a s
 ## Szybkie akcje w nagłówku
 Przycisk ⚡ obok dzwonka otwiera okno z tymi samymi czterema akcjami co kafelek w zakładce Plan (który zostaje). Okno jest dostępne z każdej zakładki, na telefonie wysuwa się od dołu. Gdy coś działa, przycisk ma pomarańczową obwódkę i plakietkę z liczbą uruchomionych akcji.
 
+## Mapa „Kiedy pracuje” z liczbami
+W zakładce Urządzenia każda kratka mapy godzin pokazuje zużycie w kWh, a z prawej strony jest suma doby. Mapa przewija się w bok na wąskich ekranach, a dotknięcie kratki podaje dokładną wartość.
+
 ## Porównanie rok do roku
 Czytelniejszy komunikat, kiedy porównanie będzie dostępne (data dotyczy dnia, w którym pojawi się porównanie, nie okresu sprzed roku).
 

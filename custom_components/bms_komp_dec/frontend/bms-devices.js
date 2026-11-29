@@ -49,7 +49,9 @@
       .dv-btn.sec { background:var(--surface); color:var(--text); }
       .dv-btn.bad { background:rgba(255,69,58,.18); color:var(--red); }
       .dv-heat { display:grid; gap:2px; font-size:10px; color:var(--muted); }
-      .dv-heat div.c { height:16px; border-radius:3px; }
+      .dv-heat div.c { height:22px; border-radius:4px; display:grid; place-items:center; font-size:10px; font-variant-numeric:tabular-nums; color:var(--text); }
+      .dv-heat div.c.hi { color:#fff; }
+      .dv-heat div.sum { text-align:right; white-space:nowrap; padding-left:6px; align-self:center; color:var(--text); font-weight:600; }
       @media (max-width:600px) { .dv-form { grid-template-columns:1fr; } }
     `;
 
@@ -260,13 +262,15 @@
         const today = new Date();
         const days = Array.from({ length: 14 }, (_, i) => { const d = new Date(today); d.setDate(d.getDate() - (13 - i)); return dk(d); });
         const max = Math.max(0.001, ...days.flatMap((k) => (h[k] || []).map(Number)));
-        const head = `<div></div>${Array.from({ length: 24 }, (_, i) => `<div style="text-align:center;">${i % 3 === 0 ? i : ''}</div>`).join('')}`;
+        const dg = max >= 5 ? 1 : 2;   // przy małych wartościach (np. 0,35 kWh) dwa miejsca po przecinku
+        const head = `<div></div>${Array.from({ length: 24 }, (_, i) => `<div style="text-align:center;">${i % 3 === 0 ? i : ''}</div>`).join('')}<div class="sum" style="font-weight:400;color:var(--muted);">doba</div>`;
         const rows = days.map((k) => `<div style="white-space:nowrap;">${k.slice(8, 10)}.${k.slice(5, 7)}</div>` + Array.from({ length: 24 }, (_, i) => {
           const v = Number((h[k] || [])[i] || 0);
-          return `<div class="c" title="${k} ${String(i).padStart(2, '0')}:00 — ${dvFmt(v, 3, ' kWh')}" style="background:rgba(10,132,255,${v > 0 ? Math.max(0.08, v / max).toFixed(2) : 0.04});"></div>`;
-        }).join('')).join('');
-        return `<div class="dv-scroll"><div class="dv-heat" style="grid-template-columns:44px repeat(24, minmax(10px, 1fr));min-width:420px;">${head}${rows}</div></div>
-          <div class="dv-note">Ostatnie 14 dni: im ciemniej, tym więcej kWh w danej godzinie.</div>`;
+          const a = v > 0 ? Math.max(0.08, v / max) : 0.04;
+          return `<div class="c${a > 0.5 ? ' hi' : ''}" title="${k} ${String(i).padStart(2, '0')}:00 — ${dvFmt(v, 3, ' kWh')}" style="background:rgba(10,132,255,${a.toFixed(2)});">${v >= Math.pow(10, -dg) / 2 ? dvFmt(v, dg) : ''}</div>`;
+        }).join('') + `<div class="sum" title="Suma doby ${k}">${dvFmt((h[k] || []).reduce((x, y) => x + Number(y || 0), 0), 1, ' kWh')}</div>`).join('');
+        return `<div class="dv-scroll"><div class="dv-heat" style="grid-template-columns:44px repeat(24, minmax(28px, 1fr)) 72px;min-width:790px;">${head}${rows}</div></div>
+          <div class="dv-note">Ostatnie 14 dni: kWh w każdej godzinie (im ciemniej, tym więcej), z prawej suma doby. Dotknij kratki, żeby zobaczyć dokładną wartość.</div>`;
       },
       _dvInfo() {
         const s = this._dvS(); const d = s.data || {}; const out = [];
