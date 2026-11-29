@@ -3,6 +3,9 @@
 ## Rozliczenie oszczędności uwzględnia energię w baterii
 Dotąd „Zapłaciłeś” liczyło tylko gotówkę (zakup minus sprzedaż), a stan baterii na koniec dnia był pomijany. Dzień, w którym bateria została doładowana z sieci (np. na zapas na zanik prądu), wychodził więc jako strata, choć energia została w magazynie. Teraz wartość zmiany energii w baterii (po cenie zakupu, ze sprawnością rozładowania) wchodzi do „Oszczędności” i „Zasługi EMS”, a pod „Zapłaciłeś” widać ile energii przybyło lub ubyło. Starsze dni liczą się od nowa z zapisanej historii godzinowej.
 
+## Szybkie akcje w nagłówku
+Przycisk ⚡ obok dzwonka otwiera okno z tymi samymi czterema akcjami co kafelek w zakładce Plan (który zostaje). Okno jest dostępne z każdej zakładki, na telefonie wysuwa się od dołu. Gdy coś działa, przycisk ma pomarańczową obwódkę i plakietkę z liczbą uruchomionych akcji.
+
 ## Porównanie rok do roku
 Czytelniejszy komunikat, kiedy porównanie będzie dostępne (data dotyczy dnia, w którym pojawi się porównanie, nie okresu sprzed roku).
 

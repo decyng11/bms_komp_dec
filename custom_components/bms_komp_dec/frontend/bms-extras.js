@@ -12,6 +12,7 @@
       '0.9.6.5': {
         items: [
           ['Rozliczenie oszczędności', 'Oszczędność uwzględnia teraz energię, która została w baterii na koniec dnia (albo z niej ubyła). Dzień z doładowaniem baterii z sieci nie wychodzi już sztucznie na minus.'],
+          ['Szybkie akcje w nagłówku', 'Przycisk ⚡ obok dzwonka otwiera okno z szybkimi akcjami z każdej zakładki; plakietka pokazuje, ile ich działa.'],
           ['Porównanie rok do roku', 'Czytelniejszy opis, kiedy porównanie będzie dostępne.'],
         ],
       },
@@ -1337,6 +1338,8 @@
         }
         if (this._tabNeeds('log')) this._safe(() => this._exAnalysis());
         this._safe(() => this._exMain());
+        this._safe(() => this._quickBadge());
+        if (this._quickOpen) this._safe(() => this._exQuick());
       },
 
       // ------------------------------------------------------------ ekran główny: rachunek dnia i znaczniki aktywnych nadpisań
@@ -1387,8 +1390,23 @@
       },
 
       // ------------------------------------------------------------ szybkie akcje (zakładka Plan): ignoruj plan, doładuj, sprzedaj, blokada PV
+      // ilość uruchomionych szybkich akcji (plakietka przy ⚡ w nagłówku)
+      _quickActiveCount() {
+        const a = this._pvAttrs ? this._pvAttrs() : {};
+        const qk = (a.quick && typeof a.quick === 'object') ? a.quick : {};
+        return (a.pause && a.pause.active ? 1 : 0) + (qk.sell && qk.sell.active ? 1 : 0) + (qk.pv && qk.pv.active ? 1 : 0)
+          + ((Array.isArray(a.overrides) ? a.overrides : []).some(o => o && o.kind === 'charge') ? 1 : 0);
+      },
+      _quickBadge() {
+        const n = this._quickActiveCount(), b = this._el('quickN'), btn = this._el('quickBtn');
+        if (b) { b.hidden = n === 0; b.textContent = String(n); }
+        if (btn) { btn.style.borderColor = n ? 'var(--accent, #ff9f0a)' : ''; btn.style.boxShadow = n ? '0 0 0 3px rgba(255,159,10,.18)' : ''; }
+      },
+      // wiersze rysują się w kafelku zakładki Plan i w oknie ⚡ w nagłówku
       _exQuick() {
-        const box = this._el('exQuickBox'); if (!box) return;
+        ['exQuickBox', 'exQuickPop'].forEach((id) => { const b = this._el(id); if (b) this._exQuickInto(b); });
+      },
+      _exQuickInto(box) {
         const px = this._exPx();
         if (!px.q) px.q = { open: '', target: 50 };
         const a = this._pvAttrs ? this._pvAttrs() : {};
@@ -1429,7 +1447,7 @@
           box.addEventListener('input', (ev) => {
             if (ev.target && ev.target.id === 'exQr') {
               px.q.target = Number(ev.target.value);
-              const v = this._el('exQv'), b = this._el('exQb'), e = this._el('exQe');
+              const v = box.querySelector('#exQv'), b = box.querySelector('#exQb'), e = box.querySelector('#exQe');
               if (v) v.textContent = px.q.target + '%'; if (b) b.textContent = px.q.target; if (e) e.textContent = est(px.q.target);
             }
           });

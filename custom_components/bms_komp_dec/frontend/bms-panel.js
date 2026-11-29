@@ -3674,6 +3674,28 @@
       if (!open) { const b = this._el('lookBtn'); if (b && b.focus) b.focus(); }
     }
     _lookClose() { this._lookOpenSet(false); }
+    // ---------- okno „Szybkie akcje” (⚡): te same cztery wiersze co kafelek w zakładce Plan ----------
+    _quickRender() {
+      const root = this.shadowRoot; if (!root) return;
+      let ov = root.getElementById('quickOv');
+      if (!ov) {
+        ov = document.createElement('div'); ov.id = 'quickOv'; ov.className = 'inb-ov'; ov.hidden = true;
+        ov.innerHTML = '<div class="inb" role="dialog" aria-modal="true" aria-label="Szybkie akcje"><div class="inb-grip"></div><div class="inb-h"><b>⚡ Szybkie akcje</b><button type="button" class="inb-x" data-quick="close" aria-label="Zamknij">✕</button></div><div class="inb-body"><div id="exQuickPop"></div></div></div>';
+        ov.addEventListener('click', (ev) => {
+          if (ev.target === ov || (ev.target.closest && ev.target.closest('[data-quick="close"]'))) this._quickOpenSet(false);
+        });
+        ov.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') { ev.stopPropagation(); this._quickOpenSet(false); } });
+        root.appendChild(ov);
+      }
+      ov.hidden = !this._quickOpen;
+      const btn = this._el('quickBtn'); if (btn) btn.setAttribute('aria-expanded', this._quickOpen ? 'true' : 'false');
+      if (this._quickOpen && this._exQuick) this._exQuick();
+    }
+    _quickOpenSet(open) {
+      this._quickOpen = !!open; this._quickRender();
+      if (open) { const x = this.shadowRoot.querySelector('#quickOv .inb-x'); if (x) x.focus(); }
+      else { const b = this._el('quickBtn'); if (b && b.focus) b.focus(); }
+    }
     _lookClick(b) {
       const a = b.dataset.look;
       if (a === 'close') this._lookClose();
@@ -3847,6 +3869,7 @@
           </div>
           <div class="hdr-r">
           <button type="button" class="bell" id="lookBtn" aria-label="Wygląd panelu" aria-haspopup="dialog" title="Wygląd panelu: styl, motyw, układ kafelków">🎨</button>
+          <button type="button" class="bell" id="quickBtn" aria-label="Szybkie akcje" aria-haspopup="dialog" aria-expanded="false" title="Szybkie akcje: ignoruj plan, doładuj, sprzedaj, blokada PV">⚡<span class="bell-n calm" id="quickN" hidden></span></button>
           <button type="button" class="bell" id="bell" aria-label="Powiadomienia i propozycje" title="Powiadomienia i propozycje">🔔<span class="bell-n" id="bellN" hidden></span></button>
           <div class="theme-seg" role="group" aria-label="Motyw">
             <button type="button" data-theme-set="light" title="Jasny" aria-label="Motyw jasny">☀️</button>
@@ -4239,6 +4262,7 @@
       this._applyLayout();
       this._layWire(wrap);
       { const lb = this._el('lookBtn'); if (lb) lb.addEventListener('click', () => this._lookOpenSet(!this._lookOpen)); }
+      { const qb = this._el('quickBtn'); if (qb) qb.addEventListener('click', () => this._quickOpenSet(!this._quickOpen)); }
       this._bindNodePop(wrap);
       wrap.addEventListener('click', (ev) => {
         const t = ev.target && ev.target.closest ? ev.target.closest('[data-mod-retry]') : null;
