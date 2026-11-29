@@ -418,8 +418,8 @@
     & select, & input[type="time"], & input[type="number"] { border-radius: 14px; background: var(--input-bg); border: 1px solid var(--line); }
     & .sk-strip i { border-radius: 8px; }
     @media (max-width: 719px) { & .app { padding: 14px; border-radius: 30px; } }
-    @media (max-width: 380px) { & .header .title .logo { height: 30px; } & .hdr-r { gap: 6px; } & .bell { width: 36px; } & .theme-seg button { width: 31px; } }
-    @media (max-width: 335px) { & .header .title .logo { height: 26px; } & .hdr-r { gap: 5px; } & .bell { width: 34px; } & .theme-seg button { width: 29px; } }
+    @media (max-width: 440px) { & .header .title .logo { height: 26px; } & .hdr-r { gap: 3px; } & .bell { width: 31px; } & .theme-seg button { width: 26px; } }
+    @media (max-width: 335px) { & .header .title .logo { height: 20px; } & .hdr-r { gap: 2px; } & .bell { width: 29px; } & .theme-seg button { width: 24px; } }
     @media (min-width: 720px) {
       & .app { display: grid; grid-template-columns: 68px minmax(0, 1fr); column-gap: 18px; align-items: start; }
       & .app > * { grid-column: 2; min-width: 0; }
@@ -939,8 +939,9 @@
     .theme-seg button { border: none; background: transparent; color: var(--muted); width: 34px; height: 30px; border-radius: 999px; cursor: pointer; font-size: 15px; line-height: 1; padding: 0; }
     .theme-seg button.active { background: var(--seg-active); color: var(--text); box-shadow: 0 1px 4px rgba(0,0,0,0.18); }
     /* wąski telefon: logo i przyciski o kilka pikseli mniejsze, żeby nagłówek mieścił się w jednym wierszu (370 px i mniej, a potem 335 px i mniej); po definicjach .bell i .theme-seg, żeby je nadpisać */
-    @media (max-width: 370px) { .header { gap: 8px; } .header .title .logo { height: 30px; } .hdr-r { gap: 6px; } .bell { width: 36px; } .theme-seg button { width: 31px; } }
-    @media (max-width: 335px) { .header .title .logo { height: 26px; } .hdr-r { gap: 5px; } .bell { width: 34px; } .theme-seg button { width: 29px; } }
+    @media (max-width: 440px) { .header { gap: 6px; } .header .title .logo { height: 28px; } .hdr-r { gap: 4px; } .bell { width: 33px; } .theme-seg button { width: 28px; } }
+    @media (max-width: 370px) { .header .title .logo { height: 24px; } .hdr-r { gap: 3px; } .bell { width: 31px; } .theme-seg button { width: 26px; } }
+    @media (max-width: 335px) { .header .title .logo { height: 20px; } .hdr-r { gap: 2px; } .bell { width: 29px; } .theme-seg button { width: 24px; } .bell, .theme-seg button { font-size: 14px; } }
     .tabs { background: var(--seg-bg); border-radius: 14px; padding: 3px; }
     .tab { border-radius: 11px; color: var(--text2); font-weight: 600; }
     /* pasek zakładek na dole: pływająca „wyspa” z pełnym tłem, ikony z podpisami, aktywna zakładka jako pastylka */

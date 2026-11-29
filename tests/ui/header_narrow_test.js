@@ -15,7 +15,7 @@ const SK = ['classic', 'm3', 'glass', 'matrix', 'space', 'comfort', 'hero'];
       const btn = [...sh.querySelectorAll('.hdr-r button')].map(n => n.getBoundingClientRect()), last = btn[btn.length - 1];
       return { appR: app.right, right: R.right, rightBtn: last.right, leftEdge: R.left - L.right, oneRow: R.top < L.bottom - 2, doc: document.documentElement.scrollWidth, n: btn.length };
     });
-    ok(r.n === 4 && r.right <= r.appR + 0.5 && r.rightBtn <= r.appR + 0.5 && r.doc <= w, `${sk} ${w}px: przyciski nagłówka mieszczą się w oknie karty (prawa krawędź ${Math.round(r.right)} ≤ ${Math.round(r.appR)})`);
+    ok(r.n === 5 && r.right <= r.appR + 0.5 && r.rightBtn <= r.appR + 0.5 && r.doc <= w, `${sk} ${w}px: przyciski nagłówka mieszczą się w oknie karty (prawa krawędź ${Math.round(r.right)} ≤ ${Math.round(r.appR)})`);
     ok(r.leftEdge >= 0 && r.oneRow, `${sk} ${w}px: logo i przyciski w jednym wierszu, bez nakładania (odstęp ${Math.round(r.leftEdge)} px)`);
     await e.page.context().close();
   }
