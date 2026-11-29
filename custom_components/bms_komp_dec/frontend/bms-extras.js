@@ -13,6 +13,7 @@
         items: [
           ['Rozliczenie oszczędności', 'Oszczędność uwzględnia teraz energię, która została w baterii na koniec dnia (albo z niej ubyła). Dzień z doładowaniem baterii z sieci nie wychodzi już sztucznie na minus.'],
           ['Szybkie akcje w nagłówku', 'Przycisk ⚡ obok dzwonka otwiera okno z szybkimi akcjami z każdej zakładki; plakietka pokazuje, ile ich działa.'],
+          ['Sumy dnia z prognozą', 'Przy PV, domu i sieci widać „dziś 3,2 / 5,1 kWh”: ile już było i ile wyjdzie do końca dnia (na ekranie głównym i małej karcie).'],
           ['Mini karta ze schematem', 'Mała karta pokazuje schemat przepływu jak na ekranie głównym (PV, dom, sieć, bateria). Pasek planu i opis planu bez zmian.'],
           ['Mapa „Kiedy pracuje”', 'W każdej kratce widać zużycie w kWh, a z prawej sumę doby.'],
           ['Porównanie rok do roku', 'Czytelniejszy opis, kiedy porównanie będzie dostępne.'],

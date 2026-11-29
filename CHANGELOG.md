@@ -6,6 +6,9 @@ Dotąd „Zapłaciłeś” liczyło tylko gotówkę (zakup minus sprzedaż), a s
 ## Szybkie akcje w nagłówku
 Przycisk ⚡ obok dzwonka otwiera okno z tymi samymi czterema akcjami co kafelek w zakładce Plan (który zostaje). Okno jest dostępne z każdej zakładki, na telefonie wysuwa się od dołu. Gdy coś działa, przycisk ma pomarańczową obwódkę i plakietkę z liczbą uruchomionych akcji.
 
+## Sumy dnia „dotąd / prognoza” na schemacie przepływu
+Na ekranie głównym (wszystkie style) i na małej karcie przy PV, domu i sieci widać „dziś 3,2 / 5,1 kWh”: ile już było i ile wyjdzie do końca dnia. Prognoza to dotychczasowa suma plus reszta dnia z planu (bieżąca godzina proporcjonalnie). Bez planu zostaje sama suma dotychczasowa.
+
 ## Mini karta ze schematem przepływu
 Mała karta (`bms-mini-card`) zamiast pierścienia i czterech kafelków pokazuje schemat przepływu jak na ekranie głównym: PV u góry, dom i sieć po bokach, bateria na dole. Przy węzłach widać sumy dnia w postaci „dotąd / prognoza na cały dzień” (prognoza = dotychczasowe + reszta dnia z planu). Pod domem widać urządzenia z zakładki Urządzenia (do czterech, reszta jako „+N”). Pasek planu 24 h, legenda i opis planu zostają bez zmian. Opcja `show_flow: false` zostawia sam pierścień baterii.
 

@@ -5362,6 +5362,22 @@
       return this._skFin({ pv, load: Math.max(0, this._num('load_power')), grid: this._num('grid_power'), batt: INVERT_BATTERY_SIGN ? -battRaw : battRaw, soc: this._num('soc') });
     }
 
+    // sumy dnia „dotąd / prognoza na cały dzień” dla schematu przepływu (karta główna we wszystkich stylach i mała karta);
+    // prognoza = dotychczasowe + reszta dnia z planu (bieżąca godzina proporcjonalnie). Bez planu: tylko „dotąd”.
+    _dayLines() {
+      const D = { pv: this._num('energy_pv_today', null), load: this._num('energy_load_today', null), imp: this._num('energy_grid_import_today', null), exp: this._num('energy_grid_export_today', null), chg: this._num('energy_battery_charge_today', null), dis: this._num('energy_battery_discharge_today', null) };
+      const pvA = this._pvAttrs ? this._pvAttrs() : {}, rows = Array.isArray(pvA.table) ? pvA.table : [];
+      const tk = this._todayKey(), nowD = new Date(), left = (60 - nowD.getMinutes()) / 60;
+      const rest = (f) => rows.reduce((a, rw) => (rw && rw.day === tk && isFinite(Number(rw[f])) ? a + Number(rw[f]) * (Number(rw.h) === nowD.getHours() ? left : 1) : a), 0);
+      const hasFc = rows.some((rw) => rw && rw.day === tk);
+      const k1 = (v) => this._fx(v, 1);
+      const one = (cur, f) => (cur === null || cur === undefined ? '' : (hasFc ? `dziś ${k1(cur)} / ${k1(cur + rest(f))} kWh` : `dziś ${k1(cur)} kWh`));
+      const expFc = D.exp !== null && hasFc && (D.exp + rest('export_kwh')) >= 0.05;
+      const grid = (D.imp === null && D.exp === null) ? '' : (hasFc ? `dziś ↓${k1(D.imp || 0)} / ${k1((D.imp || 0) + rest('import_kwh'))}${expFc ? ` ↑${k1(D.exp)} / ${k1(D.exp + rest('export_kwh'))}` : ''} kWh` : `dziś ↓${k1(D.imp)} ↑${k1(D.exp)} kWh`);
+      const batt = (D.chg === null && D.dis === null) ? '' : `dziś ↓${k1(D.chg)} ↑${k1(D.dis)} kWh`;
+      return { D, hasFc, pv: one(D.pv, 'pv'), home: one(D.load, 'load'), grid, batt };
+    }
+
     // ---------- wspólny ekran główny stylów Szkło / Matryca / Przestrzeń / Komfort ----------
     // Dane jak w stylu Material 3 (bateria z rezerwą i celem, przepływ mocy, zysk/PV/cena, plan 24 h); różni się tylko sposób rysowania.
     // zabezpieczenie: moce i SOC zawsze skończone (brak odczytu = 0), żeby na ekranie nie pojawiło się „NaN W”
@@ -5637,12 +5653,8 @@
         chg: this._num('energy_battery_charge_today', null), dis: this._num('energy_battery_discharge_today', null),
       };
       const k1 = (v) => this._fx(v, 1);
-      const dayTxt = {
-        pv: D.pv === null ? '' : `dziś ${k1(D.pv)} kWh`,
-        home: D.load === null ? '' : `dziś ${k1(D.load)} kWh`,
-        grid: (D.imp === null && D.exp === null) ? '' : `dziś ↓${k1(D.imp)} ↑${k1(D.exp)} kWh`,
-        batt: (D.chg === null && D.dis === null) ? '' : `dziś ↓${k1(D.chg)} ↑${k1(D.dis)} kWh`,
-      };
+      const dl = this._dayLines();
+      const dayTxt = { pv: dl.pv, home: dl.home, grid: dl.grid, batt: dl.batt };
 
       if (this.getAttribute('data-skin') === 'm3') { this._drawM3Home(box, { pv, load, grid, batt, soc, D, dayTxt }); return; }
       { const sk = this.getAttribute('data-skin'); if (sk && SKIN_HOME[sk]) { this._drawSkinHome(box, { pv, load, grid, batt, soc, D, dayTxt }, sk); return; } }
