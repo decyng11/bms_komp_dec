@@ -180,6 +180,21 @@ async def main():
     check("po restarcie: ustawienia powiadomień zachowane", rt.state.get("notify_cfg") == saved["notify_cfg"], rt.state.get("notify_cfg"))
     check("po restarcie: znacznik wysłanego podsumowania zachowany", rt.state.get("summary_sent") == {"daily": "2026-11-05"})
 
+    # --- wartość zmiany energii w baterii (0.9.6.5): doładowanie z sieci nie robi z dnia „straty”
+    def _stock_case():
+        hrs = [[0.5, 0.0, 0.5, 0.0, 0.0, 0.0, 0.68, 1.0, 0.25, 1.0, None] for _ in range(24)]   # dom 0,5 kWh/h z sieci, bez PV
+        hrs[0][10] = 20.0
+        for h in range(1, 24):
+            hrs[h][10] = 20.0
+        hrs[5][2] = 5.5; hrs[5][4] = 5.0    # godzina 5: pobrano 5 kWh więcej z sieci do baterii
+        for h in range(5, 24):
+            hrs[h][10] = 70.0               # bateria 10 kWh: +50 pp = +5 kWh zgromadzone
+        return hrs
+    r_st = I.day_costs(_stock_case(), cap_kwh=10, eff=1.0, floor_pct=0, max_chg_kw=5, max_dis_kw=5, soc0=20)
+    check("zmiana energii w baterii: actual_stock ≈ 5 kWh × 0,68 zł", abs(r_st["actual_stock"] - 3.4) < 0.01, r_st["actual_stock"])
+    r_st2 = I.day_costs([[0.5, 0.0, 0.5, 0.0, 0, 0, 0.68, 1.0, 0.25, 1.0, 20.0] for _ in range(24)], cap_kwh=10, eff=1.0, floor_pct=0, max_chg_kw=5, max_dis_kw=5, soc0=20)
+    check("bez zmiany SOC: actual_stock = 0", abs(r_st2["actual_stock"]) < 1e-9, r_st2["actual_stock"])
+
     print(f"INSIGHTS PASS={common.PASS} FAIL={common.FAIL}")
     sys.exit(1 if common.FAIL else 0)
 

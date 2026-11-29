@@ -9,8 +9,15 @@
     const BMS_INFO = { card: shared.version || '', url: shared.urlVersion || '' };
     // Co nowego po aktualizacji: pokazywane raz na przeglądarkę, po zmianie wersji karty. Dopisuj nową wersję na górze.
     const WHATS_NEW = {
+      '0.9.6.5': {
+        items: [
+          ['Rozliczenie oszczędności', 'Oszczędność uwzględnia teraz energię, która została w baterii na koniec dnia (albo z niej ubyła). Dzień z doładowaniem baterii z sieci nie wychodzi już sztucznie na minus.'],
+          ['Porównanie rok do roku', 'Czytelniejszy opis, kiedy porównanie będzie dostępne.'],
+        ],
+      },
       '0.9.6.4': {
         items: [
+          ['Szybkie akcje', 'Zakładka Plan: ignoruj plan, doładuj z sieci, sprzedaj z baterii i zablokuj ładowanie z PV na wybrany czas. Uruchomione akcje są podświetlone.'],
           ['Dłuższa korekta zużycia', 'Gdy dom bierze wyraźnie więcej niż w prognozie od 3 godzin z rzędu, podwyżka prognozy wygasa wolniej (do 7 godzin, max +2,5 kW) zamiast po 3 godzinach.'],
           ['Krótsze powiadomienia', 'W panelu pierwsza linia i „Szczegóły”; na telefon jedna linia (podsumowanie z zużyciem domu).'],
           ['Porównania taryf od razu', 'Ceny orientacyjne G11 i G12, tabela „Zwykły dom bez PV i baterii”, G12 osobno od G12w.'],
@@ -814,7 +821,7 @@
             <div class="chart-empty">Brak danych za ten okres. Oszczędności liczą się od dnia instalacji wersji 0.8.5 — pierwszy pełny dzień pojawi się jutro.</div>`;
         }
         const tiles = [
-          exTile('Zapłaciłeś', cost(p.actual), 'zakup z sieci minus to, co sprzedałeś'),
+          exTile('Zapłaciłeś', cost(p.actual), 'zakup z sieci minus to, co sprzedałeś' + (Math.abs(Number(p.stock || 0)) >= 0.5 ? ` · w baterii ${Number(p.stock) > 0 ? 'przybyło' : 'ubyło'} energii za ${exMoney(Math.abs(Number(p.stock))).replace(/^[+−]/, '')}, uwzględniam to w oszczędności` : '')),
           exTile('Bez baterii zapłaciłbyś', cost(p.nobat), 'ten sam dom i PV, ale bez magazynu'),
           exTile('Z samą baterią (bez EMS)', cost(p.simple), 'bateria ładuje się tylko z nadwyżki PV'),
           exTile('Oszczędność', `<span style="color:${col(p.vs_nobat)}">${exMoney(p.vs_nobat)}</span>`, 'dzięki baterii i EMS, wobec domu bez baterii'),
@@ -823,7 +830,7 @@
         const daily = (sv.daily || []).filter((d) => d.complete || d.partial).slice(-30);
         let bars = '';
         if (daily.length > 1) {
-          const vals = daily.map((d) => Number(d.nobat) - Number(d.actual));
+          const vals = daily.map((d) => Number(d.nobat) - Number(d.actual) + Number(d.stock || 0));
           const mx = Math.max(...vals.map((v) => Math.abs(v)), 0.01);
           bars = `<div style="font-size:11px;color:var(--muted);margin-top:12px;">Oszczędność dzień po dniu (względem braku baterii)</div>
             <div style="display:flex;align-items:center;gap:2px;height:80px;margin-top:4px;">${daily.map((d, i) => {
@@ -1667,6 +1674,6 @@
 
   };
   install.contract = 1;
-  install.version = '0.9.6.4';
+  install.version = '0.9.6.5';
   window.__bmsExtrasInstall = install;
 })();

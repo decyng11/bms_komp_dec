@@ -1,3 +1,11 @@
+# EMS komp-dec 0.9.6.5
+
+## Rozliczenie oszczędności uwzględnia energię w baterii
+Dotąd „Zapłaciłeś” liczyło tylko gotówkę (zakup minus sprzedaż), a stan baterii na koniec dnia był pomijany. Dzień, w którym bateria została doładowana z sieci (np. na zapas na zanik prądu), wychodził więc jako strata, choć energia została w magazynie. Teraz wartość zmiany energii w baterii (po cenie zakupu, ze sprawnością rozładowania) wchodzi do „Oszczędności” i „Zasługi EMS”, a pod „Zapłaciłeś” widać ile energii przybyło lub ubyło. Starsze dni liczą się od nowa z zapisanej historii godzinowej.
+
+## Porównanie rok do roku
+Czytelniejszy komunikat, kiedy porównanie będzie dostępne (data dotyczy dnia, w którym pojawi się porównanie, nie okresu sprzed roku).
+
 # EMS komp-dec 0.9.6.4
 
 ## Szybkie akcje w zakładce Plan

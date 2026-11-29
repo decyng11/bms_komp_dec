@@ -115,9 +115,12 @@ def day_costs(buckets: list[list | None], *, cap_kwh: float, eff: float, floor_p
     out = {"actual": 0.0, "nobat": 0.0, "simple": 0.0, "nopv": 0.0, "hours": 0,
            "load_kwh": 0.0, "pv_kwh": 0.0, "import_kwh": 0.0, "export_kwh": 0.0,
            "nobat_import_kwh": 0.0, "simple_import_kwh": 0.0}
+    e0, soc_end = e, None
     for b in buckets:
         if b is None:
             continue
+        if b[SOC] is not None:
+            soc_end = b[SOC]
         buy, sell = hour_prices(b)
         buy = buy_avg if buy is None else buy
         sell = sell_avg if sell is None else sell
@@ -146,6 +149,11 @@ def day_costs(buckets: list[list | None], *, cap_kwh: float, eff: float, floor_p
             imp1, exp1 = net - d, 0.0
         out["simple"] += imp1 * buy - exp1 * sell
         out["simple_import_kwh"] += imp1
+    # wartość zmiany energii zgromadzonej w baterii (koniec dnia wobec początku): bez niej dzień, w którym bateria została
+    # doładowana z sieci (albo opróżniona), wychodził sztucznie na minus (albo na plus). Liczona po cenie zakupu, z uwzględnieniem sprawności rozładowania.
+    e_act = e0 if soc_end is None else max(e_min, min(cap, cap * min(100.0, max(0.0, soc_end)) / 100.0))
+    out["actual_stock"] = (e_act - e0) * k * buy_avg
+    out["simple_stock"] = (e - e0) * k * buy_avg
     for key in list(out):
         if isinstance(out[key], float):
             out[key] = round(out[key], 3)
@@ -733,6 +741,16 @@ class Insights:
     def savings(self, today: date | None = None) -> dict[str, Any]:
         today = today or dt_util.now().date()
         tk = today.isoformat()
+        for k_, r_ in list(self.days.items()):
+            if "actual_stock" not in r_:                    # dni zapisane przed 0.9.6.5: dolicz wartość zmiany energii w baterii
+                try:
+                    res = self.compute_day(k_)
+                except Exception:  # noqa: BLE001
+                    res = None
+                if res is not None:
+                    self.days[k_] = res
+                else:
+                    r_["actual_stock"] = r_["simple_stock"] = 0.0
         rows = dict(self.days)
         cur = self.compute_day(tk)
         if cur is not None:
@@ -743,8 +761,11 @@ class Insights:
             a = sum(r["actual"] for r in sel)
             n = sum(r["nobat"] for r in sel)
             s = sum(r["simple"] for r in sel)
+            sa = sum(r.get("actual_stock", 0.0) for r in sel)
+            ss = sum(r.get("simple_stock", 0.0) for r in sel)
             return {"days": len(sel), "actual": round(a, 2), "nobat": round(n, 2), "simple": round(s, 2),
-                    "vs_nobat": round(n - a, 2), "vs_simple": round(s - a, 2)}
+                    "stock": round(sa, 2),
+                    "vs_nobat": round(n - a + sa, 2), "vs_simple": round((s - ss) - (a - sa), 2)}
 
         all_keys = sorted(rows)
         month = [k for k in all_keys if k[:7] == tk[:7]]
@@ -754,6 +775,7 @@ class Insights:
         for k in sorted(k for k in rows if k >= (today - timedelta(days=60)).isoformat()):
             r = rows[k]
             daily.append({"date": k, "actual": r["actual"], "nobat": r["nobat"], "simple": r["simple"],
+                          "stock": r.get("actual_stock", 0.0),
                           "complete": bool(r.get("complete")), "partial": bool(r.get("partial")),
                           "load_kwh": r.get("load_kwh"), "pv_kwh": r.get("pv_kwh")})
         months: dict[str, list[str]] = {}

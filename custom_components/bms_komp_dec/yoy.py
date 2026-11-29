@@ -38,8 +38,8 @@ def compare(days: dict[str, dict[str, float]], today: date) -> dict[str, Any]:
             first = today
         ready = first + timedelta(days=365 + WINDOW // 2)
         return {**base, "available": False, "ready_from": max(ready, today).isoformat() if ready > today else None,
-                "note": "Za mało danych sprzed roku. Porównanie pojawi się, gdy księga rozliczeń obejmie ten sam okres rok temu"
-                        + (f" (około {ready.isoformat()})." if ready > today else ".")}
+                "note": "Za mało danych sprzed roku: księga rozliczeń ma dopiero pierwsze dni. Porównanie pojawi się"
+                        + (f" około {ready.isoformat()}, gdy będzie z czym porównać ostatnie {WINDOW} dni." if ready > today else ", gdy będzie z czym porównać ostatnie 30 dni.")}
     diff = {f: round(cur[f] - prev[f], 2) for f in FIELDS}
     pct = {f: (round((cur[f] - prev[f]) / abs(prev[f]) * 100.0, 1) if abs(prev[f]) >= 0.5 else None) for f in FIELDS}
     return {**base, "available": True, "cur": cur, "prev": prev, "diff": diff, "pct": pct,
