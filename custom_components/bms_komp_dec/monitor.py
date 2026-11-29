@@ -193,7 +193,7 @@ class Monitor:
                           ("ładowanie z sieci stoi", self._grid_charge_stalled), 
                           ("pobór z sieci", self._high_import), ("ceny jutro", self._prices_tomorrow),
                           ("źródła danych", self._sources), ("zużycie", self._load_above),
-                          ("nocny pobór", self._night_draw), ("PV jutro", self._weak_pv), ("plan na jutro", self._plan_tomorrow), ("ostrożność PV", self._pv_caution), ("cel miesięczny", self._bill_goal), ("słoneczny dzień", self._sunny_day), ("flota", self._fleet), ("czujniki", self._sensor_fault), ("plan a próg", self._plan_floor), ("trafność prognoz", self._accuracy), ("zdrowie baterii", self._health),
+                          ("nocny pobór", self._night_draw), ("PV jutro", self._weak_pv), ("plan na jutro", self._plan_tomorrow), ("ostrożność PV", self._pv_caution), ("cel miesięczny", self._bill_goal), ("słoneczny dzień", self._sunny_day), ("flota", self._fleet), ("czujniki", self._sensor_fault), ("plan a próg", self._plan_floor), ("trafność prognoz", self._accuracy), ("rozjazd prognoz", self._forecast_drift), ("zdrowie baterii", self._health),
                           ("podsumowania", self._summaries), ("autoodczyt", self._inbox_auto_read)):
             try:
                 await chk(now)
@@ -778,6 +778,42 @@ class Monitor:
         if not self._once("fleet", token):
             return
         await self.notifier.send("fleet_alert", "🏭 EMS: flota — alarm", "\n".join("• " + i["text"] for i in issues[:8]), level="warn")
+
+    @staticmethod
+    def drift_text(days: list, last: int = 5, need: int = 4, tol: float = 0.25) -> str | None:
+        """Z ostatnich `last` dób z danymi: ile razy prognoza PV / zużycia domu była o >tol za wysoka lub za niska (zawsze w tę samą stronę)."""
+        msgs = []
+        for fc, act, name in (("pv_fc", "pv_act", "PV"), ("load_fc", "load_act", "zużycia domu")):
+            rat = []
+            for r in days:
+                f, a = r.get(fc), r.get(act)
+                if isinstance(f, (int, float)) and isinstance(a, (int, float)) and a > 0.5 and f > 0.5:
+                    rat.append(f / a)
+            rat = rat[-last:]
+            if len(rat) < need:
+                continue
+            hi = sum(1 for x in rat if x > 1 + tol)
+            lo = sum(1 for x in rat if x < 1 - tol)
+            if hi >= need:
+                msgs.append(f"prognoza {name} była za wysoka w {hi} z {len(rat)} ostatnich dób")
+            elif lo >= need:
+                msgs.append(f"prognoza {name} była za niska w {lo} z {len(rat)} ostatnich dób")
+        j = "; ".join(msgs)
+        return j[0].upper() + j[1:] + "." if msgs else None
+
+    async def _forecast_drift(self, now: datetime) -> None:
+        """Rano: prognozy PV / domu stale rozjechane z rzeczywistością (o >25% w tę samą stronę w co najmniej 4 z 5 dób). Raz na tydzień."""
+        loc = dt_util.as_local(now)
+        if loc.hour < 9 or not ncfg.kind(self.notifier.cfg(), "forecast_drift").get("on"):
+            return
+        ac = self.rt.insights.accuracy(getattr(self.rt.coordinator, "load_forecast", None), loc.date(), 7)
+        txt = self.drift_text(ac.get("days") or [])
+        if not txt:
+            return
+        iso = loc.isocalendar()
+        if not self._once("forecast_drift", f"{iso[0]}-W{iso[1]:02d}"):
+            return
+        await self.notifier.send("forecast_drift", "📉 EMS: prognozy stale się rozjeżdżają", txt + " Plan na to się dostosowuje, ale sprawdź w panelu: Zysk i log → Trafność prognoz.", level="info")
 
     async def _sunny_day(self, now: datetime) -> None:
         """Wieczorem, po kilku pochmurnych dobach: jutro ma być słonecznie (sunny.py). Raz na dobę."""

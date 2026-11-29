@@ -21,6 +21,15 @@ Mała karta (`bms-mini-card`) zamiast pierścienia i czterech kafelków pokazuje
 ## Mapa „Kiedy pracuje” z liczbami
 W zakładce Urządzenia każda kratka mapy godzin pokazuje zużycie w kWh, a z prawej strony jest suma doby. Mapa przewija się w bok na wąskich ekranach, a dotknięcie kratki podaje dokładną wartość.
 
+## Wczoraj: plan kontra fakt
+W tabeli „Wczoraj” każda godzina ma kropkę: zielona (SOC w granicach 5 pp od planu z rana), żółta (do 12 pp), czerwona (dalej). Nad tabelą podsumowanie „N z M godz.”, w kolumnie SOC „plan→fakt”.
+
+## Alert o rozjechanych prognozach
+Nowe powiadomienie „Prognozy stale się rozjeżdżają”: gdy prognoza PV albo zużycia domu była o ponad 25% za wysoka (albo za niska) w co najmniej 4 z 5 ostatnich dób. Najwyżej raz w tygodniu, tylko w panelu.
+
+## Testy CI tylko na main, tagach i PR
+Testy na GitHubie nie startują już przy każdym pushu gałęzi roboczych (to wysyłało maile o błędach przed ukończeniem prac); nowy przebieg anuluje poprzedni.
+
 ## Porównanie rok do roku
 Czytelniejszy komunikat, kiedy porównanie będzie dostępne (data dotyczy dnia, w którym pojawi się porównanie, nie okresu sprzed roku).
 

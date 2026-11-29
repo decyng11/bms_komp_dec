@@ -13,7 +13,7 @@ const seed = () => {
     rows.push({ t: d.toISOString(), h, day: dk(d), action: act[0], label: act[1], peak: h >= 15 && h <= 21, buy: 1.29, sell: 0.96, pv: 2.6, load: 0.8, soc, floor: 20, import_kwh: act[0] === 'grid' ? 3 : 0, export_kwh: 0, cost: act[0] === 'grid' ? -1234.56 : 0 });
   }
   const t0 = new Date().toISOString();
-  __states['sensor.bms_plan_view'] = { state: 'pv', attributes: { table: rows, table_totals: { import_kwh: 9, export_kwh: 0, cost: -0.4 }, generated_at: t0 }, last_updated: t0, last_changed: t0 };
+  __states['sensor.bms_plan_view'] = { state: 'pv', attributes: { table: rows, table_totals: { import_kwh: 9, export_kwh: 0, cost: -0.4 }, generated_at: t0, yesterday: { rows: [0,1,2].map(i => ({ day: dk(new Date(d0.getTime() - 86400e3)), h: 8 + i, action: 'idle', label: 'Bez zmian', peak: false, buy: 0.7, sell: 0.4, pv: 1, load: 0.5, soc: 50 - i, soc_plan: 50, match: ['ok', 'mid', 'bad'][i], cost: -0.1 })), totals: null, match: { ok: 1, mid: 1, bad: 1, n: 3 } } }, last_updated: t0, last_changed: t0 };
   __el.hass = __mk(); __el.shadowRoot.querySelector('.tab[data-tab="charts"]').click();
 };
 (async () => {
@@ -27,6 +27,10 @@ const seed = () => {
     const cells = [...row.children].map(td => { const r = td.getBoundingClientRect(); return { l: td.dataset.l || '', t: td.textContent.trim(), in: r.width > 0 && r.left >= wr.left - 0.5 && r.right <= wr.right + 0.5, over: td.scrollWidth > td.clientWidth + 1 }; });
     return { sw: w.scrollWidth, cw: w.clientWidth, disp: getComputedStyle(row).display, head: getComputedStyle(w.querySelector('thead')).display, cells, rows: w.querySelectorAll('tbody tr').length };
   });
+  const ym = await m.q(() => ({ dots: [...__el.shadowRoot.querySelectorAll('.px-plan i.px-dot')].map(i => i.className.replace('px-dot ', '')), sum: (__el.shadowRoot.querySelector('.px-match') || {}).textContent || '', soc: [...__el.shadowRoot.querySelectorAll('.px-plan td[data-l="SOC"]')].slice(0, 3).map(t => t.textContent.trim()) }));
+  ok(JSON.stringify(ym.dots) === '["ok","mid","bad"]', 'wczoraj: kropki zgodności ok / mid / bad: ' + JSON.stringify(ym.dots));
+  ok(/1 z 3 godz/.test(ym.sum), 'wczoraj: podsumowanie zgodności: ' + ym.sum);
+  ok(/50→50%/.test(ym.soc[0]) && /50→48%/.test(ym.soc[2]), 'wczoraj: SOC plan → fakt: ' + JSON.stringify(ym.soc));
   ok(g.sw <= g.cw, `telefon: brak przewijania w bok (scrollWidth ${g.sw} ≤ ${g.cw})`);
   ok(g.cells.length === 8 && g.cells.every(c => c.in), 'telefon: wszystkie 8 komórek wiersza mieści się w tabeli: ' + JSON.stringify(g.cells.filter(c => !c.in)));
   ok(g.cells.every(c => !c.over), 'telefon: żadna wartość nie jest ucięta: ' + JSON.stringify(g.cells.filter(c => c.over)));

@@ -17,6 +17,13 @@ r = PV.yesterday_rows(b, "2026-11-27")
 check(len(r["rows"]) == 2, "tylko godziny z danymi")
 check(r["rows"][0]["action"] == "grid" and r["rows"][0]["buy"] == 0.6, "ładowanie z sieci rozpoznane")
 check(abs(r["rows"][0]["cost"] - 0.9) < 1e-6 and r["rows"][1]["cost"] < 0, "koszt i przychód godziny")
-check(PV.yesterday_rows(None, "x") == {"rows": [], "totals": None}, "brak danych = pusta tabela")
+check(PV.yesterday_rows(None, "x") == {"rows": [], "totals": None, "match": None}, "brak danych = pusta tabela")
+# zgodność SOC z planem z rana: ≤ 5 pp zgodnie, ≤ 12 pp częściowo, więcej = inaczej niż plan
+_b = [[0.5, 0.0, 0.2, 0.0, 0.0, 0.0, 0.7, 1.0, 0.3, 1.0, soc] for soc in (60.0, 60.0, 60.0, 60.0)] + [None] * 20
+_m = PV.yesterday_rows(_b, "x", [58.0, 52.0, 40.0, None] + [None] * 20)
+check([r["match"] for r in _m["rows"]] == ["ok", "mid", "bad", None], "kropki zgodności: ok / mid / bad / brak planu: %s" % [r["match"] for r in _m["rows"]])
+check(_m["match"] == {"ok": 1, "mid": 1, "bad": 1, "n": 3}, "podsumowanie zgodności: %s" % _m["match"])
+check(PV.yesterday_rows(_b, "x")["match"] is None, "bez planu z rana nie ma zgodności")
+
 print(f"WCZORAJ PASS FAIL={fails}")
 sys.exit(1 if fails else 0)

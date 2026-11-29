@@ -16,6 +16,8 @@
           ['Sumy dnia z prognozą', 'Przy PV, domu i sieci widać „dziś 3,2 / 5,1 kWh”: ile już było i ile wyjdzie do końca dnia (na ekranie głównym i małej karcie).'],
           ['Mini karta ze schematem', 'Mała karta pokazuje schemat przepływu jak na ekranie głównym (PV, dom, sieć, bateria). Pasek planu i opis planu bez zmian.'],
           ['Mapa „Kiedy pracuje”', 'W każdej kratce widać zużycie w kWh, a z prawej sumę doby.'],
+          ['Wczoraj: plan kontra fakt', 'W tabeli „Wczoraj” każda godzina ma kropkę (zielona, żółta, czerwona): czy bateria zrobiła to, co zaplanowano. Nad tabelą widać, ile godzin się zgadzało, a w kolumnie SOC „plan→fakt”.'],
+          ['Alert o rozjechanych prognozach', 'Gdy prognoza PV albo zużycia przez kilka dób z rzędu była stale za wysoka lub za niska, dostaniesz jedno powiadomienie w tygodniu (do wyłączenia w ustawieniach powiadomień).'],
           ['Porównanie rok do roku', 'Czytelniejszy opis, kiedy porównanie będzie dostępne.'],
         ],
       },
@@ -1231,6 +1233,9 @@
     //  Dane liczy integracja (sensor „Widok planu”, usługi analysis_get/analysis_set, override_set/override_clear).
     // =====================================================================
     const PLUS_CSS = `
+      .px-dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:6px; vertical-align:-1px; }
+      .px-dot.ok { background:var(--green,#34c759); } .px-dot.mid { background:#f5a623; } .px-dot.bad { background:var(--red,#ff453a); }
+      .px-match { font-size:12.5px; margin:8px 0; color:var(--muted); } .px-match b { color:var(--text,inherit); } .px-mleg { margin-left:8px; white-space:nowrap; }
       .px-note { font-size:11px; color:var(--muted); line-height:1.5; margin-top:8px; }
       .px-q-row { border-top:0.5px solid var(--line); border-radius:10px; }
       .px-q-row:first-child { border-top:0; }
@@ -1281,7 +1286,7 @@
         table.px-tbl.plan tbody { display:block; }
         table.px-tbl.plan tr { display:block; border-bottom:1px solid var(--line); }
         table.px-tbl.plan tr.day td { display:block; border:0; padding:6px 8px; }
-        table.px-tbl.plan tr:not(.day):not(.tot) { display:grid; grid-template-columns:46px repeat(5, minmax(0, 1fr)); column-gap:4px; align-items:center; padding:5px 0 6px; }
+        table.px-tbl.plan tr:not(.day):not(.tot) { display:grid; grid-template-columns:60px repeat(5, minmax(0, 1fr)); column-gap:4px; align-items:center; padding:5px 0 6px; }
         table.px-tbl.plan tr:not(.day):not(.tot) td { display:block; border:0; padding:0; text-align:left; white-space:nowrap; min-width:0; }
         table.px-tbl.plan tr:not(.day):not(.tot) td:nth-child(1) { grid-area:1 / 1 / 3 / 2; font-weight:600; color:var(--text); padding-left:6px; }
         table.px-tbl.plan tr:not(.day):not(.tot) td:nth-child(2) { grid-area:1 / 2 / 2 / 5; overflow:hidden; text-overflow:ellipsis; }
@@ -1290,6 +1295,7 @@
         table.px-tbl.plan td:nth-child(3) { grid-column:2; } table.px-tbl.plan td:nth-child(4) { grid-column:3; } table.px-tbl.plan td:nth-child(5) { grid-column:4; }
         table.px-tbl.plan td:nth-child(6) { grid-column:5; } table.px-tbl.plan td:nth-child(7) { grid-column:6; }
         table.px-tbl.plan td[data-l]::before { content:attr(data-l) ' '; color:var(--muted); font-weight:400; }
+        table.px-tbl.plan td.px-socm::before { content:none; }
         table.px-tbl.plan tr.tot { display:flex; flex-wrap:wrap; gap:2px 12px; padding:8px 6px; }
         table.px-tbl.plan tr.tot td { display:block; border:0; padding:0; text-align:left; white-space:normal; }
         table.px-tbl.plan tr.tot td:empty { display:none; }
@@ -1533,7 +1539,8 @@
         const a = this._pvAttrs ? this._pvAttrs() : {};
         const rows = Array.isArray(a.table) ? a.table : [];
         const yrows = (a.yesterday && Array.isArray(a.yesterday.rows)) ? a.yesterday.rows : [];
-        const key = JSON.stringify([a.generated_at, rows.length, yrows.length, TC('text'), new Date().getHours()]);
+        const ym = (a.yesterday && a.yesterday.match) || null;
+        const key = JSON.stringify([a.generated_at, rows.length, yrows.length, ym, TC('text'), new Date().getHours()]);
         if (box.dataset.exKey === key) return;
         box.dataset.exKey = key;
         if (!rows.length) { box.innerHTML = '<div class="chart-empty">Plan jeszcze nie jest policzony albo nie ma danych (SOC, prognozy).</div>'; return; }
@@ -1541,14 +1548,17 @@
         yrows.concat(rows).forEach((r) => {
           if (r.day !== day) { day = r.day; html += `<tr class="day"><td colspan="8">${exEsc(pxDayLabel(day))}</td></tr>`; }
           const c = exNum(r.cost);
-          html += `<tr class="${r.peak ? 'peak' : ''}"><td>${String(r.h).padStart(2, '0')}:00</td><td><span class="px-act ${exEsc(r.action)}">${exEsc(r.label)}</span></td>`
-            + `<td data-l="Kup">${pxPrice(r.buy)}</td><td data-l="Sprz">${pxPrice(r.sell)}</td><td data-l="PV">${exFmt(r.pv, 1)}</td><td data-l="Dom">${exFmt(r.load, 1)}</td><td data-l="SOC">${exFmt(r.soc, 0, '%')}</td>`
+          const dot = r.match ? `<i class="px-dot ${exEsc(r.match)}" title="${r.match === 'ok' ? 'zgodnie z planem' : r.match === 'mid' ? 'częściowo zgodnie z planem' : 'inaczej niż plan'}"></i>` : '';
+          const socTxt = (r.soc_plan !== undefined && r.soc_plan !== null && r.match) ? `${exFmt(r.soc_plan, 0)}→${exFmt(r.soc, 0, "%")}` : exFmt(r.soc, 0, '%');
+          html += `<tr class="${r.peak ? 'peak' : ''}"><td>${dot}${String(r.h).padStart(2, '0')}:00</td><td><span class="px-act ${exEsc(r.action)}">${exEsc(r.label)}</span></td>`
+            + `<td data-l="Kup">${pxPrice(r.buy)}</td><td data-l="Sprz">${pxPrice(r.sell)}</td><td data-l="PV">${exFmt(r.pv, 1)}</td><td data-l="Dom">${exFmt(r.load, 1)}</td><td data-l="SOC"${socTxt.includes('→') ? ' class="px-socm" title="SOC: plan z rana → rzeczywisty"' : ''}>${socTxt}</td>`
             + `<td class="${c < -0.005 ? 'px-neg' : c > 0.005 ? 'px-pos' : ''}">${pxZl(c, true)}</td></tr>`;
         });
         const t = a.table_totals || {};
         const fold = this._exPx();
+        const mHtml = ym && ym.n ? `<div class="px-match" data-px-match>Zgodność wczoraj z planem: <b>${exEsc(ym.ok)} z ${exEsc(ym.n)} godz.</b> <span class="px-mleg"><i class="px-dot ok"></i>${exEsc(ym.ok)} <i class="px-dot mid"></i>${exEsc(ym.mid)} <i class="px-dot bad"></i>${exEsc(ym.bad)}</span></div>` : '';
         if (!box._foldBound) { box._foldBound = true; box.addEventListener('toggle', (ev) => { if (ev.target && ev.target.classList && ev.target.classList.contains('px-fold')) fold.tblOpen = ev.target.open; }, true); }
-        box.innerHTML = (this._planSummaryHtml ? this._planSummaryHtml(rows) : '') + `<details class="px-fold" ${fold.tblOpen ? 'open' : ''}><summary>Pokaż tabelę godzina po godzinie (${rows.length} godz.)</summary><div class="px-tbl-wrap px-plan"><table class="px-tbl plan"><thead><tr><th>Godz.</th><th>Akcja</th><th>Kup zł</th><th>Sprz. zł</th><th>PV kWh</th><th>Dom kWh</th><th>SOC</th><th>Koszt</th></tr></thead><tbody>${html}`
+        box.innerHTML = (this._planSummaryHtml ? this._planSummaryHtml(rows) : '') + `<details class="px-fold" ${fold.tblOpen ? 'open' : ''}><summary>Pokaż tabelę godzina po godzinie (${rows.length} godz.)</summary>${mHtml}<div class="px-tbl-wrap px-plan"><table class="px-tbl plan"><thead><tr><th>Godz.</th><th>Akcja</th><th>Kup zł</th><th>Sprz. zł</th><th>PV kWh</th><th>Dom kWh</th><th>SOC</th><th>Koszt</th></tr></thead><tbody>${html}`
           + `<tr class="tot"><td colspan="2">Razem</td><td colspan="4" style="text-align:left;">pobór ${exFmt(t.import_kwh, 1)} kWh · oddanie ${exFmt(t.export_kwh, 1)} kWh</td><td></td><td class="${exNum(t.cost) < 0 ? 'px-neg' : 'px-pos'}">${pxZl(t.cost, true)}</td></tr></tbody></table></div>`
           + '<div class="px-note">Szacunek z planu (bez strat i opłat stałych): koszt = pobór z sieci × cena zakupu − oddanie × cena sprzedaży; minus = przychód. Pomarańczowy pasek = godziny szczytu taryfy. Plan obejmuje najbliższe ~30 godzin, a gdy ceny na jutro są już znane — całą resztę dzisiaj i jutro (do ~47 h).</div></details>';
       },

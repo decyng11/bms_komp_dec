@@ -2,8 +2,14 @@ name: Testy
 
 on:
   push:
+    branches: [main]        # gałęzie wip/* testuję lokalnie przed wypchnięciem, a nie przy każdym pushu (każdy nieudany przebieg to mail)
+    tags: ["v*"]
   pull_request:
   workflow_dispatch:
+
+concurrency:
+  group: testy-${{ github.ref }}
+  cancel-in-progress: true   # nowy push anuluje trwający przebieg tej samej gałęzi (UI trwa kilkanaście minut)
 
 jobs:
   python:

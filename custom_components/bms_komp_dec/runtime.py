@@ -2043,7 +2043,7 @@ class BmsRuntime:
 
     def yesterday_table(self) -> dict[str, Any]:
         y = (dt_util.now().date() - timedelta(days=1)).isoformat()
-        return planview.yesterday_rows(self.insights._buckets(y), y)  # noqa: SLF001
+        return planview.yesterday_rows(self.insights._buckets(y), y, (self.insights.fc.get(y) or {}).get("soc_plan"))  # noqa: SLF001
 
     def soc_history(self, days: int = 7) -> list[dict[str, Any]]:
         today = dt_util.now().date()

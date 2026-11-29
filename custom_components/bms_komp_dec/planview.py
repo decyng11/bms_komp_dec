@@ -90,13 +90,18 @@ def plan_table(curve: dict | None, cap_kwh: float) -> dict[str, Any]:
     return {"rows": rows, "totals": {k: round(v, 2) for k, v in tot.items()}}
 
 
-def yesterday_rows(buckets: list | None, day: str) -> dict[str, Any]:
+MATCH_OK_PP = 5.0     # „Wczoraj”: odchyłka SOC od planu z rana, do której godzina liczy się jako zgodna z planem
+MATCH_MID_PP = 12.0   # …i do której jako częściowo zgodna (powyżej: inaczej niż plan)
+
+
+def yesterday_rows(buckets: list | None, day: str, soc_plan: list | None = None) -> dict[str, Any]:
     """Tabela „Wczoraj” z RZECZYWISTYCH koszyków godzinowych Insights (te same pola co wiersze planu).
 
     Akcja wynika z liczników: ładowanie z sieci = pobór ≥ 0,3 kWh przy ładowaniu baterii ≥ 0,3 kWh; sprzedaż = oddanie
     ≥ 0,3 kWh przy rozładowaniu ≥ 0,3 kWh. Koszt godziny = pobór × cena zakupu − oddanie × cena sprzedaży."""
     rows: list[dict[str, Any]] = []
     tot = {"import_kwh": 0.0, "export_kwh": 0.0, "cost": 0.0}
+    match = {"ok": 0, "mid": 0, "bad": 0}
     for h in range(24):
         x = buckets[h] if buckets and h < len(buckets) else None
         if x is None:
@@ -120,11 +125,20 @@ def yesterday_rows(buckets: list | None, day: str) -> dict[str, Any]:
         tot["import_kwh"] += imp
         tot["export_kwh"] += exp
         tot["cost"] += cost
-        rows.append({"h": h, "day": day, "action": kind, "label": ACTIONS[kind], "peak": False,
+        # zgodność z planem z rana: odchyłka SOC (pp) między planem a odczytem z końca godziny; ≤ 5 pp zgodnie, ≤ 12 pp częściowo
+        plan_soc = _num(soc_plan[h]) if isinstance(soc_plan, list) and h < len(soc_plan) else None
+        grade = None
+        if plan_soc is not None and soc is not None:
+            dev = abs(soc - plan_soc)
+            grade = "ok" if dev <= MATCH_OK_PP else ("mid" if dev <= MATCH_MID_PP else "bad")
+            match[grade] += 1
+        rows.append({"h": h, "day": day, "action": kind, "soc_plan": None if plan_soc is None else round(plan_soc, 1), "match": grade, "label": ACTIONS[kind], "peak": False,
                      "buy": None if buy is None else round(buy, 3), "sell": None if sell is None else round(sell, 3),
                      "pv": round(pv, 2), "load": round(load, 2), "soc": None if soc is None else round(soc, 1),
                      "import_kwh": round(imp, 2), "export_kwh": round(exp, 2), "cost": round(cost, 2)})
-    return {"rows": rows, "totals": {k: round(v, 2) for k, v in tot.items()} if rows else None}
+    n_match = sum(match.values())
+    return {"rows": rows, "totals": {k: round(v, 2) for k, v in tot.items()} if rows else None,
+            "match": dict(match, n=n_match) if n_match else None}
 
 
 def soc_history(buckets_by_day: dict[str, list], plan_by_day: dict[str, list | None] | None = None,
