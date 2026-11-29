@@ -6615,7 +6615,7 @@
       }
       const o = this._flowNow(), m = this._homeModel(o), pvA = this._pvAttrs(), rows = Array.isArray(pvA.table) ? pvA.table : [];
       const hour = new Date().getHours(), nav = !!(cfg.navigation_path && typeof cfg.navigation_path === 'string');
-      const key = JSON.stringify([cfg, Math.round(o.pv / 50), Math.round(o.load / 50), Math.round(o.grid / 50), Math.round(o.batt / 50), Math.round(o.soc), m.flr, m.tgt, hour, this._devNodes().sig, pvA.generated_at, rows.length, THEME.mode, this.getAttribute('data-skin')]);
+      const key = JSON.stringify([cfg, Math.round(o.pv / 50), Math.round(o.load / 50), Math.round(o.grid / 50), Math.round(o.batt / 50), Math.round(o.soc), m.flr, m.tgt, hour, new Date().getMinutes(), this._devNodes().sig, this._num('energy_pv_today', null), this._num('energy_load_today', null), this._num('energy_grid_import_today', null), pvA.generated_at, rows.length, THEME.mode, this.getAttribute('data-skin')]);
       if (key === this._miniKey) return;
       this._miniKey = key;
       const E = bmsEsc, kw = (w) => (Math.abs(w) < 1000 ? Math.round(Math.abs(w)) + ' W' : (Math.abs(w) / 1000).toFixed(1).replace('.', ',') + ' kW');
@@ -6626,28 +6626,39 @@
       // schemat przepływu jak na ekranie głównym: PV u góry, dom i sieć po bokach, bateria na dole
       const on = (v) => Math.abs(v) > TH, lc = (v, col) => (on(v) ? `style="stroke:${col}" stroke-width="4" stroke-dasharray="2 9" stroke-linecap="round"` : 'style="stroke:var(--line)" stroke-width="2" stroke-dasharray="2 7" stroke-linecap="round" opacity=".6"');
       const rr = 30, cc = 2 * Math.PI * rr;
+      // sumy dnia „dotąd / prognoza na cały dzień” (prognoza = dotychczasowe + reszta dnia z planu; bieżąca godzina liczona proporcjonalnie)
+      const D = { pv: this._num('energy_pv_today', null), load: this._num('energy_load_today', null), imp: this._num('energy_grid_import_today', null), exp: this._num('energy_grid_export_today', null), chg: this._num('energy_battery_charge_today', null), dis: this._num('energy_battery_discharge_today', null) };
+      const tk = this._todayKey(), nowD = new Date(), left = (60 - nowD.getMinutes()) / 60;
+      const rest = (f) => rows.reduce((a, rw) => (rw && rw.day === tk && isFinite(Number(rw[f])) ? a + Number(rw[f]) * (Number(rw.h) === nowD.getHours() ? left : 1) : a), 0);
+      const hasFc = rows.some((rw) => rw && rw.day === tk);
+      const k1 = (v) => this._fx(v, 1);
+      const dayLn = (cur, f) => (cur === null || cur === undefined ? '' : (hasFc ? `dziś ${k1(cur)} / ${k1(cur + rest(f))} kWh` : `dziś ${k1(cur)} kWh`));
+      const gridLn = (D.imp === null && D.exp === null) ? '' : (hasFc ? `↓${k1(D.imp || 0)} / ${k1((D.imp || 0) + rest('import_kwh'))} kWh` : `↓${k1(D.imp || 0)} ↑${k1(D.exp || 0)} kWh`);
+      const gridLn2 = hasFc && D.exp !== null && (D.exp + rest('export_kwh')) >= 0.05 ? `↑${k1(D.exp)} / ${k1(D.exp + rest('export_kwh'))} kWh` : '';
+      const battLn = (D.chg === null && D.dis === null) ? '' : `dziś ↓${k1(D.chg || 0)} ↑${k1(D.dis || 0)} kWh`;
+      const sm = (x, y, t, anchor) => (t ? `<text x="${x}" y="${y}" text-anchor="${anchor || 'middle'}" font-size="10" style="fill:var(--muted)">${E(t)}</text>` : '');
       const node = (cx, cy, ico, col) => `<circle cx="${cx}" cy="${cy}" r="21" fill="none" style="stroke:${col}" stroke-width="2.5"/><text x="${cx}" y="${cy + 7}" text-anchor="middle" font-size="19">${ico}</text>`;
       const lab = (cx, y, big, small) => `<text x="${cx}" y="${y}" text-anchor="middle" font-weight="700" font-size="15" style="fill:var(--text)">${E(big)}</text><text x="${cx}" y="${y + 14}" text-anchor="middle" font-size="11" style="fill:var(--muted)">${E(small)}</text>`;
       const ringOnly = `<svg class="mini-flow mini-ring" viewBox="0 0 120 120" style="max-width:120px" role="img" aria-label="Poziom baterii ${Math.round(soc)}%"><circle cx="60" cy="60" r="46" fill="none" style="stroke:var(--seg-bg)" stroke-width="13"/><circle cx="60" cy="60" r="46" fill="none" style="stroke:${bcol}" stroke-width="13" stroke-linecap="round" stroke-dasharray="${(2 * Math.PI * 46 * soc / 100).toFixed(1)} ${(2 * Math.PI * 46).toFixed(1)}" transform="rotate(-90 60 60)"/><text x="60" y="70" text-anchor="middle" font-weight="700" font-size="30" style="fill:var(--text)">${Math.round(soc)}<tspan font-size="15" dy="-10">%</tspan></text></svg>`;
       // urządzenia z zakładki „Urządzenia” pod węzłem „dom” (jak na ekranie głównym; nic nie dodano → nic się nie zmienia)
-      const sat = cfg.show_flow === false ? { svg: '', bottom: 0 } : this._devSat(this._devNodes(), { cx: 62, top: 142, step: 38, r: 12, g1: 12, g2: 8, lh: 12, minX: 22, maxX: 136, st: { fill: 'var(--card)', on: '#34c759', off: 'var(--line)', flow: '#0a84ff' } });
-      const vbH = Math.max(214, Math.ceil(sat.bottom) + 10);
+      const sat = cfg.show_flow === false ? { svg: '', bottom: 0 } : this._devSat(this._devNodes(), { cx: 62, top: 154, step: 38, r: 12, g1: 12, g2: 8, lh: 12, minX: 22, maxX: 136, st: { fill: 'var(--card)', on: '#34c759', off: 'var(--line)', flow: '#0a84ff' } });
+      const vbH = Math.max(222, Math.ceil(sat.bottom) + 10);
       const flowSvg = cfg.show_flow === false ? ringOnly : `<svg class="mini-flow" viewBox="0 -8 360 ${vbH}" role="img" aria-label="Przepływ energii: PV ${E(kw(o.pv))}, dom ${E(kw(o.load))}, sieć ${E(kw(o.grid))}, bateria ${Math.round(soc)}% (${E(bl)} ${E(kw(o.batt))})">
         <path d="M83 80H180" fill="none" ${lc(o.load, 'var(--blue, #0a84ff)')}/><path d="M180 80H277" fill="none" ${lc(o.grid, 'var(--red, #ff453a)')}/>
         <path d="M180 36V80" fill="none" ${lc(o.pv, 'var(--yellow, #ffd60a)')}/><path d="M180 80V120" fill="none" ${lc(o.batt, bcol)}/>
         <circle cx="180" cy="80" r="4.5" style="fill:var(--card);stroke:var(--line)"/>
         ${node(180, 18, '☀️', 'var(--yellow, #ffd60a)')}${node(62, 80, '🏠', 'var(--blue, #0a84ff)')}${node(298, 80, '⚡', 'var(--red, #ff453a)')}
-        <text x="210" y="16" font-weight="700" font-size="15" style="fill:var(--text)">${E(kw(o.pv))}</text><text x="210" y="30" font-size="11" style="fill:var(--muted)">produkcja PV</text>
-        ${lab(62, 122, kw(o.load), 'dom')}${lab(298, 122, kw(o.grid), gl)}${sat.svg}
+        <text x="210" y="12" font-weight="700" font-size="15" style="fill:var(--text)">${E(kw(o.pv))}</text><text x="210" y="25" font-size="11" style="fill:var(--muted)">produkcja PV</text>${sm(210, 37, dayLn(D.pv, 'pv'), 'start')}
+        ${lab(62, 122, kw(o.load), 'dom')}${sm(62, 148, dayLn(D.load, 'load'))}${lab(298, 122, kw(o.grid), gl)}${sm(298, 148, gridLn)}${sm(298, 160, gridLn2)}${sat.svg}
         <circle cx="180" cy="168" r="${rr}" fill="none" style="stroke:var(--seg-bg)" stroke-width="9"/><circle cx="180" cy="168" r="${rr}" fill="none" style="stroke:${bcol}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(cc * soc / 100).toFixed(1)} ${cc.toFixed(1)}" transform="rotate(-90 180 168)"/>
         <text x="180" y="176" text-anchor="middle" font-weight="700" font-size="22" style="fill:var(--text)">${Math.round(soc)}<tspan font-size="12" dy="-8">%</tspan></text>
-        <text x="226" y="164" font-weight="700" font-size="15" style="fill:var(--text)">${E((o.batt > TH ? '+' : o.batt < -TH ? '−' : '') + kw(o.batt))}</text><text x="226" y="178" font-size="11" style="fill:var(--muted)">${E(bl)}</text>
+        <text x="226" y="164" font-weight="700" font-size="15" style="fill:var(--text)">${E((o.batt > TH ? '+' : o.batt < -TH ? '−' : '') + kw(o.batt))}</text><text x="226" y="178" font-size="11" style="fill:var(--muted)">${E(bl)}</text>${sm(226, 191, battLn, 'start')}
       </svg>`;
       const cmap = { grid: '#0a84ff', sell: '#ff9f0a', pv: '#30d158', home: '#a78bfa', idle: 'var(--seg-bg)' };   // stałe kolory akcji — czytelne w każdym stylu
       const plan = m.plan;
       const strip = cfg.show_strip === false || plan.length < 6 ? '' : `<div class="mini-strip" role="img" aria-label="Plan baterii na najbliższe 24 godziny">${plan.map((p, i) => `<i class="${i === 0 ? 'now' : ''}" style="height:${Math.max(14, Math.min(100, isFinite(Number(p.soc)) ? Number(p.soc) : 0))}%;background:${cmap[p.action] || cmap.idle}" title="${String(p.h).padStart(2, '0')}:00 — ${E(p.label || '')}${isFinite(Number(p.soc)) ? ', SOC ' + Math.round(Number(p.soc)) + '%' : ''}"></i>`).join('')}</div>
         <div class="mini-ticks">${[0, 6, 12, 18].filter((i) => i < plan.length).map((i) => `<span>${i === 0 ? 'teraz' : String(plan[i].h).padStart(2, '0') + ':00'}</span>`).join('')}<span>+24 h</span></div>
-        <div class="mini-leg"><span><b style="background:${cmap.grid}"></b>z sieci</span><span><b style="background:${cmap.sell}"></b>sprzedaż</span><span><b style="background:${cmap.pv}"></b>PV</span><span><b style="background:${cmap.home}"></b>bateria → dom</span><span>wysokość = planowany SOC</span></div>`;
+        <div class="mini-leg"><span><b style="background:${cmap.grid}"></b>z sieci</span><span><b style="background:${cmap.sell}"></b>sprzedaż</span><span><b style="background:${cmap.pv}"></b>PV</span><span><b style="background:${cmap.home}"></b>bateria → dom</span><span>wysokość = planowany SOC · dziś: dotąd / prognoza na cały dzień</span></div>`;
       const sum = cfg.show_summary === false ? '' : (this._planSummaryHtml(rows) || '<div class="ps"><div class="ps-h">🧭 Co EMS planuje na najbliższe 24 h</div><div class="ps-n">Plan jeszcze nie jest policzony albo brakuje danych (SOC, prognozy).</div></div>');
       const sub = [m.battTxt, m.pace].filter(Boolean).join(' · ');
       box.innerHTML = `<div class="chart-card mini" ${nav ? 'data-nav="1" role="link" tabindex="0"' : ''} aria-label="${E(cfg.title || 'Centrum Energii')}">
