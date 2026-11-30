@@ -20,6 +20,8 @@ from homeassistant.util import dt as dt_util
 _LOGGER = logging.getLogger(__name__)
 
 FS_DOMAIN = "forecast_solar"
+OM_DOMAIN = "open_meteo_solar_forecast"      # Open-Meteo Solar Forecast (HACS): ta sama platforma energy co Forecast.Solar
+SRC_LABEL = {FS_DOMAIN: "Forecast.Solar", OM_DOMAIN: "Open-Meteo"}
 FS_REFRESH_S = 600            # Forecast.Solar odświeża dane co 30–60 min; 10 min wystarczy
 SOLCAST_DAY_ENTITIES = [      # (EN, PL) — dni 3–7 tylko Solcast
     ("sensor.solcast_pv_forecast_forecast_today", "sensor.solcast_pv_forecast_prognoza_na_dzisiaj"),
@@ -132,11 +134,14 @@ class PvForecast:
         self._fs_at = 0.0
         self._fs_entries = 0
         self.fs_error: str | None = None
+        self._om: dict[str, list[float]] = {}
+        self._om_entries = 0
+        self.om_error: str | None = None
 
     # ------------------------------------------------------------- Forecast.Solar
-    def _fs_loaded_entries(self) -> list:
+    def _fs_loaded_entries(self, domain: str = FS_DOMAIN) -> list:
         try:
-            entries = self.hass.config_entries.async_entries(FS_DOMAIN)
+            entries = self.hass.config_entries.async_entries(domain)
         except Exception:  # noqa: BLE001
             return []
         out = []
@@ -149,28 +154,47 @@ class PvForecast:
     def has_forecast_solar(self) -> bool:
         return bool(self._fs_loaded_entries())
 
+    def has_open_meteo(self) -> bool:
+        return bool(self._fs_loaded_entries(OM_DOMAIN))
+
     async def async_refresh(self, force: bool = False) -> None:
-        """Pobiera prognozę godzinową ze wszystkich wpisów Forecast.Solar (co FS_REFRESH_S)."""
+        """Pobiera prognozę godzinową ze wszystkich wpisów Forecast.Solar i Open-Meteo Solar Forecast (co FS_REFRESH_S)."""
         now_ts = dt_util.now().timestamp()
         if not force and self._fs_at and now_ts - self._fs_at < FS_REFRESH_S:
             return
-        entries = self._fs_loaded_entries()
         self._fs_at = now_ts
+        days, used, err = await self._collect(FS_DOMAIN)
+        if days is not None:
+            self._fs, self._fs_entries, self.fs_error = days, used, err
+        elif err:
+            self.fs_error = err
+        days, used, err = await self._collect(OM_DOMAIN)
+        if days is not None:
+            self._om, self._om_entries, self.om_error = days, used, err
+        elif err:
+            self.om_error = err
+
+    async def _collect(self, domain: str) -> tuple[dict[str, list[float]] | None, int, str | None]:
+        """(dni → 24 × kWh/h, liczba wpisów z danymi, błąd) dla integracji z platformą energy. days=None: zostają poprzednie dane."""
+        entries = self._fs_loaded_entries(domain)
         if not entries:
-            self._fs, self._fs_entries, self.fs_error = {}, 0, None
-            return
+            return {}, 0, None
+        label = SRC_LABEL.get(domain, domain)
         try:
-            from homeassistant.components.forecast_solar.energy import async_get_solar_forecast
+            if domain == FS_DOMAIN:
+                from homeassistant.components.forecast_solar.energy import async_get_solar_forecast
+            else:
+                import importlib
+                async_get_solar_forecast = importlib.import_module(f"custom_components.{domain}.energy").async_get_solar_forecast
         except Exception as err:  # noqa: BLE001
-            self.fs_error = f"brak platformy energy Forecast.Solar: {err}"
-            return
+            return None, 0, f"brak platformy energy {label}: {err}"
         days: dict[str, list[float]] = {}
         used = 0
         for e in entries:
             try:
                 res = await async_get_solar_forecast(self.hass, e.entry_id)
             except Exception as err:  # noqa: BLE001
-                _LOGGER.debug("EMS: Forecast.Solar %s: %s", e.entry_id, err)
+                _LOGGER.debug("EMS: %s %s: %s", label, e.entry_id, err)
                 continue
             wh = (res or {}).get("wh_hours") if isinstance(res, dict) else None
             if not isinstance(wh, dict) or not wh:
@@ -185,10 +209,10 @@ class PvForecast:
                     days.setdefault(dt.date().isoformat(), [0.0] * 24)[dt.hour] += max(0.0, float(val)) / 1000.0
                 except (TypeError, ValueError):
                     continue
-        self._fs_entries = used
-        self.fs_error = None if used else "Forecast.Solar nie zwrócił prognozy godzinowej"
+        err = None if used else f"{label} nie zwrócił prognozy godzinowej"
         if used:
-            self._fs = {k: [round(x, 4) for x in v] for k, v in days.items()}
+            return {k: [round(x, 4) for x in v] for k, v in days.items()}, used, None
+        return None, 0, err
 
     def fs_hourly(self, d: date) -> list[float | None] | None:
         arr = self._fs.get(d.isoformat())
@@ -198,15 +222,29 @@ class PvForecast:
         arr = self.fs_hourly(d)
         return round(sum(x or 0.0 for x in arr), 2) if arr else None
 
-    def is_fs_entity(self, eid: str | None) -> bool:
+    def _platform(self, eid: str | None) -> str | None:
         if not eid:
-            return False
+            return None
         try:
             from homeassistant.helpers import entity_registry as er
             ent = er.async_get(self.hass).async_get(eid)
-            return bool(ent and ent.platform == FS_DOMAIN)
+            return ent.platform if ent else None
         except Exception:  # noqa: BLE001
-            return False
+            return None
+
+    def is_fs_entity(self, eid: str | None) -> bool:
+        return self._platform(eid) == FS_DOMAIN
+
+    def is_om_entity(self, eid: str | None) -> bool:
+        return self._platform(eid) == OM_DOMAIN
+
+    def om_hourly(self, d: date) -> list[float | None] | None:
+        arr = self._om.get(d.isoformat())
+        return list(arr) if arr and any(x > 0 for x in arr) else None
+
+    def om_daily(self, d: date) -> float | None:
+        arr = self.om_hourly(d)
+        return round(sum(x or 0.0 for x in arr), 2) if arr else None
 
     # ------------------------------------------------------------- wspólne API
     def hourly(self, eid: str | None, d: date) -> tuple[list[float | None] | None, str | None]:
@@ -214,9 +252,13 @@ class PvForecast:
         arr = solcast_hourly(self.hass, eid, d)
         if arr:
             return arr, "Solcast"
-        arr = self.fs_hourly(d)
-        if arr:
-            return arr, "Forecast.Solar"
+        pairs = [(self.fs_hourly, "Forecast.Solar"), (self.om_hourly, "Open-Meteo")]
+        if self.is_om_entity(eid):                  # encja z Open-Meteo jako główna → jego profil ma pierwszeństwo przed Forecast.Solar
+            pairs.reverse()
+        for fn, label in pairs:
+            arr = fn(d)
+            if arr:
+                return arr, label
         return None, None
 
     def daily_kwh(self, eid: str | None, d: date) -> float | None:
@@ -226,12 +268,18 @@ class PvForecast:
             v = self.fs_daily(d)
             if v is not None:
                 return v
+        if self.is_om_entity(eid) and self._om_entries > 1:
+            v = self.om_daily(d)
+            if v is not None:
+                return v
         v = solcast_day_sum(self.hass, eid, d)      # prognoza środkowa niezależnie od ustawień encji Solcast
         if v is not None:
             return v
         v = state_kwh(self.hass, eid)
         if v is None and self.is_fs_entity(eid):
             v = self.fs_daily(d)
+        if v is None and self.is_om_entity(eid):
+            v = self.om_daily(d)
         return v
 
     def day_range(self, eid: str | None, d: date) -> tuple[float, float] | None:
@@ -245,7 +293,7 @@ class PvForecast:
     def source(self, eid: str | None) -> str | None:
         today = dt_util.now().date()
         return self.hourly(eid, today)[1] or self.hourly(eid, today + timedelta(days=1))[1] or (
-            "Forecast.Solar" if self.is_fs_entity(eid) else ("Solcast" if eid and "solcast" in eid else None))
+            "Forecast.Solar" if self.is_fs_entity(eid) else "Open-Meteo" if self.is_om_entity(eid) else ("Solcast" if eid and "solcast" in eid else None))
 
     def card_payload(self, eid_today: str | None, eid_tomorrow: str | None) -> dict[str, Any]:
         """Atrybuty dla karty: prognoza godzinowa dziś/jutro i sumy do 7 dni (ta sama, której używa planer)."""
@@ -271,6 +319,8 @@ class PvForecast:
                         break
                 if v is None:
                     v = self.fs_daily(d)
+                if v is None:
+                    v = self.om_daily(d)
             row: dict[str, Any] = {"date": d.isoformat(), "kwh": None if v is None else round(v, 2)}
             eids = [eid_today] if i == 0 else [eid_tomorrow] if i == 1 else list(SOLCAST_DAY_ENTITIES[i])
             for cand in eids:
@@ -290,5 +340,8 @@ class PvForecast:
         fs = [self.fs_daily(today + timedelta(days=i)) for i in (0, 1)]
         if any(v is not None for v in fs):
             src.append({"name": "Forecast.Solar", "today": fs[0], "tomorrow": fs[1]})
+        om = [self.om_daily(today + timedelta(days=i)) for i in (0, 1)]
+        if any(v is not None for v in om):
+            src.append({"name": "Open-Meteo", "today": om[0], "tomorrow": om[1]})
         out["pv_sources"] = src
         return out

@@ -1,3 +1,8 @@
+# EMS komp-dec 0.9.6.7
+
+## Open-Meteo Solar Forecast jako główna prognoza PV
+Integracja z HACS „Open-Meteo Solar Forecast” jest teraz obsługiwana tak samo jak Forecast.Solar, razem z profilem godzinowym (z platformy energy). Gdy jako prognozę PV na dziś i jutro ustawisz jej encje (`energy_production_today` / `energy_production_tomorrow`), plan, rezerwa i karta biorą z niej godziny; Forecast.Solar nie jest z nią mieszany. Źródło widać na karcie i w porównaniu źródeł; encje są też rozpoznawane automatycznie, gdy nie ma Solcasta.
+
 # EMS komp-dec 0.9.6.6
 
 ## Mądrzejsze ładowanie z sieci przy taryfie dynamicznej

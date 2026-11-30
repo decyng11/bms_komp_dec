@@ -303,7 +303,7 @@ def detect_forecast_entities(hass) -> dict[str, str]:
                 out[key] = eid
         if len(out) == 2:
             return out
-        recs = [r for r in collect_records(hass) if r.get("platform") == "forecast_solar" and r["entity_id"].startswith("sensor.")
+        recs = [r for r in collect_records(hass) if r.get("platform") in ("forecast_solar", "open_meteo_solar_forecast") and r["entity_id"].startswith("sensor.")
                 and hass.states.get(r["entity_id"]) is not None and r.get("unit") in (None, "kWh")]
         for key, rx in _FORECAST_RE.items():
             if key in out:

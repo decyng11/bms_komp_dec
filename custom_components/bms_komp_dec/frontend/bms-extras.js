@@ -9,6 +9,11 @@
     const BMS_INFO = { card: shared.version || '', url: shared.urlVersion || '' };
     // Co nowego po aktualizacji: pokazywane raz na przeglądarkę, po zmianie wersji karty. Dopisuj nową wersję na górze.
     const WHATS_NEW = {
+      '0.9.6.7': {
+        items: [
+          ['Open-Meteo Solar Forecast', 'Prognoza PV z integracji Open-Meteo Solar Forecast (HACS) działa jako główna, także godzinowo: ustaw jej encje „energy_production_today / tomorrow” w Ustawieniach jako prognozę PV na dziś i jutro.'],
+        ],
+      },
       '0.9.6.6': {
         items: [
           ['Miesięczna prognoza zużycia', 'W Zysk i log → Rachunek i cel: zużycie domu w miesiącu (dotąd + prognoza reszty), a w rozwijanej tabeli doba po dobie prognoza obok realnego zużycia.'],
@@ -1723,6 +1728,6 @@
 
   };
   install.contract = 1;
-  install.version = '0.9.6.6';
+  install.version = '0.9.6.7';
   window.__bmsExtrasInstall = install;
 })();
