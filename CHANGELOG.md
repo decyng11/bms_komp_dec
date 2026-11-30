@@ -1,3 +1,11 @@
+# EMS komp-dec 0.9.6.6
+
+## Mądrzejsze ładowanie z sieci przy taryfie dynamicznej
+Plan wybiera jeden ciągły blok najtańszych godzin, ale blok bywał dłuższy, niż trzeba, i obejmował drogi wieczór (np. 1,97–2,21 zł przy 1,09 zł o 23:00). Teraz drogie godziny na brzegach bloku (o ponad 20% droższe od najtańszej) są zdejmowane, o ile symulacja pokazuje, że bateria i tak osiągnie cel.
+
+## Miesięczna prognoza zużycia
+W Zysk i log → Rachunek i cel: zużycie domu w miesiącu (dotąd + prognoza reszty = suma do końca miesiąca, średnia na dobę, poprzedni miesiąc) oraz tabela doba po dobie z prognozą obok realnego zużycia.
+
 # EMS komp-dec 0.9.6.5
 
 ## Rozliczenie oszczędności uwzględnia energię w baterii

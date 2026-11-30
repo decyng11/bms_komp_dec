@@ -1424,6 +1424,38 @@ class ScheduleOptimizer:
                     f"bez tego okna bateria zeszłaby tuż poniżej celu)")
         return f"Doładuj ~{grid_kwh:.1f} kWh z sieci"
 
+    def _trim_dear_edges(self, ctx: dict, s_abs: int, n: int, end: int, blk_target: float, avg: float | None) -> tuple[int, int, float | None]:
+        """Ciągły blok ładowania bywa dłuższy, niż trzeba, i łapie drogie godziny na brzegach (np. 2,21 zł o 20:00 przy 1,09 o 23:00).
+        Zdejmujemy z brzegu godzinę, która jest o >20% (+0,05 zł) droższa od najtańszej godziny reszty bloku, ale tylko gdy bateria
+        i tak osiąga cel (SOC o końcu okna nie spada o więcej niż 1,5 pkt)."""
+        now_h = ctx["now"].hour
+        ctx["grid_target"] = blk_target
+        def run(a: int, k: int) -> float:
+            ctx["grid_targets"] = {h: blk_target for h in range(a, a + k)}
+            return self._simulate(ctx, ctx["soc"], now_h + 1, end, set(range(a, a + k)))
+        full = run(s_abs, n)
+        want = min(full, blk_target) - 1.5
+        while n > 1:
+            ps = [self._buy_at(ctx, h) for h in range(s_abs, s_abs + n)]
+            if any(p is None for p in ps):
+                break
+            lo = min(ps)
+            first_dear = ps[0] > lo * 1.2 + 0.05
+            last_dear = ps[-1] > lo * 1.2 + 0.05
+            if not (first_dear or last_dear):
+                break
+            if first_dear and (not last_dear or ps[0] >= ps[-1]):
+                a, k = s_abs + 1, n - 1
+            else:
+                a, k = s_abs, n - 1
+            if run(a, k) < want:
+                break
+            s_abs, n = a, k
+        ps = [self._buy_at(ctx, h) for h in range(s_abs, s_abs + n)]
+        if ps and all(p is not None for p in ps):
+            avg = sum(ps) / n
+        return s_abs, n, avg
+
     def _grid_charge_dynamic(self, ctx: dict, out: dict, set1, set2, earliest: int, end: int, soc_start: float,
                              target: float, res: dict, floor_note: str, peak_note: str, pk: float | None) -> dict:
         """Taryfa dynamiczna: ładowanie w NAJTAŃSZYCH godzinach przed szczytem (ciągły blok — jedna para START/STOP).
@@ -1452,6 +1484,8 @@ class ScheduleOptimizer:
                 break
             s_abs, n = s_new, n_new
         grid_kwh = min(grid_kwh, n * chg)
+        if not ctx.get("urgent_charge") and n > 1:
+            s_abs, n, avg = self._trim_dear_edges(ctx, s_abs, n, end, blk_target, avg)
         wear = ctx.get("wear", 0.0)
         if pk is not None and avg is not None and not pk > avg / eff + 0.05 + wear and not ctx.get("full_act"):
             wear_txt = f" i kosztu zużycia baterii ({wear:.2f} zł/kWh)" if wear > 0 else ""

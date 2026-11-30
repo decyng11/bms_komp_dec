@@ -1891,6 +1891,6 @@
 
   };
   install.contract = 1;
-  install.version = '0.9.6.5';
+  install.version = '0.9.6.6';
   window.__bmsDiagInstall = install;
 })();

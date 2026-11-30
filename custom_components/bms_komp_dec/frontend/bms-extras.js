@@ -9,6 +9,12 @@
     const BMS_INFO = { card: shared.version || '', url: shared.urlVersion || '' };
     // Co nowego po aktualizacji: pokazywane raz na przeglądarkę, po zmianie wersji karty. Dopisuj nową wersję na górze.
     const WHATS_NEW = {
+      '0.9.6.6': {
+        items: [
+          ['Miesięczna prognoza zużycia', 'W Zysk i log → Rachunek i cel: zużycie domu w miesiącu (dotąd + prognoza reszty), a w rozwijanej tabeli doba po dobie prognoza obok realnego zużycia.'],
+          ['Mądrzejsze ładowanie z sieci', 'Plan nie kupuje już prądu w najdroższych godzinach na brzegu okna ładowania (np. 2,21 zł wieczorem przy 1,09 zł o 23:00), jeśli bateria i tak osiągnie cel w tańszych godzinach.'],
+        ],
+      },
       '0.9.6.5': {
         items: [
           ['Rozliczenie oszczędności', 'Oszczędność uwzględnia teraz energię, która została w baterii na koniec dnia (albo z niej ubyła). Dzień z doładowaniem baterii z sieci nie wychodzi już sztucznie na minus.'],
@@ -649,6 +655,18 @@
           parts.push(`<div data-role="bill-forecast" style="font-size:12px;margin-bottom:8px;">📈 <b>Bilans z siecią na koniec miesiąca:</b> ${zl(f.projected, true)} <span style="color:var(--muted);">(przedział ${zl(f.low, true)} … ${zl(f.high, true)}; na razie ${zl(f.mtd, true)}, średnio ${zl(f.avg_day, true)} na dobę z ${exFmt(f.days_used, 0)} dób)</span></div>`);
         } else {
           parts.push(`<div data-role="bill-forecast" class="ex-note" style="margin-bottom:8px;">📈 Prognoza rachunku pojawi się po 3 pełnych dobach z księgi zysków.</div>`);
+        }
+        const lm = b.load_month && typeof b.load_month === 'object' && Array.isArray(b.load_month.rows) ? b.load_month : null;
+        if (lm) {
+          const kw = (v) => n(v) === null ? '—' : `${exFmt(v, 1)} kWh`;
+          const rowsH = lm.rows.filter((r) => r && typeof r.date === 'string').map((r) => {
+            const dd = `${r.date.slice(8, 10)}.${r.date.slice(5, 7)}`;
+            const dif = (n(r.act) !== null && n(r.fc) !== null && !r.future && !r.today) ? r.act - r.fc : null;
+            return `<tr data-role="lm-row"${r.today ? ' style="font-weight:600;"' : ''}><td>${dd}${r.today ? ' (dziś)' : ''}</td><td>${r.future || r.today ? '~' : ''}${n(r.fc) === null ? '—' : exFmt(r.fc, 1)}</td><td>${n(r.act) === null ? '—' : exFmt(r.act, 1)}</td><td style="color:var(--muted);">${dif === null ? '' : (dif >= 0 ? '+' : '−') + exFmt(Math.abs(dif), 1)}</td></tr>`;
+          }).join('');
+          parts.push(`<div data-role="load-month" style="margin-bottom:10px;"><div style="font-size:12px;font-weight:600;margin-bottom:4px;">🏠 Zużycie domu w miesiącu</div>`
+            + `<div data-role="lm-sum" style="font-size:12px;">Dotąd <b>${kw(lm.so_far)}</b> + prognoza reszty <b>~${kw(lm.rest)}</b> = <b>~${kw(lm.total)}</b> do końca miesiąca${n(lm.avg_day) !== null ? ` · śr. ${exFmt(lm.avg_day, 1)} kWh na dobę` : ''}${n(lm.prev_total) !== null ? ` · poprzedni miesiąc ${kw(lm.prev_total)}` : ''}</div>`
+            + `<details style="margin-top:4px;"><summary style="font-size:12px;cursor:pointer;">Doba po dobie: prognoza i realne</summary><div style="max-height:260px;overflow:auto;"><table style="width:100%;border-collapse:collapse;font-size:12px;"><thead><tr style="color:var(--muted);text-align:left;"><th>Dzień</th><th>Prognoza</th><th>Realne</th><th>Różnica</th></tr></thead><tbody>${rowsH}</tbody></table></div><div class="ex-note">Prognoza dla minionych dni to ta wydana z wyprzedzeniem; dla dzisiaj i dni następnych — aktualna. Realne dla dzisiaj to stan dotychczasowy.</div></details></div>`);
         }
         const br = Array.isArray(b.breakdown) ? b.breakdown.filter((r) => r && typeof r === 'object' && typeof r.k === 'string') : [];
         if (br.length) {
@@ -1705,6 +1723,6 @@
 
   };
   install.contract = 1;
-  install.version = '0.9.6.5';
+  install.version = '0.9.6.6';
   window.__bmsExtrasInstall = install;
 })();

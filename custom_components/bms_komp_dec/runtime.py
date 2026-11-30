@@ -44,6 +44,7 @@ from . import autonomy as auto_mod
 from . import pvcaution as pvc_mod
 from . import summtable as summtable_mod
 from . import billing as bill_mod
+from . import monthload as monthload_mod
 from . import deeds as deeds_mod
 from . import outage as outage_mod
 from . import adviser as adviser_mod
@@ -2630,11 +2631,28 @@ class BmsRuntime:
         return out
 
     # --------------------------------------------------------- rachunek: prognoza, cel, rozbicie, skarbonka
+    def month_load(self) -> dict[str, Any] | None:
+        """Zużycie domu w tym miesiącu: realne dobowe obok prognozy, sumy i szacunek na koniec miesiąca."""
+        lf = getattr(self.coordinator, "load_forecast", None)
+        if lf is None:
+            return None
+        today = dt_util.now().date()
+        try:
+            days = dict(getattr(lf, "days", {}) or {})
+            for k, v in self.insights.counters.items():     # dziś jeszcze nie w historii prognozera — bierzemy licznik
+                if k == today.isoformat() and isinstance(v, dict) and isinstance(v.get("load"), (int, float)):
+                    days[k] = max(float(v["load"]), float(days.get(k) or 0.0))
+            return monthload_mod.build(days, dict(getattr(lf, "forecast_history", {}) or {}),
+                                       lambda d: lf.predict(d, today, live=(d == today)), today)
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.debug("EMS: zużycie w miesiącu: %s", err)
+            return None
+
     def bill(self) -> dict[str, Any]:
         """Prognoza bilansu do końca miesiąca, cel miesięczny, rozbicie bieżącego miesiąca i „skarbonka”. Każda część osobno odporna na błąd."""
         now = dt_util.now()
         today = now.date()
-        out: dict[str, Any] = {"forecast": None, "goal": None, "goal_value": 0.0, "breakdown": [], "month_title": None, "piggy": None}
+        out: dict[str, Any] = {"forecast": None, "goal": None, "goal_value": 0.0, "breakdown": [], "month_title": None, "piggy": None, "load_month": self.month_load()}
         try:
             nets = {k: self.ledger.net(v) for k, v in self.ledger.days.items()}
             fc = bill_mod.forecast(nets, today, (now.hour * 60 + now.minute) / 1440.0)
