@@ -14,6 +14,7 @@ ACTIONS = {
     "sell": "Sprzedaj z baterii",
     "pv": "Ładuj z PV",
     "home": "Bateria zasila dom",
+    "hold": "Bateria wstrzymana",
     "idle": "Bez zmian",
 }
 MOVE_KWH = 0.05          # zmiana energii w baterii poniżej tego progu w godzinie = „bez zmian”
@@ -46,7 +47,7 @@ def plan_table(curve: dict | None, cap_kwh: float) -> dict[str, Any]:
         return list(arr) + [None] * (n - len(arr))
 
     pv, load, buy, sell = col("pv"), col("load"), col("buy"), col("sell")
-    peak, grid, sale, floor = col("peak"), col("grid"), col("sale"), col("floor")
+    peak, grid, sale, floor, hold = col("peak"), col("grid"), col("sale"), col("floor"), col("hold")
     prev = _num(curve.get("soc_now"))
     cap = max(0.1, float(cap_kwh or 0.1))
     rows: list[dict[str, Any]] = []
@@ -72,6 +73,8 @@ def plan_table(curve: dict | None, cap_kwh: float) -> dict[str, Any]:
             kind = "home"
         else:
             kind = "idle"
+        if hold[i] and kind in ("idle", "home"):
+            kind = "hold"                              # bateria stoi, dom z sieci (tryb wstrzymania)
         if kind == "grid":
             tot["grid_kwh"] += max(0.0, d_kwh)
         if kind == "sell":

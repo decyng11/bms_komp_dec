@@ -25,6 +25,7 @@ from . import planhold
 from . import planstory
 from . import settingsio
 from . import yoy as yoy_mod
+from .batteryhold import BatteryHold
 from .gridlimit import GridLimiter
 from . import brands
 from . import inverter_ctl as ictl
@@ -171,6 +172,7 @@ class BmsRuntime:
         self.monitor = Monitor(self)
         self.watch = WriteWatch(self)
         self.grid_limiter = GridLimiter(self)
+        self.battery_hold = BatteryHold(self)
         self.fired: dict[str, datetime] = {}
         self._lock = asyncio.Lock()
         self._cmd_gen = 0

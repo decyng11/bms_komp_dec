@@ -25,6 +25,7 @@ from .const import (
     DEFAULT_PV_FORECAST_TODAY, DEFAULT_PV_FORECAST_TOMORROW, DEFAULT_MIN_SELL_MARGIN,
 )
 from .reserve import compute_reserve
+from .batteryhold import discharge_current_eid, plan_hold
 from .helpers import find_eid, normalize_price, number_value, state_str, switch_on, wear_cost_per_kwh
 from .tariff import G12wTariff, get_profile, is_g12w_peak
 from .inverter_floor import floor_profile
@@ -964,6 +965,8 @@ class ScheduleOptimizer:
             if h in sale_hours:
                 delta -= ctx.get("sale_kw", {}).get(h, ctx["max_dis_kw"])
             new = soc + delta / cap * 100.0
+            if delta < 0 and h in ctx.get("hold", ()) and h not in grid_hours and h not in sale_hours:
+                new = soc                              # wstrzymanie: bateria stoi, dom bierze z sieci
             if h in grid_hours:
                 new = min(soc + (delta + ctx["max_chg_kw"] * ctx["eff"]) / cap * 100.0,
                           max(targets.get(h, ctx["grid_target"]), soc))
@@ -1034,6 +1037,7 @@ class ScheduleOptimizer:
         proposals.update(self._suggest_pv_block(ctx))
         self._prune_proposals(proposals, ctx)
         self._apply_blocks(proposals, ctx)
+        self._suggest_hold(ctx)
         try:
             curve = self._plan_curve(ctx)
         except Exception as err:  # noqa: BLE001
@@ -1061,7 +1065,40 @@ class ScheduleOptimizer:
             "sunset_tomorrow": self._fmt_hm(ctx["sun"][1][1]),
             "proposals": proposals,
             "assumptions": self._assumptions(ctx),
+            "hold_hours": [(now.replace(minute=0, second=0, microsecond=0, tzinfo=None) + timedelta(hours=h - now.hour)).isoformat()
+                           for h in sorted(ctx.get("hold") or ())],
         }
+
+    def _suggest_hold(self, ctx: dict) -> None:
+        """Godziny, w których bateria ma stać (tryb wstrzymania): decyduje symulacja kosztu horyzontu (batteryhold.plan_hold).
+        Wymaga encji maks. prądu rozładowania w falowniku i włączonego przełącznika; przy każdej taryfie."""
+        ctx["hold"] = set()
+        try:
+            if not switch_on(self.hass, "battery_hold", True) or discharge_current_eid(self.hass, self.config) is None:
+                return
+            now = ctx["now"]
+            h0 = now.hour
+            rce_tom = ctx["rce"][1] if len(ctx.get("rce") or []) > 1 else None
+            known = bool(rce_tom) and sum(1 for v in rce_tom if isinstance(v, (int, float))) >= 20
+            h1 = h0 + max(1, min(48 if known else 31, 48 - h0))
+            grid, sale = set(ctx["grid_hours"]), set(ctx["sold"])
+            hours = []
+            for h in range(h0, h1):
+                b = self._buy_at(ctx, h)
+                if b is None:
+                    return
+                day, hh = divmod(h, 24)
+                arr = ctx["rce"][day] if day < len(ctx["rce"]) else None
+                sv = arr[hh] if arr and hh < len(arr) else None
+                hours.append({"buy": b, "sell": float(sv) if isinstance(sv, (int, float)) else None,
+                              "pv": self._pv_abs(ctx, h), "load": self._load_abs(ctx, h),
+                              "floor": max(float(HARD_FLOOR_SOC), float(ctx["inv_floor_h"][hh])),
+                              "grid": h in grid, "sale": h in sale, "target": (ctx.get("grid_targets") or {}).get(h, ctx.get("grid_target"))})
+            idx = plan_hold(hours, float(ctx["soc"]), float(ctx["cap"]), float(ctx["eff"]), float(ctx.get("wear") or 0.0), float(ctx["max_chg_kw"]))
+            ctx["hold"] = {h0 + i for i in idx}
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.debug("EMS: plan wstrzymania baterii: %s", err)
+            ctx["hold"] = set()
 
     def _apply_blocks(self, proposals: dict, ctx: dict) -> None:
         """Przełączniki trybu prostego i ręczne nadpisania: zablokowanego rodzaju (sprzedaż / ładowanie z sieci) plan nie
@@ -1211,6 +1248,7 @@ class ScheduleOptimizer:
             "floor": fl, "pv": pv, "load": load, "buy": buy, "sell": sell, "peak": peak,
             "grid": [1 if h in grid else 0 for h in range(h0, h1)],
             "sale": [1 if h in sale else 0 for h in range(h0, h1)],
+            "hold": [1 if h in (ctx.get("hold") or ()) else 0 for h in range(h0, h1)],
             "target": [round(float((ctx.get("grid_targets") or {}).get(h, 0.0)), 0) if h in grid else None for h in range(h0, h1)],
         }
 

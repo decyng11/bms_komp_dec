@@ -9,6 +9,11 @@
     const BMS_INFO = { card: shared.version || '', url: shared.urlVersion || '' };
     // Co nowego po aktualizacji: pokazywane raz na przeglądarkę, po zmianie wersji karty. Dopisuj nową wersję na górze.
     const WHATS_NEW = {
+      '0.9.7.0': {
+        items: [
+          ['Wstrzymanie baterii', 'W taniej strefie (przy każdej taryfie) plan zostawia baterię na droższe godziny: dom jedzie wtedy z sieci, a w tabeli widać „Bateria wstrzymana”. EMS zeruje maks. prąd rozładowania falownika i przywraca go po tych godzinach; przy zaniku sieci robi to od razu. Wyłączysz to przełącznikiem „Wstrzymanie baterii”.'],
+        ],
+      },
       '0.9.6.7': {
         items: [
           ['Open-Meteo Solar Forecast', 'Prognoza PV z integracji Open-Meteo Solar Forecast (HACS) działa jako główna, także godzinowo: ustaw jej encje „energy_production_today / tomorrow” w Ustawieniach jako prognozę PV na dziś i jutro.'],
@@ -1324,6 +1329,7 @@
         table.px-tbl.plan tr.tot td:empty { display:none; }
       }
       .px-act.grid { background:rgba(10,132,255,.16); color:#0a84ff; }
+      .px-act.hold { background:rgba(175,82,222,.16); color:#af52de; }
       .px-act.sell { background:rgba(255,159,10,.18); color:var(--orange); }
       .px-act.pv { background:rgba(48,209,88,.16); color:var(--green); }
       .px-act.home { background:var(--surface); color:var(--text2); }
@@ -1728,6 +1734,6 @@
 
   };
   install.contract = 1;
-  install.version = '0.9.6.7';
+  install.version = '0.9.7.0';
   window.__bmsExtrasInstall = install;
 })();

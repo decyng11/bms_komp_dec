@@ -787,6 +787,19 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     entry.async_on_unload(async_track_time_interval(hass, grid_limit_tick, timedelta(seconds=10)))
 
+    async def battery_hold_tick(now: datetime) -> None:
+        try:
+            await runtime.battery_hold.tick(now)
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.error("EMS wstrzymanie baterii: %s", err, exc_info=True)
+
+    try:
+        await runtime.battery_hold.restore_on_start()        # po restarcie puszczamy baterię; tick ewentualnie wstrzyma ją ponownie
+    except Exception as err:  # noqa: BLE001
+        _LOGGER.error("EMS wstrzymanie baterii (start): %s", err, exc_info=True)
+    entry.async_on_unload(async_track_time_interval(hass, battery_hold_tick, timedelta(seconds=5)))
+    entry.async_on_unload(lambda: hass.async_create_task(runtime.battery_hold.restore_on_start()))
+
     _register_services(hass)
 
     async def _reload_on_change(hass_: HomeAssistant, changed: ConfigEntry) -> None:
