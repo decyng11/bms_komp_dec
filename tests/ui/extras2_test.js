@@ -41,6 +41,7 @@ const { seed, curve, REPORT, HEALTH, tab, sr, openModes, openSec } = T;
   // wróć do bieżącego przez „następny” x3
   const nNext = (new Date().getFullYear() - 2026) * 12 + (new Date().getMonth() + 1) - 8;   // z sierpnia do bieżącego miesiąca (test nie zależy od daty)
   for (let i = 0; i < nNext; i++) { await e.q(() => { const n = __el.shadowRoot.querySelector('#exReportBox [data-ex="rep-next"]'); if (n && !n.disabled) n.click(); }); await sleep(450); }
+  for (let i = 0; i < 40 && !(/Listopad 2026/.test(await sr(e, '#exReportBox')) && /bieżący/.test(await sr(e, '#exReportBox'))); i++) await sleep(250);   // przy obciążeniu (cały zestaw) odpowiedź bywa wolniejsza
   ok(/Listopad 2026/.test(await sr(e, '#exReportBox')) && /bieżący/.test(await sr(e, '#exReportBox')), 'raport: powrót do bieżącego miesiąca (z sensora)');
   // odświeżenie sensora nie niszczy nawigacji
   ok(e.errs.length === 0, '1: brak błędów JS ' + JSON.stringify(e.errs));
