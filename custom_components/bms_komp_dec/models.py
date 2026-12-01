@@ -7,6 +7,7 @@ Uczący się model to mała regresja grzbietowa (ridge) liczona własnym kodem �
 Czysta część (bez HA): `solve`, `ridge_fit`, `window_stats`, `rows_stats`. Klasa `LearnedLoad` czyta dane z `LoadForecaster`."""
 from __future__ import annotations
 
+import math
 from datetime import date, timedelta
 from typing import Any
 
@@ -17,10 +18,14 @@ RIDGE_DAILY = 0.5
 RIDGE_SHAPE = 0.05
 HDD_BASE, CDD_BASE = 18.0, 22.0
 HALF_LIFE_DAYS = 60.0       # waga dnia uczącego maleje o połowę co tyle dni (świeże dni liczą się bardziej)
+ANOMALY_PCT = 40.0           # doba odstająca od modelu o więcej niż tyle % jest anomalią (nie uczy modelu)
+BLEND_DAYS = 14             # z tylu ostatnich dni liczone są wagi modelu mieszanego
+INTERVAL_DAYS = 28          # z tylu ostatnich dni liczony jest przedział niepewności
+INTERVAL_Q = 0.8
 MIN_CLOUD_DAYS = 14         # tyle dni z zachmurzeniem trzeba mieć, żeby zachmurzenie weszło do modelu
 MIN_SHAPE_DAYS = 7           # tyle profili godzinowych minimum na kształt z regresji
 WINDOWS = (7, 14, 30)
-NAMES = {"classic": "Klasyczny", "learned": "Uczący się"}
+NAMES = {"classic": "Klasyczny", "learned": "Uczący się", "mixed": "Mieszany"}
 
 
 # ------------------------------------------------------------------ czysta część
@@ -71,20 +76,41 @@ def _dot(w: list[float], x: list[float]) -> float:
 
 
 def rows_stats(rows: list[dict], n: int) -> dict[str, Any]:
-    """Podsumowanie n ostatnich dni (rows: najnowsze pierwsze) dla pól err_c / err_l (błąd względny w %, ze znakiem)."""
-    use = [r for r in rows if r.get("err_c") is not None and r.get("err_l") is not None][:n]
+    """Podsumowanie n ostatnich dni (rows: najnowsze pierwsze) dla pól err_c / err_l (błąd względny w %, ze znakiem);
+    dodatkowo średni błąd modelu odniesienia „tydzień temu” (err_n) i mieszanego (err_b), gdy są."""
+    use = [r for r in rows if r.get("err_c") is not None and r.get("err_l") is not None and not r.get("away")][:n]
     if not use:
-        return {"n": 0, "mape_c": None, "mape_l": None, "wins_c": 0, "wins_l": 0, "bias_c": None, "bias_l": None}
-    mc = sum(abs(r["err_c"]) for r in use) / len(use)
-    ml = sum(abs(r["err_l"]) for r in use) / len(use)
+        return {"n": 0, "mape_c": None, "mape_l": None, "mape_n": None, "mape_b": None,
+                "wins_c": 0, "wins_l": 0, "bias_c": None, "bias_l": None}
+
+    def mape(key: str) -> float | None:
+        v = [abs(r[key]) for r in use if r.get(key) is not None]
+        return round(sum(v) / len(v), 1) if v else None
     return {
         "n": len(use),
-        "mape_c": round(mc, 1), "mape_l": round(ml, 1),
+        "mape_c": mape("err_c"), "mape_l": mape("err_l"), "mape_n": mape("err_n"), "mape_b": mape("err_b"),
         "wins_c": sum(1 for r in use if abs(r["err_c"]) < abs(r["err_l"])),
         "wins_l": sum(1 for r in use if abs(r["err_l"]) < abs(r["err_c"])),
         "bias_c": round(sum(r["err_c"] for r in use) / len(use), 1),
         "bias_l": round(sum(r["err_l"] for r in use) / len(use), 1),
     }
+
+
+def blend_weight(stats: dict[str, Any]) -> float:
+    """Udział modelu „uczący się” w mieszance: odwrotnie proporcjonalny do średniego błędu; bez danych 0,5; w granicach 0,2–0,8."""
+    if not stats or stats.get("n", 0) < 5 or not stats.get("mape_c") or not stats.get("mape_l"):
+        return 0.5
+    a, b = 1.0 / float(stats["mape_c"]), 1.0 / float(stats["mape_l"])
+    return round(min(0.8, max(0.2, b / (a + b))), 3)
+
+
+def interval_pct(errs: list[float], q: float = INTERVAL_Q, min_n: int = 7) -> float | None:
+    """Połowa szerokości przedziału (w %) z wartości bezwzględnych ostatnich błędów: kwantyl q; za mało dni → None."""
+    v = sorted(abs(e) for e in errs if e is not None)
+    if len(v) < min_n:
+        return None
+    k = min(len(v) - 1, max(0, int(math.ceil(q * len(v))) - 1))
+    return round(v[k], 1)
 
 
 # ------------------------------------------------------------------ model uczący się
@@ -102,7 +128,9 @@ class LearnedLoad:
     def _hist(self) -> dict[date, float]:
         self._check()
         if self._hist_cache is None:
-            self._hist_cache = self.lf._valid_history_before(date.max)  # noqa: SLF001
+            away = getattr(self.lf, "away", ())
+            self._hist_cache = {d: v for d, v in self.lf._valid_history_before(date.max).items()   # noqa: SLF001
+                                if d.isoformat() not in away}     # doby, gdy nikogo nie było (tryb urlopowy), nie uczą modelu
         return self._hist_cache
 
     def _level(self, hist: dict[date, float], d: date) -> float | None:
@@ -114,17 +142,24 @@ class LearnedLoad:
     def _temp(self, d: date) -> float | None:
         return self.lf._eff_temp(d)  # noqa: SLF001
 
+    def _weekly(self, hist: dict[date, float], d: date, level: float) -> tuple[float, float]:
+        """Ta sama doba tygodnia: sprzed tygodnia i średnia z (do) 4 ostatnich takich dób; brak → poziom."""
+        vals = [hist[d - timedelta(days=7 * k)] for k in (1, 2, 3, 4) if (d - timedelta(days=7 * k)) in hist]
+        l7 = hist.get(d - timedelta(days=7), level)
+        return l7, (sum(vals) / len(vals) if len(vals) >= 2 else level)
+
     def _cloud(self, d: date) -> float | None:
         return self.lf.clouds.get(d.isoformat())
 
-    def _x(self, d: date, level: float, ctx: tuple[float, float, bool]) -> list[float]:
+    def _x(self, d: date, level: float, ctx: tuple[float, float, bool], wk: tuple[float, float] | None = None) -> list[float]:
         tmean, cmean, use_cloud = ctx
         t = self._temp(d)
         t = tmean if t is None else t
         off = 1.0 if (self.lf._is_off_day(d) or self.lf._is_special_holiday(d)) else 0.0  # noqa: SLF001
         c = self._cloud(d)
         cl = ((cmean if c is None else c) - cmean) / 100.0 if use_cloud else 0.0     # odchylenie zachmurzenia od średniej
-        return [1.0, off, max(0.0, HDD_BASE - t) / 10.0, max(0.0, t - CDD_BASE) / 10.0, level / 10.0, cl]
+        return [1.0, off, max(0.0, HDD_BASE - t) / 10.0, max(0.0, t - CDD_BASE) / 10.0, level / 10.0, cl,
+                (wk[0] if wk else level) / 10.0, (wk[1] if wk else level) / 10.0]
 
     def _signature(self) -> tuple:
         lf = self.lf
@@ -156,13 +191,19 @@ class LearnedLoad:
             lv = self._level(hist, d)
             if lv is None:
                 continue
-            xs.append(self._x(d, lv, ctx))
+            xs.append(self._x(d, lv, ctx, self._weekly(hist, d, lv)))
             ys.append(v)
             ws.append(0.5 ** (max(0, (upto - d).days) / HALF_LIFE_DAYS))
         res = None
         if len(xs) >= MIN_TRAIN:
             w = ridge_fit(xs, ys, RIDGE_DAILY, ws)
             if w is not None:
+                # jedno odporne przejście: doby odstające o >40% (anomalie) nie uczą modelu
+                keep = [i for i, (x, y) in enumerate(zip(xs, ys)) if y <= 0 or abs(_dot(w, x) - y) <= y * ANOMALY_PCT / 100.0]
+                if MIN_TRAIN <= len(keep) < len(xs):
+                    w2 = ridge_fit([xs[i] for i in keep], [ys[i] for i in keep], RIDGE_DAILY, [ws[i] for i in keep])
+                    if w2 is not None:
+                        w, xs, ys = w2, [xs[i] for i in keep], [ys[i] for i in keep]
                 err = sum(abs(_dot(w, x) - y) for x, y in zip(xs, ys)) / len(xs)
                 res = (w, len(xs), err, ctx)
         self._fit_cache[key] = res
@@ -189,7 +230,7 @@ class LearnedLoad:
         lv = self._level({**hist}, target)
         if lv is None:
             return None
-        y = _dot(w, self._x(target, lv, ctx))
+        y = _dot(w, self._x(target, lv, ctx, self._weekly(hist, target, lv)))
         lo, hi = 0.4 * lv, 2.5 * lv
         return round(max(lo, min(hi, y)), 2)
 

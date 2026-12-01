@@ -4,6 +4,12 @@
 - **Zachmurzenie:** z prognozy pogody (`cloud_coverage`) EMS zapisuje zachmurzenie dnia, a model używa go jako dodatkowej cechy, gdy ma co najmniej 14 dni z danymi (bez nich model liczy jak dotąd).
 - **Świeższe dni ważniejsze:** waga dnia uczącego maleje o połowę co 60 dni, więc model szybciej łapie zmianę nawyków.
 - **Kształt godzinowy:** do regresji doszły ciepło (CDD) i zależność „dzień wolny × zimno”; potrzeba min. 7 profili.
+- **Ta sama doba tygodnia:** model widzi, ile dom zużył tydzień temu o tej samej dobie i średnio w 4 ostatnich takich dobach.
+- **Model odniesienia „tydzień temu”** w tabeli porównania i w kafelkach: widać, czy modele w ogóle biją prostą zgadywankę.
+- **Przedział niepewności:** pod kartami „Jutro: 10,8 kWh — zwykle 9,8–11,8” (80% ostatnich dni mieściło się w tym zakresie).
+- **Nowy tryb „Mieszany”:** ważona średnia klasycznego i uczącego się; udział każdego zależy od jego średniego błędu z 14 dni (20–80%). Wybierasz go ręcznie, tak jak pozostałe.
+- **Dni urlopu i anomalie:** EMS zapisuje doby w trybie urlopowym i nie uczy na nich modelu; doby odstające o ponad 40% są pomijane przy uczeniu, a w tabeli oznaczone (🏖 urlop, ⚠ anomalia).
+- **Zapis wiatru i wilgotności** z prognozy pogody na zapas (cecha w kolejnej wersji, gdy zbierze się historia).
 - Prognozowana temperatura na kolejne dni była już używana (zapisuje ją prognoza pogody).
 - Klasyczny model bez zmian.
 

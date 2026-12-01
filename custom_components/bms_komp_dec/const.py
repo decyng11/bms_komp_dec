@@ -192,6 +192,7 @@ SWITCHES = [
     ("auto_apply_dry_run", "Auto-stosowanie: tylko podgląd (bez zapisu)", "mdi:eye-check", False),
     ("models_tab", "Pokaż zakładkę Modele (porównanie modeli zużycia)", "mdi:flask-outline", False),
     ("load_model_learned", "Model zużycia „Uczący się” zamiast klasycznego (gdy gotowy)", "mdi:brain", False),
+    ("load_model_mixed", "Model zużycia „Mieszany”: ważona średnia klasycznego i uczącego się (gdy gotowy)", "mdi:blur", False),
     ("clean_forecast", "Czysta prognoza (wyłącza wszystkie korekty prognoz PV i zużycia)", "mdi:filter-remove-outline", False),
     ("pv_forecast_correction", "Korekta prognozy PV z historii (planer)", "mdi:solar-power-variant", True),
     ("pv_fallback_forecast", "Zapasowa prognoza PV z ostatnich dni (gdy brak Solcast / Forecast.Solar)", "mdi:weather-sunny-alert", True),

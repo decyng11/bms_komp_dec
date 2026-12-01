@@ -12,6 +12,7 @@
       '0.9.6.9': {
         items: [
           ['Mądrzejszy model „Uczący się”', 'Model zużycia bierze teraz pod uwagę zachmurzenie z prognozy pogody, mocniej liczy świeże dni (starsze tracą wagę co ~60 dni) i inaczej układa dobę w dzień wolny zimą niż latem. Prognozowaną temperaturę na jutro uwzględniał już wcześniej.'],
+          ['Modele: tydzień temu, przedział, Mieszany', 'W zakładce Modele: model odniesienia „tydzień temu”, przedział niepewności na jutro, nowy tryb „Mieszany” (średnia obu modeli) oraz oznaczanie dni urlopu i anomalii, które nie uczą modelu.'],
         ],
       },
       '0.9.6.8': {
@@ -181,7 +182,7 @@
         const sw = (k) => { const s2 = this._hass.states[this._eid('switch', k)]; return !!s2 && s2.state === 'on'; };
         const admin = this._dgIsAdmin();
         if (this._mdlWin === undefined) this._mdlWin = 14;
-        const key = JSON.stringify([m, sw('load_model_learned'), this._mdlWin, admin]);
+        const key = JSON.stringify([m, sw('load_model_learned'), sw('load_model_mixed'), this._mdlWin, admin]);
         if (root.dataset.key === key) return;
         root.dataset.key = key;
         if (!root.dataset.bound) {
@@ -191,7 +192,11 @@
             const a = t.dataset.mdl, call = (svc, eid) => this._hass.callService('switch', svc, { entity_id: eid });
             if (a === 'win') { this._mdlWin = Number(t.dataset.v); root.dataset.key = ''; this._exModels(); return; }
             if (!this._dgIsAdmin()) return;
-            if (a === 'pick') call(t.dataset.v === 'learned' ? 'turn_on' : 'turn_off', this._eid('switch', 'load_model_learned'));
+            if (a === 'pick') {
+              const v = t.dataset.v;
+              call(v === 'learned' ? 'turn_on' : 'turn_off', this._eid('switch', 'load_model_learned'));
+              call(v === 'mixed' ? 'turn_on' : 'turn_off', this._eid('switch', 'load_model_mixed'));
+            }
           });
         }
         if (!m) { root.innerHTML = '<div class="card"><div class="ex-note">Brak danych modeli — prognoza zużycia jeszcze się nie policzyła.</div></div>'; return; }
@@ -207,10 +212,14 @@
             + `<div class="ex-note" style="margin-top:6px;">${desc}</div>${extra || ''}</div>`;
         };
         const notReady = !m.ready ? `<div class="ex-note warn" style="margin-top:6px;color:var(--orange);">Uczy się: ${m.days || 0} z min. ${m.need} dni — do tego czasu działa klasyczny.</div>` : '';
+        const ivd = m.interval || {};
+        const iv = ivd.value != null ? `<div class="ex-note" data-role="mdl-interval" style="margin-top:10px;font-size:12px;">Jutro: <b>${fmt(ivd.value, 1)} kWh</b>${ivd.pct != null ? ` — zwykle ${fmt(ivd.low, 1)}–${fmt(ivd.high, 1)} kWh (80% dni mieści się w ±${fmt(ivd.pct)}%)` : ' — przedział pojawi się po ok. tygodniu porównań'}</div>` : '';
         const wb = [7, 14, 30].map(n => `<button type="button" class="${n === this._mdlWin ? 'mdl-w on' : 'mdl-w'}" data-mdl="win" data-v="${n}">${n} dni</button>`).join('');
         const tile = (l, v, s2) => `<div class="ex-tile"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s2 || ''}</div></div>`;
         const tiles = w.n ? tile('Śr. błąd — klasyczny', fmt(w.mape_c) + '%', 'z ' + w.n + ' dni')
           + tile('Śr. błąd — uczący się', fmt(w.mape_l) + '%', 'z ' + w.n + ' dni')
+          + (w.mape_b !== null && w.mape_b !== undefined ? tile('Śr. błąd — mieszany', fmt(w.mape_b) + '%', 'z ' + w.n + ' dni') : '')
+          + (w.mape_n !== null && w.mape_n !== undefined ? tile('Śr. błąd — tydzień temu', fmt(w.mape_n) + '%', 'prosty model odniesienia') : '')
           + tile('Wygrane dni', `${w.wins_c} : ${w.wins_l}`, 'klasyczny : uczący')
           + tile('Odchylenie', `${pc(w.bias_c)} / ${pc(w.bias_l)}`, 'klasyczny / uczący') : '<div class="ex-note">Za mało dni do porównania.</div>';
         const wd = ['pn', 'wt', 'śr', 'cz', 'pt', 'so', 'nd'];
@@ -218,10 +227,11 @@
           const d = r.date.slice(8, 10) + '.' + r.date.slice(5, 7);
           const cell = (v, e, src) => `${fmt(v, 1)} <small style="color:var(--muted);">${e === null || e === undefined ? '' : pc(e)}${src === 'retro' ? ' ·retro' : ''}</small>`;
           const b = r.better === 'learned' ? 'Uczący' : r.better === 'classic' ? 'Klasyczny' : '—';
-          return `<tr data-row="${r.date}"><td>${wd[r.weekday] || ''} ${d}</td><td>${fmt(r.actual, 1)}</td><td>${cell(r.classic, r.err_c, r.src_c)}</td><td>${cell(r.learned, r.err_l, r.src_l)}</td><td>${b}</td></tr>`;
+          const flag = r.away ? ' <small title="tryb urlopowy: dzień nie uczy modelu">🏖</small>' : (r.anomaly ? ' <small title="anomalia: oba modele pomyliły się o ponad 40%" style="color:var(--orange);">⚠</small>' : '');
+          return `<tr data-row="${r.date}"><td>${wd[r.weekday] || ''} ${d}${flag}</td><td>${fmt(r.actual, 1)}</td><td>${cell(r.classic, r.err_c, r.src_c)}</td><td>${cell(r.learned, r.err_l, r.src_l)}</td><td>${cell(r.mixed, r.err_b, r.src_b)}</td><td>${cell(r.naive, r.err_n)}</td><td>${b}</td></tr>`;
         }).join('');
         const h = m.hourly || {};
-        const series = [['actual', 'var(--text)', 'Rzeczywiste', ''], ['classic', 'var(--blue,#0a84ff)', 'Klasyczny', '4 3'], ['learned', 'var(--green)', 'Uczący się', '']];
+        const series = [['actual', 'var(--text)', 'Rzeczywiste', ''], ['classic', 'var(--blue,#0a84ff)', 'Klasyczny', '4 3'], ['learned', 'var(--green)', 'Uczący się', ''], ['mixed', 'var(--orange)', 'Mieszany', '2 2']];
         let mx = 0.1;
         series.forEach(([k]) => (h[k] || []).forEach((v, i) => { if (v !== null && v !== undefined && (k !== 'actual' || i <= h.hour)) mx = Math.max(mx, v); }));
         const X = (i) => 8 + i * (300 / 23), Y = (v) => 110 - (v / mx) * 100;
@@ -236,11 +246,13 @@
           + `<div class="card"><h3 style="margin:0 0 8px;">Model prognozy zużycia</h3>`
           + `<div style="display:flex;gap:10px;flex-wrap:wrap;" data-role="mdl-cards">`
           + card('classic', 'Klasyczny', 'Średnia z podobnych dni, korekta o temperaturę i poziom ostatnich dni. Działa od pierwszego dnia.', `<div class="ex-note">Dni w historii: ${m.classic_days || 0}</div>`)
-          + card('learned', 'Uczący się', 'Regresja na własnej historii: typ dnia, temperatura, poziom ostatnich dni; osobny kształt godzinowy.', notReady)
+          + card('learned', 'Uczący się', 'Regresja na własnej historii: typ dnia, temperatura, zachmurzenie, poziom ostatnich dni i ta sama doba tygodnia; osobny kształt godzinowy. Dni urlopu i anomalie go nie uczą.', notReady)
+          + card('mixed', 'Mieszany', 'Ważona średnia obu modeli: lepszy z ostatnich 14 dni ma większy udział' + (m.weight !== undefined ? ' (teraz uczący się: ' + Math.round(m.weight * 100) + '%)' : '') + '.', notReady)
           + `</div>`
+          + iv
           + (admin ? '' : '<div class="ex-note">Zmiana modelu: tylko administrator.</div>') + `</div>`
           + `<div class="card"><h3 style="margin:0 0 8px;">Porównanie</h3><div style="margin-bottom:10px;">${wb}</div><div class="ex-tiles" data-role="mdl-tiles">${tiles}</div>`
-          + `<div style="overflow-x:auto;margin-top:12px;"><table class="mdl-t" data-role="mdl-table"><thead><tr><th>Dzień</th><th>Rzecz. kWh</th><th>Klasyczny</th><th>Uczący się</th><th>Lepszy</th></tr></thead><tbody>${rows || '<tr><td colspan="5">Brak dni do porównania.</td></tr>'}</tbody></table></div>`
+          + `<div style="overflow-x:auto;margin-top:12px;"><table class="mdl-t" data-role="mdl-table"><thead><tr><th>Dzień</th><th>Rzecz. kWh</th><th>Klasyczny</th><th>Uczący się</th><th>Mieszany</th><th>Tydzień temu</th><th>Lepszy</th></tr></thead><tbody>${rows || '<tr><td colspan="7">Brak dni do porównania.</td></tr>'}</tbody></table></div>`
           + `<div class="ex-note">„retro” = prognoza policzona wstecz z wiedzy sprzed tego dnia (nie była wcześniej wydana). Błąd = (prognoza − rzeczywiste) / rzeczywiste.</div></div>`
           + `<div class="card"><h3 style="margin:0 0 8px;">Dziś godzina po godzinie</h3><svg viewBox="0 0 316 120" style="width:100%;height:150px;" data-role="mdl-chart"><line x1="8" y1="110" x2="308" y2="110" stroke="var(--line)"/>${lines}</svg><div class="ex-leg">${leg}</div></div>`;
       },
