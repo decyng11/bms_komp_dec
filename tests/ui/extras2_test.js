@@ -39,7 +39,8 @@ const { seed, curve, REPORT, HEALTH, tab, sr, openModes, openSec } = T;
   await e.q(() => __el.shadowRoot.querySelector('#exReportBox [data-ex="rep-prev"]').click()); await sleep(500);
   ok(await e.q(() => window.__repCalls[window.__repCalls.length - 1].month === 8) && /Brak danych za ten miesiąc/.test(await sr(e, '#exReportBox')), 'raport: miesiąc bez danych → komunikat');
   // wróć do bieżącego przez „następny” x3
-  for (let i = 0; i < 3; i++) { await e.q(() => { const n = __el.shadowRoot.querySelector('#exReportBox [data-ex="rep-next"]'); if (n && !n.disabled) n.click(); }); await sleep(450); }
+  const nNext = (new Date().getFullYear() - 2026) * 12 + (new Date().getMonth() + 1) - 8;   // z sierpnia do bieżącego miesiąca (test nie zależy od daty)
+  for (let i = 0; i < nNext; i++) { await e.q(() => { const n = __el.shadowRoot.querySelector('#exReportBox [data-ex="rep-next"]'); if (n && !n.disabled) n.click(); }); await sleep(450); }
   ok(/Listopad 2026/.test(await sr(e, '#exReportBox')) && /bieżący/.test(await sr(e, '#exReportBox')), 'raport: powrót do bieżącego miesiąca (z sensora)');
   // odświeżenie sensora nie niszczy nawigacji
   ok(e.errs.length === 0, '1: brak błędów JS ' + JSON.stringify(e.errs));
