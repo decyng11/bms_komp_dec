@@ -300,7 +300,7 @@ class BatteryHold:
         st = rt.state.setdefault("battery_hold", {})
         ts = now.timestamp() if hasattr(now, "timestamp") else dt_util.now().timestamp()
         active = bool(st.get("active"))
-        enabled = switch_on(hass, "battery_hold", True)
+        enabled = switch_on(hass, "battery_hold", False)
         eid = self._eid()
         ok_grid, grid_why = self._grid_ok() if (enabled or active) else (True, "")
         # --- warunki, przy których trzeba natychmiast puścić baterię

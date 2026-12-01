@@ -21,7 +21,7 @@ Do tej pory falownik rozładowywał baterię także w taniej strefie (np. noc po
 - EMS wpisuje do falownika „Battery Max Discharging Current” = 0 A na czas wstrzymania i przywraca poprzednią wartość po nim.
 - **Zanik sieci:** tryb sprawdza napięcie sieci co 5 s; poniżej progu (albo bez odczytu napięcia) prąd rozładowania wraca od razu, a bez odczytu napięcia sieci tryb się w ogóle nie włącza. Poprzednia wartość jest zapamiętana także na wypadek restartu HA; przy restarcie i wyłączeniu integracji jest przywracana.
 - Wstrzymanie wyłącza się też, gdy: plan jest starszy niż 3 h, SOC jest przy progu falownika, minęła ostatnia godzina wstrzymania albo trwa ponad 14 godzin.
-- Nowy przełącznik „Wstrzymanie baterii” (domyślnie włączony); bez encji maks. prądu rozładowania w falowniku tryb nie działa. Tabela planu pokazuje „Bateria wstrzymana”.
+- Nowy przełącznik „Wstrzymanie baterii” (domyślnie WYŁĄCZONY: włącz dopiero po sprawdzeniu na swoim falowniku, że bateria faktycznie przestaje oddawać energię); bez encji maks. prądu rozładowania w falowniku tryb nie działa. Tabela planu pokazuje „Bateria wstrzymana”.
 
 ## Czysta prognoza
 Nowy przełącznik „Czysta prognoza” (domyślnie wyłączony) wyłącza wszystkie korekty prognoz naraz: korektę PV z historii wraz z ostrożnością, korektę planu o bieżące zużycie domu oraz samokorektę prognozy zużycia (błąd z ostatnich dni i ekstrapolację bieżącego dnia). Plan i karta liczą wtedy z surowych prognoz. Zapasowa prognoza PV z ostatnich dni (gdy brak źródła) nie jest korektą i zostaje.

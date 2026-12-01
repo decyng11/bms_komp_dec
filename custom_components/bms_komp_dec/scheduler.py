@@ -1080,7 +1080,7 @@ class ScheduleOptimizer:
         ctx["hold"] = set()
         ctx["hold_info"] = {}
         try:
-            if not switch_on(self.hass, "battery_hold", True) or discharge_current_eid(self.hass, self.config) is None:
+            if not switch_on(self.hass, "battery_hold", False) or discharge_current_eid(self.hass, self.config) is None:
                 return
             now = ctx["now"]
             h0 = now.hour
