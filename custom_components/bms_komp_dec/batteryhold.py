@@ -109,6 +109,10 @@ def plan_hold(hours: list[dict], soc0: float, cap: float, eff: float = 1.0, wear
 # ------------------------------------------------------------------ oszczędności
 STATS_DAYS = 62              # tyle dni licznika oszczędności trzymamy w stanie
 MAX_ACC_GAP_S = 60.0         # dłuższa przerwa między tickami (restart, zawieszenie) nie jest doliczana
+VERIFY_AFTER_S = 60.0        # tyle po wpisaniu 0 A sprawdzamy, czy bateria faktycznie przestała oddawać energię
+VERIFY_MIN_LOAD_W = 400.0    # przy mniejszym poborze domu nie da się ocenić (bateria i tak oddaje mało)
+VERIFY_MAX_DISCHARGE_W = 150.0   # bateria oddaje więcej niż tyle mimo 0 A → falownik ignoruje limit
+BLOCK_S = 7 * 86400.0        # po wykryciu ignorowania limitu nie próbujemy wstrzymywać przez tydzień
 
 
 def hold_ref(plan: dict | None, now: datetime) -> tuple[float, float] | None:
@@ -228,6 +232,31 @@ class BatteryHold:
             st["saved_ts"] = ts
             rt._save_state()  # noqa: SLF001
 
+    def _verify(self, st: dict, ts: float) -> str | None:
+        """Po VERIFY_AFTER_S od wpisania 0 A sprawdza moc baterii. Zwraca powód zwolnienia, gdy falownik ignoruje limit
+        (część firmware'ów w niektórych trybach pracy nie respektuje „Max discharging current”)."""
+        if st.get("verified") or ts - float(st.get("since") or ts) < VERIFY_AFTER_S:
+            return None
+        rt = self.rt
+        data = rt.coordinator.data or {}
+        bp, load = data.get("battery_power"), data.get("load_power")
+        if not isinstance(bp, (int, float)) or not isinstance(load, (int, float)) or float(load) < VERIFY_MIN_LOAD_W:
+            return None                                      # brak odczytu albo za mały pobór — spróbujemy za chwilę
+        try:
+            sign = 1 if int(rt.battery_sign()["sign"]) >= 0 else -1
+        except Exception:  # noqa: BLE001
+            return None
+        discharge_w = -float(bp) * sign                      # dodatnia = bateria oddaje energię
+        if discharge_w > VERIFY_MAX_DISCHARGE_W:
+            rt.state["battery_hold_blocked"] = {"ts": ts, "w": round(discharge_w)}
+            rt._save_state()  # noqa: SLF001
+            rt.log.add("guard", f"Wstrzymanie baterii nie działa na tym falowniku: po wpisaniu 0 A bateria dalej oddaje {discharge_w:.0f} W "
+                                f"(dom {float(load):.0f} W). Przywracam prąd i wyłączam tryb na 7 dni.", "warn")
+            return "falownik ignoruje limit prądu"
+        st["verified"] = True
+        rt.log.add("guard", f"Wstrzymanie baterii potwierdzone: bateria oddaje {max(0.0, discharge_w):.0f} W przy domu {float(load):.0f} W.", "info")
+        return None
+
     async def _write(self, eid: str, value: float, why: str) -> bool:
         rt = self.rt
         try:
@@ -292,6 +321,7 @@ class BatteryHold:
                     why = "SOC przy progu falownika"
             if not why:
                 self._account(st, ts, now)
+                why = self._verify(st, ts)
             if why:
                 if "zabezpieczenie" in why:
                     self._last_write = 0.0                   # bez opóźnienia przy zaniku sieci
@@ -301,6 +331,9 @@ class BatteryHold:
             return
         if not ok_grid:
             return
+        blk = rt.state.get("battery_hold_blocked")
+        if isinstance(blk, dict) and ts - float(blk.get("ts") or 0.0) < BLOCK_S:
+            return                                           # falownik ignorował limit — nie próbujemy ponownie
         if ts - self._last_write < MIN_WRITE_GAP_S:
             return
         if not hold_now(rt._plan, dt_util.as_local(now) if hasattr(now, "replace") else dt_util.now()):  # noqa: SLF001

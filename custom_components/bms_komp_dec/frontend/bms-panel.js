@@ -3606,6 +3606,7 @@
       else if (this._dg) this._dgDestroyChart();
       if (tab === 'ems' || tab === 'diag' || tab === 'charts' || this._tabNeeds('ems') || this._tabNeeds('charts')) this._safe(() => this._exEnsure());
       if (tab === 'dev') this._safe(() => this._devEnsure());
+      if (tab === 'models') this._safe(() => this._exEnsure());
       if (this._tabNeeds('charts')) this._chartsEnter();
     }
     _chartsEnter() {
@@ -3886,6 +3887,7 @@
           <button class="tab" data-tab="settings" id="tabSettings" title="Ustawienia" aria-label="Ustawienia"><span class="ti">${TAB_SVG.diag}</span><span class="tl">Ustawienia</span><span class="tls">Ustaw.</span></button>
           <button class="tab sub" data-tab="ems" title="Ustawienia EMS (sprzedaż, ładowanie, harmonogram)" aria-label="EMS"><span class="ti">${TAB_SVG.ems}</span><span class="tl">EMS</span><span class="tls">EMS</span></button>
           <button class="tab sub" data-tab="dev" id="tabDev" title="Urządzenia" aria-label="Urządzenia"><span class="ti">${TAB_SVG.dev}</span><span class="tl">Urządzenia</span><span class="tls">Urządz.</span></button>
+          <button class="tab sub" data-tab="models" id="tabModels" style="display:none;" title="Modele prognozy zużycia" aria-label="Modele"><span class="ti">${TAB_SVG.charts}</span><span class="tl">Modele</span><span class="tls">Modele</span></button>
           <button class="tab sub" data-tab="diag" id="tabDiag" style="display:none;" title="Ustawienia panelu i diagnostyka" aria-label="Ustawienia"><span class="ti">${TAB_SVG.diag}</span><span class="tl">Ustawienia</span><span class="tls">Ustaw.</span></button>
         </nav>
 
@@ -4049,11 +4051,13 @@
           <div class="set-hub" id="setHub" role="list">
             <button type="button" class="hub-item" data-hub="ems" role="listitem"><span class="hub-ic">⚡</span><span class="hub-tx"><b>EMS: sprzedaż i ładowanie</b><small>profile, harmonogram, sprzedaż, ładowanie z sieci, ochrona przyłącza</small></span><span class="hub-ar">›</span></button>
             <button type="button" class="hub-item" data-hub="dev" id="hubDev" role="listitem"><span class="hub-ic">🔌</span><span class="hub-tx"><b>Urządzenia</b><small>bojler, EV, pompa ciepła, flota</small></span><span class="hub-ar">›</span></button>
+            <button type="button" class="hub-item" data-hub="models" id="hubModels" role="listitem" style="display:none;"><span class="hub-ic">🧠</span><span class="hub-tx"><b>Modele zużycia</b><small>klasyczny i uczący się, porównanie, wybór</small></span><span class="hub-ar">›</span></button>
             <button type="button" class="hub-item" data-hub="look" role="listitem"><span class="hub-ic">🎨</span><span class="hub-tx"><b>Wygląd panelu</b><small>styl karty, motyw, układ kafelków</small></span><span class="hub-ar">›</span></button>
             <button type="button" class="hub-item" data-hub="diag" id="hubDiag" role="listitem" style="display:none;"><span class="hub-ic">🛠</span><span class="hub-tx"><b>Serwis i diagnostyka</b><small>tylko administrator</small></span><span class="hub-ar">›</span></button>
           </div>
         </div>
         <div class="tab-content" data-tab-content="diag" style="display:none;"><button type="button" class="set-back" data-hub-back>‹ Ustawienia</button><div id="diagRoot"></div></div>
+        <div class="tab-content" data-tab-content="models" style="display:none;"><button type="button" class="set-back" data-hub-back>‹ Ustawienia</button><div id="modelsRoot"></div></div>
         <div class="tab-content" data-tab-content="dev" style="display:none;"><button type="button" class="set-back" data-hub-back>‹ Ustawienia</button><div id="devRoot"></div></div>
 
         <div class="tab-content" data-tab-content="ems" style="display:none;">
@@ -4279,7 +4283,7 @@
         btn.addEventListener('click', () => {
           const tab = btn.dataset.tab;
           this._activeTab = tab;
-          const subTab = tab === 'ems' || tab === 'dev' || tab === 'diag';
+          const subTab = tab === 'ems' || tab === 'dev' || tab === 'diag' || tab === 'models';
           wrap.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b === btn || (subTab && b.dataset.tab === 'settings')));
           wrap.querySelectorAll('.tab-content').forEach(c => c.style.display = c.dataset.tabContent === tab ? '' : 'none');
           this._tabEnter(tab);
@@ -4899,6 +4903,7 @@
       this._safe(() => this._renderInbox());
       this._safe(() => this._dgSyncTab());
       this._safe(() => this._devTabSync());
+      this._safe(() => this._modelsTabSync());
       this._safe(() => this._tabsPosSync());
       this._safe(() => this._setWarnSync());
       if (this._activeTab === 'diag') this._safe(() => this._dgTick());
@@ -6439,6 +6444,12 @@
       b.style.display = hide ? 'none' : '';
       const hd = this._el('hubDev'); if (hd) hd.style.display = hide ? 'none' : '';
       if (hide && this._activeTab === 'dev') { const m = this.shadowRoot && this.shadowRoot.querySelector('.tab[data-tab="main"]'); if (m) m.click(); }
+    },
+    _modelsTabSync() {         // zakładka Modele jest ukryta, dopóki nie włączysz jej w Ustawieniach → Tryby
+      const st = this._hass && this._hass.states[this._eid('switch', 'models_tab')];
+      const on = !!st && st.state === 'on';
+      const hm = this._el('hubModels'); if (hm) hm.style.display = on ? '' : 'none';
+      if (!on && this._activeTab === 'models') { const m = this.shadowRoot && this.shadowRoot.querySelector('.tab[data-tab="main"]'); if (m) m.click(); }
     },
     _tabsPosSync() {           // przełącznik z Ustawień → Tryby: pasek zakładek na górze zamiast na dole
       const wrap = this.shadowRoot && this.shadowRoot.querySelector('.app');

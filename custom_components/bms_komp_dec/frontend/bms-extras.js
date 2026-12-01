@@ -14,6 +14,7 @@
           ['Wstrzymanie baterii', 'W taniej strefie (przy każdej taryfie) plan zostawia baterię na droższe godziny: dom jedzie wtedy z sieci, a w tabeli widać „Bateria wstrzymana”. EMS zeruje maks. prąd rozładowania falownika i przywraca go po tych godzinach; przy zaniku sieci robi to od razu. Wyłączysz to przełącznikiem „Wstrzymanie baterii”.'],
           ['Czysta prognoza', 'Nowy przełącznik „Czysta prognoza” wyłącza jednym kliknięciem wszystkie korekty: PV z historii i ostrożność, korektę zużycia na żywo oraz samokorektę prognozy zużycia. Plan liczy wtedy z surowych prognoz.'],
           ['Oszczędności wstrzymania baterii', 'W Zysk i log → Rachunek i cel pojawia się licznik: ile godzin bateria stała, ile energii dom wziął wtedy z sieci i ile złotych zostało dzięki temu na droższe godziny.'],
+          ['Modele zużycia', 'Drugi model prognozy zużycia: „Uczący się” (regresja na Twojej historii). Włącz zakładkę w Ustawienia → Tryby → „Zakładka Modele”: wybierasz model albo automat, widzisz tabelę porównania z klasycznym i wykres godzinowy.'],
         ],
       },
       '0.9.6.7': {
@@ -158,12 +159,87 @@
         this._safe(() => this._exProf());
         this._safe(() => this._exBackup());
         this._safe(() => this._exPlus());
+        this._safe(() => this._exModels());
       },
       _exLog() {
         if (!this._tabNeeds('log')) return;
         this._exInsights();
         this._exReport();
         this._exHealth();
+      },
+      // ------------------------------------------------------------ zakładka Modele (Ustawienia → Modele): wybór modelu i porównanie
+      _exModels() {
+        if (this._activeTab !== 'models') return;
+        const root = this._el('modelsRoot'); if (!root) return;
+        const st = this._hass.states['sensor.bms_load_forecast'] || this._hass.states[this._eid('sensor', 'load_forecast')];
+        const m = st && st.attributes && st.attributes.models;
+        const sw = (k) => { const s2 = this._hass.states[this._eid('switch', k)]; return !!s2 && s2.state === 'on'; };
+        const admin = this._dgIsAdmin();
+        if (this._mdlWin === undefined) this._mdlWin = 14;
+        const key = JSON.stringify([m, sw('load_model_learned'), sw('load_model_auto'), this._mdlWin, admin]);
+        if (root.dataset.key === key) return;
+        root.dataset.key = key;
+        if (!root.dataset.bound) {
+          root.dataset.bound = '1';
+          root.addEventListener('click', (ev) => {
+            const t = ev.target && ev.target.closest ? ev.target.closest('[data-mdl]') : null; if (!t) return;
+            const a = t.dataset.mdl, call = (svc, eid) => this._hass.callService('switch', svc, { entity_id: eid });
+            if (a === 'win') { this._mdlWin = Number(t.dataset.v); root.dataset.key = ''; this._exModels(); return; }
+            if (!this._dgIsAdmin()) return;
+            if (a === 'pick') call(t.dataset.v === 'learned' ? 'turn_on' : 'turn_off', this._eid('switch', 'load_model_learned'));
+            else if (a === 'auto') call(sw('load_model_auto') ? 'turn_off' : 'turn_on', this._eid('switch', 'load_model_auto'));
+          });
+        }
+        if (!m) { root.innerHTML = '<div class="card"><div class="ex-note">Brak danych modeli — prognoza zużycia jeszcze się nie policzyła.</div></div>'; return; }
+        const fmt = (v, d) => (v === null || v === undefined || isNaN(v)) ? '—' : Number(v).toFixed(d === undefined ? 1 : d).replace('.', ',');
+        const pc = (v) => (v === null || v === undefined) ? '—' : (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1).replace('.', ',') + '%';
+        const w = (m.windows && m.windows[String(this._mdlWin)]) || { n: 0 };
+        const auto = !!m.auto, active = m.active;
+        const dis = (!admin || auto) ? ' style="opacity:.55;cursor:default;"' : ' style="cursor:pointer;"';
+        const card = (id, name, desc, extra) => {
+          const on = active === id;
+          return `<div data-mdl="pick" data-v="${id}" class="mdl-card${on ? ' on' : ''}"${dis} role="button" aria-pressed="${on}">`
+            + `<div style="display:flex;justify-content:space-between;align-items:center;"><b>${name}</b>${on ? '<span class="ex-chip ok">aktywny</span>' : ''}</div>`
+            + `<div class="ex-note" style="margin-top:6px;">${desc}</div>${extra || ''}</div>`;
+        };
+        const notReady = !m.ready ? `<div class="ex-note warn" style="margin-top:6px;color:var(--orange);">Uczy się: ${m.days || 0} z min. ${m.need} dni — do tego czasu działa klasyczny.</div>` : '';
+        const wb = [7, 14, 30].map(n => `<button type="button" class="${n === this._mdlWin ? 'mdl-w on' : 'mdl-w'}" data-mdl="win" data-v="${n}">${n} dni</button>`).join('');
+        const tile = (l, v, s2) => `<div class="ex-tile"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s2 || ''}</div></div>`;
+        const tiles = w.n ? tile('Śr. błąd — klasyczny', fmt(w.mape_c) + '%', 'z ' + w.n + ' dni')
+          + tile('Śr. błąd — uczący się', fmt(w.mape_l) + '%', 'z ' + w.n + ' dni')
+          + tile('Wygrane dni', `${w.wins_c} : ${w.wins_l}`, 'klasyczny : uczący')
+          + tile('Odchylenie', `${pc(w.bias_c)} / ${pc(w.bias_l)}`, 'klasyczny / uczący') : '<div class="ex-note">Za mało dni do porównania.</div>';
+        const wd = ['pn', 'wt', 'śr', 'cz', 'pt', 'so', 'nd'];
+        const rows = (m.rows || []).slice(0, this._mdlWin).map(r => {
+          const d = r.date.slice(8, 10) + '.' + r.date.slice(5, 7);
+          const cell = (v, e, src) => `${fmt(v, 1)} <small style="color:var(--muted);">${e === null || e === undefined ? '' : pc(e)}${src === 'retro' ? ' ·retro' : ''}</small>`;
+          const b = r.better === 'learned' ? 'Uczący' : r.better === 'classic' ? 'Klasyczny' : '—';
+          return `<tr data-row="${r.date}"><td>${wd[r.weekday] || ''} ${d}</td><td>${fmt(r.actual, 1)}</td><td>${cell(r.classic, r.err_c, r.src_c)}</td><td>${cell(r.learned, r.err_l, r.src_l)}</td><td>${b}</td></tr>`;
+        }).join('');
+        const h = m.hourly || {};
+        const series = [['actual', 'var(--text)', 'Rzeczywiste', ''], ['classic', 'var(--blue,#0a84ff)', 'Klasyczny', '4 3'], ['learned', 'var(--green)', 'Uczący się', '']];
+        let mx = 0.1;
+        series.forEach(([k]) => (h[k] || []).forEach((v, i) => { if (v !== null && v !== undefined && (k !== 'actual' || i <= h.hour)) mx = Math.max(mx, v); }));
+        const X = (i) => 8 + i * (300 / 23), Y = (v) => 110 - (v / mx) * 100;
+        const lines = series.map(([k, col, , dash]) => {
+          const a = h[k]; if (!a) return '';
+          const pts = a.map((v, i) => (v === null || v === undefined || (k === 'actual' && i > h.hour)) ? null : [X(i), Y(v)]).filter(Boolean);
+          if (pts.length < 2) return '';
+          return `<polyline data-line="${k}" fill="none" stroke="${col}" stroke-width="2" ${dash ? `stroke-dasharray="${dash}"` : ''} points="${pts.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ')}"/>`;
+        }).join('');
+        const leg = series.map(([k, col, nm]) => `<span><i class="line" style="background:${col};"></i>${nm}</span>`).join('');
+        root.innerHTML = `<style>.mdl-card{background:var(--surface);border-radius:14px;padding:12px 14px;border:2px solid transparent;flex:1 1 220px}.mdl-card.on{border-color:var(--green)}.mdl-w{border:0;background:var(--surface);color:var(--text2);border-radius:999px;padding:5px 12px;margin-right:6px;cursor:pointer}.mdl-w.on{background:var(--green);color:#fff}.mdl-t{width:100%;border-collapse:collapse;font-size:12px}.mdl-t th,.mdl-t td{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line)}</style>`
+          + `<div class="card"><h3 style="margin:0 0 8px;">Model prognozy zużycia</h3>`
+          + `<div style="display:flex;gap:10px;flex-wrap:wrap;" data-role="mdl-cards">`
+          + card('classic', 'Klasyczny', 'Średnia z podobnych dni, korekta o temperaturę i poziom ostatnich dni. Działa od pierwszego dnia.', `<div class="ex-note">Dni w historii: ${m.classic_days || 0}</div>`)
+          + card('learned', 'Uczący się', 'Regresja na własnej historii: typ dnia, temperatura, poziom ostatnich dni; osobny kształt godzinowy.', notReady)
+          + `</div>`
+          + `<div data-mdl="auto" class="ex-chk" style="margin-top:10px;${admin ? 'cursor:pointer;' : 'opacity:.6;'}" role="switch" aria-checked="${auto}"><span class="ic">${auto ? '🟢' : '⚪'}</span><span><b>Wybieraj automatycznie</b><div class="fix">Co najwyżej raz na tydzień wybiera model, który z 14 dni ma o ≥5% mniejszy błąd.${m.pick_at ? ' Ostatnia zmiana: ' + m.pick_at + '.' : ''}</div></span></div>`
+          + (admin ? '' : '<div class="ex-note">Zmiana modelu: tylko administrator.</div>') + `</div>`
+          + `<div class="card"><h3 style="margin:0 0 8px;">Porównanie</h3><div style="margin-bottom:10px;">${wb}</div><div class="ex-tiles" data-role="mdl-tiles">${tiles}</div>`
+          + `<div style="overflow-x:auto;margin-top:12px;"><table class="mdl-t" data-role="mdl-table"><thead><tr><th>Dzień</th><th>Rzecz. kWh</th><th>Klasyczny</th><th>Uczący się</th><th>Lepszy</th></tr></thead><tbody>${rows || '<tr><td colspan="5">Brak dni do porównania.</td></tr>'}</tbody></table></div>`
+          + `<div class="ex-note">„retro” = prognoza policzona wstecz z wiedzy sprzed tego dnia (nie była wcześniej wydana). Błąd = (prognoza − rzeczywiste) / rzeczywiste.</div></div>`
+          + `<div class="card"><h3 style="margin:0 0 8px;">Dziś godzina po godzinie</h3><svg viewBox="0 0 316 120" style="width:100%;height:150px;" data-role="mdl-chart"><line x1="8" y1="110" x2="308" y2="110" stroke="var(--line)"/>${lines}</svg><div class="ex-leg">${leg}</div></div>`;
       },
     });
 

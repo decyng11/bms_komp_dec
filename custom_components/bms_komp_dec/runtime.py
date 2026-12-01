@@ -232,6 +232,7 @@ class BmsRuntime:
         lf = getattr(self.coordinator, "load_forecast", None)
         if lf is not None:
             lf.split_hook = lambda f, target, today: devmod.forecast_split(self.devices, f, target, today)
+            lf.event_hook = lambda text: self.log.add("plan", text, "info")
         try:
             data = await self._state_store.async_load()
         except Exception as err:  # noqa: BLE001

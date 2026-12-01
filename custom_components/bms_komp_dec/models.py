@@ -1,0 +1,235 @@
+"""Model zużycia „Uczący się” (obok klasycznego) i porównanie obu modeli (0.9.6.8).
+
+Uczący się model to mała regresja grzbietowa (ridge) liczona własnym kodem — bez bibliotek, więc działa na każdym HA:
+- suma dobowa: stała, dzień wolny, zimno (HDD), ciepło (CDD), poziom z ostatnich 7 dni (okno z przerwą 2 dób, jak przy prognozie na jutro);
+- kształt godzinowy: osobna mała regresja dla każdej godziny (stała, dzień wolny, zimno) na udziałach z historii profili.
+
+Czysta część (bez HA): `solve`, `ridge_fit`, `window_stats`, `rows_stats`. Klasa `LearnedLoad` czyta dane z `LoadForecaster`."""
+from __future__ import annotations
+
+from datetime import date, timedelta
+from typing import Any
+
+MIN_TRAIN = 21               # tyle dni uczących minimum, żeby model był „gotowy”
+LAG_FROM, LAG_TO = 8, 2      # poziom z dób [d-8 … d-2]
+LAG_MIN_DAYS = 4             # tyle dób z okna poziomu musi być znanych
+RIDGE_DAILY = 0.5
+RIDGE_SHAPE = 0.05
+HDD_BASE, CDD_BASE = 18.0, 22.0
+MIN_SHAPE_DAYS = 5           # tyle profili godzinowych minimum na kształt z regresji
+AUTO_MIN_DAYS = 7            # tyle dni z oboma wynikami potrzeba do automatycznego wyboru
+AUTO_MARGIN = 0.05           # model musi być o 5% lepszy (średni błąd), by wygrać
+AUTO_MIN_GAP_DAYS = 7        # automat zmienia model najwyżej raz na tydzień
+WINDOWS = (7, 14, 30)
+NAMES = {"classic": "Klasyczny", "learned": "Uczący się"}
+
+
+# ------------------------------------------------------------------ czysta część
+def solve(a: list[list[float]], b: list[float]) -> list[float] | None:
+    """Rozwiązuje a·x = b eliminacją Gaussa z wyborem elementu głównego; None dla macierzy osobliwej."""
+    n = len(b)
+    m = [list(a[i]) + [b[i]] for i in range(n)]
+    for c in range(n):
+        p = max(range(c, n), key=lambda r: abs(m[r][c]))
+        if abs(m[p][c]) < 1e-12:
+            return None
+        m[c], m[p] = m[p], m[c]
+        for r in range(c + 1, n):
+            f = m[r][c] / m[c][c]
+            if f:
+                for k in range(c, n + 1):
+                    m[r][k] -= f * m[c][k]
+    x = [0.0] * n
+    for i in range(n - 1, -1, -1):
+        s = m[i][n] - sum(m[i][k] * x[k] for k in range(i + 1, n))
+        x[i] = s / m[i][i]
+    return x
+
+
+def ridge_fit(xs: list[list[float]], ys: list[float], lam: float) -> list[float] | None:
+    """Regresja grzbietowa; pierwsza kolumna to stała (nie jest karana)."""
+    if not xs or len(xs) != len(ys):
+        return None
+    k = len(xs[0])
+    ata = [[0.0] * k for _ in range(k)]
+    atb = [0.0] * k
+    for row, y in zip(xs, ys):
+        for i in range(k):
+            ri = row[i]
+            if ri == 0.0:
+                continue
+            atb[i] += ri * y
+            for j in range(k):
+                ata[i][j] += ri * row[j]
+    for i in range(1, k):
+        ata[i][i] += lam
+    return solve(ata, atb)
+
+
+def _dot(w: list[float], x: list[float]) -> float:
+    return sum(a * b for a, b in zip(w, x))
+
+
+def rows_stats(rows: list[dict], n: int) -> dict[str, Any]:
+    """Podsumowanie n ostatnich dni (rows: najnowsze pierwsze) dla pól err_c / err_l (błąd względny w %, ze znakiem)."""
+    use = [r for r in rows if r.get("err_c") is not None and r.get("err_l") is not None][:n]
+    if not use:
+        return {"n": 0, "mape_c": None, "mape_l": None, "wins_c": 0, "wins_l": 0, "bias_c": None, "bias_l": None}
+    mc = sum(abs(r["err_c"]) for r in use) / len(use)
+    ml = sum(abs(r["err_l"]) for r in use) / len(use)
+    return {
+        "n": len(use),
+        "mape_c": round(mc, 1), "mape_l": round(ml, 1),
+        "wins_c": sum(1 for r in use if abs(r["err_c"]) < abs(r["err_l"])),
+        "wins_l": sum(1 for r in use if abs(r["err_l"]) < abs(r["err_c"])),
+        "bias_c": round(sum(r["err_c"] for r in use) / len(use), 1),
+        "bias_l": round(sum(r["err_l"] for r in use) / len(use), 1),
+    }
+
+
+def auto_choice(stats: dict[str, Any], current: str) -> str:
+    """Który model wybrać automatycznie (z ostatnich 14 dni); histereza 5%, za mało danych → bez zmiany."""
+    if not stats or stats.get("n", 0) < AUTO_MIN_DAYS or stats.get("mape_c") is None or stats.get("mape_l") is None:
+        return current
+    mc, ml = float(stats["mape_c"]), float(stats["mape_l"])
+    if ml < mc * (1.0 - AUTO_MARGIN):
+        return "learned"
+    if mc < ml * (1.0 - AUTO_MARGIN):
+        return "classic"
+    return current
+
+
+# ------------------------------------------------------------------ model uczący się
+class LearnedLoad:
+    """Dane (sumy dobowe, temperatury, profile godzinowe, typ dnia) bierze z `LoadForecaster` (`lf`)."""
+
+    def __init__(self, lf) -> None:
+        self.lf = lf
+        self._fit_cache: dict[str, tuple] = {}
+        self._shape_cache: dict[str, Any] = {}
+        self._sig: tuple | None = None
+        self._hist_cache: dict[date, float] | None = None
+
+    # --- cechy
+    def _hist(self) -> dict[date, float]:
+        self._check()
+        if self._hist_cache is None:
+            self._hist_cache = self.lf._valid_history_before(date.max)  # noqa: SLF001
+        return self._hist_cache
+
+    def _level(self, hist: dict[date, float], d: date) -> float | None:
+        vals = [hist[d - timedelta(days=i)] for i in range(LAG_TO, LAG_FROM + 1) if (d - timedelta(days=i)) in hist]
+        if len(vals) < LAG_MIN_DAYS:
+            return None
+        return sum(vals) / len(vals)
+
+    def _temp(self, d: date) -> float | None:
+        return self.lf._eff_temp(d)  # noqa: SLF001
+
+    def _x(self, d: date, level: float, tmean: float) -> list[float]:
+        t = self._temp(d)
+        t = tmean if t is None else t
+        off = 1.0 if (self.lf._is_off_day(d) or self.lf._is_special_holiday(d)) else 0.0  # noqa: SLF001
+        return [1.0, off, max(0.0, HDD_BASE - t) / 10.0, max(0.0, t - CDD_BASE) / 10.0, level / 10.0]
+
+    def _signature(self) -> tuple:
+        lf = self.lf
+        return (len(lf.days), round(sum(lf.days.values()), 1), len(lf.temperatures), len(lf.profiles))
+
+    def _check(self) -> None:
+        sig = self._signature()
+        if sig != self._sig:
+            self._sig = sig
+            self._fit_cache.clear()
+            self._shape_cache.clear()
+            self._hist_cache = None
+
+    # --- uczenie
+    def fit(self, upto: date) -> tuple[list[float], int, float] | None:
+        """Wagi regresji dobowej uczone na dobach <= `upto` (każda doba z jej własnymi cechami); (wagi, liczba dób, średni błąd uczący)."""
+        self._check()
+        key = upto.isoformat()
+        if key in self._fit_cache:
+            return self._fit_cache[key]
+        hist = {d: v for d, v in self._hist().items() if d <= upto}
+        temps = [t for t in (self._temp(d) for d in hist) if t is not None]
+        tmean = sum(temps) / len(temps) if temps else 10.0
+        xs, ys = [], []
+        for d, v in sorted(hist.items()):
+            lv = self._level(hist, d)
+            if lv is None:
+                continue
+            xs.append(self._x(d, lv, tmean))
+            ys.append(v)
+        res = None
+        if len(xs) >= MIN_TRAIN:
+            w = ridge_fit(xs, ys, RIDGE_DAILY)
+            if w is not None:
+                err = sum(abs(_dot(w, x) - y) for x, y in zip(xs, ys)) / len(xs)
+                res = (w, len(xs), err, tmean)
+        self._fit_cache[key] = res
+        return res
+
+    def days_available(self, today: date) -> int:
+        f = self.fit(today - timedelta(days=1))
+        if f:
+            return f[1]
+        h = self._hist()
+        return sum(1 for d in h if d < today and self._level(h, d) is not None)
+
+    def ready(self, today: date) -> bool:
+        return self.fit(today - timedelta(days=1)) is not None
+
+    def predict(self, target: date, today: date) -> float | None:
+        """Prognoza doby `target` przy wiedzy z dnia `today` (do wczoraj włącznie); dla dni minionych — wiedza sprzed tego dnia."""
+        known_to = min(today - timedelta(days=1), target - timedelta(days=2))
+        f = self.fit(known_to)
+        if f is None:
+            return None
+        w, _n, _err, tmean = f
+        hist = {d: v for d, v in self._hist().items() if d <= known_to}
+        lv = self._level({**hist}, target)
+        if lv is None:
+            return None
+        y = _dot(w, self._x(target, lv, tmean))
+        lo, hi = 0.4 * lv, 2.5 * lv
+        return round(max(lo, min(hi, y)), 2)
+
+    # --- kształt godzinowy
+    def shape(self, target: date) -> list[float] | None:
+        """24 udziały doby (suma 1) z regresji na profilach godzinowych; None, gdy za mało profili."""
+        self._check()
+        key = target.isoformat()
+        if key in self._shape_cache:
+            return self._shape_cache[key]
+        lf = self.lf
+        days = []
+        for k, prof in lf.profiles.items():
+            try:
+                d = date.fromisoformat(k)
+            except ValueError:
+                continue
+            if len(prof) == 24 and d < target:
+                days.append((d, prof))
+        out = None
+        if len(days) >= MIN_SHAPE_DAYS:
+            temps = [t for t in (self._temp(d) for d, _ in days) if t is not None]
+            tmean = sum(temps) / len(temps) if temps else 10.0
+
+            def feats(d: date) -> list[float]:
+                t = self._temp(d)
+                t = tmean if t is None else t
+                off = 1.0 if (lf._is_off_day(d) or lf._is_special_holiday(d)) else 0.0  # noqa: SLF001
+                return [1.0, off, max(0.0, HDD_BASE - t) / 10.0]
+
+            xs = [feats(d) for d, _ in days]
+            xt = feats(target)
+            shares = []
+            for h in range(24):
+                w = ridge_fit(xs, [p[h] for _, p in days], RIDGE_SHAPE)
+                shares.append(max(0.001, _dot(w, xt)) if w is not None else None)
+            if all(s is not None for s in shares):
+                tot = sum(shares)
+                out = [s / tot for s in shares]
+        self._shape_cache[key] = out
+        return out

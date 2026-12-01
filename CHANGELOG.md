@@ -14,6 +14,16 @@ Nowy przełącznik „Czysta prognoza” (domyślnie wyłączony) wyłącza wszy
 ## Oszczędności wstrzymania baterii
 EMS liczy w trakcie wstrzymania energię, którą dom wziął z sieci zamiast z baterii, i wycenia ją różnicą ceny wobec godziny, w której plan wykorzysta ją później (ze sprawnością cyklu). Licznik jest w Zysk i log → Rachunek i cel (dziś, miesiąc, razem; przechowywane 62 dni).
 
+## Modele zużycia: „Klasyczny” i „Uczący się”
+Obok dotychczasowej prognozy zużycia jest drugi model, który uczy się na Twojej historii (własna regresja, bez dodatkowych bibliotek): typ dnia, temperatura, poziom ostatnich dni i osobny kształt godzinowy. Działa od 21 dni historii; do tego czasu plan używa klasycznego.
+- Zakładka **Modele** (Ustawienia → Modele) jest ukryta; włączasz ją w Ustawieniach → Tryby → „Zakładka Modele”.
+- W zakładce: wybór modelu (przełącznik „Model uczący się”), automat wyboru (najwyżej raz na tydzień, gdy jeden model ma o ≥5% mniejszy błąd z 14 dni, ze wpisem w dzienniku), tabela dzień po dniu (rzeczywiste, klasyczny, uczący się, błąd, który lepszy), podsumowanie 7/14/30 dni i wykres godzinowy na dziś.
+- Dni bez zapisanej prognozy są liczone wstecz z wiedzy sprzed tego dnia i oznaczone „retro”.
+- Domyślnie nic się nie zmienia: aktywny jest klasyczny model.
+
+## Weryfikacja skutku wstrzymania
+Po 60 s od wstrzymania EMS sprawdza, czy bateria faktycznie przestała oddawać energię. Jeśli nadal oddaje >150 W przy zużyciu domu ≥400 W, przywraca prąd rozładowania i blokuje wstrzymanie na 7 dni (falownik nie respektuje tego rejestru).
+
 ## Poprawka bezpieczeństwa wstrzymania
 Stan wstrzymania (poprzednia wartość prądu rozładowania) jest teraz zapisywany natychmiast przy włączeniu i zakończeniu, a nie z opóźnieniem. Przy nagłej utracie zasilania HA w trakcie wstrzymania po starcie integracja wie, że ma przywrócić prąd.
 

@@ -77,7 +77,7 @@ class BmsLoadForecastSensor(BmsBaseEntity, SensorEntity):
     # Duże atrybuty (listy prognoz) nie powinny trafiać do bazy rekordera co 10 s.
     _unrecorded_attributes = frozenset({
         "days", "forecast_7d", "hourly_forecast", "hourly_forecast_today", "hourly_today", "seasonal_factors", "history_14d",
-        "confidence_interval", "temperature_correction", "forecast_split", "tuning",
+        "confidence_interval", "temperature_correction", "forecast_split", "tuning", "models",
     })
 
     def __init__(self, coordinator):
@@ -120,6 +120,7 @@ class BmsLoadForecastSensor(BmsBaseEntity, SensorEntity):
             "seasonal_factors": d.get("seasonal_factors"),
             "profiles_days": d.get("profiles_days"),
             "forecast_split": d.get("forecast_split"),
+            "models": d.get("models"),
         }
 
 
