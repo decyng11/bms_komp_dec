@@ -34,17 +34,20 @@ check("podsumowanie: brak danych", B.savings_summary(None, date(2026, 12, 1)) ==
 class St:
     def __init__(self, v, attrs=None): self.state = str(v); self.attributes = attrs or {}
 class Hass:
-    def __init__(self): self.states = types.SimpleNamespace(get=self.get, async_all=lambda *a: [], async_entity_ids=lambda d: []); self.s = {}
+    def __init__(self): self.states = types.SimpleNamespace(get=self.get, async_all=lambda *a: [], async_entity_ids=lambda d: []); self.s = {}; self.data = {}
     def get(self, e): return self.s.get(e)
 
 async def main():
     global fails
     B.dt_util = types.SimpleNamespace(as_local=lambda d: d, now=lambda: datetime.now(TZ))
-    B.state_float = lambda hass, eid: (lambda s: float(s.state) if s else None)(hass.get(eid))
     B.switch_on = lambda hass, key, d=False: True
     h = Hass()
-    eid = "number.inverter_battery_max_discharging_current"
-    h.s[eid] = St(120, {"min": 0, "max": 120})
+    eid = "number.inverter_program_6_soc"
+    for k in range(1, 7):
+        h.s[f"time.inverter_program_{k}_time"] = St(f"00:0{k - 1}:00")
+        h.s[f"number.inverter_program_{k}_soc"] = St(20, {"min": 0, "max": 100})
+        h.s[f"select.inverter_program_{k}_charging"] = St("Disabled")
+    h.s["select.inverter_time_of_use"] = St("Week")
     saves, calls = [], []
     class Lock:
         async def __aenter__(s): return s
@@ -62,7 +65,8 @@ async def main():
     rt._call = call
     bh = B.BatteryHold(rt)
     await bh.tick(n)
-    check("start wstrzymania: stan zapisany natychmiast", len(saves) == 1 and saves[0]["battery_hold"]["prev"] == 120.0, saves)
+    n_saves = len(saves)
+    check("start wstrzymania: stan zapisany natychmiast", len(saves) >= 1 and saves[0]["battery_hold"]["progs"][eid]["orig"] == 20.0, saves)
     for i in range(1, 361):                                   # 30 min po 5 s, dom bierze 1,8 kW
         await bh.tick(n + timedelta(seconds=5 * i))
     ds = rt.state["hold_stats"][n.date().isoformat()]
@@ -72,8 +76,8 @@ async def main():
     check("okresowy zapis licznika", "save" in calls)
     rt._plan["hold_hours"] = []
     await bh.tick(n + timedelta(seconds=5 * 362))
-    check("koniec wstrzymania: stan zapisany natychmiast po przywróceniu", len(saves) == 2 and not saves[-1]["battery_hold"], saves[-1].get("battery_hold"))
-    check("po przywróceniu prąd 120 A", h.s[eid].state in ("120", "120.0"))
+    check("koniec wstrzymania: stan zapisany natychmiast po przywróceniu", len(saves) > n_saves and not saves[-1]["battery_hold"], saves[-1].get("battery_hold"))
+    check("po przywróceniu SOC programu 20", h.s[eid].state in ("20", "20.0"))
     print(f"HOLDSAVINGS PASS FAIL={fails}")
     sys.exit(1 if fails else 0)
 asyncio.run(main())

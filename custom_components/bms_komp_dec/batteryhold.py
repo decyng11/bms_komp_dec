@@ -6,23 +6,27 @@ Falownik sam rozładowuje baterię, gdy dom bierze prąd. Gdy energia z baterii 
 Część 1 (czysta, bez HA): `plan_hold` wybiera godziny wstrzymania symulacją kosztu całego horyzontu — działa przy każdej taryfie
 (stałej, strefowej, dynamicznej), bo patrzy tylko na ceny zakupu godzina po godzinie.
 
-Część 2: `BatteryHold` — sterownik. Zapisuje do falownika „Battery Max Discharging Current” = 0 A na czas wstrzymania
-i przywraca poprzednią wartość po nim. Bezpieczniki (zanik sieci!):
-- bez odczytu napięcia sieci tryb się nie włącza;
-- napięcie sieci poniżej progu (albo brak odczytu) → natychmiastowe przywrócenie prądu, sprawdzane co kilka sekund;
-- poprzednia wartość jest zapamiętana w stanie (przetrwa restart HA); po restarcie i przy wyłączeniu integracji przywracamy ją;
-- wyłączenie przełącznika, brak planu, SOC przy progu falownika, okno sprzedaży z baterii → przywrócenie."""
+Część 2: `BatteryHold` — sterownik przez programy Time of Use (jedyna metoda). Gdy dom bierze prąd, a SOC programu jest równy
+bieżącemu SOC baterii, falownik nie ma czego rozładować i dom jedzie z sieci (sieć zasila też obciążenie, bateria stoi).
+Zmieniamy WYŁĄCZNIE „SOC” aktywnego programu (i programów, które zaczną się w trakcie wstrzymania) na bieżący SOC; godzin,
+trybu ładowania i mocy nie ruszamy. Bezpieczniki:
+- oryginalne SOC programów zapisujemy w stanie (i na dysku) PRZED pierwszym zapisem; przywracamy je tylko, gdy wartość
+  w falowniku to wciąż ta, którą wpisaliśmy (ręczna zmiana użytkownika wygrywa);
+- bez odczytu napięcia sieci albo przy jego spadku (zanik sieci) → natychmiastowe przywrócenie;
+- nie działa, gdy TOU jest wyłączone, brakuje któregoś programu lub aktywny program ma włączone ładowanie z sieci/generatora;
+- koniec godzin wstrzymania, wyłączenie przełącznika, stary plan, SOC przy progu, limit czasu, restart → przywrócenie;
+- po VERIFY_AFTER_S sprawdzamy, czy bateria faktycznie stoi; jeśli nie — przywracamy i blokujemy tryb na 7 dni."""
 from __future__ import annotations
 
 import logging
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any, Callable
 
 from homeassistant.util import dt as dt_util
 
 from . import brands
 from .const import CONF_GRID_VOLTAGE_L1
-from .gridlimit import inverter_number_eid
+from .inverter_floor import HOLD_KEY, read_programs
 from .helpers import state_float, switch_on
 
 _LOGGER = logging.getLogger(__name__)
@@ -32,11 +36,16 @@ MIN_SOC_ABOVE_FLOOR = 3.0    # przy SOC tuż nad progiem falownika nie ma czego 
 MIN_WRITE_GAP_S = 20.0
 MAX_HOLD_S = 14 * 3600       # awaryjnie: wstrzymanie nigdy nie trwa dłużej (zabezpieczenie przed zawieszonym stanem)
 OUTAGE_V = 100.0             # domyślny próg zaniku sieci (jak w powiadomieniu „zanik sieci”)
-TAILS = ("battery_max_discharging_current", "max_discharging_current", "battery_max_discharge_current", "max_discharge_current")
+MAX_RUN_H = 12               # tak daleko w przód uzbrajamy kolejne programy
+NO_CHARGE = ("disabled",)    # tryb ładowania programu, przy którym wolno nam podnieść jego SOC
 
 
-def discharge_current_eid(hass, cfg: dict[str, Any]) -> str | None:
-    return inverter_number_eid(hass, cfg, TAILS)
+def programs_available(hass) -> bool:
+    """Czy falownik ma komplet encji programów Time of Use potrzebnych do wstrzymania."""
+    try:
+        return read_programs(hass) is not None
+    except Exception:  # noqa: BLE001
+        return False
 
 
 # ------------------------------------------------------------------ część 1: plan
@@ -109,9 +118,9 @@ def plan_hold(hours: list[dict], soc0: float, cap: float, eff: float = 1.0, wear
 # ------------------------------------------------------------------ oszczędności
 STATS_DAYS = 62              # tyle dni licznika oszczędności trzymamy w stanie
 MAX_ACC_GAP_S = 60.0         # dłuższa przerwa między tickami (restart, zawieszenie) nie jest doliczana
-VERIFY_AFTER_S = 60.0        # tyle po wpisaniu 0 A sprawdzamy, czy bateria faktycznie przestała oddawać energię
+VERIFY_AFTER_S = 60.0        # tyle po podniesieniu SOC programu sprawdzamy, czy bateria faktycznie przestała oddawać energię
 VERIFY_MIN_LOAD_W = 400.0    # przy mniejszym poborze domu nie da się ocenić (bateria i tak oddaje mało)
-VERIFY_MAX_DISCHARGE_W = 150.0   # bateria oddaje więcej niż tyle mimo 0 A → falownik ignoruje limit
+VERIFY_MAX_DISCHARGE_W = 150.0   # bateria oddaje więcej niż tyle mimo podniesionego SOC programu → falownik ignoruje program
 BLOCK_S = 7 * 86400.0        # po wykryciu ignorowania limitu nie próbujemy wstrzymywać przez tydzień
 
 
@@ -177,15 +186,44 @@ def hold_now(plan: dict | None, now: datetime) -> bool:
     return key in {str(h)[:19] for h in hrs}
 
 
+def arm_plan(progs: list[dict], now: datetime, plan: dict | None) -> tuple[dict, list[dict], int] | None:
+    """Który program jest teraz aktywny i które programy trzeba uzbroić, by wstrzymanie trwało do końca ciągu godzin planu.
+
+    Zwraca (aktywny, [programy do uzbrojenia — aktywny pierwszy], minuty do końca ciągu) albo None (teraz nie wstrzymujemy).
+    Program, który zacząłby się w trakcie wstrzymania, a ma włączone ładowanie, skraca ciąg do swojego startu."""
+    if not progs or not isinstance(plan, dict):
+        return None
+    keys = {str(h)[:19] for h in (plan.get("hold_hours") or [])}
+    base = now.replace(minute=0, second=0, microsecond=0, tzinfo=None)
+    k = 0
+    while k < MAX_RUN_H and (base + timedelta(hours=k)).isoformat() in keys:
+        k += 1
+    if k == 0:
+        return None
+    run = k * 60 - now.minute
+    m = now.hour * 60 + now.minute
+    cur = [p for p in progs if p["start"] <= m]
+    act = cur[-1] if cur else progs[-1]
+    arm = [act]
+    others = sorted((p for p in progs if p is not act and p["start"] != act["start"]),
+                    key=lambda p: (p["start"] - m) % 1440)
+    for p in others:
+        delta = (p["start"] - m) % 1440
+        if delta <= 0 or delta >= run:
+            continue
+        if str(p["charging"]).strip().lower() not in NO_CHARGE:
+            run = delta
+            break
+        arm.append(p)
+    return act, arm, run
+
+
 class BatteryHold:
     def __init__(self, rt) -> None:
         self.rt = rt
         self._last_write = 0.0
 
     # --- odczyty
-    def _eid(self) -> str | None:
-        return discharge_current_eid(self.rt.hass, self.rt.cfg)
-
     def _grid_ok(self) -> tuple[bool, str]:
         rt = self.rt
         v = rt.coordinator.get_float_opt(CONF_GRID_VOLTAGE_L1)
@@ -199,9 +237,17 @@ class BatteryHold:
             return False, f"napięcie sieci {v:.0f} V"
         return True, ""
 
+    def _orig_map(self, st: dict) -> None:
+        """Udostępnia planerowi oryginalne SOC programów (zamiast tych podniesionych przez wstrzymanie)."""
+        m = {eid: float(d["orig"]) for eid, d in (st.get("progs") or {}).items() if isinstance(d, dict) and "orig" in d}
+        if m:
+            self.rt.hass.data[HOLD_KEY] = m
+        else:
+            self.rt.hass.data.pop(HOLD_KEY, None)
+
     async def _persist(self) -> None:
-        """Natychmiastowy zapis stanu (poprzednia wartość prądu!) — zwykły zapis z opóźnieniem mógłby zginąć przy awarii zasilania
-        i po restarcie nikt by nie wiedział, że prąd rozładowania trzeba przywrócić."""
+        """Natychmiastowy zapis stanu (oryginalne SOC programów!) — zwykły zapis z opóźnieniem mógłby zginąć przy awarii zasilania
+        i po restarcie nikt by nie wiedział, że SOC programów trzeba przywrócić."""
         rt = self.rt
         try:
             await rt._state_store.async_save_now(dict(rt.state))  # noqa: SLF001
@@ -233,8 +279,8 @@ class BatteryHold:
             rt._save_state()  # noqa: SLF001
 
     def _verify(self, st: dict, ts: float) -> str | None:
-        """Po VERIFY_AFTER_S od wpisania 0 A sprawdza moc baterii. Zwraca powód zwolnienia, gdy falownik ignoruje limit
-        (część firmware'ów w niektórych trybach pracy nie respektuje „Max discharging current”)."""
+        """Po VERIFY_AFTER_S od podniesienia SOC programu sprawdza moc baterii. Zwraca powód zwolnienia, gdy falownik nie
+        respektuje programu (bateria dalej oddaje energię do domu)."""
         if st.get("verified") or ts - float(st.get("since") or ts) < VERIFY_AFTER_S:
             return None
         rt = self.rt
@@ -250,9 +296,9 @@ class BatteryHold:
         if discharge_w > VERIFY_MAX_DISCHARGE_W:
             rt.state["battery_hold_blocked"] = {"ts": ts, "w": round(discharge_w)}
             rt._save_state()  # noqa: SLF001
-            rt.log.add("guard", f"Wstrzymanie baterii nie działa na tym falowniku: po wpisaniu 0 A bateria dalej oddaje {discharge_w:.0f} W "
-                                f"(dom {float(load):.0f} W). Przywracam prąd i wyłączam tryb na 7 dni.", "warn")
-            return "falownik ignoruje limit prądu"
+            rt.log.add("guard", f"Wstrzymanie baterii nie działa na tym falowniku: po podniesieniu SOC programu Time of Use bateria "
+                                f"dalej oddaje {discharge_w:.0f} W (dom {float(load):.0f} W). Przywracam programy i wyłączam tryb na 7 dni.", "warn")
+            return "falownik nie respektuje SOC programu"
         st["verified"] = True
         rt.log.add("guard", f"Wstrzymanie baterii potwierdzone: bateria oddaje {max(0.0, discharge_w):.0f} W przy domu {float(load):.0f} W.", "info")
         return None
@@ -267,99 +313,159 @@ class BatteryHold:
             rt.log.add("guard", f"Wstrzymanie baterii: zapis {eid}={value} nieudany ({why}): {err}", "error")
             return False
 
-    async def _release(self, st: dict, why: str, *, force: bool = False) -> None:
-        """Przywraca prąd rozładowania sprzed wstrzymania (jeśli to my go zerowaliśmy)."""
+    async def _release(self, st: dict, why: str) -> None:
+        """Przywraca SOC programów sprzed wstrzymania — tylko tym, które nadal mają wartość wpisaną przez nas."""
         rt = self.rt
-        eid = st.get("eid") or self._eid()
-        if not eid:
-            st.clear()
-            await self._persist()
-            return
-        cur = state_float(rt.hass, eid)
-        prev = st.get("prev")
-        if prev is None:
-            prev = (rt.hass.states.get(eid).attributes or {}).get("max") if rt.hass.states.get(eid) else None
-        if cur is not None and cur > 0.5 and not force:
-            st.clear()                                   # ktoś już zmienił wartość ręcznie — nie dotykamy
-            await self._persist()
-            return
-        if prev is None:
-            st.clear()
-            await self._persist()
-            return
-        if await self._write(eid, float(prev), why):
-            rt.log.add("guard", f"Wstrzymanie baterii zakończone ({why}): prąd rozładowania przywrócony do {float(prev):.0f} A", "info")
-            st.clear()
-            await self._persist()
-        else:
+        progs = st.get("progs") or {}
+        pending = False
+        for eid, d in list(progs.items()):
+            try:
+                orig, setv = float(d["orig"]), float(d["set"])
+            except (KeyError, TypeError, ValueError):
+                progs.pop(eid, None)
+                continue
+            cur = state_float(rt.hass, eid)
+            if cur is None:
+                pending = True                               # encja chwilowo niedostępna (np. start HA) — spróbujemy ponownie
+                continue
+            if abs(cur - setv) <= 0.5 and abs(cur - orig) > 0.5:
+                if not await self._write(eid, orig, why):
+                    pending = True
+                    continue
+            progs.pop(eid, None)                             # przywrócone, albo ktoś zmienił ręcznie — nie dotykamy
+        if pending:
             st["failed"] = int(st.get("failed", 0)) + 1
+            st["stale"] = True
+            self._orig_map(st)
+            await self._persist()
+            return
+        rt.log.add("guard", f"Wstrzymanie baterii zakończone ({why}): programy Time of Use przywrócone", "info")
+        st.clear()
+        self._orig_map(st)
+        await self._persist()
 
     async def tick(self, now) -> None:
         rt = self.rt
         hass = rt.hass
         st = rt.state.setdefault("battery_hold", {})
         ts = now.timestamp() if hasattr(now, "timestamp") else dt_util.now().timestamp()
+        loc = dt_util.as_local(now) if hasattr(now, "replace") else dt_util.now()
         active = bool(st.get("active"))
         enabled = switch_on(hass, "battery_hold", False)
-        eid = self._eid()
         ok_grid, grid_why = self._grid_ok() if (enabled or active) else (True, "")
-        # --- warunki, przy których trzeba natychmiast puścić baterię
+        info = read_programs(hass) if (enabled or active) else None
+        progs = (info or {}).get("progs") or []
         if active:
+            self._orig_map(st)
             why = None
-            if not ok_grid:
+            act = None
+            if progs:
+                m = loc.hour * 60 + loc.minute
+                cur = [p for p in progs if p["start"] <= m]
+                act = cur[-1] if cur else progs[-1]
+            if st.get("stale"):
+                why = "restart integracji"
+            elif not ok_grid:
                 why = f"zabezpieczenie: {grid_why}"
             elif not enabled:
                 why = "wyłączono tryb"
             elif ts - float(st.get("since") or ts) > MAX_HOLD_S:
                 why = "limit czasu"
-            elif not hold_now(rt._plan, dt_util.as_local(now) if hasattr(now, "replace") else dt_util.now()):  # noqa: SLF001
+            elif info is None or not info["tou_on"] or act is None:
+                why = "Time of Use wyłączone lub niedostępne"
+            elif str(act["charging"]).strip().lower() not in NO_CHARGE:
+                why = "aktywny program ładuje z sieci"
+            elif not hold_now(rt._plan, loc):  # noqa: SLF001
                 why = "koniec godzin wstrzymania"
             else:
+                d = (st.get("progs") or {}).get(act["soc_eid"])
                 soc = rt.soc()
-                fl = float((rt._plan or {}).get("inverter_floor") or 0.0)  # noqa: SLF001
+                orig = float(d["orig"]) if isinstance(d, dict) and "orig" in d else float(act["soc"])
+                fl = max(orig, float((rt._plan or {}).get("inverter_floor") or 0.0))  # noqa: SLF001
                 if soc is None or soc <= fl + 1.0:
                     why = "SOC przy progu falownika"
+                elif isinstance(d, dict):
+                    setv = float(d.get("set", 0.0))
+                    if abs(float(act["soc"]) - setv) > 0.5:
+                        if abs(float(act["soc"]) - float(d["orig"])) <= 0.5 and int(st.get("rewrites", 0)) < 3:
+                            st["rewrites"] = int(st.get("rewrites", 0)) + 1      # wartość „wróciła” (np. odświeżenie) — wpisujemy ponownie
+                            await self._write(act["soc_eid"], setv, "ponowny zapis")
+                        else:
+                            why = "SOC programu zmieniony poza integracją"
             if not why:
                 self._account(st, ts, now)
                 why = self._verify(st, ts)
+            if not why and ts - self._last_write >= MIN_WRITE_GAP_S:
+                arm = arm_plan(progs, loc, rt._plan)  # noqa: SLF001
+                if arm:
+                    missing = [p for p in arm[1] if p["soc_eid"] not in (st.get("progs") or {})]
+                    if missing:
+                        self._last_write = ts
+                        await self._arm(st, missing, int(st.get("level") or 0), ts)
             if why:
                 if "zabezpieczenie" in why:
-                    self._last_write = 0.0                   # bez opóźnienia przy zaniku sieci
-                await self._release(st, why, force=True)
+                    self._last_write = 0.0
+                await self._release(st, why)
             return
-        if not enabled or eid is None or rt.brand() != brands.DEYE:
+        if not enabled or not info or rt.brand() != brands.DEYE or not info["tou_on"]:
             return
         if not ok_grid:
             return
         blk = rt.state.get("battery_hold_blocked")
         if isinstance(blk, dict) and ts - float(blk.get("ts") or 0.0) < BLOCK_S:
-            return                                           # falownik ignorował limit — nie próbujemy ponownie
+            return                                           # falownik nie respektował programu — nie próbujemy ponownie
         if ts - self._last_write < MIN_WRITE_GAP_S:
             return
-        if not hold_now(rt._plan, dt_util.as_local(now) if hasattr(now, "replace") else dt_util.now()):  # noqa: SLF001
+        arm = arm_plan(progs, loc, rt._plan)  # noqa: SLF001
+        if not arm:
+            return
+        act, to_arm, _run = arm
+        if str(act["charging"]).strip().lower() not in NO_CHARGE:
             return
         soc = rt.soc()
-        fl = float((rt._plan or {}).get("inverter_floor") or 0.0)  # noqa: SLF001
+        fl = max(float(act["soc"]), float((rt._plan or {}).get("inverter_floor") or 0.0))  # noqa: SLF001
         if soc is None or soc <= fl + MIN_SOC_ABOVE_FLOOR:
             return
-        stt = hass.states.get(eid)
-        cur = state_float(hass, eid)
-        mn = (stt.attributes or {}).get("min") if stt is not None else None
-        try:
-            if cur is None or (mn is not None and float(mn) > 0.0):
-                return                                       # encja nie przyjmie 0 A — nie zgadujemy
-        except (TypeError, ValueError):
+        level = int(float(soc))                              # SOC programu = bieżący SOC (zaokrąglony w dół): nic do rozładowania
+        if level > float(act["max"]) or level < float(act["min"]) or level <= float(act["soc"]):
             return
-        if cur < 0.5:
-            return                                           # już 0 (np. ręcznie) — nie zapamiętujemy zera jako „poprzedniej”
         self._last_write = ts
-        if await self._write(eid, 0.0, "wstrzymanie"):
-            st.update({"active": True, "prev": float(cur), "eid": eid, "since": ts, "acc_ts": ts})
-            await self._persist()
-            rt.log.add("guard", f"Wstrzymanie baterii: prąd rozładowania {cur:.0f} → 0 A (dom z sieci; SOC {soc:.0f}%)", "info")
+        st.update({"active": True, "level": level, "since": ts, "acc_ts": ts, "progs": {}, "verified": False, "rewrites": 0})
+        if not await self._arm(st, to_arm, level, ts, first=True):
+            return
+        rt.log.add("guard", f"Wstrzymanie baterii: SOC programu {int(act['n'])} {act['soc']:.0f}% → {level}% (dom z sieci; SOC {soc:.0f}%)", "info")
+
+    async def _arm(self, st: dict, targets: list[dict], level: int, ts: float, first: bool = False) -> bool:
+        """Zapisuje oryginały (na dysk!) i dopiero potem podnosi SOC programów do `level`. Gdy się nie uda — cofa."""
+        progs = st.setdefault("progs", {})
+        for p in targets:
+            if level > float(p["max"]) or level < float(p["min"]) or level <= float(p["soc"]):
+                continue
+            progs[p["soc_eid"]] = {"orig": float(p["soc"]), "set": float(level)}
+        if not progs:
+            st.clear()
+            return False
+        self._orig_map(st)
+        await self._persist()                                # najpierw snapshot na dysk, potem zapis do falownika
+        for idx, p in enumerate(targets):
+            if p["soc_eid"] not in progs:
+                continue
+            cur = state_float(self.rt.hass, p["soc_eid"])
+            if cur is not None and abs(cur - level) < 0.01:
+                continue
+            if not await self._write(p["soc_eid"], float(level), "wstrzymanie"):
+                if first and idx == 0:
+                    await self._release(st, "błąd zapisu")   # aktywny program się nie podniósł — cofamy wszystko
+                    return False
+                progs.pop(p["soc_eid"], None)                # nieuzbrojony program dalszej godziny — wstrzymanie skróci się samo
+        self._orig_map(st)
+        await self._persist()
+        return True
 
     async def restore_on_start(self) -> None:
-        """Po restarcie HA / ładowaniu integracji: jeśli stan mówi, że wstrzymywaliśmy, a warunki już nie są spełnione — puszczamy."""
+        """Po restarcie HA / ładowaniu integracji: jeśli stan mówi, że wstrzymywaliśmy — przywracamy programy."""
         st = self.rt.state.get("battery_hold") or {}
-        if st.get("active"):
-            await self._release(st, "restart integracji", force=True)
+        if st.get("active") or st.get("progs"):
+            st["stale"] = True
+            self._orig_map(st)
+            await self._release(st, "restart integracji")

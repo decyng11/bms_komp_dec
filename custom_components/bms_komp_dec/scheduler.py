@@ -25,7 +25,7 @@ from .const import (
     DEFAULT_PV_FORECAST_TODAY, DEFAULT_PV_FORECAST_TOMORROW, DEFAULT_MIN_SELL_MARGIN,
 )
 from .reserve import compute_reserve
-from .batteryhold import discharge_current_eid, plan_hold
+from .batteryhold import plan_hold, programs_available
 from .helpers import clean_forecast, find_eid, normalize_price, number_value, state_str, switch_on, wear_cost_per_kwh
 from .tariff import G12wTariff, get_profile, is_g12w_peak
 from .inverter_floor import floor_profile
@@ -1076,11 +1076,11 @@ class ScheduleOptimizer:
 
     def _suggest_hold(self, ctx: dict) -> None:
         """Godziny, w których bateria ma stać (tryb wstrzymania): decyduje symulacja kosztu horyzontu (batteryhold.plan_hold).
-        Wymaga encji maks. prądu rozładowania w falowniku i włączonego przełącznika; przy każdej taryfie."""
+        Wymaga kompletu programów Time of Use w falowniku i włączonego przełącznika; przy każdej taryfie."""
         ctx["hold"] = set()
         ctx["hold_info"] = {}
         try:
-            if not switch_on(self.hass, "battery_hold", False) or discharge_current_eid(self.hass, self.config) is None:
+            if not switch_on(self.hass, "battery_hold", False) or not programs_available(self.hass):
                 return
             now = ctx["now"]
             h0 = now.hour

@@ -197,7 +197,7 @@ SWITCHES = [
     ("pv_forecast_correction", "Korekta prognozy PV z historii (planer)", "mdi:solar-power-variant", True),
     ("pv_fallback_forecast", "Zapasowa prognoza PV z ostatnich dni (gdy brak Solcast / Forecast.Solar)", "mdi:weather-sunny-alert", True),
     ("live_load_correction", "Korekta planu o bieżące zużycie domu", "mdi:home-lightning-bolt", True),
-    ("battery_hold", "Wstrzymanie baterii, gdy szkoda jej zużywać (dom z sieci; zeruje maks. prąd rozładowania)", "mdi:battery-lock", False),
+    ("battery_hold", "Wstrzymanie baterii, gdy szkoda jej zużywać (dom z sieci; przez SOC programów Time of Use)", "mdi:battery-lock", False),
     ("sale_power_fit", "Obniżaj moc sprzedaży do zapasu energii", "mdi:flash-triangle", True),
     ("device_control", "Sterowanie urządzeniami (włączanie przełączników)", "mdi:power-socket-eu", False),
     ("hide_devices_tab", "Ukryj zakładkę Urządzenia w panelu", "mdi:eye-off-outline", False),

@@ -1,4 +1,4 @@
-"""0.9.6.8: weryfikacja skutku wstrzymania baterii — jeśli falownik ignoruje limit 0 A, tryb się wyłącza na 7 dni."""
+"""0.9.6.9: weryfikacja skutku wstrzymania baterii — jeśli falownik ignoruje SOC programu Time of Use, tryb się wyłącza na 7 dni."""
 import asyncio, sys, types
 from datetime import datetime, timedelta, timezone
 sys.path.insert(0, ".")
@@ -14,12 +14,20 @@ TZ = timezone(timedelta(hours=1))
 class St:
     def __init__(self, v, attrs=None): self.state = str(v); self.attributes = attrs or {}
 class Hass:
-    def __init__(self): self.states = types.SimpleNamespace(get=self.get, async_all=lambda *a: [], async_entity_ids=lambda d: []); self.s = {}
+    def __init__(self): self.states = types.SimpleNamespace(get=self.get, async_all=lambda *a: [], async_entity_ids=lambda d: []); self.s = {}; self.data = {}
     def get(self, e): return self.s.get(e)
 
+def add_programs(h, soc0=20):
+    """6 programów Time of Use startujących tuż po północy (aktywny o dowolnej porze jest program 6), ładowanie wyłączone."""
+    for n in range(1, 7):
+        h.s[f"time.inverter_program_{n}_time"] = St(f"00:0{n - 1}:00")
+        h.s[f"number.inverter_program_{n}_soc"] = St(soc0, {"min": 0, "max": 100})
+        h.s[f"select.inverter_program_{n}_charging"] = St("Disabled")
+    h.s["select.inverter_time_of_use"] = St("Week")
+
 def mk(batt_w, load_w=1800.0):
-    h = Hass(); eid = "number.inverter_battery_max_discharging_current"
-    h.s[eid] = St(120, {"min": 0, "max": 120})
+    h = Hass(); eid = "number.inverter_program_6_soc"
+    add_programs(h)
     logs, saves = [], []
     class Lock:
         async def __aenter__(s): return s
@@ -39,7 +47,6 @@ def mk(batt_w, load_w=1800.0):
 async def main():
     global fails
     B.dt_util = types.SimpleNamespace(as_local=lambda d: d, now=lambda: datetime.now(TZ))
-    B.state_float = lambda hass, eid: (lambda s: float(s.state) if s else None)(hass.get(eid))
     B.switch_on = lambda hass, key, d=False: True
     # 1. bateria posłuchała (moc ~0): potwierdzenie, tryb trwa
     h, rt, logs, n, eid = mk(batt_w=30.0)
@@ -47,11 +54,11 @@ async def main():
     for i in range(1, 20): await bh.tick(n + timedelta(seconds=5 * i))
     check("bateria nie oddaje: wstrzymanie potwierdzone i trwa", rt.state["battery_hold"].get("verified") is True and rt.state["battery_hold"].get("active"), rt.state.get("battery_hold"))
     check("wpis o potwierdzeniu", any("potwierdzone" in m for _, m in logs), logs)
-    # 2. falownik ignoruje limit: bateria oddaje 1500 W (znak ujemny = rozładowanie)
+    # 2. falownik ignoruje program: bateria oddaje 1500 W (znak ujemny = rozładowanie)
     h, rt, logs, n, eid = mk(batt_w=-1500.0)
     bh = B.BatteryHold(rt); await bh.tick(n)
     for i in range(1, 20): await bh.tick(n + timedelta(seconds=5 * i))
-    check("falownik ignoruje limit: prąd przywrócony do 120 A", h.s[eid].state in ("120", "120.0") and not rt.state["battery_hold"].get("active"), (h.s[eid].state, rt.state.get("battery_hold")))
+    check("falownik ignoruje program: SOC programu przywrócony do 20", h.s[eid].state in ("20", "20.0") and not rt.state["battery_hold"].get("active"), (h.s[eid].state, rt.state.get("battery_hold")))
     check("zablokowane na tydzień + ostrzeżenie w dzienniku", "battery_hold_blocked" in rt.state and any(l == "warn" and "nie działa" in m for l, m in logs), (rt.state, logs))
     calls_before = h.s[eid].state
     await bh.tick(n + timedelta(minutes=5))

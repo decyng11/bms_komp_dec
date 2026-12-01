@@ -16,6 +16,7 @@ from homeassistant.helpers import entity_registry as er
 from .const import DOMAIN
 from .helpers import number_value, state_float, state_str
 
+HOLD_KEY = "bms_komp_dec_hold_orig"   # hass.data: {entity_id programu: SOC sprzed wstrzymania baterii} — planer widzi oryginalne progi
 MAX_FLOOR = 60.0          # wyższe wartości programu (np. 100 = „nie rozładowuj”) nie są progiem planowania
 _SHUTDOWN_RE = re.compile(r"^number\.([a-z0-9_]*?)_?battery_shutdown_soc$")
 
@@ -45,6 +46,43 @@ def _eid(dom: str, prefix: str, tail: str) -> str:
     return f"{dom}.{prefix}_{tail}" if prefix else f"{dom}.{tail}"
 
 
+def read_programs(hass: HomeAssistant) -> dict[str, Any] | None:
+    """Programy Time of Use do sterowania wstrzymaniem: {'tou_on', 'progs': [{n, start, soc, soc_eid, charging, min, max}]}.
+
+    None, gdy brakuje któregokolwiek z 6 programów (czas, SOC, tryb ładowania) albo wartości nie da się odczytać —
+    wtedy nie dotykamy falownika. Posortowane po godzinie startu; soc to wartość BIEŻĄCA w falowniku."""
+    prefix = _prefix(hass)
+    tou = state_str(hass, _eid("select", prefix, "time_of_use"))
+    if tou is None:
+        return None
+    out = []
+    for n in range(1, 7):
+        t = _minutes(state_str(hass, _eid("time", prefix, f"program_{n}_time")))
+        soc_eid = _eid("number", prefix, f"program_{n}_soc")
+        st = hass.states.get(soc_eid)
+        s = state_float(hass, soc_eid)
+        chg = state_str(hass, _eid("select", prefix, f"program_{n}_charging"))
+        if t is None or s is None or st is None or chg is None:
+            return None
+        a = st.attributes or {}
+        try:
+            mn, mx = float(a.get("min", 0.0)), float(a.get("max", 100.0))
+        except (TypeError, ValueError):
+            mn, mx = 0.0, 100.0
+        out.append({"n": n, "start": t, "soc": float(s), "soc_eid": soc_eid, "charging": chg, "min": mn, "max": mx})
+    out.sort(key=lambda p: (p["start"], p["n"]))
+    return {"tou_on": tou.lower() not in ("", "disabled"), "progs": out, "prefix": prefix}
+
+
+def _prog_soc(hass: HomeAssistant, eid: str) -> float | None:
+    """SOC programu; w trakcie wstrzymania baterii — wartość sprzed naszej zmiany."""
+    try:
+        orig = (hass.data.get(HOLD_KEY) or {}).get(eid)
+    except Exception:  # noqa: BLE001
+        orig = None
+    return float(orig) if isinstance(orig, (int, float)) else state_float(hass, eid)
+
+
 def _minutes(raw: str | None) -> int | None:
     m = re.match(r"^(\d{1,2}):(\d{2})", raw or "")
     return int(m.group(1)) * 60 + int(m.group(2)) if m else None
@@ -68,7 +106,7 @@ def _floor_profile(hass: HomeAssistant) -> dict[str, Any]:
     if tou_on:
         for n in range(1, 7):
             t = _minutes(state_str(hass, _eid("time", prefix, f"program_{n}_time")))
-            s = state_float(hass, _eid("number", prefix, f"program_{n}_soc"))
+            s = _prog_soc(hass, _eid("number", prefix, f"program_{n}_soc"))
             if t is None or s is None:
                 continue
             progs.append((t, float(s), (state_str(hass, _eid("select", prefix, f"program_{n}_charging")) or "")))

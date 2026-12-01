@@ -1,5 +1,13 @@
 # EMS komp-dec 0.9.6.9
 
+## Wstrzymanie baterii przez programy Time of Use (zamiast zerowania prądu rozładowania)
+Zerowanie „Battery Max Discharging Current” zastąpiła jedyna metoda: programy Time of Use. EMS podnosi „SOC” aktywnego programu (i programów startujących w trakcie wstrzymania) do bieżącego SOC baterii — falownik nie ma czego rozładować, a dom jedzie z sieci. Godzin, trybu ładowania i mocy programów nie zmienia.
+- Oryginalne SOC programów są zapisywane na dysk PRZED pierwszą zmianą; przywracane tylko wtedy, gdy w falowniku nadal stoi wartość wpisana przez EMS (ręczna zmiana wygrywa).
+- Planer dalej widzi oryginalne progi, więc plan nie „skacze” w trakcie wstrzymania.
+- Przywrócenie przy: zaniku sieci / braku odczytu napięcia, wyłączeniu przełącznika, wyłączeniu Time of Use (np. okno ładowania z sieci), programie z włączonym ładowaniem, końcu godzin wstrzymania, starym planie, SOC przy progu, restarcie, limicie 14 h.
+- Tryb nie startuje bez kompletu 6 programów (czas, SOC, ładowanie) w falowniku. Po 60 s EMS weryfikuje, czy bateria stoi; jeśli dalej oddaje energię — przywraca programy i blokuje tryb na 7 dni.
+- Przełącznik „Wstrzymanie baterii” domyślnie WYŁĄCZONY — włącz po sprawdzeniu na swoim falowniku.
+
 ## Mądrzejszy model zużycia „Uczący się”
 - **Zachmurzenie:** z prognozy pogody (`cloud_coverage`) EMS zapisuje zachmurzenie dnia, a model używa go jako dodatkowej cechy, gdy ma co najmniej 14 dni z danymi (bez nich model liczy jak dotąd).
 - **Świeższe dni ważniejsze:** waga dnia uczącego maleje o połowę co 60 dni, więc model szybciej łapie zmianę nawyków.

@@ -17,7 +17,7 @@
       },
       '0.9.6.8': {
         items: [
-          ['Wstrzymanie baterii', 'W taniej strefie (przy każdej taryfie) plan zostawia baterię na droższe godziny: dom jedzie wtedy z sieci, a w tabeli widać „Bateria wstrzymana”. EMS zeruje maks. prąd rozładowania falownika i przywraca go po tych godzinach; przy zaniku sieci robi to od razu. Wyłączysz to przełącznikiem „Wstrzymanie baterii”.'],
+          ['Wstrzymanie baterii', 'W taniej strefie (przy każdej taryfie) plan zostawia baterię na droższe godziny: dom jedzie wtedy z sieci, a w tabeli widać „Bateria wstrzymana”. EMS podnosi SOC aktywnego programu Time of Use do bieżącego SOC baterii (falownik nie ma czego rozładować) i przywraca go po tych godzinach; przy zaniku sieci robi to od razu. Wyłączysz to przełącznikiem „Wstrzymanie baterii”.'],
           ['Czysta prognoza', 'Nowy przełącznik „Czysta prognoza” wyłącza jednym kliknięciem wszystkie korekty: PV z historii i ostrożność, korektę zużycia na żywo oraz samokorektę prognozy zużycia. Plan liczy wtedy z surowych prognoz.'],
           ['Oszczędności wstrzymania baterii', 'W Zysk i log → Rachunek i cel pojawia się licznik: ile godzin bateria stała, ile energii dom wziął wtedy z sieci i ile złotych zostało dzięki temu na droższe godziny.'],
           ['Modele zużycia', 'Drugi model prognozy zużycia: „Uczący się” (regresja na Twojej historii). Włącz zakładkę w Ustawienia → Tryby → „Zakładka Modele”: wybierasz model ręcznie, widzisz tabelę porównania z klasycznym i wykres godzinowy.'],
