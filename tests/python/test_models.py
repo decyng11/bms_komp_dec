@@ -1,4 +1,4 @@
-"""0.9.6.8: model zużycia „Uczący się” (regresja) obok klasycznego: nauka, prognoza, kształt godzinowy, wybór ręczny i automatyczny, porównanie."""
+"""0.9.6.8: model zużycia „Uczący się” (regresja) obok klasycznego: nauka, prognoza, kształt godzinowy, wybór ręczny, porównanie."""
 import asyncio, math, random, sys, types
 from datetime import date, datetime, timedelta
 sys.path.insert(0, ".")
@@ -43,10 +43,6 @@ def main():
     rows = [{"err_c": 10.0, "err_l": 2.0}, {"err_c": -8.0, "err_l": -9.0}, {"err_c": 5.0, "err_l": None}]
     st = MD.rows_stats(rows, 14)
     check("rows_stats: tylko dni z obu wynikami", st["n"] == 2 and st["mape_c"] == 9.0 and st["mape_l"] == 5.5 and st["wins_l"] == 1 and st["wins_c"] == 1, st)
-    check("auto_choice: za mało dni → bez zmiany", MD.auto_choice({"n": 3, "mape_c": 10.0, "mape_l": 5.0}, "classic") == "classic")
-    check("auto_choice: lepszy uczący o >5% → uczący", MD.auto_choice({"n": 10, "mape_c": 10.0, "mape_l": 8.0}, "classic") == "learned")
-    check("auto_choice: różnica <5% → bez zmiany (histereza)", MD.auto_choice({"n": 10, "mape_c": 10.0, "mape_l": 9.7}, "classic") == "classic")
-    check("auto_choice: klasyczny wyraźnie lepszy → klasyczny", MD.auto_choice({"n": 10, "mape_c": 6.0, "mape_l": 9.0}, "learned") == "classic")
 
     # --- model na danych syntetycznych
     hass = stubs.FakeHass()
@@ -78,7 +74,6 @@ def main():
     check("kształt: za mało profili → None", lf3.learned.shape(TODAY) is None)
 
     # --- wybór modelu: ręczny
-    hass.states.set("switch.bms_load_model_auto", "off")
     hass.states.set("switch.bms_load_model_learned", "off")
     check("domyślnie klasyczny", lf.active_model(TODAY) == "classic")
     hass.states.set("switch.bms_load_model_learned", "on")
@@ -95,32 +90,9 @@ def main():
     check("godzinowa: suma = 20 kWh", hf is not None and abs(sum(hf) - 20.0) < 0.3, hf and sum(hf))
     hass.states.set("switch.bms_load_model_learned", "off")
 
-    # --- zapis prognoz wydanych i tryb automatyczny
+    # --- zapis prognoz wydanych
     lf._record_models(TODAY, tomorrow)
     check("zapis wydanych prognoz obu modeli", lf.model_history["classic"].get(tomorrow.isoformat()) == pc and lf.model_history["learned"].get(tomorrow.isoformat()) == pl, lf.model_history)
-    events = []
-    lf.event_hook = events.append
-    hass.states.set("switch.bms_load_model_auto", "on")
-    # wymuś jednoznacznie lepszy uczący się: wiersze z wydanymi prognozami
-    for r in lf._model_rows(TODAY, 14):
-        lf.model_history["classic"][r["date"]] = round(r["actual"] * 1.15, 2)
-        lf.model_history["learned"][r["date"]] = round(r["actual"] * 1.03, 2)
-    lf._models_cache = None
-    lf._auto_day = None
-    lf._auto_pick(TODAY)
-    check("auto: przełączył na uczący się + wpis do dziennika", lf.model_cfg["pick"] == "learned" and events and "Uczący się" in events[0], (lf.model_cfg, events))
-    check("auto: aktywny uczący się", lf.active_model(TODAY) == "learned")
-    # odwrócenie wyniku, ale zmiana najwyżej raz na tydzień
-    for r in lf._model_rows(TODAY, 14):
-        lf.model_history["classic"][r["date"]] = round(r["actual"] * 1.01, 2)
-        lf.model_history["learned"][r["date"]] = round(r["actual"] * 1.2, 2)
-    lf._auto_day = None
-    lf._auto_pick(TODAY + timedelta(days=2))
-    check("auto: zmiana najwyżej raz na 7 dni", lf.model_cfg["pick"] == "learned", lf.model_cfg)
-    lf._auto_day = None
-    lf._auto_pick(TODAY + timedelta(days=8))
-    check("auto: po tygodniu wraca do klasycznego", lf.model_cfg["pick"] == "classic", lf.model_cfg)
-    hass.states.set("switch.bms_load_model_auto", "off")
 
     # --- czysta prognoza nie psuje modeli, a zapis i odczyt zachowuje wybór i historię
     hass.states.set("switch.bms_clean_forecast", "on")
@@ -131,13 +103,13 @@ def main():
     lf._schedule_save()
     lf4 = lfm.LoadForecaster(hass, lambda: "sensor.x")
     lf4._load_from_storage(saved)
-    check("zapis/odczyt: historia prognoz modeli i wybór", lf4.model_history["learned"] == lf.model_history["learned"] and lf4.model_cfg == lf.model_cfg)
-    lf4._load_from_storage({"model_history": {"classic": "zepsute", "learned": {"2026-12-01": "x"}}, "model_cfg": {"pick": "xyz"}})
-    check("uszkodzone dane modeli nie przewracają ładowania", lf4.model_cfg["pick"] in ("classic", "learned"))
+    check("zapis/odczyt: historia prognoz modeli", lf4.model_history["learned"] == lf.model_history["learned"])
+    lf4._load_from_storage({"model_history": {"classic": "zepsute", "learned": {"2026-12-01": "x"}}})
+    check("uszkodzone dane modeli nie przewracają ładowania", isinstance(lf4.model_history["classic"], dict))
 
     # --- payload dla karty
     pay = lf.models_payload(TODAY)
-    check("payload: pola", all(k in pay for k in ("active", "auto", "chosen", "ready", "days", "need", "rows", "windows", "hourly", "tomorrow")), list(pay))
+    check("payload: pola", all(k in pay for k in ("active", "chosen", "ready", "days", "need", "rows", "windows", "hourly", "tomorrow")), list(pay))
     check("payload: okna 7/14/30", set(pay["windows"]) == {"7", "14", "30"} and pay["windows"]["14"]["n"] >= 10, pay["windows"])
     check("payload: godzinowo obu modeli po 24 wartości", len(pay["hourly"]["classic"] or []) == 24 and len(pay["hourly"]["learned"] or []) == 24, pay["hourly"].keys())
     d = lf.as_dict()

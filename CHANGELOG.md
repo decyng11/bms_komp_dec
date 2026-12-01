@@ -17,7 +17,7 @@ EMS liczy w trakcie wstrzymania energię, którą dom wziął z sieci zamiast z 
 ## Modele zużycia: „Klasyczny” i „Uczący się”
 Obok dotychczasowej prognozy zużycia jest drugi model, który uczy się na Twojej historii (własna regresja, bez dodatkowych bibliotek): typ dnia, temperatura, poziom ostatnich dni i osobny kształt godzinowy. Działa od 21 dni historii; do tego czasu plan używa klasycznego.
 - Zakładka **Modele** (Ustawienia → Modele) jest ukryta; włączasz ją w Ustawieniach → Tryby → „Zakładka Modele”.
-- W zakładce: wybór modelu (przełącznik „Model uczący się”), automat wyboru (najwyżej raz na tydzień, gdy jeden model ma o ≥5% mniejszy błąd z 14 dni, ze wpisem w dzienniku), tabela dzień po dniu (rzeczywiste, klasyczny, uczący się, błąd, który lepszy), podsumowanie 7/14/30 dni i wykres godzinowy na dziś.
+- W zakładce: ręczny wybór modelu (przełącznik „Model uczący się”; bez automatu), tabela dzień po dniu (rzeczywiste, klasyczny, uczący się, błąd, który lepszy), podsumowanie 7/14/30 dni i wykres godzinowy na dziś.
 - Dni bez zapisanej prognozy są liczone wstecz z wiedzy sprzed tego dnia i oznaczone „retro”.
 - Domyślnie nic się nie zmienia: aktywny jest klasyczny model.
 

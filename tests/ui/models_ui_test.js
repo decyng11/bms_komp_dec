@@ -4,7 +4,7 @@ const { seed, curve, tab } = require('./extras_helpers');
 let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m); } else console.log('ok  ', m); };
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const MODELS = () => ({
-  active: 'classic', auto: false, chosen: 'classic', pick: 'classic', pick_at: null, ready: true, days: 40, need: 21, classic_days: 60,
+  active: 'classic', chosen: 'classic', ready: true, days: 40, need: 21, classic_days: 60,
   rows: [
     { date: '2026-11-12', weekday: 3, actual: 10, classic: 11, learned: 10.2, err_c: 10, err_l: 2, src_c: 'issued', src_l: 'retro', better: 'learned' },
     { date: '2026-11-11', weekday: 2, actual: 12, classic: 11, learned: 13.5, err_c: -8.3, err_l: 12.5, src_c: 'issued', src_l: 'issued', better: 'classic' },
@@ -20,7 +20,7 @@ const MODELS = () => ({
   await e.q((m) => {
     const S = (v, a) => ({ state: String(v), attributes: a || {}, last_updated: new Date().toISOString() });
     window.__states['sensor.bms_load_forecast'] = S(10, { models: m });
-    ['models_tab', 'load_model_learned', 'load_model_auto'].forEach((k) => { window.__states['switch.bms_' + k] = S('off', {}); });
+    ['models_tab', 'load_model_learned'].forEach((k) => { window.__states['switch.bms_' + k] = S('off', {}); });
     window.__el.hass = window.__mk();
   }, MODELS());
   await sleep(500);
@@ -44,10 +44,7 @@ const MODELS = () => ({
   await sleep(300);
   let c = await e.q(() => window.__calls.filter(x => x[0] === 'switch'));
   ok(c.some(x => x[1] === 'turn_on' && x[2].entity_id === 'switch.bms_load_model_learned'), 'klik w Uczący się włącza przełącznik: ' + JSON.stringify(c));
-  await e.q(() => { window.__calls.length = 0; __el.shadowRoot.querySelector('[data-mdl="auto"]').click(); });
-  await sleep(300);
-  c = await e.q(() => window.__calls.filter(x => x[0] === 'switch'));
-  ok(c.some(x => x[1] === 'turn_on' && x[2].entity_id === 'switch.bms_load_model_auto'), 'auto włącza przełącznik: ' + JSON.stringify(c));
+  ok(await e.q(() => !__el.shadowRoot.querySelector('[data-mdl="auto"]')), 'brak wyboru automatycznego');
   await e.q(() => { window.__calls.length = 0; __el.shadowRoot.querySelector('[data-mdl="win"][data-v="7"]').click(); });
   await sleep(300);
   ok(await e.q(() => __el.shadowRoot.querySelector('.mdl-w.on').textContent) === '7 dni', 'przełącznik okna 7 dni');

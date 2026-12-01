@@ -14,7 +14,7 @@
           ['Wstrzymanie baterii', 'W taniej strefie (przy każdej taryfie) plan zostawia baterię na droższe godziny: dom jedzie wtedy z sieci, a w tabeli widać „Bateria wstrzymana”. EMS zeruje maks. prąd rozładowania falownika i przywraca go po tych godzinach; przy zaniku sieci robi to od razu. Wyłączysz to przełącznikiem „Wstrzymanie baterii”.'],
           ['Czysta prognoza', 'Nowy przełącznik „Czysta prognoza” wyłącza jednym kliknięciem wszystkie korekty: PV z historii i ostrożność, korektę zużycia na żywo oraz samokorektę prognozy zużycia. Plan liczy wtedy z surowych prognoz.'],
           ['Oszczędności wstrzymania baterii', 'W Zysk i log → Rachunek i cel pojawia się licznik: ile godzin bateria stała, ile energii dom wziął wtedy z sieci i ile złotych zostało dzięki temu na droższe godziny.'],
-          ['Modele zużycia', 'Drugi model prognozy zużycia: „Uczący się” (regresja na Twojej historii). Włącz zakładkę w Ustawienia → Tryby → „Zakładka Modele”: wybierasz model albo automat, widzisz tabelę porównania z klasycznym i wykres godzinowy.'],
+          ['Modele zużycia', 'Drugi model prognozy zużycia: „Uczący się” (regresja na Twojej historii). Włącz zakładkę w Ustawienia → Tryby → „Zakładka Modele”: wybierasz model ręcznie, widzisz tabelę porównania z klasycznym i wykres godzinowy.'],
         ],
       },
       '0.9.6.7': {
@@ -176,7 +176,7 @@
         const sw = (k) => { const s2 = this._hass.states[this._eid('switch', k)]; return !!s2 && s2.state === 'on'; };
         const admin = this._dgIsAdmin();
         if (this._mdlWin === undefined) this._mdlWin = 14;
-        const key = JSON.stringify([m, sw('load_model_learned'), sw('load_model_auto'), this._mdlWin, admin]);
+        const key = JSON.stringify([m, sw('load_model_learned'), this._mdlWin, admin]);
         if (root.dataset.key === key) return;
         root.dataset.key = key;
         if (!root.dataset.bound) {
@@ -187,15 +187,14 @@
             if (a === 'win') { this._mdlWin = Number(t.dataset.v); root.dataset.key = ''; this._exModels(); return; }
             if (!this._dgIsAdmin()) return;
             if (a === 'pick') call(t.dataset.v === 'learned' ? 'turn_on' : 'turn_off', this._eid('switch', 'load_model_learned'));
-            else if (a === 'auto') call(sw('load_model_auto') ? 'turn_off' : 'turn_on', this._eid('switch', 'load_model_auto'));
           });
         }
         if (!m) { root.innerHTML = '<div class="card"><div class="ex-note">Brak danych modeli — prognoza zużycia jeszcze się nie policzyła.</div></div>'; return; }
         const fmt = (v, d) => (v === null || v === undefined || isNaN(v)) ? '—' : Number(v).toFixed(d === undefined ? 1 : d).replace('.', ',');
         const pc = (v) => (v === null || v === undefined) ? '—' : (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1).replace('.', ',') + '%';
         const w = (m.windows && m.windows[String(this._mdlWin)]) || { n: 0 };
-        const auto = !!m.auto, active = m.active;
-        const dis = (!admin || auto) ? ' style="opacity:.55;cursor:default;"' : ' style="cursor:pointer;"';
+        const active = m.active;
+        const dis = (!admin) ? ' style="opacity:.55;cursor:default;"' : ' style="cursor:pointer;"';
         const card = (id, name, desc, extra) => {
           const on = active === id;
           return `<div data-mdl="pick" data-v="${id}" class="mdl-card${on ? ' on' : ''}"${dis} role="button" aria-pressed="${on}">`
@@ -234,7 +233,6 @@
           + card('classic', 'Klasyczny', 'Średnia z podobnych dni, korekta o temperaturę i poziom ostatnich dni. Działa od pierwszego dnia.', `<div class="ex-note">Dni w historii: ${m.classic_days || 0}</div>`)
           + card('learned', 'Uczący się', 'Regresja na własnej historii: typ dnia, temperatura, poziom ostatnich dni; osobny kształt godzinowy.', notReady)
           + `</div>`
-          + `<div data-mdl="auto" class="ex-chk" style="margin-top:10px;${admin ? 'cursor:pointer;' : 'opacity:.6;'}" role="switch" aria-checked="${auto}"><span class="ic">${auto ? '🟢' : '⚪'}</span><span><b>Wybieraj automatycznie</b><div class="fix">Co najwyżej raz na tydzień wybiera model, który z 14 dni ma o ≥5% mniejszy błąd.${m.pick_at ? ' Ostatnia zmiana: ' + m.pick_at + '.' : ''}</div></span></div>`
           + (admin ? '' : '<div class="ex-note">Zmiana modelu: tylko administrator.</div>') + `</div>`
           + `<div class="card"><h3 style="margin:0 0 8px;">Porównanie</h3><div style="margin-bottom:10px;">${wb}</div><div class="ex-tiles" data-role="mdl-tiles">${tiles}</div>`
           + `<div style="overflow-x:auto;margin-top:12px;"><table class="mdl-t" data-role="mdl-table"><thead><tr><th>Dzień</th><th>Rzecz. kWh</th><th>Klasyczny</th><th>Uczący się</th><th>Lepszy</th></tr></thead><tbody>${rows || '<tr><td colspan="5">Brak dni do porównania.</td></tr>'}</tbody></table></div>`

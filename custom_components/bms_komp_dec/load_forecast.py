@@ -220,10 +220,7 @@ class LoadForecaster:
         # drugi model zużycia („Uczący się”) i porównanie z klasycznym (0.9.6.8): prognozy wydane dzień wcześniej przez każdy model
         self.learned = MD.LearnedLoad(self)
         self.model_history: dict[str, dict[str, float]] = {"classic": {}, "learned": {}}
-        self.model_cfg: dict[str, Any] = {"pick": "classic", "pick_at": None}   # wybór automatyczny (gdy włączony przełącznik)
-        self.event_hook: Callable[[str], None] | None = None                    # runtime: wpis do dziennika decyzji
         self._models_cache: tuple | None = None
-        self._auto_day: date | None = None
         self.temperatures: dict[str, float] = {}
         self.seasonal_factors: dict[int, float] = {}
         self.hdd_coef: float = DEFAULT_HDD_COEF
@@ -281,10 +278,6 @@ class LoadForecaster:
             self._autotune(today)
         except Exception as err:  # noqa: BLE001
             _LOGGER.warning("Prognoza zużycia: codzienne uczenie nie powiodło się: %s", err)
-        try:
-            self._auto_pick(today)
-        except Exception as err:  # noqa: BLE001
-            _LOGGER.warning("Prognoza zużycia: automatyczny wybór modelu nie powiódł się: %s", err)
         self._bias_cache = None
         self._schedule_save()
 
@@ -414,9 +407,6 @@ class LoadForecaster:
         if isinstance(mh, dict):
             for name in ("classic", "learned"):
                 self.model_history[name].update(day_floats(mh.get(name), f"historia prognoz modelu {name}", 0.0, 3000.0))
-        mc = data.get("model_cfg")
-        if isinstance(mc, dict) and mc.get("pick") in ("classic", "learned"):
-            self.model_cfg = {"pick": mc["pick"], "pick_at": mc.get("pick_at") if isinstance(mc.get("pick_at"), str) else None}
         self.temperatures.update(day_floats(data.get("temperatures"), "temperatury", -90.0, 70.0))
 
         bad = 0
@@ -485,7 +475,6 @@ class LoadForecaster:
                 "profiles": self.profiles,
                 "forecast_history": self.forecast_history,
                 "model_history": self.model_history,
-                "model_cfg": self.model_cfg,
                 "temperatures": self.temperatures,
                 "seasonal_factors": {str(k): v for k, v in self.seasonal_factors.items()},
                 "hdd_coef": self.hdd_coef,
@@ -1170,7 +1159,7 @@ class LoadForecaster:
 
     # ------------------------------------------------------------- modele zużycia (0.9.6.8)
     def active_model(self, today: date | None = None) -> str:
-        """Który model liczy prognozę dla planu: wybór ręczny (przełącznik) albo automatyczny; „uczący się” tylko, gdy jest gotowy."""
+        """Który model liczy prognozę dla planu: wybór ręczny (przełącznik); „uczący się” tylko, gdy jest gotowy."""
         today = today or dt_util.now().date()
         try:
             if not self.learned.ready(today):
@@ -1178,8 +1167,6 @@ class LoadForecaster:
         except Exception as err:  # noqa: BLE001
             _LOGGER.debug("EMS: model uczący się: %s", err)
             return "classic"
-        if switch_on(self.hass, "load_model_auto", False):
-            return "learned" if self.model_cfg.get("pick") == "learned" else "classic"
         return "learned" if switch_on(self.hass, "load_model_learned", False) else "classic"
 
     def predict(self, target: date, today: date, live: bool = True) -> float | None:
@@ -1277,7 +1264,6 @@ class LoadForecaster:
     def models_payload(self, today: date) -> dict[str, Any]:
         """Dane zakładki „Modele”: aktywny model, gotowość, tabela porównania, podsumowania 7/14/30 dni, wykres godzinowy dziś."""
         now = dt_util.now()
-        auto = switch_on(self.hass, "load_model_auto", False)
         chosen = switch_on(self.hass, "load_model_learned", False)
         active = self.active_model(today)
         key = (today.isoformat(), round(sum(v for k, v in self.days.items() if k < today.isoformat()), 1), len(self.days),
@@ -1301,8 +1287,7 @@ class LoadForecaster:
             if total is not None and sh:
                 hourly[name] = [round(sh[h] * total, 3) for h in range(24)]
         return {
-            "active": active, "auto": auto, "chosen": "learned" if chosen else "classic",
-            "pick": self.model_cfg.get("pick", "classic"), "pick_at": self.model_cfg.get("pick_at"),
+            "active": active, "chosen": "learned" if chosen else "classic",
             "ready": ready, "days": days_n, "need": MD.MIN_TRAIN,
             "classic_days": len(self._valid_history_before(today)),
             "rows": rows, "windows": windows, "hourly": hourly,
@@ -1324,33 +1309,6 @@ class LoadForecaster:
             if v is not None and self.model_history[name].get(key) != v:
                 self.model_history[name][key] = v
                 self._schedule_save()
-
-    def _auto_pick(self, today: date) -> None:
-        """Automatyczny wybór modelu (gdy włączony): z ostatnich 14 dni; zmiana najwyżej raz na tydzień, wpis do dziennika."""
-        if self._auto_day == today or not switch_on(self.hass, "load_model_auto", False):
-            return
-        self._auto_day = today
-        if not self.learned.ready(today):
-            return
-        pick = self.model_cfg.get("pick", "classic")
-        at = self.model_cfg.get("pick_at")
-        if at:
-            try:
-                if (today - date.fromisoformat(at)).days < MD.AUTO_MIN_GAP_DAYS:
-                    return
-            except ValueError:
-                pass
-        st = MD.rows_stats(self._model_rows(today), 14)
-        new = MD.auto_choice(st, pick)
-        if new != pick:
-            self.model_cfg = {"pick": new, "pick_at": today.isoformat()}
-            self._schedule_save()
-            if self.event_hook is not None:
-                try:
-                    self.event_hook(f"Model zużycia: automatyczny wybór → {MD.NAMES[new]} (średni błąd z {st['n']} dni: klasyczny "
-                                    f"{st['mape_c']}%, uczący się {st['mape_l']}%)")
-                except Exception:  # noqa: BLE001
-                    pass
 
     def _is_special_holiday(self, target: date) -> bool:
         if target != dt_util.now().date():
@@ -1598,7 +1556,6 @@ class LoadForecaster:
                 self._schedule_save()
 
         self._record_models(today, tomorrow)
-        self._auto_pick(today)
 
         rem_kwh, rem_h = self._remaining_today(dt_util.now(), items[1].get("nowcast"), items[1].get("actual"))
 

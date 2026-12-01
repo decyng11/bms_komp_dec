@@ -17,9 +17,6 @@ RIDGE_DAILY = 0.5
 RIDGE_SHAPE = 0.05
 HDD_BASE, CDD_BASE = 18.0, 22.0
 MIN_SHAPE_DAYS = 5           # tyle profili godzinowych minimum na kształt z regresji
-AUTO_MIN_DAYS = 7            # tyle dni z oboma wynikami potrzeba do automatycznego wyboru
-AUTO_MARGIN = 0.05           # model musi być o 5% lepszy (średni błąd), by wygrać
-AUTO_MIN_GAP_DAYS = 7        # automat zmienia model najwyżej raz na tydzień
 WINDOWS = (7, 14, 30)
 NAMES = {"classic": "Klasyczny", "learned": "Uczący się"}
 
@@ -85,18 +82,6 @@ def rows_stats(rows: list[dict], n: int) -> dict[str, Any]:
         "bias_c": round(sum(r["err_c"] for r in use) / len(use), 1),
         "bias_l": round(sum(r["err_l"] for r in use) / len(use), 1),
     }
-
-
-def auto_choice(stats: dict[str, Any], current: str) -> str:
-    """Który model wybrać automatycznie (z ostatnich 14 dni); histereza 5%, za mało danych → bez zmiany."""
-    if not stats or stats.get("n", 0) < AUTO_MIN_DAYS or stats.get("mape_c") is None or stats.get("mape_l") is None:
-        return current
-    mc, ml = float(stats["mape_c"]), float(stats["mape_l"])
-    if ml < mc * (1.0 - AUTO_MARGIN):
-        return "learned"
-    if mc < ml * (1.0 - AUTO_MARGIN):
-        return "classic"
-    return current
 
 
 # ------------------------------------------------------------------ model uczący się
