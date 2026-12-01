@@ -1,4 +1,4 @@
-"""0.9.7.0: wstrzymanie baterii (tryb standby w taniej strefie): plan godzin przy różnych taryfach i bezpieczniki sterownika (zanik sieci)."""
+"""0.9.6.8: wstrzymanie baterii (tryb standby w taniej strefie): plan godzin przy różnych taryfach i bezpieczniki sterownika (zanik sieci)."""
 import asyncio, sys, types
 from datetime import datetime, timedelta, timezone
 sys.path.insert(0, ".")

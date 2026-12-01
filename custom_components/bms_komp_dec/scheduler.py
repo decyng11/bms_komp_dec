@@ -26,7 +26,7 @@ from .const import (
 )
 from .reserve import compute_reserve
 from .batteryhold import discharge_current_eid, plan_hold
-from .helpers import find_eid, normalize_price, number_value, state_str, switch_on, wear_cost_per_kwh
+from .helpers import clean_forecast, find_eid, normalize_price, number_value, state_str, switch_on, wear_cost_per_kwh
 from .tariff import G12wTariff, get_profile, is_g12w_peak
 from .inverter_floor import floor_profile
 from .pv_forecast import PvForecast, SOLCAST_DAY_ENTITIES
@@ -211,7 +211,7 @@ class ScheduleOptimizer:
         return out
 
     def _pv_adjust_payload(self, out: dict[str, Any]) -> None:
-        on = switch_on(self.hass, "pv_forecast_correction", True)
+        on = self._pv_corr_on()
         ins = self._insights()
         daily = out.get("pv_daily") or []
         hourly_raw = {0: out.get("pv_hourly_today"), 1: out.get("pv_hourly_tomorrow")}
@@ -603,12 +603,15 @@ class ScheduleOptimizer:
             out.append(0.0 if (h + 1 <= rise or h >= sset) else v)
         return out, sun
 
+    def _pv_corr_on(self) -> bool:
+        return not clean_forecast(self.hass) and switch_on(self.hass, "pv_forecast_correction", True)
+
     def _insights(self):
         return getattr(getattr(self.coordinator, "runtime", None), "insights", None)
 
     def pv_factor(self, offset: int = 0) -> float:
         """Współczynnik korekty prognozy PV dla dnia +offset (z historii prognoza vs wykonanie), gdy włączona; inaczej 1,0."""
-        if not switch_on(self.hass, "pv_forecast_correction", True):
+        if not self._pv_corr_on():
             return 1.0
         ins = self._insights()
         if ins is None:
@@ -652,7 +655,7 @@ class ScheduleOptimizer:
         """24 mnożniki prognozy PV dla dnia +offset: korekta z historii (horyzont, kształt godzinowy, „na żywo”)
         oraz opcjonalna ostrożność (część drogi do wersji pesymistycznej)."""
         ones = [1.0] * 24
-        if not switch_on(self.hass, "pv_forecast_correction", True):
+        if not self._pv_corr_on():
             return ones
         ins = self._insights()
         if ins is None or not raw:
@@ -790,7 +793,7 @@ class ScheduleOptimizer:
     def _apply_live_load(self, out: list[float | None]) -> list[float | None]:
         """Korekta najbliższych godzin o różnicę między tym, co dom bierze teraz (średnia z ~15 min), a tym, czego oczekiwano."""
         self._live_load = None
-        if not switch_on(self.hass, "live_load_correction", True):
+        if clean_forecast(self.hass) or not switch_on(self.hass, "live_load_correction", True):
             return out
         lf = getattr(self.coordinator, "load_forecast", None)
         now = dt_util.now()
@@ -1067,12 +1070,15 @@ class ScheduleOptimizer:
             "assumptions": self._assumptions(ctx),
             "hold_hours": [(now.replace(minute=0, second=0, microsecond=0, tzinfo=None) + timedelta(hours=h - now.hour)).isoformat()
                            for h in sorted(ctx.get("hold") or ())],
+            "hold_info": {(now.replace(minute=0, second=0, microsecond=0, tzinfo=None) + timedelta(hours=h - now.hour)).isoformat(): list(v)
+                          for h, v in sorted((ctx.get("hold_info") or {}).items())},
         }
 
     def _suggest_hold(self, ctx: dict) -> None:
         """Godziny, w których bateria ma stać (tryb wstrzymania): decyduje symulacja kosztu horyzontu (batteryhold.plan_hold).
         Wymaga encji maks. prądu rozładowania w falowniku i włączonego przełącznika; przy każdej taryfie."""
         ctx["hold"] = set()
+        ctx["hold_info"] = {}
         try:
             if not switch_on(self.hass, "battery_hold", True) or discharge_current_eid(self.hass, self.config) is None:
                 return
@@ -1096,6 +1102,14 @@ class ScheduleOptimizer:
                               "grid": h in grid, "sale": h in sale, "target": (ctx.get("grid_targets") or {}).get(h, ctx.get("grid_target"))})
             idx = plan_hold(hours, float(ctx["soc"]), float(ctx["cap"]), float(ctx["eff"]), float(ctx.get("wear") or 0.0), float(ctx["max_chg_kw"]))
             ctx["hold"] = {h0 + i for i in idx}
+            chosen = set(idx)
+            eff = max(0.5, min(1.0, float(ctx["eff"]) or 1.0))
+            info: dict[int, tuple[float, float]] = {}
+            for i in idx:
+                ref = next((hours[j]["buy"] for j in range(i + 1, len(hours))
+                            if j not in chosen and not hours[j]["grid"] and not hours[j]["sale"] and hours[j]["pv"] - hours[j]["load"] < 0), None)
+                info[h0 + i] = (round(hours[i]["buy"], 4), round((ref if ref is not None else hours[i]["buy"]) * eff, 4))
+            ctx["hold_info"] = info
         except Exception as err:  # noqa: BLE001
             _LOGGER.debug("EMS: plan wstrzymania baterii: %s", err)
             ctx["hold"] = set()

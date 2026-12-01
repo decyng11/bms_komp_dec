@@ -1,4 +1,4 @@
-# EMS komp-dec 0.9.7.0
+# EMS komp-dec 0.9.6.8
 
 ## Wstrzymanie baterii, gdy szkoda ją zużywać
 Do tej pory falownik rozładowywał baterię także w taniej strefie (np. noc po 0,68 zł/kWh), a po godzinie dochodził szczyt po 1,29 zł/kWh przy prawie pustej baterii. Teraz plan symuluje koszt całego horyzontu (ceny godzinowe, PV, zużycie, okna ładowania z sieci, sprawność i koszt zużycia baterii) i wybiera godziny, w których bateria ma stać, a dom jedzie z sieci. Działa przy każdej taryfie: stałej, strefowej i dynamicznej.
@@ -7,6 +7,15 @@ Do tej pory falownik rozładowywał baterię także w taniej strefie (np. noc po
 - **Zanik sieci:** tryb sprawdza napięcie sieci co 5 s; poniżej progu (albo bez odczytu napięcia) prąd rozładowania wraca od razu, a bez odczytu napięcia sieci tryb się w ogóle nie włącza. Poprzednia wartość jest zapamiętana także na wypadek restartu HA; przy restarcie i wyłączeniu integracji jest przywracana.
 - Wstrzymanie wyłącza się też, gdy: plan jest starszy niż 3 h, SOC jest przy progu falownika, minęła ostatnia godzina wstrzymania albo trwa ponad 14 godzin.
 - Nowy przełącznik „Wstrzymanie baterii” (domyślnie włączony); bez encji maks. prądu rozładowania w falowniku tryb nie działa. Tabela planu pokazuje „Bateria wstrzymana”.
+
+## Czysta prognoza
+Nowy przełącznik „Czysta prognoza” (domyślnie wyłączony) wyłącza wszystkie korekty prognoz naraz: korektę PV z historii wraz z ostrożnością, korektę planu o bieżące zużycie domu oraz samokorektę prognozy zużycia (błąd z ostatnich dni i ekstrapolację bieżącego dnia). Plan i karta liczą wtedy z surowych prognoz. Zapasowa prognoza PV z ostatnich dni (gdy brak źródła) nie jest korektą i zostaje.
+
+## Oszczędności wstrzymania baterii
+EMS liczy w trakcie wstrzymania energię, którą dom wziął z sieci zamiast z baterii, i wycenia ją różnicą ceny wobec godziny, w której plan wykorzysta ją później (ze sprawnością cyklu). Licznik jest w Zysk i log → Rachunek i cel (dziś, miesiąc, razem; przechowywane 62 dni).
+
+## Poprawka bezpieczeństwa wstrzymania
+Stan wstrzymania (poprzednia wartość prądu rozładowania) jest teraz zapisywany natychmiast przy włączeniu i zakończeniu, a nie z opóźnieniem. Przy nagłej utracie zasilania HA w trakcie wstrzymania po starcie integracja wie, że ma przywrócić prąd.
 
 # EMS komp-dec 0.9.6.7
 

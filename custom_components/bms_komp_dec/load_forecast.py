@@ -29,7 +29,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
 from . import store_guard as SG
-from .helpers import ThrottledStore
+from .helpers import ThrottledStore, clean_forecast
 from .holidays_pl import polish_holidays
 
 _LOGGER = logging.getLogger(__name__)
@@ -1155,10 +1155,11 @@ class LoadForecaster:
         result = self._model_core(target, today)
         if result is None:
             return None
-        if target >= today:
+        clean = clean_forecast(self.hass)
+        if target >= today and not clean:
             result *= self._bias_factor(today, self._is_off_day(target) or self._is_special_holiday(target))
 
-        if live and target == today:
+        if live and target == today and not clean:
             actual_so_far = self.days.get(today.isoformat())
             if actual_so_far and actual_so_far > 0:
                 now = dt_util.now()

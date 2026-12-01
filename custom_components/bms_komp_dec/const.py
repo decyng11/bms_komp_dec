@@ -1,6 +1,6 @@
 """Constants for EMS komp-dec integration."""
 DOMAIN = "bms_komp_dec"
-VERSION = "0.9.7.0"
+VERSION = "0.9.6.8"
 
 # Mapowanie encji źródłowych
 CONF_PV_POWER = "pv_power"
@@ -190,6 +190,7 @@ SWITCHES = [
     ("notifications_enabled", "Powiadomienia EMS", "mdi:bell-ring", True),
     ("vacation_mode", "Tryb urlopowy (minimalne zużycie)", "mdi:palm-tree", False),
     ("auto_apply_dry_run", "Auto-stosowanie: tylko podgląd (bez zapisu)", "mdi:eye-check", False),
+    ("clean_forecast", "Czysta prognoza (wyłącza wszystkie korekty prognoz PV i zużycia)", "mdi:filter-remove-outline", False),
     ("pv_forecast_correction", "Korekta prognozy PV z historii (planer)", "mdi:solar-power-variant", True),
     ("pv_fallback_forecast", "Zapasowa prognoza PV z ostatnich dni (gdy brak Solcast / Forecast.Solar)", "mdi:weather-sunny-alert", True),
     ("live_load_correction", "Korekta planu o bieżące zużycie domu", "mdi:home-lightning-bolt", True),

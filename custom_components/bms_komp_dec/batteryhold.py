@@ -106,6 +106,53 @@ def plan_hold(hours: list[dict], soc0: float, cap: float, eff: float = 1.0, wear
     return sorted(chosen)
 
 
+# ------------------------------------------------------------------ oszczędności
+STATS_DAYS = 62              # tyle dni licznika oszczędności trzymamy w stanie
+MAX_ACC_GAP_S = 60.0         # dłuższa przerwa między tickami (restart, zawieszenie) nie jest doliczana
+
+
+def hold_ref(plan: dict | None, now: datetime) -> tuple[float, float] | None:
+    """(cena zakupu teraz, cena energii, którą ta godzina oszczędza — z uwzględnieniem sprawności) dla bieżącej godziny wstrzymania."""
+    if not isinstance(plan, dict):
+        return None
+    info = plan.get("hold_info") or {}
+    key = now.replace(minute=0, second=0, microsecond=0, tzinfo=None).isoformat()
+    v = info.get(key)
+    try:
+        return float(v[0]), float(v[1])
+    except (TypeError, ValueError, IndexError, KeyError):
+        return None
+
+
+def add_stats(stats: dict, day: str, kwh: float, pln: float, sec: float) -> None:
+    """Dolicza do dziennego licznika oszczędności; trzyma ostatnie STATS_DAYS dni."""
+    d = stats.setdefault(day, {"kwh": 0.0, "pln": 0.0, "sec": 0.0})
+    d["kwh"] = round(float(d.get("kwh", 0.0)) + kwh, 4)
+    d["pln"] = round(float(d.get("pln", 0.0)) + pln, 4)
+    d["sec"] = round(float(d.get("sec", 0.0)) + sec, 1)
+    for old in sorted(stats)[:-STATS_DAYS]:
+        stats.pop(old, None)
+
+
+def savings_summary(stats: dict | None, today) -> dict:
+    """Podsumowanie licznika: dziś, bieżący miesiąc i cały zapisany okres (godziny, kWh trzymane w baterii, zł)."""
+    out = {"today": None, "month": None, "all": None}
+    if not isinstance(stats, dict) or not stats:
+        return out
+    ym, td = f"{today:%Y-%m}", today.isoformat()
+
+    def agg(keys):
+        k = [x for x in keys if isinstance(stats.get(x), dict)]
+        return {"hours": round(sum(float(stats[x].get("sec", 0.0)) for x in k) / 3600.0, 1),
+                "kwh": round(sum(float(stats[x].get("kwh", 0.0)) for x in k), 2),
+                "pln": round(sum(float(stats[x].get("pln", 0.0)) for x in k), 2),
+                "days": sum(1 for x in k if float(stats[x].get("sec", 0.0)) > 0)}
+    out["today"] = agg([td])
+    out["month"] = agg([x for x in stats if str(x).startswith(ym)])
+    out["all"] = agg(list(stats))
+    return out
+
+
 # ------------------------------------------------------------------ część 2: sterownik
 PLAN_MAX_AGE_S = 3 * 3600    # plan starszy niż to nie uzasadnia trzymania baterii
 
@@ -148,6 +195,39 @@ class BatteryHold:
             return False, f"napięcie sieci {v:.0f} V"
         return True, ""
 
+    async def _persist(self) -> None:
+        """Natychmiastowy zapis stanu (poprzednia wartość prądu!) — zwykły zapis z opóźnieniem mógłby zginąć przy awarii zasilania
+        i po restarcie nikt by nie wiedział, że prąd rozładowania trzeba przywrócić."""
+        rt = self.rt
+        try:
+            await rt._state_store.async_save_now(dict(rt.state))  # noqa: SLF001
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.debug("EMS: zapis stanu wstrzymania baterii: %s", err)
+
+    def _account(self, st: dict, ts: float, now) -> None:
+        """Podczas wstrzymania liczy energię, którą dom wziął z sieci zamiast z baterii, i oszczędność względem ceny, po której
+        ta energia byłaby zużyta później."""
+        rt = self.rt
+        last = st.get("acc_ts")
+        st["acc_ts"] = ts
+        if last is None:
+            return
+        dt = ts - float(last)
+        if dt <= 0 or dt > MAX_ACC_GAP_S:
+            return
+        data = rt.coordinator.data or {}
+        load, pv = data.get("load_power"), data.get("pv_power")
+        if not isinstance(load, (int, float)):
+            return
+        kwh = max(0.0, float(load) - max(0.0, float(pv) if isinstance(pv, (int, float)) else 0.0)) * dt / 3_600_000.0
+        loc = dt_util.as_local(now) if hasattr(now, "replace") else dt_util.now()
+        pr = hold_ref(rt._plan, loc)  # noqa: SLF001
+        pln = kwh * (pr[1] - pr[0]) if pr else 0.0
+        add_stats(rt.state.setdefault("hold_stats", {}), loc.date().isoformat(), kwh, pln, dt)
+        if ts - float(st.get("saved_ts") or 0.0) > 300:
+            st["saved_ts"] = ts
+            rt._save_state()  # noqa: SLF001
+
     async def _write(self, eid: str, value: float, why: str) -> bool:
         rt = self.rt
         try:
@@ -164,6 +244,7 @@ class BatteryHold:
         eid = st.get("eid") or self._eid()
         if not eid:
             st.clear()
+            await self._persist()
             return
         cur = state_float(rt.hass, eid)
         prev = st.get("prev")
@@ -171,13 +252,16 @@ class BatteryHold:
             prev = (rt.hass.states.get(eid).attributes or {}).get("max") if rt.hass.states.get(eid) else None
         if cur is not None and cur > 0.5 and not force:
             st.clear()                                   # ktoś już zmienił wartość ręcznie — nie dotykamy
+            await self._persist()
             return
         if prev is None:
             st.clear()
+            await self._persist()
             return
         if await self._write(eid, float(prev), why):
             rt.log.add("guard", f"Wstrzymanie baterii zakończone ({why}): prąd rozładowania przywrócony do {float(prev):.0f} A", "info")
             st.clear()
+            await self._persist()
         else:
             st["failed"] = int(st.get("failed", 0)) + 1
 
@@ -206,6 +290,8 @@ class BatteryHold:
                 fl = float((rt._plan or {}).get("inverter_floor") or 0.0)  # noqa: SLF001
                 if soc is None or soc <= fl + 1.0:
                     why = "SOC przy progu falownika"
+            if not why:
+                self._account(st, ts, now)
             if why:
                 if "zabezpieczenie" in why:
                     self._last_write = 0.0                   # bez opóźnienia przy zaniku sieci
@@ -235,7 +321,8 @@ class BatteryHold:
             return                                           # już 0 (np. ręcznie) — nie zapamiętujemy zera jako „poprzedniej”
         self._last_write = ts
         if await self._write(eid, 0.0, "wstrzymanie"):
-            st.update({"active": True, "prev": float(cur), "eid": eid, "since": ts})
+            st.update({"active": True, "prev": float(cur), "eid": eid, "since": ts, "acc_ts": ts})
+            await self._persist()
             rt.log.add("guard", f"Wstrzymanie baterii: prąd rozładowania {cur:.0f} → 0 A (dom z sieci; SOC {soc:.0f}%)", "info")
 
     async def restore_on_start(self) -> None:

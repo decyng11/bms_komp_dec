@@ -59,6 +59,11 @@ def switch_on(hass: HomeAssistant, key: str, default: bool = False) -> bool:
     return raw == "on"
 
 
+def clean_forecast(hass: HomeAssistant) -> bool:
+    """„Czysta prognoza”: główny przełącznik wyłączający wszystkie korekty prognoz (PV z historii, ostrożność, zużycie na żywo i samokorekta zużycia)."""
+    return switch_on(hass, "clean_forecast", False)
+
+
 def wear_cost_per_kwh(hass: HomeAssistant, capacity_kwh: float) -> float:
     """Koszt zużycia baterii (zł) na każdą kWh, która przez nią przechodzi: cena baterii / (cykle × pojemność).
 

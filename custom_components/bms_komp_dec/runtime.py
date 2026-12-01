@@ -25,6 +25,7 @@ from . import planhold
 from . import planstory
 from . import settingsio
 from . import yoy as yoy_mod
+from . import batteryhold as hold_mod
 from .batteryhold import BatteryHold
 from .gridlimit import GridLimiter
 from . import brands
@@ -2654,7 +2655,7 @@ class BmsRuntime:
         """Prognoza bilansu do końca miesiąca, cel miesięczny, rozbicie bieżącego miesiąca i „skarbonka”. Każda część osobno odporna na błąd."""
         now = dt_util.now()
         today = now.date()
-        out: dict[str, Any] = {"forecast": None, "goal": None, "goal_value": 0.0, "breakdown": [], "month_title": None, "piggy": None, "load_month": self.month_load()}
+        out: dict[str, Any] = {"forecast": None, "goal": None, "goal_value": 0.0, "breakdown": [], "month_title": None, "piggy": None, "load_month": self.month_load(), "hold_savings": None}
         try:
             nets = {k: self.ledger.net(v) for k, v in self.ledger.days.items()}
             fc = bill_mod.forecast(nets, today, (now.hour * 60 + now.minute) / 1440.0)
@@ -2663,6 +2664,10 @@ class BmsRuntime:
             out["goal"] = bill_mod.goal_status(fc, out["goal_value"])
         except Exception as err:  # noqa: BLE001
             _LOGGER.debug("EMS: prognoza rachunku: %s", err)
+        try:
+            out["hold_savings"] = hold_mod.savings_summary(self.state.get("hold_stats"), today)
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.debug("EMS: oszczędności wstrzymania baterii: %s", err)
         try:
             rep = self.monthly_report()
             out["breakdown"] = bill_mod.breakdown(rep)

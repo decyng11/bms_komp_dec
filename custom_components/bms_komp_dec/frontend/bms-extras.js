@@ -9,9 +9,11 @@
     const BMS_INFO = { card: shared.version || '', url: shared.urlVersion || '' };
     // Co nowego po aktualizacji: pokazywane raz na przeglądarkę, po zmianie wersji karty. Dopisuj nową wersję na górze.
     const WHATS_NEW = {
-      '0.9.7.0': {
+      '0.9.6.8': {
         items: [
           ['Wstrzymanie baterii', 'W taniej strefie (przy każdej taryfie) plan zostawia baterię na droższe godziny: dom jedzie wtedy z sieci, a w tabeli widać „Bateria wstrzymana”. EMS zeruje maks. prąd rozładowania falownika i przywraca go po tych godzinach; przy zaniku sieci robi to od razu. Wyłączysz to przełącznikiem „Wstrzymanie baterii”.'],
+          ['Czysta prognoza', 'Nowy przełącznik „Czysta prognoza” wyłącza jednym kliknięciem wszystkie korekty: PV z historii i ostrożność, korektę zużycia na żywo oraz samokorektę prognozy zużycia. Plan liczy wtedy z surowych prognoz.'],
+          ['Oszczędności wstrzymania baterii', 'W Zysk i log → Rachunek i cel pojawia się licznik: ile godzin bateria stała, ile energii dom wziął wtedy z sieci i ile złotych zostało dzięki temu na droższe godziny.'],
         ],
       },
       '0.9.6.7': {
@@ -677,6 +679,15 @@
           parts.push(`<div data-role="load-month" style="margin-bottom:10px;"><div style="font-size:12px;font-weight:600;margin-bottom:4px;">🏠 Zużycie domu w miesiącu</div>`
             + `<div data-role="lm-sum" style="font-size:12px;">Dotąd <b>${kw(lm.so_far)}</b> + prognoza reszty <b>~${kw(lm.rest)}</b> = <b>~${kw(lm.total)}</b> do końca miesiąca${n(lm.avg_day) !== null ? ` · śr. ${exFmt(lm.avg_day, 1)} kWh na dobę` : ''}${n(lm.prev_total) !== null ? ` · poprzedni miesiąc ${kw(lm.prev_total)}` : ''}</div>`
             + `<details style="margin-top:4px;"><summary style="font-size:12px;cursor:pointer;">Doba po dobie: prognoza i realne</summary><div style="max-height:260px;overflow:auto;"><table style="width:100%;border-collapse:collapse;font-size:12px;"><thead><tr style="color:var(--muted);text-align:left;"><th>Dzień</th><th>Prognoza</th><th>Realne</th><th>Różnica</th></tr></thead><tbody>${rowsH}</tbody></table></div><div class="ex-note">Prognoza dla minionych dni to ta wydana z wyprzedzeniem; dla dzisiaj i dni następnych — aktualna. Realne dla dzisiaj to stan dotychczasowy.</div></details></div>`);
+        }
+        const hs = b.hold_savings && typeof b.hold_savings === 'object' ? b.hold_savings : null;
+        if (hs && hs.all && n(hs.all.hours) !== null && hs.all.hours > 0) {
+          const m = hs.month && n(hs.month.hours) !== null && hs.month.hours > 0 ? hs.month : hs.all;
+          const lbl = m === hs.month ? 'w tym miesiącu' : 'łącznie';
+          const t = hs.today && n(hs.today.hours) !== null && hs.today.hours > 0 ? ` · dziś ${exFmt(hs.today.hours, 1)} h, ${zl(hs.today.pln, true)}` : '';
+          parts.push(`<div data-role="hold-savings" style="margin-bottom:10px;"><div style="font-size:12px;font-weight:600;margin-bottom:4px;">🔋 Wstrzymanie baterii</div>`
+            + `<div data-role="hs-sum" style="font-size:12px;">${lbl}: <b>${exFmt(m.hours, 1)} h</b> wstrzymania, dom wziął z sieci <b>${exFmt(m.kwh, 1)} kWh</b>, a energia została na droższe godziny: <b>${zl(m.pln, true)}</b>${t}</div>`
+            + `<div style="font-size:11px;color:var(--muted);">Szacunek: energia, której bateria nie oddała, razy różnica ceny wobec godziny, w której plan ją wykorzysta (z uwzględnieniem sprawności cyklu).</div></div>`);
         }
         const br = Array.isArray(b.breakdown) ? b.breakdown.filter((r) => r && typeof r === 'object' && typeof r.k === 'string') : [];
         if (br.length) {
@@ -1734,6 +1745,6 @@
 
   };
   install.contract = 1;
-  install.version = '0.9.7.0';
+  install.version = '0.9.6.8';
   window.__bmsExtrasInstall = install;
 })();

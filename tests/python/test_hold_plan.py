@@ -1,4 +1,4 @@
-"""0.9.7.0: plan (suggest) zawiera godziny wstrzymania baterii: krzywa, tabela, godziny dla sterownika; bez encji prądu rozładowania — brak."""
+"""0.9.6.8: plan (suggest) zawiera godziny wstrzymania baterii: krzywa, tabela, godziny dla sterownika; bez encji prądu rozładowania — brak."""
 import asyncio, sys
 from datetime import date, datetime, timedelta
 sys.path.insert(0, ".")
