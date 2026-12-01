@@ -9,6 +9,11 @@
     const BMS_INFO = { card: shared.version || '', url: shared.urlVersion || '' };
     // Co nowego po aktualizacji: pokazywane raz na przeglądarkę, po zmianie wersji karty. Dopisuj nową wersję na górze.
     const WHATS_NEW = {
+      '0.9.6.9': {
+        items: [
+          ['Mądrzejszy model „Uczący się”', 'Model zużycia bierze teraz pod uwagę zachmurzenie z prognozy pogody, mocniej liczy świeże dni (starsze tracą wagę co ~60 dni) i inaczej układa dobę w dzień wolny zimą niż latem. Prognozowaną temperaturę na jutro uwzględniał już wcześniej.'],
+        ],
+      },
       '0.9.6.8': {
         items: [
           ['Wstrzymanie baterii', 'W taniej strefie (przy każdej taryfie) plan zostawia baterię na droższe godziny: dom jedzie wtedy z sieci, a w tabeli widać „Bateria wstrzymana”. EMS zeruje maks. prąd rozładowania falownika i przywraca go po tych godzinach; przy zaniku sieci robi to od razu. Wyłączysz to przełącznikiem „Wstrzymanie baterii”.'],
@@ -1819,6 +1824,6 @@
 
   };
   install.contract = 1;
-  install.version = '0.9.6.8';
+  install.version = '0.9.6.9';
   window.__bmsExtrasInstall = install;
 })();

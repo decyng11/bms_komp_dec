@@ -1,3 +1,12 @@
+# EMS komp-dec 0.9.6.9
+
+## Mądrzejszy model zużycia „Uczący się”
+- **Zachmurzenie:** z prognozy pogody (`cloud_coverage`) EMS zapisuje zachmurzenie dnia, a model używa go jako dodatkowej cechy, gdy ma co najmniej 14 dni z danymi (bez nich model liczy jak dotąd).
+- **Świeższe dni ważniejsze:** waga dnia uczącego maleje o połowę co 60 dni, więc model szybciej łapie zmianę nawyków.
+- **Kształt godzinowy:** do regresji doszły ciepło (CDD) i zależność „dzień wolny × zimno”; potrzeba min. 7 profili.
+- Prognozowana temperatura na kolejne dni była już używana (zapisuje ją prognoza pogody).
+- Klasyczny model bez zmian.
+
 # EMS komp-dec 0.9.6.8
 
 ## Wstrzymanie baterii, gdy szkoda ją zużywać

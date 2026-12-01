@@ -701,6 +701,6 @@
     });
   };
   install.contract = 1;
-  install.version = '0.9.6.8';
+  install.version = '0.9.6.9';
   window.__bmsDevicesInstall = install;
 })();

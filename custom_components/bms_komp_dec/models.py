@@ -16,7 +16,9 @@ LAG_MIN_DAYS = 4             # tyle dób z okna poziomu musi być znanych
 RIDGE_DAILY = 0.5
 RIDGE_SHAPE = 0.05
 HDD_BASE, CDD_BASE = 18.0, 22.0
-MIN_SHAPE_DAYS = 5           # tyle profili godzinowych minimum na kształt z regresji
+HALF_LIFE_DAYS = 60.0       # waga dnia uczącego maleje o połowę co tyle dni (świeże dni liczą się bardziej)
+MIN_CLOUD_DAYS = 14         # tyle dni z zachmurzeniem trzeba mieć, żeby zachmurzenie weszło do modelu
+MIN_SHAPE_DAYS = 7           # tyle profili godzinowych minimum na kształt z regresji
 WINDOWS = (7, 14, 30)
 NAMES = {"classic": "Klasyczny", "learned": "Uczący się"}
 
@@ -43,16 +45,17 @@ def solve(a: list[list[float]], b: list[float]) -> list[float] | None:
     return x
 
 
-def ridge_fit(xs: list[list[float]], ys: list[float], lam: float) -> list[float] | None:
-    """Regresja grzbietowa; pierwsza kolumna to stała (nie jest karana)."""
+def ridge_fit(xs: list[list[float]], ys: list[float], lam: float, ws: list[float] | None = None) -> list[float] | None:
+    """Regresja grzbietowa (opcjonalnie ważona); pierwsza kolumna to stała (nie jest karana)."""
     if not xs or len(xs) != len(ys):
         return None
     k = len(xs[0])
     ata = [[0.0] * k for _ in range(k)]
     atb = [0.0] * k
-    for row, y in zip(xs, ys):
+    for n, (row, y) in enumerate(zip(xs, ys)):
+        wt = 1.0 if ws is None else ws[n]
         for i in range(k):
-            ri = row[i]
+            ri = row[i] * wt
             if ri == 0.0:
                 continue
             atb[i] += ri * y
@@ -111,15 +114,21 @@ class LearnedLoad:
     def _temp(self, d: date) -> float | None:
         return self.lf._eff_temp(d)  # noqa: SLF001
 
-    def _x(self, d: date, level: float, tmean: float) -> list[float]:
+    def _cloud(self, d: date) -> float | None:
+        return self.lf.clouds.get(d.isoformat())
+
+    def _x(self, d: date, level: float, ctx: tuple[float, float, bool]) -> list[float]:
+        tmean, cmean, use_cloud = ctx
         t = self._temp(d)
         t = tmean if t is None else t
         off = 1.0 if (self.lf._is_off_day(d) or self.lf._is_special_holiday(d)) else 0.0  # noqa: SLF001
-        return [1.0, off, max(0.0, HDD_BASE - t) / 10.0, max(0.0, t - CDD_BASE) / 10.0, level / 10.0]
+        c = self._cloud(d)
+        cl = ((cmean if c is None else c) - cmean) / 100.0 if use_cloud else 0.0     # odchylenie zachmurzenia od średniej
+        return [1.0, off, max(0.0, HDD_BASE - t) / 10.0, max(0.0, t - CDD_BASE) / 10.0, level / 10.0, cl]
 
     def _signature(self) -> tuple:
         lf = self.lf
-        return (len(lf.days), round(sum(lf.days.values()), 1), len(lf.temperatures), len(lf.profiles))
+        return (len(lf.days), round(sum(lf.days.values()), 1), len(lf.temperatures), len(lf.clouds), len(lf.profiles))
 
     def _check(self) -> None:
         sig = self._signature()
@@ -139,19 +148,23 @@ class LearnedLoad:
         hist = {d: v for d, v in self._hist().items() if d <= upto}
         temps = [t for t in (self._temp(d) for d in hist) if t is not None]
         tmean = sum(temps) / len(temps) if temps else 10.0
-        xs, ys = [], []
+        clouds = [c for c in (self._cloud(d) for d in hist) if c is not None]
+        use_cloud = len(clouds) >= MIN_CLOUD_DAYS
+        ctx = (tmean, sum(clouds) / len(clouds) if clouds else 50.0, use_cloud)
+        xs, ys, ws = [], [], []
         for d, v in sorted(hist.items()):
             lv = self._level(hist, d)
             if lv is None:
                 continue
-            xs.append(self._x(d, lv, tmean))
+            xs.append(self._x(d, lv, ctx))
             ys.append(v)
+            ws.append(0.5 ** (max(0, (upto - d).days) / HALF_LIFE_DAYS))
         res = None
         if len(xs) >= MIN_TRAIN:
-            w = ridge_fit(xs, ys, RIDGE_DAILY)
+            w = ridge_fit(xs, ys, RIDGE_DAILY, ws)
             if w is not None:
                 err = sum(abs(_dot(w, x) - y) for x, y in zip(xs, ys)) / len(xs)
-                res = (w, len(xs), err, tmean)
+                res = (w, len(xs), err, ctx)
         self._fit_cache[key] = res
         return res
 
@@ -171,12 +184,12 @@ class LearnedLoad:
         f = self.fit(known_to)
         if f is None:
             return None
-        w, _n, _err, tmean = f
+        w, _n, _err, ctx = f
         hist = {d: v for d, v in self._hist().items() if d <= known_to}
         lv = self._level({**hist}, target)
         if lv is None:
             return None
-        y = _dot(w, self._x(target, lv, tmean))
+        y = _dot(w, self._x(target, lv, ctx))
         lo, hi = 0.4 * lv, 2.5 * lv
         return round(max(lo, min(hi, y)), 2)
 
@@ -205,13 +218,15 @@ class LearnedLoad:
                 t = self._temp(d)
                 t = tmean if t is None else t
                 off = 1.0 if (lf._is_off_day(d) or lf._is_special_holiday(d)) else 0.0  # noqa: SLF001
-                return [1.0, off, max(0.0, HDD_BASE - t) / 10.0]
+                hdd = max(0.0, HDD_BASE - t) / 10.0
+                return [1.0, off, hdd, max(0.0, t - CDD_BASE) / 10.0, off * hdd]     # dzień wolny zimą ma inny rytm niż latem
 
             xs = [feats(d) for d, _ in days]
+            ws = [0.5 ** (max(0, (target - d).days) / HALF_LIFE_DAYS) for d, _ in days]
             xt = feats(target)
             shares = []
             for h in range(24):
-                w = ridge_fit(xs, [p[h] for _, p in days], RIDGE_SHAPE)
+                w = ridge_fit(xs, [p[h] for _, p in days], RIDGE_SHAPE, ws)
                 shares.append(max(0.001, _dot(w, xt)) if w is not None else None)
             if all(s is not None for s in shares):
                 tot = sum(shares)

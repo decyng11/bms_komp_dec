@@ -222,6 +222,7 @@ class LoadForecaster:
         self.model_history: dict[str, dict[str, float]] = {"classic": {}, "learned": {}}
         self._models_cache: tuple | None = None
         self.temperatures: dict[str, float] = {}
+        self.clouds: dict[str, float] = {}      # zachmurzenie dnia, % (z prognozy pogody; do modelu „Uczący się”)
         self.seasonal_factors: dict[int, float] = {}
         self.hdd_coef: float = DEFAULT_HDD_COEF
         self.cdd_coef: float = DEFAULT_CDD_COEF
@@ -408,6 +409,7 @@ class LoadForecaster:
             for name in ("classic", "learned"):
                 self.model_history[name].update(day_floats(mh.get(name), f"historia prognoz modelu {name}", 0.0, 3000.0))
         self.temperatures.update(day_floats(data.get("temperatures"), "temperatury", -90.0, 70.0))
+        self.clouds.update(day_floats(data.get("clouds"), "zachmurzenie", 0.0, 100.0))
 
         bad = 0
         for k, v in SG.as_dict(data.get("seasonal_factors"), integ, "współczynniki sezonowe", data).items():
@@ -476,6 +478,7 @@ class LoadForecaster:
                 "forecast_history": self.forecast_history,
                 "model_history": self.model_history,
                 "temperatures": self.temperatures,
+                "clouds": self.clouds,
                 "seasonal_factors": {str(k): v for k, v in self.seasonal_factors.items()},
                 "hdd_coef": self.hdd_coef,
                 "cdd_coef": self.cdd_coef,
@@ -643,7 +646,7 @@ class LoadForecaster:
 
         cutoff_short = (today - timedelta(days=KEEP_DAYS)).isoformat()
         cutoff_long = (today - timedelta(days=KEEP_DAYS_DAILY)).isoformat()
-        for attr, cutoff in (("days", cutoff_long), ("temperatures", cutoff_long),
+        for attr, cutoff in (("days", cutoff_long), ("temperatures", cutoff_long), ("clouds", cutoff_long),
                              ("profiles", cutoff_short), ("forecast_history", cutoff_short)):
             d = getattr(self, attr)
             for k in list(d.keys()):
@@ -894,6 +897,12 @@ class LoadForecaster:
             except (TypeError, ValueError):
                 continue
             self.temperatures[d_date.isoformat()] = round(avg, 1)
+            try:
+                cc = day_data.get("cloud_coverage")
+                if cc is not None and 0.0 <= float(cc) <= 100.0:
+                    self.clouds[d_date.isoformat()] = round(float(cc), 0)
+            except (TypeError, ValueError):
+                pass
             updated += 1
         if updated:
             self._schedule_save()
@@ -1267,7 +1276,7 @@ class LoadForecaster:
         chosen = switch_on(self.hass, "load_model_learned", False)
         active = self.active_model(today)
         key = (today.isoformat(), round(sum(v for k, v in self.days.items() if k < today.isoformat()), 1), len(self.days),
-               len(self.temperatures), len(self.profiles), len(self.model_history["classic"]), len(self.model_history["learned"]))
+               len(self.temperatures), len(self.clouds), len(self.profiles), len(self.model_history["classic"]), len(self.model_history["learned"]))
         if self._models_cache and self._models_cache[0] == key:
             rows, ready, days_n = self._models_cache[1], self._models_cache[2], self._models_cache[3]
         else:
