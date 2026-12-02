@@ -351,16 +351,16 @@ async def async_morning_guard(runtime, hass: HomeAssistant, plan: dict[str, Any]
             seen.clear()
         seen.add(nkey)
         cs, ce = it["current"]
-        when = "okno już trwa według planu" if it["in_window"] else f"start za {it['minutes_to_start']} min"
+        when = "okno już trwa" if it["in_window"] else f"start za {it['minutes_to_start']} min"
         auto = switch_on(hass, "auto_apply", False)
-        hint = ("Auto-stosowanie jest włączone, ale nie zmieniło godzin" + (f" ({it['why']})" if it.get("why") else "")
-                + ". Otwórz panel → dzwonek 🔔 → „Do decyzji” i naciśnij Potwierdź.") if auto else \
-            "Otwórz panel → dzwonek 🔔 → „Do decyzji” i naciśnij Potwierdź (albo włącz automatyczne stosowanie propozycji)."
-        msg = (f"Plan wymaga ładowania z sieci {it['start']}–{it['stop']} ({when}), a w falowniku jest {cs or '—'}–{ce or '—'}. "
-               f"Bez tego okna bateria może nie wystarczyć do rana. {hint}")
+        hint = ("Auto-stosowanie nic nie zmieniło" + (f" ({it['why']})" if it.get("why") else "")
+                + ". Zatwierdź w panelu: 🔔 → „Do decyzji”.") if auto else \
+            "Zatwierdź w panelu: 🔔 → „Do decyzji” (albo włącz automatyczne stosowanie)."
+        msg = (f"Plan chce ładować z sieci {it['start']}–{it['stop']} ({when}), a falownik ma {cs or '—'}–{ce or '—'}. "
+               f"Bez tego bateria może nie wystarczyć do rana.\n{hint}")
         runtime.log.add("auto", f"Straż poranka: wymagane okno {it['start']}–{it['stop']} nie jest ustawione (w falowniku {cs}–{ce})", "warn")
         try:
-            await runtime.monitor.notifier.send("morning_guard", "⚠️ EMS: wymagane ładowanie nocne nie jest ustawione", msg,
+            await runtime.monitor.notifier.send("morning_guard", "⚠️ EMS: ustaw okno ładowania nocnego", msg,
                                                 key=nkey, level="warn")
         except Exception as err:  # noqa: BLE001
             _LOGGER.debug("EMS: powiadomienie straży poranka nieudane: %s", err)

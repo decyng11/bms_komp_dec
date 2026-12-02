@@ -89,7 +89,7 @@ async def main():
     hass, rt, S, sent = setup(auto=True)
     rt.state["auto_skip"] = {"start_grid_charge": {"kind": "skip", "why": "trwa ładowanie z sieci", "prop": "19:00"}}
     await automation.async_morning_guard(rt, hass, plan(), T(17, 30))
-    check("auto włączone: komunikat wskazuje, że nie zmieniło godzin, i powód", len(sent) == 1 and "nie zmieniło godzin" in sent[0][1] and "trwa ładowanie z sieci" in sent[0][1], sent)
+    check("auto włączone: komunikat wskazuje, że nie zmieniło godzin, i powód", len(sent) == 1 and "nic nie zmieniło" in sent[0][1] and "trwa ładowanie z sieci" in sent[0][1], sent)
 
     # zestaw 2 działa tak samo
     hass, rt, S, sent = setup()

@@ -84,10 +84,10 @@ def evaluate(today_loads: Any, history: Any, today: date, ratio: float = DEFAULT
 
 def message(res: dict[str, Any], top: list[tuple[str, float]] | None = None) -> str:
     f = lambda v: f"{v:.0f}"  # noqa: E731
-    txt = (f"W nocy (1:00–5:00) dom pobierał średnio {f(res['avg_w'])} W, a zwykle ok. {f(res['base_w'])} W "
-           f"(mediana z {res['nights']} nocy) — {str(round(res['ratio'], 1)).replace('.', ',')}× więcej.")
+    txt = (f"Noc 1:00–5:00: dom brał średnio {f(res['avg_w'])} W, zwykle ~{f(res['base_w'])} W "
+           f"(mediana z {res['nights']} nocy), {str(round(res['ratio'], 1)).replace('.', ',')}× więcej. ")
     if top:
-        txt += " Teraz najwięcej biorą: " + ", ".join(f"{nm} {p / 1000.0:.1f} kW".replace(".", ",") for nm, p in top[:3]) + "."
+        txt += "Najwięcej biorą: " + ", ".join(f"{nm} {p / 1000.0:.1f} kW".replace(".", ",") for nm, p in top[:3]) + "."
     else:
-        txt += " Sprawdź, co zostało włączone na noc (grzejnik, bojler, pompa ciepła, ładowanie auta, zepsuty odbiornik)."
+        txt += "Sprawdź, co zostało włączone na noc (grzejnik, bojler, pompa, auto, zepsuty odbiornik)."
     return txt

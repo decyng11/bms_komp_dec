@@ -15,6 +15,7 @@ ACTIONS = {
     "pv": "Ładuj z PV",
     "home": "Bateria zasila dom",
     "hold": "Bateria wstrzymana",
+    "gridhome": "Dom z sieci",       # okno ładowania z sieci, ale bateria już pełna: dom jedzie z taniej sieci, bateria stoi
     "idle": "Bez zmian",
 }
 MOVE_KWH = 0.05          # zmiana energii w baterii poniżej tego progu w godzinie = „bez zmian”
@@ -73,6 +74,8 @@ def plan_table(curve: dict | None, cap_kwh: float) -> dict[str, Any]:
             kind = "home"
         else:
             kind = "idle"
+        if kind == "grid" and d_kwh <= MOVE_KWH and imp > 0.05:
+            kind = "gridhome"                          # nic się nie ładuje — bateria pełna, dom z sieci
         if hold[i] and kind in ("idle", "home"):
             kind = "hold"                              # bateria stoi, dom z sieci (tryb wstrzymania)
         if kind == "grid":
@@ -123,6 +126,8 @@ def yesterday_rows(buckets: list | None, day: str, soc_plan: list | None = None,
             kind = "pv"
         elif d < -MOVE_KWH:
             kind = "home"
+        elif imp >= 0.3 and bdis < 0.05:
+            kind = "gridhome"                          # bateria stoi, dom z sieci
         else:
             kind = "idle"
         cost = (imp * buy if buy is not None else 0.0) - (exp * sell if sell is not None else 0.0)

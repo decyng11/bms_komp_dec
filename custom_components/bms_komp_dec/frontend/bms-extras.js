@@ -1431,6 +1431,7 @@
         table.px-tbl.plan tr.tot td:empty { display:none; }
       }
       .px-act.grid { background:rgba(10,132,255,.16); color:#0a84ff; }
+      .px-act.gridhome { background:rgba(10,132,255,.10); color:#64a8ff; }
       .px-act.hold { background:rgba(175,82,222,.16); color:#af52de; }
       .px-act.sell { background:rgba(255,159,10,.18); color:var(--orange); }
       .px-act.pv { background:rgba(48,209,88,.16); color:var(--green); }
