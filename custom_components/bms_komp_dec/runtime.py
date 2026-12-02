@@ -2047,7 +2047,15 @@ class BmsRuntime:
 
     def yesterday_table(self) -> dict[str, Any]:
         y = (dt_util.now().date() - timedelta(days=1)).isoformat()
-        return planview.yesterday_rows(self.insights._buckets(y), y, (self.insights.fc.get(y) or {}).get("soc_plan"))  # noqa: SLF001
+        res = planview.yesterday_rows(self.insights._buckets(y), y, (self.insights.fc.get(y) or {}).get("soc_plan"))  # noqa: SLF001
+        # godziny dzisiejszej doby, które już minęły (plan zaczyna się od następnej godziny) — bez nich tabela „gubi” początek doby
+        now = dt_util.now()
+        t = now.date().isoformat()
+        cur = planview.yesterday_rows(self.insights._buckets(t), t, (self.insights.fc.get(t) or {}).get("soc_plan"), now.hour + 1)  # noqa: SLF001
+        rows = list(cur["rows"])
+        if rows and rows[-1]["h"] == now.hour:                # bieżąca godzina jest jeszcze niepełna — bez oceny zgodności
+            rows[-1] = dict(rows[-1], match=None, soc_plan=None)
+        return dict(res, rows=list(res["rows"]) + rows)
 
     def soc_history(self, days: int = 7) -> list[dict[str, Any]]:
         today = dt_util.now().date()

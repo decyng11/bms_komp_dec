@@ -97,15 +97,16 @@ MATCH_OK_PP = 5.0     # „Wczoraj”: odchyłka SOC od planu z rana, do której
 MATCH_MID_PP = 12.0   # …i do której jako częściowo zgodna (powyżej: inaczej niż plan)
 
 
-def yesterday_rows(buckets: list | None, day: str, soc_plan: list | None = None) -> dict[str, Any]:
+def yesterday_rows(buckets: list | None, day: str, soc_plan: list | None = None, upto: int = 24) -> dict[str, Any]:
     """Tabela „Wczoraj” z RZECZYWISTYCH koszyków godzinowych Insights (te same pola co wiersze planu).
 
     Akcja wynika z liczników: ładowanie z sieci = pobór ≥ 0,3 kWh przy ładowaniu baterii ≥ 0,3 kWh; sprzedaż = oddanie
-    ≥ 0,3 kWh przy rozładowaniu ≥ 0,3 kWh. Koszt godziny = pobór × cena zakupu − oddanie × cena sprzedaży."""
+    ≥ 0,3 kWh przy rozładowaniu ≥ 0,3 kWh. Koszt godziny = pobór × cena zakupu − oddanie × cena sprzedaży.
+    `upto`: tylko godziny 0…upto−1 (dla bieżącej doby — godziny, które już minęły)."""
     rows: list[dict[str, Any]] = []
     tot = {"import_kwh": 0.0, "export_kwh": 0.0, "cost": 0.0}
     match = {"ok": 0, "mid": 0, "bad": 0}
-    for h in range(24):
+    for h in range(max(0, min(24, int(upto)))):
         x = buckets[h] if buckets and h < len(buckets) else None
         if x is None:
             continue
