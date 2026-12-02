@@ -21,7 +21,7 @@ async def run(with_entity, sw=None):
     return await sch.suggest(), sch
 
 async def main():
-    res, sch = await run(True)
+    res, sch = await run(True, sw={"battery_hold": True})
     cur = res["curve"]
     from custom_components.bms_komp_dec import batteryhold as BHm
     chk("programy Time of Use wykryte w falowniku", BHm.programs_available(sch.hass))
