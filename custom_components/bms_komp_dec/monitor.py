@@ -932,7 +932,7 @@ def short_of(message: str) -> str | None:
     if "\n" in m:
         return m.split("\n", 1)[0].strip()
     if len(m) > 150:
-        for x in re.finditer(r"[.!?](?:\s+(?=[A-ZĄĆĘŁŃÓŚŹŻ0-9])|$)", m):
+        for x in re.finditer(r"(?<!\bok)(?<!\bnp)(?<!\btj)(?<!\bśr)(?<!\bszac)(?<!\bca)[.!?](?:\s+(?=[A-ZĄĆĘŁŃÓŚŹŻ0-9])|$)", m):
             if 12 <= x.start() <= 160:
                 return m[: x.start() + 1]
     return None

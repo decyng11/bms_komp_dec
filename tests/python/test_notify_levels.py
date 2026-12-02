@@ -183,6 +183,10 @@ async def main():
     check("read_info: znacznik „obejrzane”", st["inbox"][0].get("auto") == "obejrzane")
     check("read_info: ponownie nic nie zmienia", I.act(st, "read_info")["changed"] == 0)
     check("read_info jest na liście akcji", "read_info" in I.ACTIONS)
-    print(f"NOTIFY-LEVELS PASS={common.PASS} FAIL={common.FAIL}")
+    _m = ("W nocy (1:00–5:00) dom pobierał średnio 1579 W, a zwykle ok. 480 W (mediana z 6 nocy) — 3,3× więcej. "
+          "Teraz najwięcej biorą: piec 1,6 kW, pompa ciepła 0,3 kW, bojler 0,2 kW.")
+    _sh = MM.short_of(_m)
+    check("skrót nie tnie na „ok.”", _sh is not None and _sh.endswith("więcej.") and "ok. 480 W" in _sh, _sh)
+print(f"NOTIFY-LEVELS PASS={common.PASS} FAIL={common.FAIL}")
 
 asyncio.run(main())

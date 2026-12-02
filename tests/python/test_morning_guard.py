@@ -56,6 +56,16 @@ async def main():
     await automation.async_morning_guard(rt, hass, plan(), T(4, 0))
     check("po końcu okna: cicho", not sent, sent)
 
+    # okno w falowniku (22:00–06:00) w całości obejmuje okno z planu (03:00–06:00) — to nie jest brak okna
+    hass, rt, S, sent = setup()
+    S.set("time.bms_start_grid_charge", "22:00:00"); S.set("time.bms_stop_grid_charge", "06:00:00")
+    await automation.async_morning_guard(rt, hass, plan("03:00", "06:00"), T(3, 10))
+    check("okno falownika obejmuje okno planu: bez fałszywego alarmu", not sent, sent)
+    hass, rt, S, sent = setup()
+    S.set("time.bms_start_grid_charge", "22:00:00"); S.set("time.bms_stop_grid_charge", "02:00:00")
+    await automation.async_morning_guard(rt, hass, plan("01:00", "04:00"), T(1, 10))
+    check("okno falownika kończy się wcześniej niż plan: alarm zostaje", len(sent) == 1, sent)
+
     # godziny już zgodne z planem
     hass, rt, S, sent = setup()
     S.set("time.bms_start_grid_charge", "19:00:00"); S.set("time.bms_stop_grid_charge", "03:00:00")

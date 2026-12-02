@@ -323,6 +323,10 @@ def morning_guard_issues(runtime, hass: HomeAssistant, plan: dict[str, Any] | No
             continue
         if p1["proposed"] == _current(hass, k1) and p2["proposed"] == _current(hass, k2):
             continue
+        cs_m, ce_m = _minutes(str(_current(hass, k1) or "")), _minutes(str(_current(hass, k2) or ""))
+        if cs_m is not None and ce_m is not None and cs_m != ce_m and \
+                (s_m - cs_m) % 1440 + (e_m - s_m) % 1440 <= (ce_m - cs_m) % 1440:
+            continue                                         # okno w falowniku w całości obejmuje okno z planu — nic nie brakuje
         if any(inbox.is_rejected(runtime.state, k, p["proposed"]) for k, p in ((k1, p1), (k2, p2))):
             continue
         rec = (runtime.state.get("auto_skip") or {}).get(k1) or (runtime.state.get("auto_skip") or {}).get(k2) or {}
