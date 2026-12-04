@@ -1,5 +1,15 @@
 # EMS komp-dec 0.9.6.9
 
+## Rachunek za prąd — nowa zakładka (Ustawienia → Rachunek za prąd)
+Odpowiednik modułu ha-energy-bill, wbudowany w EMS (dane z godzinowych koszyków EMS: pobór, oddanie, ceny zakupu i RCE).
+- Prognoza rachunku (zakres 10–90% z 200 symulacji, typowa godzina z ostatnich 14 dni robocze/wolne) i „do zapłaty dotychczas”, rozbicie: energia, dystrybucja, opłaty stałe, pokrycie z depozytu.
+- Przedziały taryfy (strefy): nazwa, energia, dystrybucja, miesiące, dni (wszystkie / robocze / wolne), godziny; węższy przedział wygrywa; ostrzeżenie o lukach.
+- Net-billing (depozyt wg RCE godzinowego/miesięcznego, współczynnik, wygasanie po N miesiącach ze zwrotem %), net-metering (magazyn kWh 0,8/0,7) lub sam pobór; bilansowanie godzinowe.
+- Okres: dzień startu, długość w miesiącach, początek taryfy, odczyty licznika przesuwające granicę okresu; historia okresów; statystyka sprzedaży na RCE (średnia cena vs rynek, zysk z doboru godzin).
+- Wszystko konfigurowalne w zakładce (tylko administrator). Zakładkę można ukryć przełącznikiem „Zakładka Rachunek” (Ustawienia → Tryby).
+- Czujniki: Rachunek – prognoza, do zapłaty dotychczas, poprzedni okres, depozyt/magazyn; usługi `energybill_get/set/reading`.
+- Dane liczone od włączenia modułu (brak importu historii z rejestratora HA).
+
 ## Wstrzymanie baterii przez programy Time of Use (zamiast zerowania prądu rozładowania)
 Zerowanie „Battery Max Discharging Current” zastąpiła jedyna metoda: programy Time of Use. EMS podnosi „SOC” aktywnego programu (i programów startujących w trakcie wstrzymania) do bieżącego SOC baterii — falownik nie ma czego rozładować, a dom jedzie z sieci. Godzin, trybu ładowania i mocy programów nie zmienia.
 - Oryginalne SOC programów są zapisywane na dysk PRZED pierwszą zmianą; przywracane tylko wtedy, gdy w falowniku nadal stoi wartość wpisana przez EMS (ręczna zmiana wygrywa).

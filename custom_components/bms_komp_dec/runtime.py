@@ -58,6 +58,8 @@ from . import costforecast as costforecast_mod
 ISSUES_EVERY_S = 55          # lista „co dziś nie działa” liczy się co tyle sekund
 from .holidays_pl import holiday_name, is_holiday
 from .device_ctl import DeviceController
+from . import energybill as energybill_mod
+from .billhours import BillHours
 from .insights import Insights, SOC as _INS_SOC
 from .repairs_bms import Repairs
 from .ledger import Ledger
@@ -168,6 +170,7 @@ class BmsRuntime:
         self.diag_store = DiagStore(hass)
         self.devices = devmod.DeviceManager(hass)
         self.insights = Insights(hass)
+        self.billhours = BillHours(hass)
         self.dev_ctl = DeviceController(self)
         self.repairs = Repairs(self)
         self.monitor = Monitor(self)
@@ -209,6 +212,7 @@ class BmsRuntime:
             "vacation_since": None,
             "report_sent": None,               # „RRRR-MM” ostatnio wysłanego raportu miesięcznego
             "overrides": [],                   # ręczne nadpisania planu (overrides.py)
+            "energybill_cfg": {},              # ustawienia rachunku w okresie rozliczeniowym (energybill.py)
             "analysis_cfg": {},                # ceny alternatyw i nakłady do analiz (analysis.py)
             "control_test": None,              # wynik ostatniego testu sterowania falownikiem
             "deeds": {},                       # „co EMS zrobił za Ciebie”: liczniki miesięczne (deeds.py)
@@ -221,7 +225,7 @@ class BmsRuntime:
     async def async_load(self) -> None:
         # każdy plik osobno: uszkodzony jeden nie może zatrzymać startu ani pozostałych (kopia i powiadomienie — store_repair_tick)
         for label, store in (("dziennika decyzji", self.log), ("księgi zysków", self.ledger), ("statystyk baterii", self.stats),
-                             ("magazynu Diagnostyki", self.diag_store), ("urządzeń", self.devices), ("historii godzinowej", self.insights)):
+                             ("magazynu Diagnostyki", self.diag_store), ("urządzeń", self.devices), ("historii godzinowej", self.insights), ("godzin rachunku", self.billhours)):
             try:
                 await store.async_load()
             except Exception as err:  # noqa: BLE001
@@ -2107,6 +2111,55 @@ class BmsRuntime:
                 "neg_reaction": switch_on(self.hass, "negative_price_reaction", False),
                 "neg_threshold": number_value(self.hass, "low_price_threshold", 0.0)}
 
+    # ------------------------------------------------------------ rachunek w okresie rozliczeniowym (energybill.py)
+    def energybill_payload(self) -> dict[str, Any]:
+        now = dt_util.now()
+        try:
+            self.billhours.sync(self.insights.hours, now)
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.debug("EMS: synchronizacja godzin rachunku: %s", err)
+        cfg = energybill_mod.clean_cfg(self.state.get("energybill_cfg"))
+        res = energybill_mod.compute(cfg, self.billhours.hours, now)
+        res["configured"] = bool(self.state.get("energybill_cfg"))
+        res["since"] = min(self.billhours.hours)[:10] if self.billhours.hours else None
+        res["buy_now"] = self.buy_price()
+        res["sell_now"] = self.sell_price()
+        try:
+            z = energybill_mod.zone_for(cfg, now.date(), now.hour) if cfg["zones"] else None
+            res["zone_now"] = z["name"] if z else "Cena EMS"
+        except Exception:  # noqa: BLE001
+            res["zone_now"] = None
+        return res
+
+    def energybill_cached(self, max_age: float = 120.0) -> dict[str, Any]:
+        """Wynik rachunku z krótkim cache — czujniki odświeżają się często, a liczenie przechodzi po godzinach okresu."""
+        import time as _t
+        c = getattr(self, "_bill_cache", None)
+        if c and _t.monotonic() - c[0] < max_age and c[2] == self.state.get("energybill_cfg"):
+            return c[1]
+        res = self.energybill_payload()
+        self._bill_cache = (_t.monotonic(), res, self.state.get("energybill_cfg"))
+        return res
+
+    def energybill_set(self, data: dict) -> dict[str, Any]:
+        cur = dict(self.state.get("energybill_cfg") or {})
+        cur.update({k: v for k, v in (data or {}).items() if k in energybill_mod.DEFAULTS})
+        self.state["energybill_cfg"] = energybill_mod.clean_cfg(cur)
+        self._save_state()
+        return self.energybill_payload()
+
+    def energybill_reading(self, day: str, remove: bool = False) -> dict[str, Any]:
+        d = energybill_mod._date(day)  # noqa: SLF001
+        if d is None:
+            raise ValueError("Zła data odczytu (RRRR-MM-DD)")
+        cur = energybill_mod.clean_cfg(self.state.get("energybill_cfg"))
+        reads = set(cur["readings"])
+        (reads.discard if remove else reads.add)(d.isoformat())
+        cur["readings"] = sorted(reads)
+        self.state["energybill_cfg"] = energybill_mod.clean_cfg(cur)
+        self._save_state()
+        return self.energybill_payload()
+
     def analysis_set(self, data: dict) -> dict[str, Any]:
         cur = dict(self.state.get("analysis_cfg") or {})
         for k, v in (data or {}).items():
@@ -3368,6 +3421,10 @@ class BmsRuntime:
         """Co minutę: parametry baterii do symulacji i (raz dziennie od 6:00) zapis porannej prognozy PV i planu SOC."""
         self.insights.set_params(**self.battery_params())
         loc = dt_util.as_local(now)
+        try:
+            self.billhours.sync(self.insights.hours, loc)           # ukończone godziny do magazynu rachunku
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.debug("EMS: godziny rachunku: %s", err)
         self._pv_horizon_snapshot(now)
         if loc.hour < 6 or "pv_fc" in (self.insights.fc.get(loc.date().isoformat()) or {}):
             return

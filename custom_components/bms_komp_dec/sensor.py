@@ -203,6 +203,18 @@ class BmsRuntimeSensor(BmsBaseEntity, SensorEntity):
             return rt.insights.accuracy(getattr(rt.coordinator, "load_forecast", None))["pv"]["mape"]
         if self._key == "plan_view":
             return rt.why_now(dt_util.now())["kind"]
+        if self._key.startswith("bill_"):
+            b = rt.energybill_cached()
+            if not b.get("ok"):
+                return None
+            if self._key == "bill_forecast":
+                return (b.get("forecast") or {}).get("total")
+            if self._key == "bill_sofar":
+                return (b.get("current") or {}).get("total")
+            if self._key == "bill_last":
+                return (b.get("history") or [{}])[-1].get("total") if b.get("history") else None
+            if self._key == "bill_balance":
+                return round(sum(float(x.get("amount") or 0) for x in b.get("lots") or []), 2)
         return None
 
     @staticmethod
@@ -332,6 +344,25 @@ class BmsRuntimeSensor(BmsBaseEntity, SensorEntity):
         if self._key == "buy_rce":
             pl = rt.pricefeed_payload()
             return {k: v for k, v in pl.items() if k != "now"}
+        if self._key.startswith("bill_"):
+            b = rt.energybill_cached()
+            cur, fc = b.get("current") or {}, b.get("forecast") or {}
+            cfg = b.get("cfg") or {}
+            if self._key == "bill_forecast":
+                return {"low": fc.get("low"), "high": fc.get("high"), "est_kwh": fc.get("est_kwh"), "energy": fc.get("energy"), "dist": fc.get("dist"),
+                        "fixed": fc.get("fixed"), "covered": fc.get("covered"), "import_kwh": fc.get("import_kwh"), "export_kwh": fc.get("export_kwh"),
+                        "period_start": cur.get("start"), "period_end": cur.get("end"), "zone_now": b.get("zone_now"), "mode": cfg.get("mode")}
+            if self._key == "bill_sofar":
+                return {"energy": cur.get("energy"), "dist": cur.get("dist"), "fixed": cur.get("fixed"), "covered": cur.get("covered"),
+                        "import_kwh": cur.get("import_kwh"), "export_kwh": cur.get("export_kwh"), "by_zone": cur.get("by_zone"),
+                        "sales_value": cur.get("sales_value"), "sell": cur.get("sell"), "elapsed": cur.get("elapsed"),
+                        "period_start": cur.get("start"), "period_end": cur.get("end"), "zone_now": b.get("zone_now"),
+                        "buy_now": b.get("buy_now"), "sell_now": b.get("sell_now")}
+            if self._key == "bill_last":
+                return {"history": b.get("history") or []}
+            if self._key == "bill_balance":
+                return {"mode": cfg.get("mode"), "unit": "kWh" if cfg.get("mode") == "net_metering" else "zł", "lots": b.get("lots") or [],
+                        "balance_period": cur.get("balance")}
         if self._key == "profit_today":
             day = rt.ledger.days.get(dt_util.now().date().isoformat()) or {}
             return {

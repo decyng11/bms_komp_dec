@@ -1362,6 +1362,7 @@
           ['notifications_enabled', '🔔', 'Powiadomienia', 'Niski SOC, alarm falownika, zmiana parametru po zapisie, brak cen RCE, brak łączności.'],
           ['tabs_top', '⬆️', 'Pasek zakładek na górze', 'Domyślnie pasek zakładek (same ikony) jest przyklejony do dołu ekranu. Włącz, aby wrócić do paska na górze — u wszystkich użytkowników.'],
           ['models_tab', '🧠', 'Zakładka Modele', 'Pokazuje w Ustawieniach zakładkę „Modele zużycia”: wybór modelu prognozy (klasyczny / uczący się lub automat) i porównanie ich trafności.'],
+          ['bill_tab', '💰', 'Zakładka Rachunek', 'Pokazuje w Ustawieniach zakładkę „Rachunek”: prognoza i bieżący rachunek za prąd (taryfa, depozyt prosumenta, strefy). Wyłącz, aby ją schować.'],
           ['hide_devices_tab', '🙈', 'Ukryj zakładkę Urządzenia', 'Chowa całą zakładkę „Urządzenia” w panelu u wszystkich użytkowników (dane i sterowanie urządzeń działają dalej).'],
           ['auto_enable_sets', '🔛', 'Auto-włączanie zestawów', 'Gdy plan przewiduje okno (ładowanie z sieci albo sprzedaż), EMS sam włącza przełącznik zestawu — inaczej okno by nie wystartowało. Wyłącz, jeśli wolisz włączać zestawy ręcznie.'],
           ['simple_mode', '🎓', 'Tryb prosty panelu', 'Panel pokazuje trzy pytania (taryfa, sprzedaż z baterii, ładowanie z sieci) zamiast pełnych ustawień; zakładki Wykresy, Zysk i log i Urządzenia znikają. Dla osób, które nie chcą wchodzić w szczegóły. Dotyczy wszystkich użytkowników panelu.'],

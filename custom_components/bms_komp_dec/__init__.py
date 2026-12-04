@@ -43,7 +43,7 @@ _SERVICES = (
     "notify_settings_get", "notify_settings_set", "notify_test", "inbox_action", "devices_get", "devices_set", "devices_discover", "insights_get", "pv_chart_get", "self_test", "diagnostic_report",
     "override_set", "override_clear", "plan_pause_set", "plan_pause_clear", "quick_set", "quick_clear", "analysis_get", "analysis_set", "control_test", "settings_log_get",
     "profiles_get", "profile_apply", "profile_revert", "profile_save", "profile_delete", "profile_schedule", "profile_schedule_clear", "pv_caution_apply", "pv_caution_revert", "pv_caution_dismiss", "advice_apply", "advice_revert", "settings_export", "settings_import",
-    "grid_outage_test", "expand_estimate", "fleet_get", "fleet_set",
+    "grid_outage_test", "expand_estimate", "fleet_get", "fleet_set", "energybill_get", "energybill_set", "energybill_reading",
 )
 _SUGGEST_HOUR = 16   # RCE na jutro jest publikowane po południu — wcześniej propozycja bazowała na starych danych
 
@@ -661,6 +661,26 @@ def _register_services(hass: HomeAssistant) -> None:
         rt.analysis_set(data)
         return rt.analysis_payload()
 
+    async def handle_energybill_get(call):
+        rt = _need_runtime(hass)
+        return rt.energybill_payload()
+
+    async def handle_energybill_set(call):
+        await _require_admin(hass, call)
+        rt = _need_runtime(hass)
+        cfg = call.data.get("config")
+        if not isinstance(cfg, dict):
+            raise HomeAssistantError("Rachunek: brak ustawień (config)")
+        return rt.energybill_set(cfg)
+
+    async def handle_energybill_reading(call):
+        await _require_admin(hass, call)
+        rt = _need_runtime(hass)
+        try:
+            return rt.energybill_reading(str(call.data.get("date") or ""), bool(call.data.get("remove", False)))
+        except ValueError as err:
+            raise HomeAssistantError(str(err)) from err
+
     async def handle_control_test(call):
         await _require_admin(hass, call)
         rt = _need_runtime(hass)
@@ -694,6 +714,9 @@ def _register_services(hass: HomeAssistant) -> None:
         ("quick_clear", handle_quick_clear, SupportsResponse.OPTIONAL),
         ("analysis_get", handle_analysis_get, SupportsResponse.ONLY),
         ("analysis_set", handle_analysis_set, SupportsResponse.OPTIONAL),
+        ("energybill_get", handle_energybill_get, SupportsResponse.ONLY),
+        ("energybill_set", handle_energybill_set, SupportsResponse.ONLY),
+        ("energybill_reading", handle_energybill_reading, SupportsResponse.ONLY),
         ("control_test", handle_control_test, SupportsResponse.OPTIONAL),
         ("settings_log_get", handle_settings_log_get, SupportsResponse.ONLY),
         ("profiles_get", handle_profiles_get, SupportsResponse.ONLY),

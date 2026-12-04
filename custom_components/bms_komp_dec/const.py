@@ -191,6 +191,7 @@ SWITCHES = [
     ("vacation_mode", "Tryb urlopowy (minimalne zużycie)", "mdi:palm-tree", False),
     ("auto_apply_dry_run", "Auto-stosowanie: tylko podgląd (bez zapisu)", "mdi:eye-check", False),
     ("models_tab", "Pokaż zakładkę Modele (porównanie modeli zużycia)", "mdi:flask-outline", False),
+    ("bill_tab", "Pokaż zakładkę Rachunek (prognoza rachunku za prąd)", "mdi:receipt-text-outline", True),
     ("load_model_learned", "Model zużycia „Uczący się” zamiast klasycznego (gdy gotowy)", "mdi:brain", False),
     ("load_model_mixed", "Model zużycia „Mieszany”: ważona średnia klasycznego i uczącego się (gdy gotowy)", "mdi:blur", False),
     ("clean_forecast", "Czysta prognoza (wyłącza wszystkie korekty prognoz PV i zużycia)", "mdi:filter-remove-outline", False),
@@ -310,6 +311,10 @@ MODE_ZERO = "Zero Export To Load"
 # Sensory runtime (wartości liczone przez BmsRuntime): key, nazwa, jednostka, ikona
 RUNTIME_SENSORS = [
     ("decision_log", "EMS Dziennik decyzji", None, "mdi:clipboard-text-clock"),
+    ("bill_forecast", "EMS Rachunek – prognoza", "PLN", "mdi:receipt-text-clock-outline"),
+    ("bill_sofar", "EMS Rachunek – do zapłaty dotychczas", "PLN", "mdi:receipt-text-outline"),
+    ("bill_last", "EMS Rachunek – poprzedni okres", "PLN", "mdi:receipt-text-check-outline"),
+    ("bill_balance", "EMS Rachunek – depozyt/magazyn", None, "mdi:piggy-bank-outline"),
     ("buy_rce", "EMS Cena zakupu z RCE (dopasowana)", "PLN/kWh", "mdi:cash-clock"),
     ("profit_today", "EMS Bilans dziś", "PLN", "mdi:cash"),
     ("profit_month", "EMS Bilans miesiąc", "PLN", "mdi:cash-multiple"),

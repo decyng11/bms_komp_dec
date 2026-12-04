@@ -1,88 +1,67 @@
-// „Rachunek i cel” (Zysk i log): cel miesięczny z paskiem, prognoza, rozbicie, skarbonka, brak danych, XSS
+// Zakładka „Rachunek”: widoczna domyślnie, chowana przełącznikiem, raport, edycja ustawień, odczyty
 const { openCard, chromium } = require('./ui_env');
-const { seed, curve, tab, sr } = require('./extras_helpers');
+const { seed, tab } = require('./extras_helpers');
 let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m); } else console.log('ok  ', m); };
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
-
-const BASE = () => ({ savings: { last30: { days: 0 } }, accuracy: { pv: {}, load: {}, soc: {}, pv_correction: {}, days: [], pv_by_horizon: [] }, reviews: [], reviews_tally: {}, arb_proof: [], pv_correction_on: true, wear_cost: 0 });
-const BILL = () => ({
-  forecast: { mtd: -57, avg_day: -3, remaining_days: 11, days_used: 14, projected: -90, low: -95, high: -85 },
-  goal: { goal: 100, spent: 57, projected_spent: 90, worst_spent: 95, status: 'warn', pct: 90, text: 'Prognoza 90 zł jest blisko celu 100 zł (na razie 57 zł).' },
-  goal_value: 100,
-  breakdown: [{ k: 'Kupiłeś z sieci', v: '120,5 kWh za 80,10 zł (śr. 0,66 zł/kWh)' }, { k: 'Bilans z siecią', v: '-70,15 zł' }, { k: 'Oszczędność (szacunek)', v: '336,10 zł' }],
-  month_title: 'Listopad 2026',
-  piggy: { saved: 1200, days: 100, per_day: 12, invest: 20000, pct: 6, payback_date: '2044-03-01', years_left: 3.5 },
+const DATA = () => ({
+  ok: true, configured: true, since: '2026-10-01', zone_now: 'Szczyt', gaps: [], buy_now: 0.8, sell_now: 0.3,
+  cfg: { start_day: 1, months: 1, tariff_start: null, readings: ['2026-11-05'], mode: 'net_billing', gross: true, vat: 23, fixed_month: 30, extra_kwh: 0, start_balance: 0, rce: 'hourly', deposit_factor: 1.23, return_pct: 30, expiry_months: 12, bank_factor: 0.8, hourly_balance: true,
+    zones: [{ name: 'Dzień', energy: 0.5, dist: 0.3, months: [], days: 'all', hours: '7-13' }, { name: 'Noc', energy: 0.4, dist: 0.1, months: [], days: 'all', hours: '' }] },
+  current: { start: '2026-12-01', end: '2026-12-31', days: 31, elapsed: 0.13, hours: 96, import_kwh: 120.5, export_kwh: 40, energy: 90, dist: 40, fixed: 4, covered: 20, total: 114, sales_value: 25, settled_kwh: 0, refund: 0, expired: 0,
+    by_zone: { Dzień: { kwh: 80, cost: 70 }, Noc: { kwh: 40.5, cost: 20 } }, sell: { avg_price: 0.31, period_avg_price: 0.28, timing_gain: 1.2, best_hours: [{ hour: '2026-12-02 12:00', price: 0.5, kwh: 2 }] } },
+  forecast: { total: 400, low: 350, high: 460, est_kwh: 600, est_hours: 600, energy: 300, dist: 120, fixed: 30, covered: 50, balance: null, import_kwh: 600, export_kwh: 150 },
+  history: [{ start: '2026-11-01', end: '2026-11-30', total: 380, import_kwh: 560, complete: true }], lots: [{ amount: 25, expires: '2027-12-31' }],
 });
-
-async function mk(b, bill) {
-  const e = await openCard(b, {});
-  await seed(e, { curve: curve() });
-  await e.q(([base, bill]) => {
-    window.__svc = window.__svc || {};
-    window.__svc['bms_komp_dec.insights_get'] = () => ({ response: Object.assign(JSON.parse(JSON.stringify(base)), bill === undefined ? {} : { bill: JSON.parse(JSON.stringify(bill)) }) });
-    window.__el.hass = window.__mk();
-  }, [BASE(), bill]);
-  await tab(e, 'log'); await sleep(1200);
-  return e;
-}
-const q = (e, sel) => e.q((sel) => { const x = __el.shadowRoot.querySelector('#exAccBox ' + sel); return x ? { t: x.textContent.replace(/\s+/g, ' ').trim(), s: x.getAttribute('data-status'), w: (x.querySelector('[data-role="bar"]') || {}).style ? x.querySelector('[data-role="bar"]').style.width : null } : null; }, sel);
-
 (async () => {
   const b = await chromium.launch();
-
-  let e = await mk(b, BILL());
-  let g = await q(e, '[data-role="bill-goal"]');
-  ok(g && g.s === 'warn' && /Cel miesięczny: Prognoza 90 zł jest blisko celu 100 zł/.test(g.t) && /Wydano 57,00 zł z 100,00 zł/.test(g.t), 'cel: tekst i wydano/z celu: ' + JSON.stringify(g));
-  ok(g && g.w === '90%', 'cel: pasek 90%');
-  let f = await q(e, '[data-role="bill-forecast"]');
-  ok(f && /-90,00 zł/.test(f.t) && /-95,00 zł … -85,00 zł/.test(f.t) && /na razie -57,00 zł/.test(f.t) && /14 dób/.test(f.t), 'prognoza: wartość, przedział, na razie: ' + JSON.stringify(f));
-  let r = await q(e, '[data-role="bill-breakdown"]');
-  ok(r && /Listopad 2026/.test(r.t) && /Kupiłeś z sieci/.test(r.t) && /120,5 kWh za 80,10 zł/.test(r.t) && /bez opłat stałych/.test(r.t), 'rozbicie: pozycje i zastrzeżenie: ' + JSON.stringify(r));
-  let p = await q(e, '[data-role="bill-piggy"]');
-  ok(p && /zaoszczędzono 1200,00 zł z nakładu 20000,00 zł/.test(p.t) && /2044-03-01/.test(p.t) && p.w === '6%', 'skarbonka: kwota, nakład, data zwrotu, pasek: ' + JSON.stringify(p));
+  const e = await openCard(b, {});
+  await seed(e, {});
+  await e.q((d) => {
+    window.__svc = window.__svc || {};
+    window.__calls2 = [];
+    window.__svc['bms_komp_dec.energybill_get'] = () => ({ response: d });
+    window.__svc['bms_komp_dec.energybill_set'] = (m) => { window.__calls2.push(['set', m.service_data]); return { response: Object.assign({}, d, { cfg: Object.assign({}, d.cfg, m.service_data) }) }; };
+    window.__svc['bms_komp_dec.energybill_reading'] = (m) => { window.__calls2.push(['reading', m.service_data]); return { response: d }; };
+    window.__states['switch.bms_bill_tab'] = { state: 'on', attributes: {}, last_updated: new Date().toISOString() };
+    window.__el.hass = window.__mk();
+  }, DATA());
+  await sleep(500);
+  const hub = () => e.q(() => { const x = __el.shadowRoot.getElementById('hubBill'); return x ? x.style.display : null; });
+  ok(await hub() === '', 'hub Rachunek widoczny przy włączonym przełączniku');
+  await e.q(() => { window.__states['switch.bms_bill_tab'].state = 'off'; window.__el.hass = window.__mk(); });
+  await sleep(1200);
+  ok(await hub() === 'none', 'hub Rachunek ukryty po wyłączeniu przełącznika');
+  await e.q(() => { window.__states['switch.bms_bill_tab'].state = 'on'; window.__el.hass = window.__mk(); });
+  await sleep(1200);
+  await tab(e, 'bill'); await sleep(2500);
+  const txt = () => e.q(() => __el.shadowRoot.getElementById('billRoot').textContent.replace(/\s+/g, ' '));
+  console.log(await e.q(() => JSON.stringify([__el._activeTab, __el.shadowRoot.getElementById("billRoot").innerHTML.length, __el._ex && __el._ex.bill && [__el._ex.bill.err, !!__el._ex.bill.data]])));
+  let t = await txt();
+  ok(/Prognoza rachunku/.test(t) && /400,00 zł/.test(t) && /350,00 zł – 460,00 zł/.test(t), 'prognoza i zakres: ' + t.slice(0, 200));
+  ok(/Pobór w przedziałach/.test(t) && /Dzień/.test(t) && /Noc/.test(t), 'pobór w przedziałach');
+  ok(/Sprzedaż na RCE/.test(t) && /0,310/.test(t) && /\+1,20 zł/.test(t), 'sprzedaż RCE');
+  ok(/Historia okresów/.test(t) && /380,00 zł/.test(t), 'historia');
+  ok(/05\.11\.2026/.test(t), 'odczyt na liście');
+  await e.q(() => { __el.shadowRoot.querySelector('[data-bl="view"][data-v="sofar"]').click(); });
+  await sleep(300);
+  t = await txt();
+  ok(/Do zapłaty dotychczas/.test(t) && /114,00 zł/.test(t), 'widok „dotychczas”: ' + t.slice(0, 120));
+  await e.q(() => { __el.shadowRoot.querySelector('[data-bl="edit"]').click(); });
+  await sleep(300);
+  ok(await e.q(() => __el.shadowRoot.querySelectorAll('#billRoot [data-blz]').length) === 2, 'edytor pokazuje 2 przedziały');
+  await e.q(() => { __el.shadowRoot.querySelector('[data-bl="zadd"]').click(); });
+  await sleep(300);
+  ok(await e.q(() => __el.shadowRoot.querySelectorAll('#billRoot [data-blz]').length) === 3, 'dodanie przedziału');
+  await e.q(() => { const r = __el.shadowRoot; r.getElementById('blFix').value = '45,5'; r.getElementById('blMode').value = 'net_metering'; r.querySelector('[data-bl="save"]').click(); });
+  await sleep(500);
+  const c = await e.q(() => window.__calls2.filter(x => x[0] === 'set'));
+  ok(c.length === 1 && c[0][1].fixed_month === 45.5 && c[0][1].mode === 'net_metering' && c[0][1].zones.length === 3 && c[0][1].zones[0].name === 'Dzień', 'zapis ustawień: ' + JSON.stringify(c).slice(0, 200));
+  await e.q(() => { const r = __el.shadowRoot; r.getElementById('blRd').value = '2026-12-05'; r.querySelector('[data-bl="radd"]').click(); });
+  await sleep(500);
+  const rc = await e.q(() => window.__calls2.filter(x => x[0] === 'reading'));
+  ok(rc.length === 1 && rc[0][1].date === '2026-12-05' && rc[0][1].remove === false, 'dodanie odczytu: ' + JSON.stringify(rc));
   ok(e.errs.length === 0, 'brak błędów JS ' + JSON.stringify(e.errs));
-
-  // statusy celu: kolory
-  for (const [st, colorRe] of [['ok', /green/], ['over', /red/], ['over_now', /red/]]) {
-    const bill = BILL(); bill.goal.status = st; bill.goal.pct = st === 'ok' ? 40 : 120;
-    e = await mk(b, bill);
-    const bg = await e.q(() => { const x = __el.shadowRoot.querySelector('#exAccBox [data-role="bill-goal"] [data-role="bar"]'); return x ? x.getAttribute('style') : ''; });
-    ok(colorRe.test(bg), `cel ${st}: kolor paska (${bg})`);
-    if (st !== 'ok') ok((await q(e, '[data-role="bill-goal"]')).w === '100%', `cel ${st}: pasek przycięty do 100%`);
-  }
-
-  // brak celu i brak prognozy: podpowiedzi
-  const none = BILL(); none.goal = null; none.forecast = null; none.piggy = null; none.breakdown = [];
-  e = await mk(b, none);
-  g = await q(e, '[data-role="bill-goal"]'); f = await q(e, '[data-role="bill-forecast"]');
-  ok(g && /number\.bms_monthly_goal_pln/.test(g.t) && g.s === null, 'bez celu: podpowiedź, gdzie go ustawić');
-  ok(f && /po 3 pełnych dobach/.test(f.t), 'bez prognozy: wyjaśnienie');
-  ok(!(await q(e, '[data-role="bill-piggy"]')) && !(await q(e, '[data-role="bill-breakdown"]')), 'bez skarbonki i rozbicia: bez pustych sekcji');
-
-  // skarbonka bez nakładu i zwrócona
-  const noinv = BILL(); noinv.piggy = { saved: 500, days: 30, per_day: 16.67, invest: null, pct: null, payback_date: null, years_left: null };
-  e = await mk(b, noinv);
-  p = await q(e, '[data-role="bill-piggy"]');
-  ok(p && /podaj nakład/.test(p.t) && p.w === null, 'skarbonka bez nakładu: prośba o nakład, bez paska: ' + JSON.stringify(p));
-  const done = BILL(); done.piggy = { saved: 25000, days: 900, per_day: 27, invest: 20000, pct: 125, payback_date: 'zwrócone', years_left: 0 };
-  e = await mk(b, done);
-  p = await q(e, '[data-role="bill-piggy"]');
-  ok(p && /już się zwróciła/.test(p.t) && p.w === '100%', 'skarbonka zwrócona: komunikat i pełny pasek');
-
-  // starszy backend (bez bill) → blok się nie pojawia
-  e = await mk(b, undefined);
-  ok(!(await q(e, '[data-role="bill"]')), 'starszy backend bez pola bill: brak bloku, bez błędów ' + JSON.stringify(e.errs));
-
-  // śmieci i XSS
-  const evil = BILL(); evil.goal.text = '<img src=x onerror=window.__pwn9=1>'; evil.breakdown = [{ k: '<b onmouseover=1>k</b>', v: '<img src=x onerror=window.__pwn9=1>' }, null, 5, { k: 3 }];
-  evil.piggy.payback_date = '<img src=x onerror=window.__pwn9=1>'; evil.forecast.projected = 'abc'; evil.goal.pct = 'x'; evil.goal.spent = NaN;
-  e = await mk(b, evil);
-  ok(await e.q(() => !__el.shadowRoot.querySelector('#exAccBox img') && !__el.shadowRoot.querySelector('#exAccBox b[onmouseover]') && !window.__pwn9), 'XSS: treści zescape-owane');
-  ok(/Cel miesięczny:/.test((await q(e, '[data-role="bill-goal"]')).t) && /—/.test((await q(e, '[data-role="bill-forecast"]')).t), 'śmieci liczbowe: myślniki zamiast NaN');
-  ok(!/NaN|undefined|null/.test((await q(e, '[data-role="bill"]')).t), 'brak „NaN/undefined/null” w tekście');
-  ok(e.errs.length === 0, 'śmieci: brak błędów JS ' + JSON.stringify(e.errs));
-
   await b.close();
-  console.log(fails ? `FAILS ${fails}` : 'ALL OK');
+  console.log(fails ? 'FAILED ' + fails : 'ALL OK');
   process.exit(fails ? 1 : 0);
 })();

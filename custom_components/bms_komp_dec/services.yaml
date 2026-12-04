@@ -307,6 +307,35 @@ analysis_get:
   name: "Analizy: porównanie taryf i symulacja roczna"
   description: Zwraca porównanie taryf na własnym poborze i symulację roczną z szacunkiem zwrotu inwestycji.
 
+energybill_get:
+  name: "Rachunek: okres rozliczeniowy, prognoza i historia"
+  description: Rachunek za prąd w okresie rozliczeniowym operatora (nie w miesiącu), z prognozą do końca okresu, zakresem i historią okresów.
+
+energybill_set:
+  name: "Rachunek: zapisz ustawienia"
+  description: Okres rozliczeniowy, przedziały cenowe, opłaty, VAT i rozliczenie energii oddanej (administrator).
+  fields:
+    config:
+      name: Ustawienia
+      required: true
+      selector:
+        object: {}
+
+energybill_reading:
+  name: "Rachunek: data odczytu licznika"
+  description: Dodaje (albo usuwa) datę odczytu licznika — pierwszy dzień nowego okresu rozliczeniowego (administrator).
+  fields:
+    date:
+      name: Data odczytu
+      required: true
+      selector:
+        date: {}
+    remove:
+      name: Usuń zamiast dodać
+      required: false
+      selector:
+        boolean: {}
+
 analysis_set:
   name: "Analizy: zapisz ceny i nakłady"
   description: Ceny alternatywnych taryf i nakłady na PV/baterię do analiz (administrator).

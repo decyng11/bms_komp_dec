@@ -11,6 +11,7 @@
     const WHATS_NEW = {
       '0.9.6.9': {
         items: [
+          ['Nowa zakładka „Rachunek”', 'Prognoza rachunku za prąd i „do zapłaty dotychczas”: strefy taryfy, depozyt prosumenta (net-billing) lub magazyn kWh, opłaty stałe, odczyty licznika, historia okresów. Wszystko ustawisz w zakładce; schowasz ją w Ustawieniach → Tryby.'],
           ['Mądrzejszy model „Uczący się”', 'Model zużycia bierze teraz pod uwagę zachmurzenie z prognozy pogody, mocniej liczy świeże dni (starsze tracą wagę co ~60 dni) i inaczej układa dobę w dzień wolny zimą niż latem. Prognozowaną temperaturę na jutro uwzględniał już wcześniej.'],
           ['Modele: tydzień temu, przedział, Mieszany', 'W zakładce Modele: model odniesienia „tydzień temu”, przedział niepewności na jutro, nowy tryb „Mieszany” (średnia obu modeli) oraz oznaczanie dni urlopu i anomalii, które nie uczą modelu.'],
         ],
@@ -166,12 +167,206 @@
         this._safe(() => this._exBackup());
         this._safe(() => this._exPlus());
         this._safe(() => this._exModels());
+        this._safe(() => this._exBill());
       },
       _exLog() {
         if (!this._tabNeeds('log')) return;
         this._exInsights();
         this._exReport();
         this._exHealth();
+      },
+      // ------------------------------------------------------------ zakładka Rachunek (Ustawienia → Rachunek): prognoza rachunku za prąd
+      _exBillState() {
+        const ex = this._exS();
+        if (!ex.bill) ex.bill = { data: null, at: 0, loading: false, err: '', view: 'forecast', edit: false, zones: [], busy: false };
+        return ex.bill;
+      },
+      async _exBillLoad(force) {
+        const s = this._exBillState();
+        if (s.loading || s.edit) return;
+        if (!force && s.data && Date.now() - s.at < 300000) return;
+        s.loading = true;
+        try { s.data = exResp(await exCall(this, 'energybill_get', {})) || {}; s.err = ''; }
+        catch (e) { s.err = exErr(e); }
+        finally { s.loading = false; s.at = Date.now(); }
+        const r = this._el('billRoot'); if (r) r.dataset.key = '';
+        this._exBill();
+      },
+      _exBill() {
+        if (this._activeTab !== 'bill') return;
+        const root = this._el('billRoot'); if (!root) return;
+        const s = this._exBillState();
+        const admin = this._dgIsAdmin();
+        if (!s.data && !s.loading && !s.err) { this._exBillLoad(true); }
+        else if (!s.edit && Date.now() - s.at > 300000) this._exBillLoad(false);
+        const key = JSON.stringify([s.at, s.err, s.view, s.edit, s.busy, admin, s.edit ? s.zones : 0]);
+        if (root.dataset.key === key) return;
+        const keepScroll = s.edit && root.dataset.bound ? 1 : 0;
+        root.dataset.key = key;
+        root.innerHTML = this._exRcHtml(s, admin);
+        void keepScroll;
+        this._exBillBind(root);
+      },
+      _exBillBind(root) {
+        if (root.dataset.bound) return;
+        root.dataset.bound = '1';
+        root.addEventListener('click', async (ev) => {
+          const t = ev.target && ev.target.closest ? ev.target.closest('[data-bl]') : null; if (!t) return;
+          const s = this._exBillState(), a = t.dataset.bl;
+          const refresh = () => { root.dataset.key = ''; this._exBill(); };
+          if (a === 'view') { s.view = t.dataset.v; refresh(); return; }
+          if (!this._dgIsAdmin()) return;
+          if (a === 'edit') { s.edit = true; s.zones = JSON.parse(JSON.stringify((((s.data || {}).cfg || {}).zones) || [])); refresh(); return; }
+          if (a === 'cancel') { s.edit = false; refresh(); return; }
+          if (a === 'zadd') { this._exBillReadZones(root, s); s.zones.push({ name: 'Nowy przedział', energy: 0, dist: 0, months: [], days: 'all', hours: '' }); refresh(); return; }
+          if (a === 'zdel') { this._exBillReadZones(root, s); s.zones.splice(Number(t.dataset.i), 1); refresh(); return; }
+          if (a === 'radd' || a === 'rdel') {
+            const el = a === 'radd' ? this._el('blRd') : null;
+            const day = a === 'radd' ? (el && el.value) : t.dataset.d;
+            if (!day) { this._showToast('❌ Podaj datę odczytu', true); return; }
+            try { s.busy = true; refresh(); s.data = exResp(await exCall(this, 'energybill_reading', { date: day, remove: a === 'rdel' })) || s.data; s.at = Date.now(); this._showToast('✅ Zapisano odczyt'); }
+            catch (e) { this._showToast('❌ ' + exErr(e), true); }
+            s.busy = false; refresh(); return;
+          }
+          if (a === 'save') {
+            const v = (id) => { const e = this._el(id); return e ? String(e.value).trim() : ''; };
+            const n = (id, d) => { const x = Number(v(id).replace(',', '.')); return v(id) === '' || isNaN(x) ? d : x; };
+            const ck = (id) => { const e = this._el(id); return !!(e && e.checked); };
+            this._exBillReadZones(root, s);
+            const d = {
+              start_day: n('blSd', 1), months: n('blMo', 1), tariff_start: v('blTs') || null,
+              mode: v('blMode'), gross: v('blGross') === '1', vat: n('blVat', 23), fixed_month: n('blFix', 0), extra_kwh: n('blExt', 0), start_balance: n('blSb', 0),
+              rce: v('blRce'), deposit_factor: n('blDf', 1.23), return_pct: n('blRp', 30), expiry_months: n('blEm', 12), bank_factor: n('blBf', 0.8),
+              hourly_balance: ck('blHb'), zones: s.zones,
+            };
+            try { s.busy = true; refresh(); s.data = exResp(await exCall(this, 'energybill_set', d)) || s.data; s.at = Date.now(); s.edit = false; this._showToast('✅ Zapisano ustawienia rachunku'); }
+            catch (e) { this._showToast('❌ ' + exErr(e), true); }
+            s.busy = false; refresh();
+          }
+        });
+      },
+      _exBillReadZones(root, s) {
+        const rows = root.querySelectorAll('[data-blz]');
+        const out = [];
+        rows.forEach((r) => {
+          const g = (k) => { const e = r.querySelector('[data-f="' + k + '"]'); return e ? String(e.value).trim() : ''; };
+          const num = (k) => { const x = Number(g(k).replace(',', '.')); return isNaN(x) ? 0 : x; };
+          const months = g('months').split(/[ ,;]+/).map(Number).filter((m) => m >= 1 && m <= 12);
+          out.push({ name: g('name') || 'Przedział', energy: num('energy'), dist: num('dist'), months, days: g('days') || 'all', hours: g('hours') });
+        });
+        if (rows.length) s.zones = out;
+      },
+      _exRcHtml(s, admin) {
+        const d = s.data;
+        if (!d) return s.err ? `<div class="chart-empty" style="color:var(--red);">Nie udało się wczytać: ${exEsc(s.err)}</div>` : '<div class="chart-empty">Ładowanie…</div>';
+        const cfg = d.cfg || {};
+        const zl = (v) => { const n = exNum(v); return n === null ? '—' : n.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' zł'; };
+        const kwh = (v) => exFmt(v, 1) + ' kWh';
+        const dm = (iso) => { const p = String(iso || '').split('-'); return p.length === 3 ? p[2] + '.' + p[1] : '—'; };
+        const dmy = (iso) => { const p = String(iso || '').split('-'); return p.length === 3 ? p[2] + '.' + p[1] + '.' + p[0] : '—'; };
+        const unit = cfg.mode === 'net_metering' ? 'kWh' : 'zł';
+        let h = '';
+        h += `<div class="ex-sum"><span class="ex-chip">${cfg.gross ? 'ceny brutto' : 'ceny netto (+VAT ' + exFmt(cfg.vat, 0) + '%)'}</span><span class="ex-chip">${cfg.mode === 'net_billing' ? 'net-billing (depozyt)' : cfg.mode === 'net_metering' ? 'net-metering (magazyn kWh)' : 'bez rozliczenia prosumenckiego'}</span>`
+          + (d.zone_now ? `<span class="ex-chip ok">teraz: ${exEsc(d.zone_now)}</span>` : '') + (d.since ? `<span class="ex-chip">dane od ${exEsc(dmy(d.since))}</span>` : '') + '</div>';
+        if (Array.isArray(d.gaps) && d.gaps.length) h += `<div class="ex-sum"><span class="ex-chip warn" style="white-space:normal;">⚠ ${exEsc(d.gaps.join(' · '))}</span></div>`;
+        const cur = d.current;
+        if (!d.ok || !cur) {
+          h += `<div class="px-note">${exEsc(d.reason || 'Brak danych.')} Rachunek liczy się z godzinowych koszyków EMS (pobór/oddanie i ceny) — od włączenia modułu.</div>`;
+        } else {
+          const fc = d.forecast;
+          const showFc = s.view === 'forecast' && fc;
+          const big = showFc ? fc.total : cur.total;
+          h += `<div class="ex-sum"><button class="btn${showFc ? '' : ' ghost'}" data-bl="view" data-v="forecast" style="padding:6px 12px;">Prognoza</button><button class="btn${showFc ? ' ghost' : ''}" data-bl="view" data-v="sofar" style="padding:6px 12px;">Dotychczas</button></div>`;
+          h += `<div class="ex-tile" style="margin-bottom:10px;"><div class="l">${showFc ? 'Prognoza rachunku' : 'Do zapłaty dotychczas'} · ${exEsc(dm(cur.start))} – ${exEsc(dm(cur.end))}</div><div class="v" style="font-size:30px;">${zl(big)}</div>`
+            + (showFc ? `<div class="s">zakres 10–90%: ${zl(fc.low)} – ${zl(fc.high)}${fc.est_kwh != null ? ' · szac. pobór ' + exFmt(fc.est_kwh, 0) + ' kWh' : ''}</div>` : `<div class="s">upłynęło ${exFmt((cur.elapsed || 0) * 100, 0)}% okresu (${exEsc(String(cur.days))} dni)</div>`)
+            + `<div style="height:6px;border-radius:3px;background:var(--line);margin-top:8px;overflow:hidden;"><div style="width:${Math.min(100, (cur.elapsed || 0) * 100).toFixed(1)}%;height:100%;background:var(--accent,#0a84ff);"></div></div></div>`;
+          const lots = Array.isArray(d.lots) ? d.lots : [];
+          const lotSum = lots.reduce((a, l) => a + (Number(l.amount) || 0), 0);
+          h += '<div class="ex-tiles" style="margin-bottom:10px;">'
+            + `<div class="ex-tile"><div class="l">Pobór z sieci</div><div class="v">${kwh(cur.import_kwh)}</div><div class="s">${showFc && fc ? 'prognoza ' + exFmt(fc.import_kwh, 0) + ' kWh' : 'w okresie do teraz'}</div></div>`
+            + `<div class="ex-tile"><div class="l">Oddanie do sieci</div><div class="v">${kwh(cur.export_kwh)}</div><div class="s">${showFc && fc ? 'prognoza ' + exFmt(fc.export_kwh, 0) + ' kWh' : 'w okresie do teraz'}</div></div>`
+            + (cfg.mode === 'net_billing' ? `<div class="ex-tile"><div class="l">Depozyt prosumenta</div><div class="v">${zl(lotSum)}</div><div class="s">wartość sprzedaży w okresie ${zl(cur.sales_value)}</div></div>` : '')
+            + (cfg.mode === 'net_metering' ? `<div class="ex-tile"><div class="l">Magazyn energii</div><div class="v">${kwh(lotSum)}</div><div class="s">rozliczono ${kwh(cur.settled_kwh)}</div></div>` : '')
+            + '</div>';
+          const src = showFc ? { energy: fc.energy, dist: fc.dist, fixed: fc.fixed, covered: fc.covered, total: fc.total } : cur;
+          h += '<div class="ex-lines" style="margin-bottom:6px;">'
+            + `<div class="ex-prop"><span>Energia czynna</span><b>${zl(src.energy)}</b></div>`
+            + `<div class="ex-prop"><span>Dystrybucja (zmienna + opłaty za kWh)</span><b>${zl(src.dist)}</b></div>`
+            + `<div class="ex-prop"><span>Opłaty stałe</span><b>${zl(src.fixed)}</b></div>`
+            + (cfg.mode === 'net_billing' ? `<div class="ex-prop"><span>Pokryte z depozytu</span><b>−${zl(src.covered)}</b></div>` : '')
+            + `<div class="ex-prop"><span><b>Do zapłaty</b></span><b>${zl(src.total)}</b></div></div>`;
+          if (cur.refund > 0 || cur.expired > 0) h += `<div class="px-note">Wygasło z depozytu ${zl(cur.expired)}; zwrot ${exFmt(cfg.return_pct, 0)}% = ${zl(cur.refund)}.</div>`;
+          const bz = cur.by_zone || {}, names = Object.keys(bz);
+          if (names.length) {
+            const tot = names.reduce((a, k) => a + (bz[k].kwh || 0), 0) || 1;
+            h += '<div class="px-sec" style="margin-top:12px;font-weight:600;">Pobór w przedziałach</div><div class="ex-lines">'
+              + names.map((k) => `<div class="ex-prop"><span>${exEsc(k)} <small style="color:var(--muted);">${exFmt((bz[k].kwh / tot) * 100, 0)}%</small></span><span>${kwh(bz[k].kwh)} · ${zl(bz[k].cost)}</span></div>`).join('') + '</div>';
+          }
+          const sl = cur.sell;
+          if (sl) {
+            h += '<div class="px-sec" style="margin-top:12px;font-weight:600;">Sprzedaż na RCE</div><div class="ex-lines">'
+              + `<div class="ex-prop"><span>Średnia cena Twojej sprzedaży (ważona)</span><b>${exFmt(sl.avg_price, 3)} zł/kWh</b></div>`
+              + `<div class="ex-prop"><span>Średnia cena RCE w okresie</span><span>${exFmt(sl.period_avg_price, 3)} zł/kWh</span></div>`
+              + `<div class="ex-prop"><span>Zysk z wyboru godzin sprzedaży</span><b style="color:${(sl.timing_gain || 0) >= 0 ? 'var(--green)' : 'var(--red)'};">${exMoney(sl.timing_gain)}</b></div>`
+              + (Array.isArray(sl.best_hours) && sl.best_hours.length ? `<div class="ex-prop"><span>Najdroższe sprzedane godziny</span><span>${sl.best_hours.map((b) => exEsc(String(b.hour).slice(5, 10).replace('-', '.') + ' ' + String(b.hour).slice(11, 13) + ':00') + ' ' + exFmt(b.price, 2) + ' zł').join(' · ')}</span></div>` : '') + '</div>';
+          }
+        }
+        const hist = Array.isArray(d.history) ? d.history.slice() : [];
+        if (hist.length || d.forecast) {
+          const bars = hist.map((r) => ({ l: dm(r.start), v: Number(r.total) || 0, dash: false }));
+          if (d.forecast && d.current) bars.push({ l: dm(d.current.start), v: Number(d.forecast.total) || 0, dash: true });
+          const mx = Math.max(1, ...bars.map((b) => Math.abs(b.v)));
+          h += '<div class="px-sec" style="margin-top:12px;font-weight:600;">Historia okresów</div><div class="ex-bars" style="height:90px;align-items:flex-end;">'
+            + bars.map((b) => `<div title="${exEsc(b.l)}: ${exEsc(zl(b.v))}" style="flex:1;min-width:6px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;"><div style="width:100%;height:${Math.max(2, Math.abs(b.v) / mx * 70).toFixed(0)}px;border-radius:4px 4px 0 0;background:${b.dash ? 'transparent' : 'var(--accent,#0a84ff)'};${b.dash ? 'border:2px dashed var(--accent,#0a84ff);' : ''}"></div><small style="font-size:9px;color:var(--muted);">${exEsc(b.l)}</small></div>`).join('') + '</div>';
+          h += '<div class="ex-lines">' + hist.slice().reverse().map((r) => `<div class="ex-prop"><span>${exEsc(dm(r.start))} – ${exEsc(dm(r.end))}${r.complete ? '' : ' <small style="color:var(--muted);">(niepełne dane)</small>'}</span><span>${kwh(r.import_kwh)} · <b>${zl(r.total)}</b></span></div>`).join('') + '</div>';
+        }
+        // odczyty
+        const reads = Array.isArray(cfg.readings) ? cfg.readings : [];
+        h += '<div class="px-sec" style="margin-top:12px;font-weight:600;">Odczyty licznika / rozliczenia</div>'
+          + '<div class="px-note">Data odczytu przesuwa granicę okresu rozliczeniowego (jeśli leży do 15 dni od regularnej granicy).</div>';
+        if (reads.length) h += '<div class="ex-lines">' + reads.slice().reverse().map((r) => `<div class="ex-prop"><span>${exEsc(dmy(r))}</span>${admin ? `<button class="btn ghost" data-bl="rdel" data-d="${exEsc(r)}" style="padding:2px 10px;">Usuń</button>` : ''}</div>`).join('') + '</div>';
+        if (admin) h += `<div class="px-row"><input type="date" id="blRd" /><button class="btn" data-bl="radd" style="padding:7px 14px;"${s.busy ? ' disabled' : ''}>Dodaj odczyt</button></div>`;
+        // ustawienia
+        h += '<div class="px-sec" style="margin-top:14px;font-weight:600;">Konfiguracja</div>';
+        if (!admin) h += '<div class="px-note">Ustawienia rachunku zmienia administrator.</div>';
+        else if (!s.edit) h += `<button class="btn" data-bl="edit" style="padding:8px 16px;">${d.configured ? 'Edytuj ustawienia' : 'Skonfiguruj rachunek'}</button>` + (d.configured ? '' : '<div class="px-note">Na razie liczone są ceny EMS bez taryfy. Dodaj przedziały taryfy (strefy), opłaty i tryb rozliczenia.</div>');
+        else h += this._exBillForm(cfg, s);
+        return h;
+      },
+      _exBillForm(cfg, s) {
+        const inp = (id, v, w, extra) => `<input type="text" inputmode="decimal" id="${id}" value="${v == null ? '' : exEsc(String(v))}" style="width:${w || 90}px" ${extra || ''}/>`;
+        const sel = (id, v, opts) => `<select id="${id}">${opts.map(([k, l]) => `<option value="${k}"${String(v) === String(k) ? ' selected' : ''}>${exEsc(l)}</option>`).join('')}</select>`;
+        const row = (nm, sm, ctl) => `<div class="px-row"><div class="nm">${nm}<small>${sm}</small></div>${ctl}</div>`;
+        let h = '<div class="bl-form">';
+        h += '<div class="px-note"><b>Okres rozliczeniowy</b></div>';
+        h += row('Dzień początku okresu', '1–28, np. dzień odczytu', inp('blSd', cfg.start_day, 60));
+        h += row('Długość okresu (miesiące)', '1 = miesięczny, 2 = dwumiesięczny…', inp('blMo', cfg.months, 60));
+        h += row('Początek taryfy (data)', 'od kiedy liczyć okresy; puste = od pierwszych danych', `<input type="date" id="blTs" value="${exEsc(cfg.tariff_start || '')}" />`);
+        h += '<div class="px-note"><b>Rozliczenie prosumenckie</b></div>';
+        h += row('Tryb', 'net-billing = depozyt w zł wg RCE; net-metering = magazyn kWh', sel('blMode', cfg.mode, [['net_billing', 'Net-billing (depozyt)'], ['net_metering', 'Net-metering (magazyn kWh)'], ['none', 'Brak (sam pobór)']]));
+        h += row('Ceny sprzedaży RCE', 'godzinowe z EMS albo średnia miesięczna z danych', sel('blRce', cfg.rce, [['hourly', 'Godzinowe'], ['monthly', 'Miesięczne (średnia)']]));
+        h += row('Współczynnik depozytu', 'net-billing: mnożnik wartości sprzedaży (np. 1,23)', inp('blDf', cfg.deposit_factor, 70));
+        h += row('Zwrot z wygasłego depozytu (%)', 'np. 30 dla RCE godzinowego, 20 dla miesięcznego', inp('blRp', cfg.return_pct, 70));
+        h += row('Ważność depozytu/magazynu (mies.)', 'standardowo 12', inp('blEm', cfg.expiry_months, 60));
+        h += row('Współczynnik magazynu', 'net-metering: 0,8 (do 10 kW) lub 0,7', inp('blBf', cfg.bank_factor, 70));
+        h += row('Bilansowanie godzinowe', 'pobór i oddanie w tej samej godzinie się nie sumują', `<label><input type="checkbox" id="blHb"${cfg.hourly_balance ? ' checked' : ''}/> włączone</label>`);
+        h += row('Stan początkowy depozytu/magazynu', 'zł (net-billing) albo kWh (net-metering)', inp('blSb', cfg.start_balance, 80));
+        h += '<div class="px-note"><b>Ceny i opłaty</b></div>';
+        h += row('Ceny w taryfie', 'czy stawki poniżej są brutto czy netto', sel('blGross', cfg.gross ? '1' : '0', [['1', 'Brutto (z VAT)'], ['0', 'Netto (+VAT)']]));
+        h += row('VAT (%)', 'używany przy cenach netto', inp('blVat', cfg.vat, 60));
+        h += row('Opłaty stałe (zł/mies.)', 'handlowa, sieciowa, mocowa, abonament…', inp('blFix', cfg.fixed_month, 80));
+        h += row('Opłaty za kWh poza strefami (zł)', 'np. OZE, kogeneracyjna, jakościowa — doliczane do poboru', inp('blExt', cfg.extra_kwh, 80));
+        h += '<div class="px-note"><b>Przedziały taryfy (strefy)</b> — węższy przedział wygrywa; miesiące np. „11 12 1 2”; dni: all / work / free; godziny np. „7-13,16-21”</div>';
+        h += (s.zones || []).map((z, i) => `<div class="bl-z" data-blz="${i}" style="border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0;">`
+          + `<div class="px-row"><div class="nm">Nazwa</div><input type="text" data-f="name" value="${exEsc(z.name)}" style="width:150px"/><button class="btn ghost" data-bl="zdel" data-i="${i}" style="padding:4px 10px;">Usuń</button></div>`
+          + `<div class="px-row"><div class="nm">Energia czynna<small>zł/kWh</small></div><input type="text" inputmode="decimal" data-f="energy" value="${exEsc(String(z.energy))}" style="width:90px"/></div>`
+          + `<div class="px-row"><div class="nm">Dystrybucja zmienna<small>zł/kWh</small></div><input type="text" inputmode="decimal" data-f="dist" value="${exEsc(String(z.dist))}" style="width:90px"/></div>`
+          + `<div class="px-row"><div class="nm">Miesiące<small>puste = cały rok</small></div><input type="text" data-f="months" value="${exEsc((z.months || []).join(' '))}" style="width:150px"/></div>`
+          + `<div class="px-row"><div class="nm">Dni</div><select data-f="days">${[['all', 'Wszystkie'], ['work', 'Robocze'], ['free', 'Weekendy i święta']].map(([k, l]) => `<option value="${k}"${z.days === k ? ' selected' : ''}>${l}</option>`).join('')}</select></div>`
+          + `<div class="px-row"><div class="nm">Godziny<small>puste = całą dobę</small></div><input type="text" data-f="hours" value="${exEsc(z.hours || '')}" style="width:150px"/></div></div>`).join('');
+        h += '<div class="ex-sum"><button class="btn ghost" data-bl="zadd" style="padding:6px 12px;">+ Dodaj przedział</button></div>';
+        h += `<div class="ex-sum"><button class="btn" data-bl="save" style="padding:8px 18px;"${s.busy ? ' disabled' : ''}>Zapisz</button><button class="btn ghost" data-bl="cancel" style="padding:8px 18px;">Anuluj</button></div></div>`;
+        return h;
       },
       // ------------------------------------------------------------ zakładka Modele (Ustawienia → Modele): wybór modelu i porównanie
       _exModels() {
