@@ -228,6 +228,12 @@
             catch (e) { this._showToast('❌ ' + exErr(e), true); }
             s.busy = false; refresh(); return;
           }
+          if (a === 'backfill') {
+            const dd = this._el('blDays'); const days = Math.max(1, Math.min(800, Number(dd && dd.value) || 365));
+            try { s.busy = true; refresh(); const r = exResp(await exCall(this, 'energybill_backfill', { days })) || {}; s.data = r; s.at = Date.now(); this._showToast('✅ Zaimportowano godzin: ' + (r.backfilled || 0)); }
+            catch (e) { this._showToast('❌ ' + exErr(e), true); }
+            s.busy = false; refresh(); return;
+          }
           if (a === 'save') {
             const v = (id) => { const e = this._el(id); return e ? String(e.value).trim() : ''; };
             const n = (id, d) => { const x = Number(v(id).replace(',', '.')); return v(id) === '' || isNaN(x) ? d : x; };
@@ -238,8 +244,9 @@
               mode: v('blMode'), gross: v('blGross') === '1', vat: n('blVat', 23), fixed_month: n('blFix', 0), extra_kwh: n('blExt', 0), start_balance: n('blSb', 0),
               rce: v('blRce'), deposit_factor: n('blDf', 1.23), return_pct: n('blRp', 30), expiry_months: n('blEm', 12), bank_factor: n('blBf', 0.8),
               hourly_balance: ck('blHb'), zones: s.zones,
+              import_entity: v('blIe'), export_entity: v('blEe'), backfill_sell: n('blBs', 0.25), compare_import: v('blCi'), compare_export: v('blCe'),
             };
-            try { s.busy = true; refresh(); s.data = exResp(await exCall(this, 'energybill_set', d)) || s.data; s.at = Date.now(); s.edit = false; this._showToast('✅ Zapisano ustawienia rachunku'); }
+            try { s.busy = true; refresh(); s.data = exResp(await exCall(this, 'energybill_set', { config: d })) || s.data; s.at = Date.now(); s.edit = false; this._showToast('✅ Zapisano ustawienia rachunku'); }
             catch (e) { this._showToast('❌ ' + exErr(e), true); }
             s.busy = false; refresh();
           }
@@ -320,6 +327,14 @@
             + bars.map((b) => `<div title="${exEsc(b.l)}: ${exEsc(zl(b.v))}" style="flex:1;min-width:6px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;"><div style="width:100%;height:${Math.max(2, Math.abs(b.v) / mx * 70).toFixed(0)}px;border-radius:4px 4px 0 0;background:${b.dash ? 'transparent' : 'var(--accent,#0a84ff)'};${b.dash ? 'border:2px dashed var(--accent,#0a84ff);' : ''}"></div><small style="font-size:9px;color:var(--muted);">${exEsc(b.l)}</small></div>`).join('') + '</div>';
           h += '<div class="ex-lines">' + hist.slice().reverse().map((r) => `<div class="ex-prop"><span>${exEsc(dm(r.start))} – ${exEsc(dm(r.end))}${r.complete ? '' : ' <small style="color:var(--muted);">(niepełne dane)</small>'}</span><span>${kwh(r.import_kwh)} · <b>${zl(r.total)}</b></span></div>`).join('') + '</div>';
         }
+        const cmp = d.compare;
+        if (cmp) {
+          const df = (v) => (v == null ? '—' : (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(2).replace('.', ',') + ' kWh');
+          h += '<div class="px-sec" style="margin-top:12px;font-weight:600;">Porównanie z drugim licznikiem</div><div class="ex-lines">'
+            + (cmp.import_meter != null ? `<div class="ex-prop"><span>Pobór: licznik ${kwh(cmp.import_meter)} · EMS ${kwh(cmp.import_ems)}</span><b>${df(cmp.import_diff)}</b></div>` : '')
+            + (cmp.export_meter != null ? `<div class="ex-prop"><span>Oddanie: licznik ${kwh(cmp.export_meter)} · EMS ${kwh(cmp.export_ems)}</span><b>${df(cmp.export_diff)}</b></div>` : '')
+            + '<div class="px-note">Różnica = EMS − licznik. Duża rozbieżność oznacza, że rachunek liczony z pomiaru EMS będzie odbiegał od faktury.</div></div>';
+        }
         // odczyty
         const reads = Array.isArray(cfg.readings) ? cfg.readings : [];
         h += '<div class="px-sec" style="margin-top:12px;font-weight:600;">Odczyty licznika / rozliczenia</div>'
@@ -329,7 +344,7 @@
         // ustawienia
         h += '<div class="px-sec" style="margin-top:14px;font-weight:600;">Konfiguracja</div>';
         if (!admin) h += '<div class="px-note">Ustawienia rachunku zmienia administrator.</div>';
-        else if (!s.edit) h += `<button class="btn" data-bl="edit" style="padding:8px 16px;">${d.configured ? 'Edytuj ustawienia' : 'Skonfiguruj rachunek'}</button>` + (d.configured ? '' : '<div class="px-note">Na razie liczone są ceny EMS bez taryfy. Dodaj przedziały taryfy (strefy), opłaty i tryb rozliczenia.</div>');
+        else if (!s.edit) h += (cfg.import_entity ? `<div class="px-row"><div class="nm">Import historii z rejestratora<small>dopisuje godziny sprzed EMS (nie nadpisuje danych EMS)</small></div><input type="text" inputmode="numeric" id="blDays" value="365" style="width:70px" /><button class="btn" data-bl="backfill" style="padding:7px 14px;"${s.busy ? ' disabled' : ''}>Importuj dni</button></div>` : '') + `<button class="btn" data-bl="edit" style="padding:8px 16px;">${d.configured ? 'Edytuj ustawienia' : 'Skonfiguruj rachunek'}</button>` + (d.configured ? '' : '<div class="px-note">Na razie liczone są ceny EMS bez taryfy. Dodaj przedziały taryfy (strefy), opłaty i tryb rozliczenia.</div>');
         else h += this._exBillForm(cfg, s);
         return h;
       },
@@ -356,6 +371,12 @@
         h += row('VAT (%)', 'używany przy cenach netto', inp('blVat', cfg.vat, 60));
         h += row('Opłaty stałe (zł/mies.)', 'handlowa, sieciowa, mocowa, abonament…', inp('blFix', cfg.fixed_month, 80));
         h += row('Opłaty za kWh poza strefami (zł)', 'np. OZE, kogeneracyjna, jakościowa — doliczane do poboru', inp('blExt', cfg.extra_kwh, 80));
+        h += '<div class="px-note"><b>Dane z rejestratora HA i drugi licznik</b> — encje liczników energii (kWh, suma rosnąca, z statystykami długoterminowymi)</div>';
+        h += row('Licznik energii pobranej', 'np. sensor.licznik_energia_pobrana', `<input type="text" id="blIe" value="${exEsc(cfg.import_entity || '')}" style="width:210px" />`);
+        h += row('Licznik energii oddanej', 'np. sensor.licznik_energia_oddana', `<input type="text" id="blEe" value="${exEsc(cfg.export_entity || '')}" style="width:210px" />`);
+        h += row('Cena sprzedaży dla importowanych godzin', 'zł/kWh — szacunek dla godzin sprzed EMS (net-billing)', inp('blBs', cfg.backfill_sell, 70));
+        h += row('Drugi licznik: pobór (porównanie)', 'np. licznik operatora w HA; porównywany z pomiarem EMS', `<input type="text" id="blCi" value="${exEsc(cfg.compare_import || '')}" style="width:210px" />`);
+        h += row('Drugi licznik: oddanie (porównanie)', 'opcjonalnie', `<input type="text" id="blCe" value="${exEsc(cfg.compare_export || '')}" style="width:210px" />`);
         h += '<div class="px-note"><b>Przedziały taryfy (strefy)</b> — węższy przedział wygrywa; miesiące np. „11 12 1 2”; dni: all / work / free; godziny np. „7-13,16-21”</div>';
         h += (s.zones || []).map((z, i) => `<div class="bl-z" data-blz="${i}" style="border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0;">`
           + `<div class="px-row"><div class="nm">Nazwa</div><input type="text" data-f="name" value="${exEsc(z.name)}" style="width:150px"/><button class="btn ghost" data-bl="zdel" data-i="${i}" style="padding:4px 10px;">Usuń</button></div>`

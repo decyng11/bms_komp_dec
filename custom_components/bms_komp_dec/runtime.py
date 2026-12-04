@@ -2131,7 +2131,58 @@ class BmsRuntime:
             res["zone_now"] = None
         return res
 
-    def energybill_cached(self, max_age: float = 120.0) -> dict[str, Any]:
+    async def _bill_stats(self, eids: list[str], start: datetime, end: datetime) -> dict[str, dict[str, float]]:
+        """Godzinowe zmiany liczników z długoterminowych statystyk rejestratora: {encja: {"RRRR-MM-DDTHH": kWh}}."""
+        from homeassistant.components.recorder import get_instance
+        from homeassistant.components.recorder.statistics import statistics_during_period
+        eids = [e for e in eids if e]
+        if not eids:
+            return {}
+        raw = await get_instance(self.hass).async_add_executor_job(
+            statistics_during_period, self.hass, dt_util.as_utc(start), dt_util.as_utc(end), set(eids), "hour", None, {"change"})
+        out: dict[str, dict[str, float]] = {e: {} for e in eids}
+        for eid, rows in (raw or {}).items():
+            for r in rows or []:
+                st, ch = r.get("start"), r.get("change")
+                if st is None or ch is None:
+                    continue
+                dtv = dt_util.utc_from_timestamp(st) if isinstance(st, (int, float)) else st
+                key = dt_util.as_local(dtv).replace(tzinfo=None).isoformat()[:13]
+                out.setdefault(eid, {})[key] = out.get(eid, {}).get(key, 0.0) + float(ch)
+        return out
+
+    async def energybill_backfill(self, days: int = 365) -> dict[str, Any]:
+        cfg = energybill_mod.clean_cfg(self.state.get("energybill_cfg"))
+        if not cfg["import_entity"]:
+            raise ValueError("Wskaż encję licznika energii pobranej (kWh, suma) w ustawieniach rachunku")
+        now = dt_util.now()
+        days = max(1, min(int(days or 365), 800))
+        st = await self._bill_stats([cfg["import_entity"], cfg["export_entity"]], now - timedelta(days=days), now)
+        n = self.billhours.merge_backfill(st.get(cfg["import_entity"], {}), st.get(cfg["export_entity"], {}), cfg["backfill_sell"], now)
+        self._bill_cache = None
+        res = self.energybill_payload()
+        res["backfilled"] = n
+        return res
+
+    async def energybill_compare(self, payload: dict[str, Any]) -> dict[str, Any] | None:
+        """Porównanie bieżącego okresu: pomiar EMS vs drugi licznik (np. licznik operatora w HA)."""
+        cfg = payload.get("cfg") or {}
+        cur = payload.get("current")
+        if not cur or not (cfg.get("compare_import") or cfg.get("compare_export")):
+            return None
+        s0 = datetime.fromisoformat(cur["start"])
+        start = dt_util.as_local(datetime.combine(s0.date(), datetime.min.time()).replace(tzinfo=dt_util.DEFAULT_TIME_ZONE))
+        now = dt_util.now()
+        st = await self._bill_stats([cfg.get("compare_import"), cfg.get("compare_export")], start, now)
+        cur_h = now.replace(minute=0, second=0, microsecond=0, tzinfo=None).isoformat()[:13]
+        def tot(eid):
+            return round(sum(v for k, v in st.get(eid, {}).items() if k < cur_h), 3) if eid else None
+        ci, ce = tot(cfg.get("compare_import")), tot(cfg.get("compare_export"))
+        return {"import_meter": ci, "export_meter": ce, "import_ems": cur.get("import_kwh"), "export_ems": cur.get("export_kwh"),
+                "import_diff": None if ci is None else round(float(cur.get("import_kwh") or 0) - ci, 3),
+                "export_diff": None if ce is None else round(float(cur.get("export_kwh") or 0) - ce, 3)}
+
+    def energybill_cached(self, max_age: float = 600.0) -> dict[str, Any]:
         """Wynik rachunku z krótkim cache — czujniki odświeżają się często, a liczenie przechodzi po godzinach okresu."""
         import time as _t
         c = getattr(self, "_bill_cache", None)

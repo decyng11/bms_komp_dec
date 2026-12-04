@@ -114,5 +114,16 @@ check(fc and fc["low"] <= fc["total"] <= fc["high"] and fc["high"] > fc["low"], 
 check(rr["current"]["total"] < fc["total"], "„do tej pory” mniej niż prognoza za cały okres")
 check(rr["history"] and rr["history"][-1]["end"] == "2026-11-13", "historia: poprzedni okres kończy się 13.11")
 check(rr["forecast"] == E.compute(cfgf, hrs, datetime(2026, 12, 4, 8, 10))["forecast"], "prognoza powtarzalna (te same liczby przy odświeżeniu)")
+
+# --- import historii z rejestratora i nowe klucze ustawień
+from custom_components.bms_komp_dec.billhours import BillHours
+c2 = E.clean_cfg({"import_entity": " Sensor.Pobor_Total ", "export_entity": "switch.x", "compare_import": "sensor.a b", "backfill_sell": 9})
+check(c2["import_entity"] == "sensor.pobor_total" and c2["export_entity"] == "" and c2["compare_import"] == "" and c2["backfill_sell"] == 5.0, "klucze encji: tylko sensor.*, bez spacji; cena ≤ 5", c2)
+bh = BillHours.__new__(BillHours)
+bh.hours = {"2026-11-01T10": [1.0, 0.0, 0.7, 0.3]}
+bh.save = lambda: None
+n = bh.merge_backfill({"2026-11-01T10": 9.0, "2026-11-01T11": 2.0, "2026-12-04T09": 1.0, "2026-12-04T12": 5.0}, {"2026-11-01T11": 0.5, "2026-11-01T12": -1}, 0.25, datetime(2026, 12, 4, 12, 30))
+check(n == 2 and "2026-11-01T12" not in bh.hours and "2026-12-04T12" not in bh.hours and bh.hours["2026-11-01T10"][0] == 1.0, "backfill: nie nadpisuje godzin EMS, pomija bieżącą godzinę", bh.hours)
+check(bh.hours["2026-11-01T11"] == [2.0, 0.5, 0.0, 0.25], "backfill: wiersz [imp, exp, 0, cena sprzedaży]", bh.hours.get("2026-11-01T11"))
 print(f"ENERGYBILL PASS FAIL={fails}")
 sys.exit(1 if fails else 0)

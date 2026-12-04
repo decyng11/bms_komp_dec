@@ -633,3 +633,16 @@ quick_clear:
         select:
           options: ["sell", "pv"]
 
+
+energybill_backfill:
+  name: "Rachunek: import historii z rejestratora"
+  description: Uzupełnia godziny sprzed instalacji EMS ze statystyk długoterminowych wskazanych liczników (administrator). Godziny zapisane przez EMS nie są nadpisywane.
+  fields:
+    days:
+      name: Ile dni wstecz
+      required: false
+      default: 365
+      selector:
+        number:
+          min: 1
+          max: 800

@@ -63,3 +63,21 @@ class BillHours:
         if n:
             self.save()
         return n
+
+    def merge_backfill(self, imp: dict[str, float], exp: dict[str, float], sell: float, now: datetime) -> int:
+        """Dopisuje godziny z rejestratora HA (zmiana liczników). Godziny już zapisane przez EMS NIE są nadpisywane.
+        Cena zakupu = 0 (rachunek liczy ze stawek przedziałów), cena sprzedaży = stała wartość szacunkowa."""
+        cur = now.replace(minute=0, second=0, microsecond=0, tzinfo=None).isoformat()[:13]
+        cut = (now.date() - timedelta(days=KEEP_DAYS)).isoformat()
+        n = 0
+        for k in sorted(set(imp) | set(exp)):
+            if k >= cur or k[:10] < cut or k in self.hours:
+                continue
+            i, e = float(imp.get(k) or 0.0), float(exp.get(k) or 0.0)
+            if not (math.isfinite(i) and math.isfinite(e)) or i < 0 or e < 0 or i > 200 or e > 200:
+                continue
+            self.hours[k] = [round(i, 4), round(e, 4), 0.0, round(float(sell), 4)]
+            n += 1
+        if n:
+            self.save()
+        return n

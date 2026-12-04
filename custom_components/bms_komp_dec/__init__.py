@@ -43,7 +43,7 @@ _SERVICES = (
     "notify_settings_get", "notify_settings_set", "notify_test", "inbox_action", "devices_get", "devices_set", "devices_discover", "insights_get", "pv_chart_get", "self_test", "diagnostic_report",
     "override_set", "override_clear", "plan_pause_set", "plan_pause_clear", "quick_set", "quick_clear", "analysis_get", "analysis_set", "control_test", "settings_log_get",
     "profiles_get", "profile_apply", "profile_revert", "profile_save", "profile_delete", "profile_schedule", "profile_schedule_clear", "pv_caution_apply", "pv_caution_revert", "pv_caution_dismiss", "advice_apply", "advice_revert", "settings_export", "settings_import",
-    "grid_outage_test", "expand_estimate", "fleet_get", "fleet_set", "energybill_get", "energybill_set", "energybill_reading",
+    "grid_outage_test", "expand_estimate", "fleet_get", "fleet_set", "energybill_get", "energybill_set", "energybill_reading", "energybill_backfill",
 )
 _SUGGEST_HOUR = 16   # RCE na jutro jest publikowane po południu — wcześniej propozycja bazowała na starych danych
 
@@ -663,13 +663,31 @@ def _register_services(hass: HomeAssistant) -> None:
 
     async def handle_energybill_get(call):
         rt = _need_runtime(hass)
-        return rt.energybill_payload()
+        res = rt.energybill_payload()
+        try:
+            res["compare"] = await rt.energybill_compare(res)
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.debug("Rachunek: porównanie liczników: %s", err)
+            res["compare"] = None
+        return res
+
+    async def handle_energybill_backfill(call):
+        await _require_admin(hass, call)
+        rt = _need_runtime(hass)
+        try:
+            return await rt.energybill_backfill(int(call.data.get("days") or 365))
+        except ValueError as err:
+            raise HomeAssistantError(str(err)) from err
+        except Exception as err:  # noqa: BLE001
+            raise HomeAssistantError(f"Rachunek: import historii nie powiódł się: {err}") from err
 
     async def handle_energybill_set(call):
         await _require_admin(hass, call)
         rt = _need_runtime(hass)
         cfg = call.data.get("config")
         if not isinstance(cfg, dict):
+            cfg = {k: v for k, v in call.data.items()}
+        if not cfg:
             raise HomeAssistantError("Rachunek: brak ustawień (config)")
         return rt.energybill_set(cfg)
 
@@ -717,6 +735,7 @@ def _register_services(hass: HomeAssistant) -> None:
         ("energybill_get", handle_energybill_get, SupportsResponse.ONLY),
         ("energybill_set", handle_energybill_set, SupportsResponse.ONLY),
         ("energybill_reading", handle_energybill_reading, SupportsResponse.ONLY),
+        ("energybill_backfill", handle_energybill_backfill, SupportsResponse.ONLY),
         ("control_test", handle_control_test, SupportsResponse.OPTIONAL),
         ("settings_log_get", handle_settings_log_get, SupportsResponse.ONLY),
         ("profiles_get", handle_profiles_get, SupportsResponse.ONLY),

@@ -205,6 +205,8 @@ class BmsRuntimeSensor(BmsBaseEntity, SensorEntity):
             return rt.why_now(dt_util.now())["kind"]
         if self._key.startswith("bill_"):
             b = rt.energybill_cached()
+            if self._key in ("bill_zone", "bill_buy_now"):
+                return b.get("zone_now") if self._key == "bill_zone" else b.get("buy_now")
             if not b.get("ok"):
                 return None
             if self._key == "bill_forecast":
@@ -213,6 +215,8 @@ class BmsRuntimeSensor(BmsBaseEntity, SensorEntity):
                 return (b.get("current") or {}).get("total")
             if self._key == "bill_last":
                 return (b.get("history") or [{}])[-1].get("total") if b.get("history") else None
+            if self._key == "bill_avg_sell":
+                return ((b.get("current") or {}).get("sell") or {}).get("avg_price")
             if self._key == "bill_balance":
                 return round(sum(float(x.get("amount") or 0) for x in b.get("lots") or []), 2)
         return None

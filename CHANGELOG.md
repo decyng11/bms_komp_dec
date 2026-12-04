@@ -7,8 +7,10 @@ Odpowiednik modułu ha-energy-bill, wbudowany w EMS (dane z godzinowych koszykó
 - Net-billing (depozyt wg RCE godzinowego/miesięcznego, współczynnik, wygasanie po N miesiącach ze zwrotem %), net-metering (magazyn kWh 0,8/0,7) lub sam pobór; bilansowanie godzinowe.
 - Okres: dzień startu, długość w miesiącach, początek taryfy, odczyty licznika przesuwające granicę okresu; historia okresów; statystyka sprzedaży na RCE (średnia cena vs rynek, zysk z doboru godzin).
 - Wszystko konfigurowalne w zakładce (tylko administrator). Zakładkę można ukryć przełącznikiem „Zakładka Rachunek” (Ustawienia → Tryby).
-- Czujniki: Rachunek – prognoza, do zapłaty dotychczas, poprzedni okres, depozyt/magazyn; usługi `energybill_get/set/reading`.
-- Dane liczone od włączenia modułu (brak importu historii z rejestratora HA).
+- Import historii z rejestratora HA: wskaż encje liczników (suma kWh) i kliknij „Importuj dni” — dopisuje godziny sprzed EMS (cena sprzedaży dla nich: stała, szacunkowa; godziny EMS nie są nadpisywane).
+- Drugi licznik (np. operatora w HA): porównanie poboru/oddania w okresie z pomiarem EMS.
+- Czujniki: prognoza, dotychczas, poprzedni okres, depozyt/magazyn, przedział taryfy teraz, cena zakupu teraz, średnia cena sprzedaży; usługi `energybill_get/set/reading/backfill`.
+- Prognoza uczy się z ostatnich 14 dób (osobnej integracji z prognozą PV nie ma).
 
 ## Wstrzymanie baterii przez programy Time of Use (zamiast zerowania prądu rozładowania)
 Zerowanie „Battery Max Discharging Current” zastąpiła jedyna metoda: programy Time of Use. EMS podnosi „SOC” aktywnego programu (i programów startujących w trakcie wstrzymania) do bieżącego SOC baterii — falownik nie ma czego rozładować, a dom jedzie z sieci. Godzin, trybu ładowania i mocy programów nie zmienia.

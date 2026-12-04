@@ -33,6 +33,7 @@ DEFAULTS: dict[str, Any] = {
     "mode": "net_billing", "gross": True, "vat": 23.0, "fixed_month": 0.0, "extra_kwh": 0.0, "start_balance": 0.0,
     "rce": "hourly", "deposit_factor": 1.23, "return_pct": 30.0, "expiry_months": 12, "bank_factor": 0.8,
     "hourly_balance": True, "zones": [],
+    "import_entity": "", "export_entity": "", "backfill_sell": 0.25, "compare_import": "", "compare_export": "",
 }
 
 
@@ -111,6 +112,10 @@ def clean_cfg(raw: Any) -> dict[str, Any]:
     d["expiry_months"] = int(_num(r.get("expiry_months"), 1, 60, 12))
     d["bank_factor"] = _num(r.get("bank_factor"), 0.0, 5.0, 0.8)
     d["hourly_balance"] = bool(r.get("hourly_balance", True))
+    for k in ("import_entity", "export_entity", "compare_import", "compare_export"):
+        v = str(r.get(k) or "").strip().lower()[:100]
+        d[k] = v if v.startswith("sensor.") and " " not in v else ""
+    d["backfill_sell"] = _num(r.get("backfill_sell"), 0.0, 5.0, 0.25)
     zs = [z for z in (_clean_zone(x) for x in (r.get("zones") or [])) if z][:MAX_ZONES]
     d["zones"] = zs
     return d
