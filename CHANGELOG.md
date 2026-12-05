@@ -1,5 +1,9 @@
 # EMS komp-dec 0.9.6.9
 
+## Dane prognoz do analizy (dopisane przed wydaniem)
+- **Ustawienia → Kopie i profile → „Dane do analizy prognoz”:** jeden przycisk pobiera plik JSON z historią zużycia (sumy dobowe, profile godzinowe, temperatury, zachmurzenie) i prognoz PV (każdy horyzont, wykonanie, sumy godzinowe). Same liczby i daty, bez adresów, haseł i numerów seryjnych (usługa `forecast_export`, administrator, tylko odczyt).
+- **`tools/backtest_forecasts.py`:** liczy backtest na takim pliku (`--export plik.json`) poza Home Assistantem: błąd prognozy zużycia (modele i proste punkty odniesienia) oraz PV (każdy horyzont, warianty korekty, źródła) tylko z danych sprzed każdego dnia.
+
 ## Prognozy i wstrzymanie baterii (dopisane przed wydaniem)
 - **Wstrzymanie na weekend / święta:** horyzont planu wstrzymania 72 h (wcześniej do końca jutra, więc szczyt w poniedziałek był niewidoczny i ceny wyglądały na stałe), a wybór godzin sprawdza też serie godzin, nie tylko pojedyncze. Przy 48 h tanich cen i słabym PV bateria stoi do szczytu zamiast cyklu rozładuj–doładuj.
 - **Przedział ufności prognozy zużycia** z rzeczywistych błędów prognozy (85. percentyl z 30 dni, od 8 dób); wcześniej z rozrzutu samego zużycia.

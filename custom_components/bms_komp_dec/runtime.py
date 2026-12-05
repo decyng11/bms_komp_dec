@@ -3090,6 +3090,17 @@ class BmsRuntime:
         from .const import VERSION
         return settingsio.build(self._profile_read, self.state, VERSION, dt_util.now().isoformat(timespec="seconds"))
 
+    def forecast_export(self) -> dict[str, Any]:
+        """Plik z historią zużycia i prognoz PV do backtestu (forecast_export.py): {filename, text, counts}."""
+        import json
+
+        from . import forecast_export as FE
+        from .const import VERSION
+        stamp = dt_util.now().isoformat(timespec="seconds")
+        doc = FE.build(getattr(self.coordinator, "load_forecast", None), self.insights, VERSION, stamp)
+        return {"filename": FE.filename(stamp), "text": json.dumps(doc, ensure_ascii=False, separators=(",", ":")),
+                "counts": doc["counts"]}
+
     async def settings_import(self, data: Any, apply: bool) -> dict[str, Any]:
         """Podgląd (apply=False) albo wczytanie (apply=True) pliku ustawień. ValueError z polskim opisem przy złym pliku."""
         pl = settingsio.plan(settingsio.parse(data), self._profile_read, self.state)

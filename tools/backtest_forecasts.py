@@ -7,11 +7,13 @@ naprawdę się stało. Używa prawdziwego kodu integracji (te same klasy co w HA
 więc wynik mówi o tym, jak działa wersja, którą masz zainstalowaną, a nie o jej uproszczeniu.
 
 Użycie:
+    python tools/backtest_forecasts.py --export ems_dane_prognoz_202611201200.json
     python tools/backtest_forecasts.py --load bms_komp_dec_load_history --insights bms_komp_dec_insights
-    python tools/backtest_forecasts.py --load ... --days 45 --no-tune --json wynik.json
+    python tools/backtest_forecasts.py --export plik.json --days 45 --no-tune --json wynik.json
 
-Pliki: `/config/.storage/bms_komp_dec_load_history` (zużycie) i `/config/.storage/bms_komp_dec_insights` (PV).
-Można podać tylko jeden z nich. Skrypt niczego nie zapisuje poza opcjonalnym plikiem --json i niczego nie wysyła.
+Dane: najprościej plik z karty EMS (Ustawienia → Kopie i profile → „Dane do analizy prognoz”), czyli --export.
+Można też wziąć surowe pliki `/config/.storage/bms_komp_dec_load_history` (zużycie) i `.../bms_komp_dec_insights` (PV)
+i podać je jako --load i --insights; wystarczy jeden z nich. Skrypt niczego nie zapisuje poza opcjonalnym plikiem --json i niczego nie wysyła.
 
 Co mierzy:
   ZUŻYCIE  dobowe MAE (kWh), WAPE (suma błędów / suma zużycia), obciążenie (średnio za dużo / za mało), trafienia ±20%
@@ -415,6 +417,7 @@ def report_pv(res: dict) -> str:
 # ------------------------------------------------------------------ main
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Backtest prognoz EMS komp-dec na własnej historii.")
+    ap.add_argument("--export", help="plik pobrany z karty EMS (Ustawienia → Kopie i profile → Dane do analizy prognoz)")
     ap.add_argument("--load", help="plik .storage/bms_komp_dec_load_history (prognoza zużycia)")
     ap.add_argument("--insights", help="plik .storage/bms_komp_dec_insights (prognoza PV)")
     ap.add_argument("--days", type=int, default=30, help="ile ostatnich dni ocenić (domyślnie 30)")
@@ -422,22 +425,36 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--models", default=",".join(MODELS), help="modele zużycia: classic,learned,mixed")
     ap.add_argument("--json", help="zapisz wynik także jako JSON")
     a = ap.parse_args(argv)
-    if not a.load and not a.insights:
-        ap.error("podaj --load i/lub --insights")
+    if not a.export and not a.load and not a.insights:
+        ap.error("podaj --export albo --load i/lub --insights")
     result: dict = {}
     try:
+        load_data: dict | None = None
+        pv_data: dict | None = None
+        if a.export:
+            doc = load_storage(a.export)
+            if doc.get("format") != "bms_komp_dec_forecast_export":
+                raise ValueError(f"{a.export}: to nie jest plik z karty EMS (brak znacznika formatu)")
+            load_data, pv_data = doc.get("load") or None, doc.get("insights") or None
         if a.load:
+            load_data = load_storage(a.load)
+        if a.insights:
+            pv_data = load_storage(a.insights)
+        if load_data:
             models = tuple(m for m in a.models.split(",") if m in MODELS) or MODELS
-            data = load_storage(a.load)
+            data = load_data
 
             def prog(i, n):
                 if i % 5 == 0 or i == n:
                     print(f"  zużycie: dzień {i}/{n}", file=sys.stderr, flush=True)
             result["load"] = run_load_backtest(data, a.days, not a.no_tune, models, prog)
             print(report_load(result["load"]))
-        if a.insights:
-            result["pv"] = run_pv_backtest(load_storage(a.insights), a.days)
+        if pv_data:
+            result["pv"] = run_pv_backtest(pv_data, a.days)
             print(report_pv(result["pv"]))
+        if not result:
+            print("Plik nie zawiera danych do oceny (ani zużycia, ani prognoz PV).", file=sys.stderr)
+            return 2
     except (OSError, ValueError) as err:
         print(f"Błąd: {err}", file=sys.stderr)
         return 2

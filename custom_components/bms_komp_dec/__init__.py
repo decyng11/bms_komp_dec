@@ -43,7 +43,7 @@ _SERVICES = (
     "notify_settings_get", "notify_settings_set", "notify_test", "inbox_action", "devices_get", "devices_set", "devices_discover", "insights_get", "pv_chart_get", "self_test", "diagnostic_report",
     "override_set", "override_clear", "plan_pause_set", "plan_pause_clear", "quick_set", "quick_clear", "analysis_get", "analysis_set", "control_test", "settings_log_get",
     "profiles_get", "profile_apply", "profile_revert", "profile_save", "profile_delete", "profile_schedule", "profile_schedule_clear", "pv_caution_apply", "pv_caution_revert", "pv_caution_dismiss", "advice_apply", "advice_revert", "settings_export", "settings_import",
-    "grid_outage_test", "expand_estimate", "fleet_get", "fleet_set", "energybill_get", "energybill_set", "energybill_reading", "energybill_backfill", "forecast_scorecard",
+    "grid_outage_test", "expand_estimate", "fleet_get", "fleet_set", "energybill_get", "energybill_set", "energybill_reading", "energybill_backfill", "forecast_scorecard", "forecast_export",
 )
 _SUGGEST_HOUR = 16   # RCE na jutro jest publikowane po południu — wcześniej propozycja bazowała na starych danych
 
@@ -476,6 +476,10 @@ def _register_services(hass: HomeAssistant) -> None:
         from .diagnostics import async_build_report
         return await async_build_report(rt)
 
+    async def handle_forecast_export(call):
+        await _require_admin(hass, call)
+        return _need_runtime(hass).forecast_export()
+
     async def handle_override_set(call):
         await _require_admin(hass, call)
         rt = _need_runtime(hass)
@@ -728,6 +732,7 @@ def _register_services(hass: HomeAssistant) -> None:
         ("pv_chart_get", handle_pv_chart_get, SupportsResponse.ONLY),
         ("self_test", handle_self_test, SupportsResponse.ONLY),
         ("diagnostic_report", handle_diagnostic_report, SupportsResponse.ONLY),
+        ("forecast_export", handle_forecast_export, SupportsResponse.ONLY),
         ("override_set", handle_override_set, SupportsResponse.OPTIONAL),
         ("override_clear", handle_override_clear, SupportsResponse.OPTIONAL),
         ("plan_pause_set", handle_plan_pause_set, SupportsResponse.OPTIONAL),

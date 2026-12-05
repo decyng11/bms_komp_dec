@@ -579,6 +579,7 @@
         case 'chart-csv': this._dgChartCsv(); break;
         case 'cmp': s.ch.compare = !!t.checked; this._dgChartDraw(); break;
         case 'export': this._dgExport(); break;
+        case 'fc-export': this._dgForecastExport(); break;
         case 'import-pick': { const f = this._el('dgFile'); if (f) f.click(); break; }
         case 'profile-save': this._dgProfileSave(); break;
         case 'profile-load': this._dgProfileLoad(t.dataset.name, t.dataset.kind); break;
@@ -1307,10 +1308,25 @@
       const au = auto.map((a, i) => `<tr><td>${new Date(a.ts).toLocaleString('pl-PL')}<div class="dg-muted">przed: ${dgEsc(a.label)} · ${Object.keys(a.values).length} parametrów</div></td><td style="text-align:right;"><button class="dg-btn sm sec" data-act="profile-load" data-name="${i}" data-kind="auto">Przywróć</button></td></tr>`).join('');
       return `<div class="dg-card"><h4>Kopia zapasowa konfiguracji</h4><div class="sub">Zapisuje wszystkie parametry (liczby, listy, przełączniki, godziny programów) do pliku. Import pokazuje różnice i pozwala zastosować je jednym kliknięciem.</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="dg-btn" data-act="export">⬇ Pobierz plik JSON</button><button class="dg-btn sec" data-act="import-pick">⬆ Wczytaj plik…</button><input type="file" id="dgFile" accept=".json,application/json" style="display:none" /></div></div>
+        <div class="dg-card"><h4>Dane do analizy prognoz</h4><div class="sub">Pobiera plik z historią zużycia domu i prognoz PV (sumy dobowe, profile godzinowe, temperatury, prognozy z każdego horyzontu i wykonanie). Są w nim same liczby i daty, bez adresów, haseł ani numerów seryjnych. Plik można wgrać do analizy dokładności prognoz (tools/backtest_forecasts.py w repozytorium) albo przesłać komuś, kto ją prowadzi.</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;"><button class="dg-btn" data-act="fc-export">⬇ Pobierz dane prognoz (.json)</button><span class="dg-muted" id="dgFcExpMsg"></span></div></div>
         <div class="dg-card"><h4>Profile (np. zima, lato, awaria)</h4><div class="sub">Zapisane w tej przeglądarce. Do przeniesienia na inne urządzenie użyj pliku JSON.</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;"><input type="text" id="dgProfName" placeholder="Nazwa profilu" style="flex:1;min-width:160px;" /><button class="dg-btn" data-act="profile-save">Zapisz bieżącą konfigurację</button></div>
         <table class="dg-tbl"><tbody>${pr || '<tr><td class="dg-muted">Brak profili.</td></tr>'}</tbody></table></div>
         <div class="dg-card"><h4>Automatyczne kopie przed zmianami</h4><div class="sub">Przed każdym zapisem robiona jest kopia poprzednich wartości (ostatnie 8).</div><table class="dg-tbl"><tbody>${au || '<tr><td class="dg-muted">Brak kopii.</td></tr>'}</tbody></table></div>`;
+    },
+    async _dgForecastExport() {
+      if (this._dgFcExpBusy) return; this._dgFcExpBusy = true;
+      const msg = (t) => { const m = this._el('dgFcExpMsg'); if (m) m.textContent = t; };
+      msg('Zbieram dane…');
+      try {
+        const r = await dgCall(this, 'forecast_export', {}, true); const x = (r && (r.response || r)) || {};
+        if (!x.text) throw new Error('pusta odpowiedź integracji');
+        const c = x.counts || {};
+        this._dgDownload(String(x.filename || 'ems_dane_prognoz.json'), String(x.text), 'application/json');
+        msg(`✅ Pobrano ${x.filename || 'plik'}: ${c.load_days || 0} dni zużycia, ${c.pv_days || 0} dni prognoz PV.`);
+      } catch (e) { msg('❌ Nie udało się zebrać danych: ' + ((e && e.message) ? e.message : String(e)) + ' (wymaga konta administratora)'); }
+      this._dgFcExpBusy = false;
     },
     _dgExport() {
       const values = this._dgSnapshot(); const d = new Date();

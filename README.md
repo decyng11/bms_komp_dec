@@ -106,6 +106,8 @@ Integracja potrafi sama znaleźć w Home Assistancie liczniki kWh (pralka, pompa
 
 Parametry falownika, strefy czasowe, alarmy, kopie ustawień, tryby i kreator instalacji są w Diagnostyce (widocznej tylko dla administratorów Home Assistant, bez dodatkowego hasła). Autotest sprawdza na żywo dane z falownika, prognozę, ceny i urządzenia i daje raport do skopiowania. Ma też grupę „Auto-stosowanie” (czy działa, co czeka na zastosowanie i dlaczego) oraz historię ostatnich 20 prób: kiedy, skąd (na żywo, codzienna propozycja, ręcznie) i co zastosowano albo dlaczego nie. Przycisk „📨 Raport do zgłoszenia” zbiera w jednym kliknięciu wersję, ustawienia, plan, auto-stosowanie, autotest i dziennik, kopiuje je do schowka i pozwala pobrać jako .txt; adresy, numery seryjne, e-maile i usługa powiadomień są zamazane, a hasła nie trafiają do raportu. Problemy, które trwają dłużej (brak danych z falownika, brak ceny, brak prognozy), pojawiają się też w Ustawienia, Naprawy.
 
+**Dane do analizy prognoz.** W Ustawienia → Kopie i profile przycisk „Pobierz dane prognoz” zapisuje plik JSON z historią zużycia i prognoz PV (same liczby i daty, bez adresów i haseł). Plik sprawdzisz poza Home Assistantem narzędziem `python tools/backtest_forecasts.py --export plik.json`: pokaże, jak dokładne były prognozy zużycia i PV na twojej historii i czy któryś wariant korekty byłby lepszy.
+
 Szczegółowa instrukcja obsługi z opisem każdej zakładki jest w pliku [Instrukcja_EMS_komp-dec.pdf](docs/Instrukcja_EMS_komp-dec.pdf).
 
 ## Status kilku instalacji naraz (opcjonalnie)
