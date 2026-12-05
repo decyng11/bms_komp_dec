@@ -1512,6 +1512,21 @@ class LoadForecaster:
             return None
         return round(_mean(errors) * 100, 1)
 
+    def _residual_interval(self, forecast: float, today: date) -> dict | None:
+        """Przedział z rzeczywistych błędów prognozy (nie z rozrzutu zużycia): 85. percentyl |błędu| z ostatnich 30 dni,
+        zastosowany względnie do prognozy. Przy mniej niż 8 dobach — None (zostaje stary sposób)."""
+        try:
+            rows = self._model_rows(today, 30)
+        except Exception:  # noqa: BLE001
+            return None
+        errs = sorted(abs(r["err_c"]) for r in rows if r.get("err_c") is not None and not r.get("anomaly") and not r.get("away"))
+        if len(errs) < 8:
+            return None
+        q = errs[min(len(errs) - 1, int(round(0.85 * (len(errs) - 1))))] / 100.0
+        margin = forecast * q
+        return {"low": round(max(0.0, forecast - margin), 2), "high": round(forecast + margin, 2),
+                "sigma": round(margin / CONFIDENCE_SIGMA, 2), "basis": "residuals", "n": len(errs)}
+
     def _confidence_interval(self, forecast: float | None, target: date | None = None) -> dict | None:
         if forecast is None:
             return None
@@ -1523,6 +1538,9 @@ class LoadForecaster:
             typed = {d: v for d, v in hist.items() if self._is_off_day(d) == off}
             if len(typed) >= 4:
                 hist = typed
+        res = self._residual_interval(forecast, today)
+        if res is not None:
+            return res
         if len(hist) < 3:
             return None
         vals = _mad_filter(list(hist.values()))
