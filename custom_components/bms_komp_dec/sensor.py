@@ -383,7 +383,7 @@ class BmsRuntimeSensor(BmsBaseEntity, SensorEntity):
             res = rt.reserve()
             return {"need_kwh": res["need_kwh"], "until_hour": res["until_hour"],
                     "enabled": res["enabled"], "sell_threshold": round(rt.sell_soc_threshold(), 1),
-                    "price_buy": _r3(rt.buy_price()), "price_sell": _r3(rt.sell_price()),
+                    "price_buy": _r3(rt.buy_price()), "price_sell": _r3(rt.sell_price()), "tariff_model_price": _r3(rt.model_buy_price()),
                     "grid_batt_kwh": round(rt.grid_batt_kwh(), 2), "grid_batt_block": rt.grid_batt_block(),
                     **self._floor_attrs(rt), **self._price_attrs(rt), **self._pv_attrs(rt),
                     "capacity_kwh": float(rt.optimizer.config.get(CONF_BATTERY_CAPACITY_KWH, DEFAULT_BATTERY_CAPACITY_KWH))}

@@ -168,12 +168,54 @@
         this._safe(() => this._exPlus());
         this._safe(() => this._exModels());
         this._safe(() => this._exBill());
+        this._safe(() => this._exScore());
       },
       _exLog() {
         if (!this._tabNeeds('log')) return;
         this._exInsights();
         this._exReport();
         this._exHealth();
+      },
+
+      // ------------------------------------------------------------ ocena prognoz na historii (Ustawienia → Modele → dół)
+      _exScore() {
+        if (this._activeTab !== 'models') return;
+        const root = this._el('scoreRoot'); if (!root) return;
+        const st = this._exS(); const sc = st.score || (st.score = { data: null, busy: false, err: '' });
+        const key = JSON.stringify([sc.busy, sc.err, sc.data && sc.data.date, sc.data ? JSON.stringify(sc.data).length : 0]);
+        if (root.dataset.key === key) return;
+        root.dataset.key = key;
+        const E = exEsc, f = (v, d = 1, u = '') => (v === null || v === undefined || isNaN(v) ? '—' : Number(v).toFixed(d).replace('.', ',') + u);
+        const sk = (v) => (v === null || v === undefined ? '—' : `<b style="color:${v > 0.05 ? 'var(--green)' : v < -0.05 ? 'var(--red)' : 'var(--muted)'};">${v > 0 ? '+' : ''}${Number(v).toFixed(2).replace('.', ',')}</b>`);
+        let h = '<div class="card"><h3 style="margin:0 0 6px;">Ocena prognoz na historii</h3><div class="ex-note">Skill = 1 − błąd modelu / błąd prostego odniesienia („tyle co tydzień temu / wczoraj”). Powyżej 0 model coś dodaje; poniżej 0 jest gorszy od naiwnego.</div>';
+        h += `<div style="margin:10px 0;"><button type="button" class="btn" data-sc="run" style="padding:8px 16px;"${sc.busy ? ' disabled' : ''}>${sc.busy ? 'Liczę…' : (sc.data ? 'Przelicz ponownie' : 'Oceń prognozy')}</button></div>`;
+        if (sc.err) h += `<div class="ex-note" style="color:var(--red);">${E(sc.err)}</div>`;
+        const d = sc.data;
+        if (d) {
+          const names = { classic: 'Klasyczny', learned: 'Uczący się', mixed: 'Mieszany' };
+          const lr = [];
+          Object.keys(d.load || {}).forEach((m) => ['issued', 'retro'].forEach((k) => { const a = (d.load[m] || {})[k]; if (a) lr.push(`<tr><td>${names[m]}</td><td>${k === 'issued' ? 'wydane' : 'retro'}</td><td>${a.n}</td><td>${f(a.mae)} kWh</td><td>${f(a.wape, 1, '%')}</td><td>${f(a.bias, 1, '%')}</td><td>${sk(a.skill)}</td></tr>`); }));
+          h += '<h4 style="margin:12px 0 4px;">Zużycie dobowe</h4>' + (lr.length ? `<div style="overflow-x:auto;"><table class="mdl-t"><thead><tr><th>Model</th><th>Prognozy</th><th>Dni</th><th>Błąd</th><th>WAPE</th><th>Bias</th><th>Skill</th></tr></thead><tbody>${lr.join('')}</tbody></table></div><div class="ex-note">„retro” jest optymistyczne (liczone wstecz, bez niepewności pogody) — porównuj tylko wiersze „wydane”.</div>` : '<div class="ex-note">Za mało dni z zapisaną prognozą.</div>');
+          const vv = (d.shape || {}).variants || {}, vn = { avg_type: 'Średnia dni tego typu (obecny)', recent3: '3 ostatnie dni tego typu', similar_temp: '3 dni o podobnej temperaturze' };
+          h += `<h4 style="margin:12px 0 4px;">Kształt godzinowy doby (${(d.shape || {}).days || 0} dni)</h4>`;
+          h += Object.keys(vv).length ? `<div style="overflow-x:auto;"><table class="mdl-t"><thead><tr><th>Wariant</th><th>Błąd (pp doby/godz.)</th><th>Błąd 17–23</th><th>Skill</th></tr></thead><tbody>${Object.keys(vv).map((k) => `<tr><td>${vn[k] || k}</td><td>${f(vv[k].mae_pp, 3)}</td><td>${f(vv[k].mae_evening_pp, 3)}</td><td>${k === 'avg_type' ? '—' : sk(vv[k].skill)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="ex-note">Za mało profili godzinowych.</div>';
+          const pv = d.pv || [];
+          h += '<h4 style="margin:12px 0 4px;">Produkcja PV wg horyzontu</h4>' + (pv.length ? `<div style="overflow-x:auto;"><table class="mdl-t"><thead><tr><th>Horyzont</th><th>Dni</th><th>WAPE surowa</th><th>Bias</th><th>WAPE po korekcie</th><th>Skill korekty</th></tr></thead><tbody>${pv.map((r) => `<tr><td>+${r.h} d</td><td>${r.raw.n}</td><td>${f(r.raw.wape, 1, '%')}</td><td>${f(r.raw.bias, 1, '%')}</td><td>${r.adj ? f(r.adj.wape, 1, '%') : '—'}</td><td>${sk(r.skill_adj)}</td></tr>`).join('')}</tbody></table></div><div class="ex-note">Skill względem „tyle co wczoraj”.</div>` : '<div class="ex-note">Za mało zapisanych prognoz PV.</div>');
+          const so = d.soc;
+          h += '<h4 style="margin:12px 0 4px;">Plan SOC z rana vs rzeczywistość</h4>' + (so ? `<div class="ex-tiles"><div class="ex-tile"><div class="l">Śr. błąd doby</div><div class="v">${f(so.mae, 1)} pp</div><div class="s">${so.days} dni</div></div><div class="ex-tile"><div class="l">Śr. błąd 17–23</div><div class="v">${f(so.mae_evening, 1)} pp</div><div class="s">przesunięcie ${f(so.bias_evening, 1)} pp</div></div></div>` : '<div class="ex-note">Brak zapisanych planów SOC.</div>');
+        }
+        root.innerHTML = h + '</div>';
+        if (!root.dataset.bound) {
+          root.dataset.bound = '1';
+          root.addEventListener('click', async (ev) => {
+            const b = ev.target && ev.target.closest ? ev.target.closest('[data-sc="run"]') : null; if (!b) return;
+            const s2 = this._exS().score; if (s2.busy) return;
+            s2.busy = true; s2.err = ''; root.dataset.key = ''; this._exScore();
+            try { s2.data = exResp(await exCall(this, 'forecast_scorecard', {})) || null; }
+            catch (e) { s2.err = exErr(e); }
+            s2.busy = false; root.dataset.key = ''; this._exScore();
+          });
+        }
       },
       // ------------------------------------------------------------ zakładka Rachunek (Ustawienia → Rachunek): prognoza rachunku za prąd
       _exBillState() {

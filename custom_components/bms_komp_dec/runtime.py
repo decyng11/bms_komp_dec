@@ -59,6 +59,7 @@ ISSUES_EVERY_S = 55          # lista „co dziś nie działa” liczy się co ty
 from .holidays_pl import holiday_name, is_holiday
 from .device_ctl import DeviceController
 from . import energybill as energybill_mod
+from . import fcscore as fcscore_mod
 from .billhours import BillHours
 from .insights import Insights, SOC as _INS_SOC
 from .repairs_bms import Repairs
@@ -485,6 +486,14 @@ class BmsRuntime:
             return val
         try:
             return float(self.optimizer.tariff.get_price(dt_util.now()))
+        except Exception:  # noqa: BLE001
+            return None
+
+    def model_buy_price(self) -> float | None:
+        """Cena zakupu, jaką plan zakłada TERAZ (taryfa/okna/ceny godzinowe) — do porównania z ceną z encji."""
+        try:
+            v = float(self.optimizer.tariff.get_price(dt_util.now()))
+            return v if math.isfinite(v) else None
         except Exception:  # noqa: BLE001
             return None
 
@@ -2181,6 +2190,43 @@ class BmsRuntime:
         return {"import_meter": ci, "export_meter": ce, "import_ems": cur.get("import_kwh"), "export_ems": cur.get("export_kwh"),
                 "import_diff": None if ci is None else round(float(cur.get("import_kwh") or 0) - ci, 3),
                 "export_diff": None if ce is None else round(float(cur.get("export_kwh") or 0) - ce, 3)}
+
+    def forecast_scorecard(self) -> dict[str, Any]:
+        """Uczciwa ocena prognoz na zapisanej historii: zużycie (wydane vs retro), kształt godzinowy, PV po horyzontach, SOC planu."""
+        today = dt_util.now().date()
+        lf = self.coordinator.load_forecast
+        ins = self.insights
+        res: dict[str, Any] = {"date": today.isoformat()}
+        try:
+            res["load"] = fcscore_mod.load_card(lf._model_rows(today, 60))          # noqa: SLF001
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.debug("EMS: ocena zużycia: %s", err)
+            res["load"] = {}
+        try:
+            temps = {d: lf._eff_temp(date.fromisoformat(d)) for d in lf.profiles}     # noqa: SLF001
+            res["shape"] = fcscore_mod.shape_card(lf.profiles, lf._is_off_day, {k: v for k, v in temps.items() if v is not None})  # noqa: SLF001
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.debug("EMS: ocena kształtu: %s", err)
+            res["shape"] = {"days": 0, "variants": {}}
+
+        def pv_day(k: str) -> float | None:
+            b = ins._buckets(k)                                                  # noqa: SLF001
+            vals = [x[1] for x in b if x is not None and isinstance(x[1], (int, float))]
+            return round(sum(vals), 2) if len(vals) >= 20 else None
+
+        def soc_day(k: str) -> list[float | None]:
+            return [None if x is None or not isinstance(x[10], (int, float)) else float(x[10]) for x in ins._buckets(k)]   # noqa: SLF001
+        try:
+            res["pv"] = fcscore_mod.pv_card(ins.fc, pv_day, today, 30)
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.debug("EMS: ocena PV: %s", err)
+            res["pv"] = []
+        try:
+            res["soc"] = fcscore_mod.soc_card(ins.fc, soc_day, today, 14)
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.debug("EMS: ocena SOC: %s", err)
+            res["soc"] = None
+        return res
 
     def energybill_cached(self, max_age: float = 600.0) -> dict[str, Any]:
         """Wynik rachunku z krótkim cache — czujniki odświeżają się często, a liczenie przechodzi po godzinach okresu."""

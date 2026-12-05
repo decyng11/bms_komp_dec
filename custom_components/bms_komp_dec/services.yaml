@@ -646,3 +646,7 @@ energybill_backfill:
         number:
           min: 1
           max: 800
+
+forecast_scorecard:
+  name: "Prognozy: ocena na historii"
+  description: Błąd i umiejętność (skill) prognoz zużycia, PV, kształtu godzinowego i planu SOC względem prostych punktów odniesienia.

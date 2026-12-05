@@ -4059,7 +4059,7 @@
           </div>
         </div>
         <div class="tab-content" data-tab-content="diag" style="display:none;"><button type="button" class="set-back" data-hub-back>‹ Ustawienia</button><div id="diagRoot"></div></div>
-        <div class="tab-content" data-tab-content="models" style="display:none;"><button type="button" class="set-back" data-hub-back>‹ Ustawienia</button><div id="modelsRoot"></div></div>
+        <div class="tab-content" data-tab-content="models" style="display:none;"><button type="button" class="set-back" data-hub-back>‹ Ustawienia</button><div id="modelsRoot"></div><div id="scoreRoot" style="margin-top:12px;"></div></div>
         <div class="tab-content" data-tab-content="bill" style="display:none;"><button type="button" class="set-back" data-hub-back>‹ Ustawienia</button><div id="billRoot"></div></div>
         <div class="tab-content" data-tab-content="dev" style="display:none;"><button type="button" class="set-back" data-hub-back>‹ Ustawienia</button><div id="devRoot"></div></div>
 
@@ -5358,7 +5358,16 @@
       return `<details class="ps" data-ps${psOpen ? ' open' : ''} aria-label="Plan EMS na najbliższe 24 godziny"><summary class="ps-h">🧭 Co EMS planuje na najbliższe 24 h</summary>
         ${line('⚡', 'Ładowanie z sieci', 'grid', 'nie planuje')}${line('☀️', 'Ładowanie z PV', 'pv', 'brak')}${line('💰', 'Sprzedaż z baterii', 'sell', 'nie planuje')}${soc}
         <div class="ps-l"><i aria-hidden="true">💵</i><span><b>Szacunek:</b> ${E(bil)} · pobór ${s.imp.toFixed(1).replace('.', ',')} kWh, oddanie ${s.exp.toFixed(1).replace('.', ',')} kWh</span></div>
+        ${this._priceMismatchHtml()}
         <div class="ps-n">To szacunek z prognoz — EMS przelicza plan na bieżąco i może go zmienić.</div></details>`;
+    }
+    // plan liczy po cenie z modelu taryfy; gdy encja ceny pokazuje coś innego (np. weekend w taryfie), mówimy to wprost
+    _priceMismatchHtml() {
+      const ra = this._rsAttrs() || {}, pb = Number(ra.price_buy), pm = Number(ra.tariff_model_price);
+      if (!(pb > 0) || !(pm > 0) || Math.abs(pb - pm) <= 0.08 * pm) return '';
+      const f = (v) => v.toFixed(2).replace('.', ',') + ' zł';
+      const wk = new Date().getDay() % 6 === 0 && ra.tariff_weekend_offpeak === false ? ' W konfiguracji weekendy NIE są tańsze — jeśli u Ciebie są, włącz „Weekendy całodobowo w strefie taniej”.' : '';
+      return `<div class="ps-l"><i aria-hidden="true">⚠️</i><span><b>Ceny:</b> encja ceny zakupu pokazuje teraz ${bmsEsc(f(pb))}, a plan liczy po ${bmsEsc(f(pm))} (z okien taryfy).${bmsEsc(wk)} Sprawdź okna szczytu i weekendy w konfiguracji integracji.</span></div>`;
     }
     // bieżące moce i SOC (jak na ekranie głównym) — dla małej karty
     _flowNow() {

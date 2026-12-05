@@ -43,7 +43,7 @@ _SERVICES = (
     "notify_settings_get", "notify_settings_set", "notify_test", "inbox_action", "devices_get", "devices_set", "devices_discover", "insights_get", "pv_chart_get", "self_test", "diagnostic_report",
     "override_set", "override_clear", "plan_pause_set", "plan_pause_clear", "quick_set", "quick_clear", "analysis_get", "analysis_set", "control_test", "settings_log_get",
     "profiles_get", "profile_apply", "profile_revert", "profile_save", "profile_delete", "profile_schedule", "profile_schedule_clear", "pv_caution_apply", "pv_caution_revert", "pv_caution_dismiss", "advice_apply", "advice_revert", "settings_export", "settings_import",
-    "grid_outage_test", "expand_estimate", "fleet_get", "fleet_set", "energybill_get", "energybill_set", "energybill_reading", "energybill_backfill",
+    "grid_outage_test", "expand_estimate", "fleet_get", "fleet_set", "energybill_get", "energybill_set", "energybill_reading", "energybill_backfill", "forecast_scorecard",
 )
 _SUGGEST_HOUR = 16   # RCE na jutro jest publikowane po południu — wcześniej propozycja bazowała na starych danych
 
@@ -671,6 +671,10 @@ def _register_services(hass: HomeAssistant) -> None:
             res["compare"] = None
         return res
 
+    async def handle_forecast_scorecard(call):
+        rt = _need_runtime(hass)
+        return rt.forecast_scorecard()
+
     async def handle_energybill_backfill(call):
         await _require_admin(hass, call)
         rt = _need_runtime(hass)
@@ -733,6 +737,7 @@ def _register_services(hass: HomeAssistant) -> None:
         ("analysis_get", handle_analysis_get, SupportsResponse.ONLY),
         ("analysis_set", handle_analysis_set, SupportsResponse.OPTIONAL),
         ("energybill_get", handle_energybill_get, SupportsResponse.ONLY),
+        ("forecast_scorecard", handle_forecast_scorecard, SupportsResponse.ONLY),
         ("energybill_set", handle_energybill_set, SupportsResponse.ONLY),
         ("energybill_reading", handle_energybill_reading, SupportsResponse.ONLY),
         ("energybill_backfill", handle_energybill_backfill, SupportsResponse.ONLY),
