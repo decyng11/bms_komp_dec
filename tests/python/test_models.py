@@ -49,8 +49,8 @@ def main():
     lf = make(hass)
     at(2026, 12, 10, 8, 0)
     check("gotowy przy 60 dobach", lf.learned.ready(TODAY))
-    lf2 = make(hass, n=15)
-    check("niegotowy przy 15 dobach (min. 21 uczących)", not lf2.learned.ready(TODAY))
+    lf2 = make(hass, n=10)
+    check("niegotowy przy 10 dobach (min. 14 uczących)", not lf2.learned.ready(TODAY))
     check("niegotowy → aktywny klasyczny nawet po włączeniu", (hass.states.set("switch.bms_load_model_learned", "on"), lf2.active_model(TODAY))[1] == "classic")
     hass.states.set("switch.bms_load_model_learned", "off")
 

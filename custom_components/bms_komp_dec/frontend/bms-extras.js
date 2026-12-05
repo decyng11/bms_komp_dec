@@ -11,6 +11,8 @@
     const WHATS_NEW = {
       '0.9.6.9': {
         items: [
+          ['Wstrzymanie baterii na weekend', 'Plan wstrzymania patrzy teraz 72 h w przód i widzi poniedziałkowy szczyt: przy 48 h tanich cen (G12w) bateria stoi do szczytu, zamiast rozładować się i doładować po tej samej cenie.'],
+          ['Prognozy: ocena i zespół', 'Karta oceny prognoz (zużycie, kształt dnia, PV, SOC), przedział ufności z rzeczywistych błędów oraz nowy przełącznik „Zespół prognoz PV” (średnia ważona źródeł wg ich błędów). Model „Uczący się” startuje od 14 dni.'],
           ['Nowa zakładka „Rachunek”', 'Prognoza rachunku za prąd i „do zapłaty dotychczas”: strefy taryfy, depozyt prosumenta (net-billing) lub magazyn kWh, opłaty stałe, odczyty licznika, historia okresów. Wszystko ustawisz w zakładce; schowasz ją w Ustawieniach → Tryby.'],
           ['Mądrzejszy model „Uczący się”', 'Model zużycia bierze teraz pod uwagę zachmurzenie z prognozy pogody, mocniej liczy świeże dni (starsze tracą wagę co ~60 dni) i inaczej układa dobę w dzień wolny zimą niż latem. Prognozowaną temperaturę na jutro uwzględniał już wcześniej.'],
           ['Modele: tydzień temu, przedział, Mieszany', 'W zakładce Modele: model odniesienia „tydzień temu”, przedział niepewności na jutro, nowy tryb „Mieszany” (średnia obu modeli) oraz oznaczanie dni urlopu i anomalii, które nie uczą modelu.'],

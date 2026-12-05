@@ -196,6 +196,7 @@ SWITCHES = [
     ("load_model_mixed", "Model zużycia „Mieszany”: ważona średnia klasycznego i uczącego się (gdy gotowy)", "mdi:blur", False),
     ("clean_forecast", "Czysta prognoza (wyłącza wszystkie korekty prognoz PV i zużycia)", "mdi:filter-remove-outline", False),
     ("pv_forecast_correction", "Korekta prognozy PV z historii (planer)", "mdi:solar-power-variant", True),
+    ("pv_ensemble", "Zespół prognoz PV: średnia ważona źródeł (wagi z ich błędów z ostatnich dni; min. 2 źródła)", "mdi:chart-multiple", False),
     ("pv_fallback_forecast", "Zapasowa prognoza PV z ostatnich dni (gdy brak Solcast / Forecast.Solar)", "mdi:weather-sunny-alert", True),
     ("live_load_correction", "Korekta planu o bieżące zużycie domu", "mdi:home-lightning-bolt", True),
     ("battery_hold", "Wstrzymanie baterii, gdy szkoda jej zużywać (dom z sieci; przez SOC programów Time of Use)", "mdi:battery-lock", False),

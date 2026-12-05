@@ -427,7 +427,7 @@ class Insights:
             self.counters.pop(k, None)
 
     # ------------------------------------------------------------ prognoza poranna
-    def snapshot(self, now: datetime, pv_kwh: float | None, pv_hourly: list | None, plan: dict | None) -> bool:
+    def snapshot(self, now: datetime, pv_kwh: float | None, pv_hourly: list | None, plan: dict | None, pv_src: dict | None = None) -> bool:
         """Raz dziennie (od 6:00): prognoza PV na dziś (surowa) i plan SOC na pozostałe godziny dnia."""
         loc = dt_util.as_local(now)
         d = loc.date().isoformat()
@@ -436,6 +436,8 @@ class Insights:
         rec = self.fc.setdefault(d, {})
         rec["at"] = loc.hour
         rec["pv_fc"] = None if pv_kwh is None else round(float(pv_kwh), 2)
+        if isinstance(pv_src, dict) and pv_src:
+            rec["pv_src"] = {str(k): round(float(v), 2) for k, v in pv_src.items() if _f(v) is not None}
         rec["pv_fc_h"] = [None if _f(v) is None else round(float(v), 3) for v in pv_hourly] if isinstance(pv_hourly, list) else None
         soc_plan: list[float | None] = [None] * 24
         cur = (plan or {}).get("curve") or {}
@@ -587,6 +589,25 @@ class Insights:
         if len(raw_err) < PV_TUNE_MIN_EVAL:
             return None
         return sum(adj_err) < 0.98 * sum(raw_err)
+
+    def pv_source_weights(self, today: date | None = None, days: int = 14) -> dict[str, float]:
+        """Wagi źródeł prognozy PV ~ 1 / średni błąd względny z ostatnich dni (min. 4 doby ze źródłem i wykonaniem). Brak danych → {}."""
+        today = today or dt_util.now().date()
+        errs: dict[str, list[float]] = {}
+        for i in range(1, days + 1):
+            rec = self.fc.get((today - timedelta(days=i)).isoformat()) or {}
+            act = _f(rec.get("pv_act"))
+            src = rec.get("pv_src")
+            if act is None or act < 1.0 or not isinstance(src, dict):
+                continue
+            for k, v in src.items():
+                fv = _f(v)
+                if fv is not None:
+                    errs.setdefault(k, []).append(abs(fv - act) / act)
+        mae = {k: sum(v) / len(v) for k, v in errs.items() if len(v) >= 4}
+        if len(mae) < 2:
+            return {}
+        return {k: round(1.0 / max(0.03, m), 3) for k, m in mae.items()}
 
     def pv_horizon_factor(self, h: int, today: date | None = None) -> tuple[float, int, float | None]:
         """(współczynnik, liczba dni, typowy stosunek wykonanie/prognoza) dla prognozy na h dni do przodu. Brak danych dla h → h−1.

@@ -18,7 +18,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import (
     CONF_BATTERY_CAPACITY_KWH, CONF_GRID_POWER, CONF_PRICE_BUY_ENTITY, CONF_PRICE_SELL_ENTITY, CONF_SOC, DOMAIN,
-    DEFAULT_BATTERY_CAPACITY_KWH, DEFAULT_PRICE_BUY_ENTITY, DEFAULT_PRICE_SELL_ENTITY, WEEKDAY_SWITCH_KEYS,
+    DEFAULT_BATTERY_CAPACITY_KWH, CONF_PV_FORECAST_TODAY, DEFAULT_PV_FORECAST_TODAY, DEFAULT_PRICE_BUY_ENTITY, DEFAULT_PRICE_SELL_ENTITY, WEEKDAY_SWITCH_KEYS,
 )
 from . import inbox
 from . import planhold
@@ -36,7 +36,7 @@ from .decision_log import DecisionLog
 from .diag_store import DiagStore
 from . import devices as devmod
 from .helpers import (
-    ThrottledStore, backup_raw, find_eid, normalize_price, number_value, state_float, state_str, switch_on,
+    ThrottledStore, backup_raw, clean_forecast, find_eid, normalize_price, number_value, state_float, state_str, switch_on,
 )
 from . import store_guard as SG
 from . import review as review_mod
@@ -3522,6 +3522,12 @@ class BmsRuntime:
             self.billhours.sync(self.insights.hours, loc)           # ukończone godziny do magazynu rachunku
         except Exception as err:  # noqa: BLE001
             _LOGGER.debug("EMS: godziny rachunku: %s", err)
+        try:
+            pvf = self.optimizer.pv_fc
+            pvf.ensemble = switch_on(self.hass, "pv_ensemble", False) and not clean_forecast(self.hass)
+            pvf.weights = self.insights.pv_source_weights(loc.date()) if pvf.ensemble else {}
+        except Exception:  # noqa: BLE001
+            pass
         self._pv_horizon_snapshot(now)
         if loc.hour < 6 or "pv_fc" in (self.insights.fc.get(loc.date().isoformat()) or {}):
             return
@@ -3531,7 +3537,12 @@ class BmsRuntime:
         kwh, hourly = (None, None)
         if hasattr(self.optimizer, "pv_raw_today"):
             kwh, hourly = self.optimizer.pv_raw_today()
-        self.insights.snapshot(now, kwh, hourly, plan)
+        src = None
+        try:
+            src = self.optimizer.pv_fc.source_daily(self.optimizer.config.get(CONF_PV_FORECAST_TODAY, DEFAULT_PV_FORECAST_TODAY), loc.date())
+        except Exception:  # noqa: BLE001
+            src = None
+        self.insights.snapshot(now, kwh, hourly, plan, src)
 
     def _pv_horizon_snapshot(self, now: datetime) -> None:
         """Od 6:00 raz dziennie: prognoza PV (surowa i po korekcie) na 7 dni do przodu — materiał do uczenia korekty."""

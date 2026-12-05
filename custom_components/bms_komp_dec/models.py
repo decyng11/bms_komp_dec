@@ -11,7 +11,8 @@ import math
 from datetime import date, timedelta
 from typing import Any
 
-MIN_TRAIN = 21               # tyle dni uczących minimum, żeby model był „gotowy”
+MIN_TRAIN = 14               # tyle dni uczących minimum, żeby model był „gotowy”
+FULL_TRAIN = 21              # od tylu dni regularyzacja jest pełna; poniżej rośnie (model ostrożniejszy, płynny start)
 LAG_FROM, LAG_TO = 8, 2      # poziom z dób [d-8 … d-2]
 LAG_MIN_DAYS = 4             # tyle dób z okna poziomu musi być znanych
 RIDGE_DAILY = 0.5
@@ -196,12 +197,13 @@ class LearnedLoad:
             ws.append(0.5 ** (max(0, (upto - d).days) / HALF_LIFE_DAYS))
         res = None
         if len(xs) >= MIN_TRAIN:
-            w = ridge_fit(xs, ys, RIDGE_DAILY, ws)
+            ramp = 1.0 + 3.0 * max(0.0, (FULL_TRAIN - len(xs)) / max(1.0, FULL_TRAIN - MIN_TRAIN))   # 14 dób: 4× mocniejsza regularyzacja
+            w = ridge_fit(xs, ys, RIDGE_DAILY * ramp, ws)
             if w is not None:
                 # jedno odporne przejście: doby odstające o >40% (anomalie) nie uczą modelu
                 keep = [i for i, (x, y) in enumerate(zip(xs, ys)) if y <= 0 or abs(_dot(w, x) - y) <= y * ANOMALY_PCT / 100.0]
                 if MIN_TRAIN <= len(keep) < len(xs):
-                    w2 = ridge_fit([xs[i] for i in keep], [ys[i] for i in keep], RIDGE_DAILY, [ws[i] for i in keep])
+                    w2 = ridge_fit([xs[i] for i in keep], [ys[i] for i in keep], RIDGE_DAILY * ramp, [ws[i] for i in keep])
                     if w2 is not None:
                         w, xs, ys = w2, [xs[i] for i in keep], [ys[i] for i in keep]
                 err = sum(abs(_dot(w, x) - y) for x, y in zip(xs, ys)) / len(xs)

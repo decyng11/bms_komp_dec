@@ -137,6 +137,8 @@ class PvForecast:
         self._om: dict[str, list[float]] = {}
         self._om_entries = 0
         self.om_error: str | None = None
+        self.ensemble = False                      # przełącznik pv_ensemble: średnia ważona źródeł zamiast jednego
+        self.weights: dict[str, float] = {}        # wagi źródeł z błędów ostatnich dni (insights.pv_source_weights)
 
     # ------------------------------------------------------------- Forecast.Solar
     def _fs_loaded_entries(self, domain: str = FS_DOMAIN) -> list:
@@ -247,8 +249,34 @@ class PvForecast:
         return round(sum(x or 0.0 for x in arr), 2) if arr else None
 
     # ------------------------------------------------------------- wspólne API
+    def source_hourly(self, eid: str | None, d: date) -> dict[str, list[float | None]]:
+        """Godzinowe prognozy ze WSZYSTKICH dostępnych źródeł (Solcast, Forecast.Solar, Open-Meteo) — do zespołu i oceny źródeł."""
+        out: dict[str, list[float | None]] = {}
+        for label, arr in (("Solcast", solcast_hourly(self.hass, eid, d)), ("Forecast.Solar", self.fs_hourly(d)),
+                           ("Open-Meteo", self.om_hourly(d))):
+            if arr and len(arr) == 24 and any((x or 0) > 0 for x in arr):
+                out[label] = list(arr)
+        return out
+
+    def source_daily(self, eid: str | None, d: date) -> dict[str, float]:
+        return {k: round(sum(x or 0.0 for x in v), 2) for k, v in self.source_hourly(eid, d).items()}
+
+    def blend_hourly(self, eid: str | None, d: date) -> tuple[list[float | None], str] | None:
+        """Średnia ważona źródeł (wagi z błędów ostatnich dni, `self.weights`); None, gdy dostępne jest mniej niż 2 źródła."""
+        src = self.source_hourly(eid, d)
+        if len(src) < 2:
+            return None
+        w = {k: max(0.05, float(self.weights.get(k, 1.0))) for k in src}
+        tot = sum(w.values())
+        out = [round(sum((src[k][h] or 0.0) * w[k] for k in src) / tot, 3) for h in range(24)]
+        return out, "Zespół (" + "+".join(f"{k} {w[k] / tot:.0%}" for k in src) + ")"
+
     def hourly(self, eid: str | None, d: date) -> tuple[list[float | None] | None, str | None]:
         """(24 × kWh/h, źródło) dla dnia d: atrybuty Solcast skonfigurowanej encji, a gdy ich brak — Forecast.Solar."""
+        if self.ensemble:
+            b = self.blend_hourly(eid, d)
+            if b is not None:
+                return b
         arr = solcast_hourly(self.hass, eid, d)
         if arr:
             return arr, "Solcast"
@@ -264,6 +292,10 @@ class PvForecast:
     def daily_kwh(self, eid: str | None, d: date) -> float | None:
         """Suma dzienna (kWh): encja z konfiguracji (z przeliczeniem jednostki); dla Forecast.Solar — suma wszystkich
         połaci z prognozy godzinowej (encja jednego wpisu pokazuje tylko swoją połać)."""
+        if self.ensemble:
+            b = self.blend_hourly(eid, d)
+            if b is not None:
+                return round(sum(x or 0.0 for x in b[0]), 2)
         if self.is_fs_entity(eid) and self._fs_entries > 1:
             v = self.fs_daily(d)
             if v is not None:

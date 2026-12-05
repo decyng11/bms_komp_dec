@@ -1,5 +1,12 @@
 # EMS komp-dec 0.9.6.9
 
+## Prognozy i wstrzymanie baterii (dopisane przed wydaniem)
+- **Wstrzymanie na weekend / święta:** horyzont planu wstrzymania 72 h (wcześniej do końca jutra, więc szczyt w poniedziałek był niewidoczny i ceny wyglądały na stałe), a wybór godzin sprawdza też serie godzin, nie tylko pojedyncze. Przy 48 h tanich cen i słabym PV bateria stoi do szczytu zamiast cyklu rozładuj–doładuj.
+- **Przedział ufności prognozy zużycia** z rzeczywistych błędów prognozy (85. percentyl z 30 dni, od 8 dób); wcześniej z rozrzutu samego zużycia.
+- **Zespół prognoz PV** (przełącznik „Zespół prognoz PV”, domyślnie wyłączony): średnia ważona Solcast / Forecast.Solar / Open-Meteo; wagi ~ 1/błąd z ostatnich 14 dni (min. 4 doby na źródło). EMS zapisuje teraz prognozy PV per źródło.
+- **Model „Uczący się”** jest gotowy od 14 dni (było 21); poniżej 21 dni regularyzacja jest mocniejsza (płynny start).
+- **Karta oceny prognoz** (zużycie wydane/retro, kształt godzinowy, PV, SOC) i ostrzeżenie, gdy cena zakupu z encji rozjeżdża się z modelem taryfy.
+
 ## Rachunek za prąd — nowa zakładka (Ustawienia → Rachunek za prąd)
 Odpowiednik modułu ha-energy-bill, wbudowany w EMS (dane z godzinowych koszyków EMS: pobór, oddanie, ceny zakupu i RCE).
 - Prognoza rachunku (zakres 10–90% z 200 symulacji, typowa godzina z ostatnich 14 dni robocze/wolne) i „do zapłaty dotychczas”, rozbicie: energia, dystrybucja, opłaty stałe, pokrycie z depozytu.
