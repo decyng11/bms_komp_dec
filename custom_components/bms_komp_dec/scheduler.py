@@ -77,6 +77,9 @@ def _num(v) -> bool:
     return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
 
 
+HOLD_LOOKAHEAD_H = 72   # tyle godzin w przód patrzy plan wstrzymania (gdy znamy ceny jutra)
+
+
 class ScheduleOptimizer:
     def __init__(self, hass: HomeAssistant, coordinator, config: dict) -> None:
         self.hass = hass
@@ -1087,17 +1090,22 @@ class ScheduleOptimizer:
             rce_tom = ctx["rce"][1] if len(ctx.get("rce") or []) > 1 else None
             known = bool(rce_tom) and sum(1 for v in rce_tom if isinstance(v, (int, float))) >= 20
             h1 = h0 + max(1, min(48 if known else 31, 48 - h0))
+            if known:
+                h1 = max(h1, min(h0 + HOLD_LOOKAHEAD_H, 96))   # patrz poza jutro: weekend/święta kończą się dopiero w poniedziałek
             grid, sale = set(ctx["grid_hours"]), set(ctx["sold"])
             hours = []
             for h in range(h0, h1):
                 b = self._buy_at(ctx, h)
                 if b is None:
+                    if h >= 48:
+                        break                                  # dalszych cen nie znamy — kończymy horyzont tutaj
                     return
                 day, hh = divmod(h, 24)
                 arr = ctx["rce"][day] if day < len(ctx["rce"]) else None
                 sv = arr[hh] if arr and hh < len(arr) else None
+                pv = self._pv_abs(ctx, h) if h < 48 else self._pv_abs(ctx, 24 + hh) * 0.8   # dalej: profil jutra z zapasem
                 hours.append({"buy": b, "sell": float(sv) if isinstance(sv, (int, float)) else None,
-                              "pv": self._pv_abs(ctx, h), "load": self._load_abs(ctx, h),
+                              "pv": pv, "load": self._load_abs(ctx, h),
                               "floor": max(float(HARD_FLOOR_SOC), float(ctx["inv_floor_h"][hh])),
                               "grid": h in grid, "sale": h in sale, "target": (ctx.get("grid_targets") or {}).get(h, ctx.get("grid_target"))})
             idx = plan_hold(hours, float(ctx["soc"]), float(ctx["cap"]), float(ctx["eff"]), float(ctx.get("wear") or 0.0), float(ctx["max_chg_kw"]))

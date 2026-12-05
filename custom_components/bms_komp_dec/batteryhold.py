@@ -112,6 +112,19 @@ def plan_hold(hours: list[dict], soc0: float, cap: float, eff: float = 1.0, wear
         c = _simulate(hours, soc0, cap, eff, wear, max_chg, trial, term)
         if base - c >= MIN_GAIN_PLN:
             chosen, base = trial, c
+    # Greedy jest ślepy, gdy pojedyncza godzina nic nie daje (bateria i tak wystarczyłaby na nią), a dopiero seria godzin
+    # oszczędza energię na szczyt (np. 48 h tanich cen w weekend). Sprawdzamy więc też przedrostki godzin w kolejności czasu.
+    in_time = sorted(cand)
+    best_set, best_cost = set(chosen), base
+    for k in range(1, len(in_time) + 1):
+        trial = set(in_time[:k])
+        c = _simulate(hours, soc0, cap, eff, wear, max_chg, trial, term)
+        if c < best_cost - 1e-9:
+            best_set, best_cost = trial, c
+    if best_cost < base - 1e-9:
+        chosen = best_set
+    if _simulate(hours, soc0, cap, eff, wear, max_chg, set(), term) - best_cost < MIN_GAIN_PLN and not chosen:
+        return []
     return sorted(chosen)
 
 
