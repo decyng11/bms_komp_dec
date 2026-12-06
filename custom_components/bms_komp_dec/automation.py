@@ -129,9 +129,9 @@ async def async_sync_sale_sets(runtime, hass: HomeAssistant, proposals: dict[str
 # --- auto-stosowanie z planu na żywo (okna ładowania z sieci) ---------------------------------------------------
 LIVE_KEYS = ("start_grid_charge", "stop_grid_charge", "start_grid_charge_2", "stop_grid_charge_2")
 LIVE_PAIRS = (("start_grid_charge", "stop_grid_charge"), ("start_grid_charge_2", "stop_grid_charge_2"))
-LIVE_STABLE_S = 1800       # propozycja musi się utrzymać tyle czasu bez zmiany (plan potrafi „przeskakiwać” 11:00↔12:00)
+LIVE_STABLE_S = 600        # propozycja musi się utrzymać tyle czasu bez zmiany (plan potrafi „przeskakiwać” 11:00↔12:00)
 LIVE_RETRY_S = 6 * 3600   # ta sama propozycja odrzucona przez zabezpieczenie: kolejna próba po 6 h
-LIVE_COOLDOWN_S = 3600     # i nie częściej niż raz na godzinę
+LIVE_COOLDOWN_S = 1800     # i nie częściej niż co 30 min
 LIVE_NEAR_START_MIN = 10   # nie ruszamy okna, które zaczyna się za chwilę
 
 
@@ -172,7 +172,7 @@ async def async_live_apply(runtime, hass: HomeAssistant, plan: dict[str, Any] | 
     """Auto-stosowanie propozycji okien ładowania z sieci z planu na żywo, a nie tylko raz dziennie o 16:00.
 
     Bez tego propozycja, która pojawia się w ciągu doby (nowa prognoza, nowy dzień), czekała do 16:00.
-    Zabezpieczenia: włączone auto-stosowanie (i nie tryb podglądu), propozycja stabilna ≥ 30 min, ≥ 1 h od poprzedniego
+    Zabezpieczenia: włączone auto-stosowanie (i nie tryb podglądu), propozycja stabilna ≥ 10 min, ≥ 30 min od poprzedniego
     zastosowania, nie ruszamy okna zaczynającego się za < 10 min; dalej standardowe zabezpieczenia async_auto_apply
     (trwa ładowanie/sprzedaż, limit przesunięcia, spójność par, odrzucone propozycje, niska pewność)."""
     if not switch_on(hass, "auto_apply", False) or switch_on(hass, "auto_apply_dry_run", False):
@@ -234,7 +234,7 @@ async def async_live_apply(runtime, hass: HomeAssistant, plan: dict[str, Any] | 
     if ts - float(mem.get("last", 0)) < LIVE_COOLDOWN_S:
         _wait("poprzednia zmiana była mniej niż godzinę temu — zastosuję po przerwie")
         return None
-    runtime.log.add("auto", "Auto-stosowanie z planu na żywo (propozycja stabilna ≥ 30 min): "
+    runtime.log.add("auto", "Auto-stosowanie z planu na żywo (propozycja stabilna ≥ 10 min): "
                     + ", ".join(f"{k} → {v}" for k, v in sig.items()), "info")
     res = await async_auto_apply(runtime, hass, {"proposals": wanted}, source="live")
     if res.get("applied"):

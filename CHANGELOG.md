@@ -1,3 +1,10 @@
+# EMS komp-dec 0.9.6.11
+
+- **Taryfa dynamiczna — tania noc po krótkim szczycie od 00:00:** gdy jutro zaczyna się szczytem 0–1 (np. 00:00 po 1,57 zł), a tania noc jest dopiero po nim, okno nocne wychodziło puste i plan ładował w najdroższych godzinach wieczoru (17–23). Teraz tania noc to przerwa po tym szczycie.
+- **Raport diagnostyczny:** sekcja „Wstrzymanie baterii” z powodem braku wstrzymania.
+- **Autotest:** godzinowa prognoza PV porównywana z surową sumą dzienną (koniec fałszywego ostrzeżenia).
+- **Autostosowanie szybsze:** plan na żywo stabilny ≥ 10 min (było 30), odstęp między zmianami 30 min (było 60).
+
 # EMS komp-dec 0.9.6.10
 
 - **Karta:** przełącznik „Wstrzymanie baterii” w Ustawienia → Tryby. Wcześniej nie miał żadnego wejścia w karcie, a od 0.9.6.9 jest domyślnie wyłączony, więc nie dało się go włączyć. Włącz go, żeby plan trzymał baterię w tanich godzinach (np. weekend) do drogiego szczytu.

@@ -3247,7 +3247,7 @@
         full_charge: 'Co kilka dni (pole niżej) ładuje baterię do 100%, żeby BMS skalibrował SOC i wyrównał ogniwa. Dojście do ~98% z PV zalicza cykl; jeśli się nie uda, planer dobije z sieci w najtańszych godzinach nocy.',
         profit_check: 'Przed sprzedażą z baterii sprawdza, czy po sprawności cyklu, zużyciu baterii i minimalnej marży to się opłaca. Jeśli nie, sprzedaż jest pomijana.',
         dynamic_reserve: 'Rezerwa SOC liczona z prognozy zużycia i PV: tyle, ile dom potrzebuje, zanim PV znów pokryje zużycie. Wyłączona = tylko stały próg „Rezerwa SOC — minimum”.',
-        auto_apply: 'EMS sam wpisuje do falownika okna ładowania i sprzedaży z planu (gdy plan jest stabilny ≥ 30 min, nie częściej niż co godzinę). Wyłączone: propozycje czekają na Twoje „Zastosuj”.',
+        auto_apply: 'EMS sam wpisuje do falownika okna ładowania i sprzedaży z planu (gdy plan jest stabilny ≥ 10 min, nie częściej niż co 30 min). Wyłączone: propozycje czekają na Twoje „Zastosuj”.',
         readback_verify: 'Po każdej komendzie odczytuje wartość z falownika i porównuje ją z wysłaną; przy rozbieżności ponawia i ostrzega.',
         recurring_schedule: 'Codziennie powtarza zapisany harmonogram startów w dniach wybranych niżej.',
         holidays_as_sunday: 'W święta ustawowe harmonogram działa jak w niedzielę (wg ustawień dla niedzieli).',
@@ -6349,7 +6349,7 @@
   // =====================================================================
   // Wersja tego pliku (ustawiana skryptem pakującym z manifest.json). Każdy moduł niesie tę samą w install.version:
   // gdy się różnią, przeglądarka podała starą kopię modułu z pamięci podręcznej.
-  const CARD_VERSION = '0.9.6.10';
+  const CARD_VERSION = '0.9.6.11';
   const MOD_TIMEOUT_MS = 20000;
   const MODULES = {
     diag:   { file: 'bms-diag.js',   global: '__bmsDiagInstall',   contract: 1, label: 'Diagnostyki', p: null, ready: false, err: '', got: '' },

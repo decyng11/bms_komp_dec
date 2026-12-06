@@ -9,6 +9,14 @@
     const BMS_INFO = { card: shared.version || '', url: shared.urlVersion || '' };
     // Co nowego po aktualizacji: pokazywane raz na przeglądarkę, po zmianie wersji karty. Dopisuj nową wersję na górze.
     const WHATS_NEW = {
+      '0.9.6.11': {
+        items: [
+          ['Taryfa dynamiczna: tania noc', 'Gdy jutro zaczyna się krótkim szczytem od 00:00, plan wyznacza tanią noc po nim i ładuje tam, a nie w drogich godzinach wieczoru.'],
+          ['Raport: Wstrzymanie baterii', 'Raport diagnostyczny ma sekcję z powodem, dla którego bateria nie jest wstrzymywana (brak programów Time of Use, ładowanie w aktywnym programie, brak godzin w planie).'],
+          ['Autotest PV', 'Koniec fałszywego ostrzeżenia o sumie godzinowej prognozy PV (porównanie surowej z surową).'],
+          ['Autostosowanie szybsze', 'Plan na żywo jest wpisywany do falownika, gdy jest stabilny ≥ 10 min (było 30), a kolejna zmiana najwcześniej po 30 min (było 60).'],
+        ],
+      },
       '0.9.6.10': {
         items: [
           ['Wstrzymanie baterii w Trybach', 'Przełącznik „Wstrzymanie baterii” jest teraz w Ustawienia → Tryby (wcześniej nie miał wejścia w karcie, a domyślnie jest wyłączony). Włącz go, żeby bateria stała w tanich godzinach do drogiego szczytu, np. w weekend.'],
@@ -2102,6 +2110,6 @@
 
   };
   install.contract = 1;
-  install.version = '0.9.6.10';
+  install.version = '0.9.6.11';
   window.__bmsExtrasInstall = install;
 })();

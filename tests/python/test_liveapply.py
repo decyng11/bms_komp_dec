@@ -1,4 +1,4 @@
-"""Auto-stosowanie okien ładowania z planu na żywo: stabilność ≥ 30 min, cooldown, blisko startu, tryby wyłączone."""
+"""Auto-stosowanie okien ładowania z planu na żywo: stabilność ≥ 10 min, cooldown, blisko startu, tryby wyłączone."""
 import asyncio, sys
 from datetime import timedelta
 import common
@@ -33,25 +33,25 @@ async def main():
     hass, c, opt, rt, S = setup()
     await automation.async_live_apply(rt, hass, plan(), m(0))
     check("pierwszy odczyt: jeszcze nie stosuje", cur(S) == ("12:00", "13:00"), cur(S))
-    await automation.async_live_apply(rt, hass, plan(), m(10))
-    check("po 10 min: nadal nie", cur(S) == ("12:00", "13:00"))
-    await automation.async_live_apply(rt, hass, plan(), m(31))
-    check("stabilna ≥ 30 min: zastosowano", cur(S) == ("11:00", "13:00"), cur(S))
+    await automation.async_live_apply(rt, hass, plan(), m(5))
+    check("po 5 min: nadal nie", cur(S) == ("12:00", "13:00"))
+    await automation.async_live_apply(rt, hass, plan(), m(11))
+    check("stabilna ≥ 10 min: zastosowano", cur(S) == ("11:00", "13:00"), cur(S))
     # cooldown: kolejna zmiana od razu nie przechodzi
     S.set("time.bms_start_grid_charge_2", "12:00:00")
-    await automation.async_live_apply(rt, hass, plan(), m(32)); await automation.async_live_apply(rt, hass, plan(), m(70))
-    check("cooldown 1 h: brak ponownego zastosowania", cur(S) == ("12:00", "13:00"), cur(S))
-    await automation.async_live_apply(rt, hass, plan(), m(95))
+    await automation.async_live_apply(rt, hass, plan(), m(12)); await automation.async_live_apply(rt, hass, plan(), m(35))
+    check("cooldown 30 min: brak ponownego zastosowania", cur(S) == ("12:00", "13:00"), cur(S))
+    await automation.async_live_apply(rt, hass, plan(), m(60))
     check("po cooldownie i stabilności: zastosowano", cur(S) == ("11:00", "13:00"), cur(S))
 
     # przeskakiwanie planu resetuje licznik
     hass, c, opt, rt, S = setup()
     await automation.async_live_apply(rt, hass, plan("11:00"), m(0))
-    await automation.async_live_apply(rt, hass, plan("12:30"), m(20))
-    await automation.async_live_apply(rt, hass, plan("12:30"), m(40))
+    await automation.async_live_apply(rt, hass, plan("12:30"), m(5))
+    await automation.async_live_apply(rt, hass, plan("12:30"), m(9))
     check("plan przeskoczył: licznik od nowa, nic nie zapisano", cur(S) == ("12:00", "13:00"), cur(S))
-    await automation.async_live_apply(rt, hass, plan("12:30"), m(55))
-    check("nowa wartość stabilna 35 min: zastosowano", cur(S)[0] == "12:30", cur(S))
+    await automation.async_live_apply(rt, hass, plan("12:30"), m(20))
+    check("nowa wartość stabilna 15 min: zastosowano", cur(S)[0] == "12:30", cur(S))
 
     # wyłączone auto-stosowanie / podgląd
     hass, c, opt, rt, S = setup(); S.set("switch.bms_auto_apply", "off")
