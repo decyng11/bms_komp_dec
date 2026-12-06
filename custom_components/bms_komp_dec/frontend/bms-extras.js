@@ -9,6 +9,11 @@
     const BMS_INFO = { card: shared.version || '', url: shared.urlVersion || '' };
     // Co nowego po aktualizacji: pokazywane raz na przeglądarkę, po zmianie wersji karty. Dopisuj nową wersję na górze.
     const WHATS_NEW = {
+      '0.9.6.10': {
+        items: [
+          ['Wstrzymanie baterii w Trybach', 'Przełącznik „Wstrzymanie baterii” jest teraz w Ustawienia → Tryby (wcześniej nie miał wejścia w karcie, a domyślnie jest wyłączony). Włącz go, żeby bateria stała w tanich godzinach do drogiego szczytu, np. w weekend.'],
+        ],
+      },
       '0.9.6.9': {
         items: [
           ['Wstrzymanie baterii na weekend', 'Plan wstrzymania patrzy teraz 72 h w przód i widzi poniedziałkowy szczyt: przy 48 h tanich cen (G12w) bateria stoi do szczytu, zamiast rozładować się i doładować po tej samej cenie.'],
@@ -2097,6 +2102,6 @@
 
   };
   install.contract = 1;
-  install.version = '0.9.6.9';
+  install.version = '0.9.6.10';
   window.__bmsExtrasInstall = install;
 })();

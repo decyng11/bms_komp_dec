@@ -1,6 +1,6 @@
 """Constants for EMS komp-dec integration."""
 DOMAIN = "bms_komp_dec"
-VERSION = "0.9.6.9"
+VERSION = "0.9.6.10"
 
 # Mapowanie encji źródłowych
 CONF_PV_POWER = "pv_power"

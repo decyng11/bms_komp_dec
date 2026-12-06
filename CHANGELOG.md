@@ -1,3 +1,7 @@
+# EMS komp-dec 0.9.6.10
+
+- **Karta:** przełącznik „Wstrzymanie baterii” w Ustawienia → Tryby. Wcześniej nie miał żadnego wejścia w karcie, a od 0.9.6.9 jest domyślnie wyłączony, więc nie dało się go włączyć. Włącz go, żeby plan trzymał baterię w tanich godzinach (np. weekend) do drogiego szczytu.
+
 # EMS komp-dec 0.9.6.9
 
 ## Prognozy i wstrzymanie baterii (dopisane przed wydaniem)
