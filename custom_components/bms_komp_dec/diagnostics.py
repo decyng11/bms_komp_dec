@@ -13,6 +13,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, VERSION
+from .batteryhold import hold_report
 
 TO_REDACT = {
     "host", "inverter_host", "serial", "inverter_serial", "sn", "logger_serial", "password", "username", "token",
@@ -158,6 +159,7 @@ async def async_build_report(rt, log_lines: int = REPORT_LOG_LINES) -> dict[str,
         "auto_apply": _redact({k: rt.state.get(k) for k in _AUTO_STATE_KEYS}),
         "state": _redact({k: rt.state.get(k) for k in _STATE_KEYS}),
         "prices": _safe(lambda: _price_sources(rt), {}),
+        "hold": _safe(lambda: hold_report(rt), {}),
         "issues": _safe(lambda: _issues(rt, now), []),
         "selftest": selftest,
         "log": _safe(lambda: rt.log.last(max(1, int(log_lines))), []),
@@ -181,7 +183,7 @@ async def async_build_report(rt, log_lines: int = REPORT_LOG_LINES) -> dict[str,
         lines.append(f"[{ {'error': 'BŁĄD', 'warn': 'UWAGA'}.get(i.get('level'), 'INFO') }] {i.get('title')}: {i.get('detail')}" + (f" → {i.get('fix')}" if i.get("fix") else ""))
     lines.append("")
     for title, key in (("Plan i propozycje", "plan"), ("Auto-stosowanie (powody, historia, ostatnie zmiany)", "auto_apply"),
-                       ("Stan", "state"), ("Ustawienia (przełączniki i liczby EMS)", "settings"), ("Konfiguracja", "config"),
+                       ("Wstrzymanie baterii (dlaczego plan trzyma albo nie trzyma baterii)", "hold"), ("Stan", "state"), ("Ustawienia (przełączniki i liczby EMS)", "settings"), ("Konfiguracja", "config"),
                        ("Źródła cen (co widzi czytnik: encje, atrybuty z listami, użyte źródło)", "prices")):
         lines += [f"== {title}", json.dumps(report[key], ensure_ascii=False, indent=1, default=str), ""]
     lines.append(f"== Dziennik decyzji (ostatnie {len(report['log'])}, najnowsze pierwsze)")

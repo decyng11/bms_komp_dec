@@ -482,3 +482,68 @@ class BatteryHold:
             st["stale"] = True
             self._orig_map(st)
             await self._release(st, "restart integracji")
+
+
+def hold_report(rt) -> dict:
+    """Stan wstrzymania baterii do raportu diagnostycznego: co po kolei sprawdza sterownik i na czym się zatrzymuje (powód)."""
+    hass = rt.hass
+    now = dt_util.now()
+    out: dict[str, Any] = {"przełącznik": "włączony" if switch_on(hass, "battery_hold", False) else "wyłączony"}
+    st = rt.state.get("battery_hold") or {}
+    out["aktywne_teraz"] = bool(st.get("active"))
+    why = None
+    try:
+        info = read_programs(hass)
+    except Exception:  # noqa: BLE001
+        info = None
+    if info is None:
+        miss = []
+        try:
+            from .inverter_floor import _eid, _prefix  # noqa: PLC0415
+            pre = _prefix(hass)
+            if hass.states.get(_eid("select", pre, "time_of_use")) is None:
+                miss.append(_eid("select", pre, "time_of_use"))
+            for n in range(1, 7):
+                for dom, tail in (("time", f"program_{n}_time"), ("number", f"program_{n}_soc"), ("select", f"program_{n}_charging")):
+                    e = _eid(dom, pre, tail)
+                    stt = hass.states.get(e)
+                    if stt is None or str(stt.state) in ("unknown", "unavailable", ""):
+                        miss.append(e)
+        except Exception:  # noqa: BLE001
+            pass
+        out["programy_Time_of_Use"] = {"dostępne": False, "brakuje_lub_niedostępne": miss[:12]}
+        why = "brak kompletu encji programów Time of Use (patrz lista)"
+    else:
+        m = now.hour * 60 + now.minute
+        progs = info["progs"]
+        cur = [p for p in progs if p["start"] <= m]
+        act = cur[-1] if cur else progs[-1]
+        out["programy_Time_of_Use"] = {"dostępne": True, "tou_włączone": info["tou_on"],
+                                       "programy": [{"n": p["n"], "start_min": p["start"], "soc": p["soc"], "ładowanie": p["charging"]} for p in progs],
+                                       "aktywny_program": act["n"], "aktywny_ładowanie": act["charging"]}
+        if not info["tou_on"]:
+            why = "Time of Use w falowniku jest wyłączone"
+        elif str(act["charging"]).strip().lower() not in NO_CHARGE:
+            why = f"aktywny program {act['n']} ma ładowanie „{act['charging']}” (wstrzymanie działa tylko przy „Disabled”)"
+    try:
+        ok, gw = BatteryHold(rt)._grid_ok()
+    except Exception:  # noqa: BLE001
+        ok, gw = False, "błąd odczytu"
+    out["napięcie_sieci_ok"] = ok if ok else gw
+    if not ok and not why:
+        why = f"zabezpieczenie sieci: {gw}"
+    blk = rt.state.get("battery_hold_blocked")
+    if isinstance(blk, dict) and (now.timestamp() - float(blk.get("ts") or 0.0)) < BLOCK_S:
+        out["zablokowane_po_nieudanej_weryfikacji"] = blk
+        why = why or "tryb zablokowany na 7 dni (falownik nie respektował SOC programu)"
+    plan = getattr(rt, "_plan", None) or {}
+    hrs = plan.get("hold_hours") or []
+    out["plan_godziny_wstrzymania"] = {"liczba": len(hrs), "pierwsze": [str(h)[5:16] for h in hrs[:6]], "teraz": hold_now(plan, now)}
+    out["soc"] = rt.soc()
+    out["próg_falownika"] = plan.get("inverter_floor")
+    if not why and not hrs:
+        why = "plan nie wyznaczył godzin wstrzymania (zysk poniżej progu, SOC przy progu albo ceny płaskie w całym horyzoncie)"
+    elif not why and not out["aktywne_teraz"] and not hold_now(plan, now):
+        why = "teraz nie jest godzina wstrzymania"
+    out["powód_braku_wstrzymania"] = why or "—"
+    return out
