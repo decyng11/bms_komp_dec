@@ -98,7 +98,7 @@ async def main():
     check("cofnięcie: stop wraca na 19:00, zestaw włączony",
           S.get("time.bms_bateria_sprzedaz_stop_2").state[:5] == "19:00" and S.get("switch.bms_bateria_sprzedaz_2").state == "on")
 
-    # --- plan na żywo: odstęp 1 h tylko po faktycznej zmianie; odrzucona propozycja nie zaśmieca dziennika
+    # --- plan na żywo: odstęp 30 min tylko po faktycznej zmianie; odrzucona propozycja nie zaśmieca dziennika
     hass, c, opt, rt = build(); S = hass.states
     S.set("switch.bms_auto_apply", "on"); S.set("switch.bms_ladowanie_z_sieci_2", "on")
     S.set("time.bms_start_grid_charge_2", "12:00:00"); S.set("time.bms_stop_grid_charge_2", "13:00:00")
@@ -108,8 +108,8 @@ async def main():
     await automation.async_live_apply(rt, hass, pl, m(0)); await automation.async_live_apply(rt, hass, pl, m(31))
     check("zajęty (trwa ładowanie): nic nie zapisano", S.get("time.bms_start_grid_charge_2").state[:5] == "12:00")
     await rt.run_command("wylacz_ladowanie_siec", source="ręcznie")
-    await automation.async_live_apply(rt, hass, pl, m(45))
-    check("po 14 min od nieudanej próby: jeszcze nie", S.get("time.bms_start_grid_charge_2").state[:5] == "12:00")
+    await automation.async_live_apply(rt, hass, pl, m(37))
+    check("po 6 min od nieudanej próby: jeszcze nie", S.get("time.bms_start_grid_charge_2").state[:5] == "12:00")
     await automation.async_live_apply(rt, hass, pl, m(62))
     check("po 30 min od nieudanej próby (bez czekania godziny): zastosowano", S.get("time.bms_start_grid_charge_2").state[:5] == "11:00")
     # limit przesunięcia: jedna próba, potem cisza przez 6 h
