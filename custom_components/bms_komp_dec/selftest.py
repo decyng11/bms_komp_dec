@@ -98,7 +98,9 @@ def _pv_group(rt) -> list[dict[str, str]]:
     for lbl, key in (("dziś", "pv_hourly_today"), ("jutro", "pv_hourly_tomorrow")):
         arr = pvp.get(key)
         tot = round(sum(v for v in arr if isinstance(v, (int, float))), 1) if arr else None
-        daily = next((d.get("kwh") for d in (pvp.get("pv_daily") or []) if d.get("date") == (dt_util.now().date() + timedelta(days=0 if lbl == "dziś" else 1)).isoformat()), None)
+        # godziny są surowe (z encji prognozy), więc porównujemy je z surową sumą dzienną, nie z tą po korekcie EMS (× współczynnik)
+        day_row = next((d for d in (pvp.get("pv_daily") or []) if d.get("date") == (dt_util.now().date() + timedelta(days=0 if lbl == "dziś" else 1)).isoformat()), None) or {}
+        daily = day_row.get("raw") if day_row.get("raw") is not None else day_row.get("kwh")
         if arr:
             note = f"{src}: {tot} kWh z godzin" + (f", suma dzienna {daily} kWh" if daily is not None else "")
             bad = daily is not None and tot is not None and daily > 1 and abs(tot - daily) / daily > 0.25
