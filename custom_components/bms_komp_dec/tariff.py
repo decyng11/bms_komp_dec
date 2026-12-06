@@ -314,6 +314,11 @@ class DynamicTariffProfile:
         d0 = now.date()
         pt, pm = self.peaks_for(d0), self.peaks_for(d0 + timedelta(days=1))
         ns = pt[-1][1] if pt else 0
+        # Jutro zaczyna się krótkim „szczytem” od 00:00 (np. 00:00 po 1,57 zł), a prawdziwa tania noc jest dopiero po nim (01–06):
+        # bez tego okno nocne wychodzi puste i plan ładowałby w drogich godzinach wieczoru. Wtedy tania noc = przerwa po tym szczycie.
+        if (pm and len(pm) >= 2 and pm[0][0] == 0 and pm[0][1] <= 4 and 2 <= pm[1][0] <= 9 and pm[1][0] > pm[0][1] and ns >= 24
+                and now.hour >= (pt[1][0] if len(pt) > 1 and pt[0][0] == 0 else 0)):
+            return 24 + pm[0][1], (pt[0][0] if pt else None), pm[1][0]
         return ns, (pt[0][0] if pt else None), (pm[0][0] if pm else None)
 
     def night_window(self) -> tuple[int, int] | None:
