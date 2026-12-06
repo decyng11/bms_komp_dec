@@ -1299,7 +1299,7 @@ class ScheduleOptimizer:
             return None
         return float(v) if _num(v) else None
 
-    def _cheapest_block(self, ctx: dict, n: int, lo: int, hi: int) -> tuple[int, float] | None:
+    def _cheapest_block(self, ctx: dict, n: int, lo: int, hi: int, max_pv: float | None = None) -> tuple[int, float] | None:
         """(start, średnia cena) najtańszego ciągłego bloku n godzin w [lo, hi); przy remisie — najpóźniejszy
         (taki sam wynik jak dotąd przy taryfie strefowej: ładowanie tuż przed szczytem)."""
         best: tuple[int, float] | None = None
@@ -1307,6 +1307,8 @@ class ScheduleOptimizer:
             ps = [self._buy_at(ctx, h) for h in range(st, st + n)]
             if any(p is None for p in ps):
                 continue
+            if max_pv is not None and any(self._pv_abs(ctx, h) > max_pv for h in range(st, st + n)):
+                continue            # PV i tak naładuje baterię w tych godzinach — z sieci nie dokładamy
             avg = sum(ps) / n
             if best is None or avg <= best[1] + 1e-9:
                 best = (st, avg)
@@ -1362,8 +1364,9 @@ class ScheduleOptimizer:
         # Taryfa dynamiczna: okno nie musi zaczynać się dopiero od końca wieczornego „szczytu” wyliczonego z cen. Jeśli wieczorem
         # (bez PV) jest taniej niż po północy (np. 0,60 o 20:00 wobec 0,90 po 24:00), liczy się cena, a nie etykieta godziny.
         if not urgent and (prof.dynamic_for(ctx["now"].date()) or prof.dynamic_for(ctx["now"].date() + timedelta(days=1))):
-            while earliest - 1 >= now_h + 1 and self._pv_abs(ctx, earliest - 1) <= 0.05:
-                earliest -= 1
+            # Cała reszta bieżącego dnia jest kandydatem (też tanie godziny w dzień); godziny z dużym PV odfiltruje wybór bloku.
+            earliest = min(earliest, now_h + 1)
+            ctx["dyn_max_pv"] = 0.5 * float(ctx["max_chg_kw"])
         if earliest >= end:
             self._skip_pair(out, set1 + set2, f"Pomiń — okno nocne (do {ne:02d}:00) już się kończy; propozycja pojawi się po południu.")
             return out
@@ -1538,7 +1541,7 @@ class ScheduleOptimizer:
                 ps = [self._buy_at(ctx, h) for h in range(earliest, earliest + n_new)]
                 best = (earliest, sum(ps) / n_new) if ps and all(x is not None for x in ps) else (earliest, None)
             else:
-                best = self._cheapest_block(ctx, n_new, earliest, end)
+                best = self._cheapest_block(ctx, n_new, earliest, end, ctx.get("dyn_max_pv"))
             s_new, avg = (best if best else (end - n_new, None))
             if (s_new, n_new) == (s_abs, n):
                 break
