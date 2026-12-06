@@ -128,6 +128,15 @@ async def main():
     check("na żywo: godziny, które minęły, bez zmian", info["mult"][10] == 1.0, info["mult"][8:14])
     check("na żywo: bieżąca godzina skorygowana", abs(info["mult"][13] - 0.65) < 0.01, info["mult"][13])
     check("na żywo: wpływ słabnie z odległością", info["mult"][15] > info["mult"][13], (info["mult"][13], info["mult"][15]))
+    # cały dzień zgodny z ostatnimi godzinami (≥ 4 godz., ten sam kierunek) → mocniejsza korekta, wolniejsze wygasanie
+    ins3b = mk_ins()
+    now_b = datetime(2026, 11, 20, 13, 5, tzinfo=TZ)
+    for h in (9, 10, 11, 12):
+        b = I._blank_bucket(); b[I.PV] = 0.5; b[I.SOC] = 60.0
+        ins3b.hours[f"{day}T{h:02d}"] = b
+    info_b = ins3b.pv_multipliers(0, raw, now_b)
+    check("na żywo: dzień zgodny → mocniejsza korekta niż same 3 godziny", info_b["live"] < info["live"], (info_b["live"], info["live"]))
+    check("na żywo: dzień zgodny → wolniejsze wygasanie", info_b["mult"][16] < info["mult"][16], (info_b["mult"][16], info["mult"][16]))
     check("na żywo: jutro bez korekty na żywo", ins3.pv_multipliers(1, raw, now)["live"] == 1.0)
     # za mało godzin → brak korekty
     ins4 = mk_ins()

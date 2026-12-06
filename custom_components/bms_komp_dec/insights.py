@@ -49,6 +49,9 @@ PV_MODEL_MIN_DAYS = 5
 PV_MODEL_LO, PV_MODEL_HI = 0.12, 1.4     # dolny sufit 0,12: w listopadzie surowa prognoza bywa 3–5× za wysoka (sufity 0,5 i 0,25 zostawiały ją zawyżoną)
 PV_SHAPE_LO, PV_SHAPE_HI = 0.6, 1.5
 PV_LIVE_LO, PV_LIVE_HI = 0.3, 1.6
+SNOW_MAX_TEMP_C = 1.0      # śnieg na panelach: średnia doby nie wyższa niż
+SNOW_MAX_DAMP = 0.35       # maksymalne obcięcie prognozy rano
+SNOW_END_H = 15            # do tej godziny wpływ wygasa
 PV_LIMIT_SOC = 97.0           # bateria pełna i brak eksportu → PV było ucięte, „wykonanie” nie mówi nic o prognozie
 PV_LIMIT_EXP_KWH = 0.1
 PV_DAY_LIMITED_SHARE = 0.25   # dzień, w którym tyle prognozowanej energii przypada na godziny z ucięciem, nie uczy modelu
@@ -688,18 +691,74 @@ class Insights:
         shape, shape_days = self.pv_shape(today)
         vals = [(_f(v) or 0.0) if isinstance(raw, list) and h < len(raw) else 0.0 for h, v in enumerate(raw or [None] * 24)]
         vals = (vals + [0.0] * 24)[:24]
+        fac, level_adj = self._pv_level_adjust(offset, today, fac, n, sum(vals))
         base = [fac * shape[h] for h in range(24)]
         tot = sum(vals)
         wshape = sum(v * shape[h] for h, v in enumerate(vals))
         if tot > 0 and wshape > 0:
             k = fac * tot / wshape                     # suma dnia po kształcie = fac × suma surowa
             base = [shape[h] * k for h in range(24)]
+        snow = self._snow_cover(today) if offset == 0 and tot > 0 else 0.0
+        if snow > 0:
+            base = [b * (1.0 - SNOW_MAX_DAMP * snow * min(1.0, max(0.0, (SNOW_END_H - h) / 6.0))) for h, b in enumerate(base)]
         live = 1.0
         mult = list(base)
         loc = dt_util.as_local(now)
         if offset == 0 and tot > 0 and not getattr(self, "pv_live_off", False):
             live, mult = self._pv_live(loc, vals, base)
-        return {"mult": mult, "factor": fac, "days": n, "shape_days": shape_days, "live": round(live, 3)}
+        return {"mult": mult, "factor": fac, "days": n, "shape_days": shape_days, "live": round(live, 3), "level": level_adj, "snow": round(snow, 2)}
+
+    def _snow_cover(self, today: date) -> float:
+        """0..1: czy panele mogą być przysypane. Sygnał z danych, bez czujnika śniegu: dwie doby z rzędu średnio ≤ 1 °C (wczoraj i dziś
+        z prognozy pogody) ORAZ wczoraj PV wyszło ≤ 35% prognozy przy prognozie ≥ 2 kWh. Rano prognoza dostaje do −35% (słabnie do 15:00)."""
+        src = getattr(self, "temps_src", None)
+        try:
+            temps = src() if callable(src) else None
+        except Exception:  # noqa: BLE001
+            temps = None
+        if not isinstance(temps, dict):
+            return 0.0
+        yd = today - timedelta(days=1)
+        t0, t1 = _f(temps.get(today.isoformat())), _f(temps.get(yd.isoformat()))
+        if t0 is None or t1 is None or t0 > SNOW_MAX_TEMP_C or t1 > SNOW_MAX_TEMP_C:
+            return 0.0
+        rec = self.fc.get(yd.isoformat()) or {}
+        f_, a_ = _f(rec.get("pv_fc")), _f(rec.get("pv_act"))
+        if f_ is None or a_ is None or f_ < 2.0:
+            return 0.0
+        r = a_ / f_
+        if r > 0.35:
+            return 0.0
+        return 1.0 if r <= 0.15 else (0.35 - r) / 0.2
+
+    def _pv_level_adjust(self, offset: int, today: date, fac: float, n: int, day_kwh: float) -> tuple[float, float]:
+        """Współczynnik zależny od poziomu prognozy: prognoza myli się inaczej w dni słabe (chmury, śnieg) i mocne (pełne słońce).
+        Bierzemy stosunek wykonanie/prognoza z dni o PODOBNYM poziomie prognozy (ta sama połowa względem mediany) i mieszamy go
+        z ogólnym współczynnikiem w połowie; tylko gdy różnica ≥ 8% i obie połowy mają ≥ 5 dni. Zwraca (współczynnik, korekta ×)."""
+        if day_kwh <= 0:
+            return fac, 1.0
+        pairs = [(f_, a_) for f_, a_ in self._pv_pairs(offset, today) if f_ > 0]
+        if len(pairs) < 10:
+            return fac, 1.0
+        med_f = _median([f_ for f_, _ in pairs])
+        low = day_kwh <= med_f
+        side = [a / f_ for f_, a in pairs if (f_ <= med_f) == low]
+        other = [a / f_ for f_, a in pairs if (f_ <= med_f) != low]
+        if len(side) < 5 or len(other) < 5:
+            return fac, 1.0
+        r_all = _median([a / f_ for f_, a in pairs])
+        r_side = _median(side)
+        if not r_all or r_all <= 0 or abs(r_side / r_all - 1.0) < 0.08:
+            return fac, 1.0
+        r_low = _median([a / f_ for f_, a in pairs if f_ <= med_f])
+        r_high = _median([a / f_ for f_, a in pairs if f_ > med_f])
+        e_all = sum(abs(f_ * r_all - a) for f_, a in pairs)
+        e_lvl = sum(abs(f_ * (r_low if f_ <= med_f else r_high) - a) for f_, a in pairs)
+        if e_lvl > 0.9 * e_all:
+            return fac, 1.0           # poziomy nie tłumaczą błędu (mniej niż 10% poprawy) — zostaje jeden współczynnik
+        base = fac if fac != 1.0 else r_all       # korekta horyzontu wyłączona testem „na przód”: poziom daje własną
+        new = min(PV_MODEL_HI, max(PV_MODEL_LO, base * (1.0 + 0.5 * (r_side / r_all - 1.0))))
+        return new, round(new / fac, 3) if fac else 1.0
 
     def _pv_live(self, loc: datetime, vals: list[float], base: list[float]) -> tuple[float, list[float]]:
         d = loc.date().isoformat()
@@ -712,16 +771,26 @@ class Insights:
             if f_ < 0.05 or b is None or h in lim:
                 continue
             pts.append((f_, b[PV]))
+        day_pts = list(pts)
         pts = pts[-3:]
         sf = sum(p[0] for p in pts)
         if len(pts) < 2 or sf < 0.4:
             return 1.0, list(base)
         ratio = sum(p[1] for p in pts) / sf
         w = 0.7 if len(pts) >= 3 else 0.5
+        decay_step, decay_floor = 0.1, 0.35
+        # Cały dotychczasowy przebieg dnia: gdy się zgadza z ostatnimi godzinami (ten sam kierunek błędu, ≥ 4 godziny),
+        # to nie jest chwilowa chmura, tylko cały dzień wychodzi inaczej — korekta mocniejsza i wolniej wygasa.
+        sf_day = sum(p[0] for p in day_pts)
+        if len(day_pts) >= 4 and sf_day >= 1.0:
+            ratio_day = sum(p[1] for p in day_pts) / sf_day
+            if (ratio - 1.0) * (ratio_day - 1.0) > 0 and abs(ratio_day - 1.0) >= 0.15:
+                ratio = 0.5 * ratio + 0.5 * ratio_day
+                w, decay_step, decay_floor = 0.85, 0.06, 0.55
         live = min(PV_LIVE_HI, max(PV_LIVE_LO, 1.0 + (ratio - 1.0) * w))
         out = list(base)
         for h in range(loc.hour, 24):
-            decay = max(0.35, 1.0 - 0.1 * (h - loc.hour))
+            decay = max(decay_floor, 1.0 - decay_step * (h - loc.hour))
             out[h] = base[h] * (1.0 + (live - 1.0) * decay)
         return live, out
 

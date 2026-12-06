@@ -15,6 +15,10 @@
           ['Raport: Wstrzymanie baterii', 'Raport diagnostyczny ma sekcję z powodem, dla którego bateria nie jest wstrzymywana (brak programów Time of Use, ładowanie w aktywnym programie, brak godzin w planie).'],
           ['Autotest PV', 'Koniec fałszywego ostrzeżenia o sumie godzinowej prognozy PV (porównanie surowej z surową).'],
           ['Autostosowanie szybsze', 'Plan na żywo jest wpisywany do falownika, gdy jest stabilny ≥ 10 min (było 30), a kolejna zmiana najwcześniej po 30 min (było 60).'],
+          ['Plan na dziś: najtańsze godziny', 'Taryfa dynamiczna: ładowanie z sieci szuka najtańszego bloku w całej reszcie dnia, także w dzień (gdy PV i tak nie naładuje baterii).'],
+          ['Plan: koszt i scenariusze', 'Pod wykresem planu: szacunek kosztu w zł wobec „bez planu”, scenariusze słabego i dobrego PV, powód braku wstrzymania baterii oraz ostrzeżenie o rozjechanej cenie.'],
+          ['Własne ceny z PSE', 'Osobne dopasowanie dla dni roboczych i wolnych (weekend, święta); prawdziwe ceny zapamiętywane na stałe, więc nauka trwa także po przełączeniu źródła na feed.'],
+          ['Prognoza PV: dzień, poziom, śnieg', 'Korekta na żywo uwzględnia cały dotychczasowy dzień, dni słabe i mocne mają osobne współczynniki, a po mrozie i słabym wczoraj prognoza rano jest obcinana (śnieg na panelach).'],
         ],
       },
       '0.9.6.10': {
@@ -630,6 +634,21 @@
           if (pf !== null && Math.abs(pf - 1) > 0.004) parts.push(`prognoza PV × <b>${exFmt(pf, 2)}</b> (korekta z historii)`);
           if (exNum(as.wear_cost) > 0) parts.push(`zużycie baterii <b>${exFmt(as.wear_cost, 2)} zł/kWh</b>`);
           lines.push(`<div>📋 Plan zakłada: ${parts.join(' · ')}.</div>`);
+          if (as.price_warning) lines.push(`<div style="color:var(--red);">⚠ ${exEsc(as.price_warning)}</div>`);
+          const pcs = as.plan_cost;
+          if (pcs && exNum(pcs.saving) !== null) {
+            const sv = exNum(pcs.saving);
+            lines.push(`<div>💵 Szacunek na ${exFmt(pcs.hours, 0)} h: z planem <b>${exFmt(pcs.cost_plan, 2)} zł</b>, bez planu <b>${exFmt(pcs.cost_base, 2)} zł</b> — ${sv >= 0.01 ? `plan oszczędza ok. <b>${exFmt(sv, 2)} zł</b>` : 'plan nie zmienia kosztu'} (z wyceną energii zostającej w baterii; SOC na końcu ${exFmt(pcs.end_soc_plan, 0, '%')} wobec ${exFmt(pcs.end_soc_base, 0, '%')} bez planu).</div>`);
+          }
+          const scn = as.scenarios;
+          if (scn && scn.weak && scn.good) {
+            const w = scn.weak, g = scn.good;
+            const wtxt = w.hits_floor && !as.base_hits_floor
+              ? `<span style="color:var(--red);">⚠ przy słabym PV (×${exFmt(w.k, 1)}) SOC spadnie do <b>${exFmt(w.min_soc, 0, '%')}</b> o ${String(w.min_hour).padStart(2, '0')}:00 — do progu falownika</span>`
+              : `przy słabym PV (×${exFmt(w.k, 1)}) najniższy SOC <b>${exFmt(w.min_soc, 0, '%')}</b> o ${String(w.min_hour).padStart(2, '0')}:00`;
+            lines.push(`<div>🌥 Scenariusze: ${wtxt} · przy dobrym PV (×${exFmt(g.k, 1)}) na końcu <b>${exFmt(g.end_soc, 0, '%')}</b>.</div>`);
+          }
+          if (as.hold_reason) lines.push(`<div>⏸ ${exEsc(as.hold_reason)}</div>`);
           const acc = (this._hass.states[this._eid('sensor', 'monitor_status')] || {}).attributes;
           const ac = acc && acc.accuracy;
           const accTxt = (st, what) => {

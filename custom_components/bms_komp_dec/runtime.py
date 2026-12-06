@@ -171,6 +171,7 @@ class BmsRuntime:
         self.diag_store = DiagStore(hass)
         self.devices = devmod.DeviceManager(hass)
         self.insights = Insights(hass)
+        self.insights.temps_src = lambda: getattr(getattr(coordinator, "load_forecast", None), "temperatures", None)
         self.billhours = BillHours(hass)
         self.dev_ctl = DeviceController(self)
         self.repairs = Repairs(self)
@@ -2429,8 +2430,13 @@ class BmsRuntime:
         st["err"] = err
         if got:
             st["ok_at"] = loc.isoformat(timespec="minutes")
-        if got and not self.pricefeed_is_buy_source():      # uczymy się tylko z PRAWDZIWEJ ceny zakupu (nie z własnej prognozy)
-            fit = pricefeed_mod.fit(rce, self.insights.buy_history(today, self.PRICEFEED_HISTORY_DAYS))
+        # Uczymy się tylko z PRAWDZIWEJ ceny zakupu (nie z własnej prognozy). Prawdziwe ceny zapamiętujemy na stałe (35 dób),
+        # więc dopasowanie ma dane także po przełączeniu źródła ceny na sam feed (z tego czasu historii nie dopisujemy).
+        if not self.pricefeed_is_buy_source():
+            st["buy_hist"] = pricefeed_mod.merge_history(st.get("buy_hist"), self.insights.buy_history(today, self.PRICEFEED_HISTORY_DAYS), today)
+        if got:
+            hist = st.get("buy_hist") or {}
+            fit = pricefeed_mod.fit(rce, hist) if hist else None
             if fit:
                 st["fit"] = fit
                 st["fit_at"] = loc.isoformat(timespec="minutes")
@@ -2446,8 +2452,8 @@ class BmsRuntime:
         enabled = switch_on(self.hass, "price_feed", False)
         tz = lambda d: dt_util.as_local(datetime(d.year, d.month, d.day, 12, tzinfo=timezone.utc)).strftime("%z")  # noqa: E731
         fmt = lambda d: (lambda z: f"{z[:3]}:{z[3:]}")(tz(d))  # noqa: E731
-        p0 = pricefeed_mod.predict(rce.get(today.isoformat()), fit)
-        p1 = pricefeed_mod.predict(rce.get(tom.isoformat()), fit)
+        p0 = pricefeed_mod.predict(rce.get(today.isoformat()), fit, pricefeed_mod.free_day(today.isoformat()))
+        p1 = pricefeed_mod.predict(rce.get(tom.isoformat()), fit, pricefeed_mod.free_day(tom.isoformat()))
         cur = p0[now.hour] if p0 else None
         note = None
         if not enabled:
@@ -2463,7 +2469,7 @@ class BmsRuntime:
                 "prices_today": pricefeed_mod.series(today, p0, fmt(today)),
                 "prices_tomorrow": pricefeed_mod.series(tom, p1, fmt(tom)),
                 "tomorrow_available": bool(p1), "rce_today": rce.get(today.isoformat()), "rce_tomorrow": rce.get(tom.isoformat()),
-                "fit": ({k: fit[k] for k in ("a", "rmse", "quality", "days", "pairs")} if fit else None),
+                "fit": ({k: fit[k] for k in ("a", "rmse", "quality", "days", "pairs")} | {"free_b": bool(fit.get("b_free"))} if fit else None),
                 "fit_at": st.get("fit_at"), "ok_at": st.get("ok_at"), "error": st.get("err"), "note": note,
                 "is_buy_source": self.pricefeed_is_buy_source(), "unit_of_measurement": "PLN/kWh"}
 

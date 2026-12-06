@@ -1049,6 +1049,11 @@ class ScheduleOptimizer:
         except Exception as err:  # noqa: BLE001
             _LOGGER.warning("EMS: nie udało się policzyć krzywej planu: %s", err, exc_info=True)
             curve = None
+        try:
+            ctx["plan_extra"] = self._plan_insights(ctx)
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.debug("EMS: szacunek kosztu i scenariuszy planu: %s", err)
+            ctx["plan_extra"] = {}
         return {
             "mode": ctx["mode"],
             "curve": curve,
@@ -1077,13 +1082,107 @@ class ScheduleOptimizer:
                           for h, v in sorted((ctx.get("hold_info") or {}).items())},
         }
 
+    def _flow_cost(self, ctx: dict, soc0: float, h0: int, h1: int, grid, sale) -> tuple[float | None, list[float]]:
+        """Koszt netto energii z sieci (zł; import × cena zakupu − eksport × cena sprzedaży) dla godzin [h0, h1) i ślad SOC."""
+        trace: list[float] = []
+        self._run(ctx, soc0, h0, h1, grid, sale, trace=trace)
+        cap = float(ctx["cap"])
+        eff = max(0.5, min(1.0, float(ctx["eff"]) or 1.0))
+        prev, cost, known = soc0, 0.0, 0
+        for i, h in enumerate(range(h0, h1)):
+            de = (trace[i] - prev) / 100.0 * cap
+            prev = trace[i]
+            bat_ac = de / eff if de > 0 else de * eff
+            g = self._load_abs(ctx, h) - self._pv_abs(ctx, h) + bat_ac
+            day, hh = divmod(h, 24)
+            if g > 0:
+                price = self._buy_at(ctx, h)
+            else:
+                arr = ctx["rce"][day] if day < len(ctx["rce"]) else None
+                price = arr[hh] if arr and hh < len(arr) and isinstance(arr[hh], (int, float)) else 0.0
+            if price is None:
+                continue
+            known += 1
+            cost += g * float(price)
+        return (cost if known >= max(1, (h1 - h0) // 2) else None), trace
+
+    def _plan_insights(self, ctx: dict) -> dict[str, Any]:
+        """Koszt planu w zł względem „bez planu” i dwa scenariusze PV (słabe ×0,6, dobre ×1,2) — jak plan zniesie błąd prognozy."""
+        now = ctx["now"]
+        h0 = now.hour + 1
+        rce_tom = ctx["rce"][1] if len(ctx.get("rce") or []) > 1 else None
+        known = bool(rce_tom) and sum(1 for v in rce_tom if isinstance(v, (int, float))) >= 20
+        h1 = h0 + max(1, min(47 if known else 30, 48 - h0))
+        grid, sale = set(ctx["grid_hours"]), set(ctx["sold"])
+        soc0 = float(ctx["soc"])
+        out: dict[str, Any] = {}
+        c_plan, tr_plan = self._flow_cost(ctx, soc0, h0, h1, grid, sale)
+        saved_hold = ctx.get("hold")
+        ctx["hold"] = set()
+        try:
+            c_base, tr_base = self._flow_cost(ctx, soc0, h0, h1, set(), set())
+        finally:
+            ctx["hold"] = saved_hold
+        if c_plan is not None and c_base is not None and tr_plan and tr_base:
+            ps = [p for p in (self._buy_at(ctx, h) for h in range(h0, h1)) if p is not None]
+            ref = sorted(ps)[len(ps) // 2] if ps else 0.0
+            eff = max(0.5, min(1.0, float(ctx["eff"]) or 1.0))
+            end_val = (tr_plan[-1] - tr_base[-1]) / 100.0 * float(ctx["cap"]) * eff * ref     # różnica energii zostającej w baterii
+            out["plan_cost"] = {"hours": h1 - h0, "cost_plan": round(c_plan, 2), "cost_base": round(c_base, 2),
+                                "saving": round(c_base - c_plan + end_val, 2), "end_soc_plan": round(tr_plan[-1], 0),
+                                "end_soc_base": round(tr_base[-1], 0)}
+        floor_at = lambda h: max(float(HARD_FLOOR_SOC), float(ctx["inv_floor_h"][h % 24]))   # noqa: E731
+        scen: dict[str, Any] = {}
+        for name, k in (("weak", 0.6), ("good", 1.2)):
+            ctx2 = dict(ctx)
+            ctx2["pv"] = [[(v * k if isinstance(v, (int, float)) else v) for v in arr] if arr else arr for arr in ctx["pv"]]
+            c, tr = self._flow_cost(ctx2, soc0, h0, h1, grid, sale)
+            if not tr:
+                continue
+            mi = min(range(len(tr)), key=lambda i: tr[i])
+            scen[name] = {"k": k, "min_soc": round(tr[mi], 0), "min_hour": (h0 + mi + 1) % 24, "end_soc": round(tr[-1], 0),
+                          "cost": None if c is None else round(c, 2),
+                          "hits_floor": tr[mi] <= floor_at(h0 + mi) + 1.0}
+        if scen:
+            out["scenarios"] = scen
+            if tr_plan:
+                mb = min(range(len(tr_plan)), key=lambda i: tr_plan[i])
+                out["base_min_soc"] = round(tr_plan[mb], 0)
+                out["base_hits_floor"] = tr_plan[mb] <= floor_at(h0 + mb) + 1.0
+        return out
+
+    def _price_warning(self, ctx: dict) -> str | None:
+        """Cena zakupu z encji kontra cena, której plan używa dla bieżącej godziny — duży rozjazd psuje wybór godzin."""
+        try:
+            eid = str(self.config.get(CONF_PRICE_BUY_ENTITY, DEFAULT_PRICE_BUY_ENTITY) or "")
+            st = self.hass.states.get(eid) if eid else None
+            try:
+                live = normalize_price(float(st.state)) if st is not None else None
+            except (TypeError, ValueError):
+                live = None
+            arr = self.buy_hourly_for(ctx["now"].date()) or []
+            plan = arr[ctx["now"].hour] if ctx["now"].hour < len(arr) and _num(arr[ctx["now"].hour]) else self._buy_at(ctx, ctx["now"].hour)
+            if not _num(live) or plan is None:
+                return None
+            live = float(live)
+            if abs(live - plan) > 0.15 and abs(live - plan) > 0.15 * max(abs(live), abs(plan)):
+                return (f"Cena zakupu z encji ({live:.2f} zł/kWh) różni się od ceny, której plan używa dla tej godziny ({plan:.2f} zł/kWh). "
+                        f"Plan wybiera godziny po cenach z tabeli, więc sprawdź źródło cen (Ustawienia → Ceny).")
+        except Exception:  # noqa: BLE001
+            return None
+        return None
+
     def _suggest_hold(self, ctx: dict) -> None:
         """Godziny, w których bateria ma stać (tryb wstrzymania): decyduje symulacja kosztu horyzontu (batteryhold.plan_hold).
         Wymaga kompletu programów Time of Use w falowniku i włączonego przełącznika; przy każdej taryfie."""
         ctx["hold"] = set()
         ctx["hold_info"] = {}
+        ctx["hold_reason"] = None
         try:
-            if not switch_on(self.hass, "battery_hold", False) or not programs_available(self.hass):
+            if not switch_on(self.hass, "battery_hold", False):
+                return
+            if not programs_available(self.hass):
+                ctx["hold_reason"] = "Wstrzymanie baterii włączone, ale falownik nie ma kompletu programów Time of Use (sprawdź Raport diagnostyczny → Wstrzymanie baterii)."
                 return
             now = ctx["now"]
             h0 = now.hour
@@ -1099,6 +1198,7 @@ class ScheduleOptimizer:
                 if b is None:
                     if h >= 48:
                         break                                  # dalszych cen nie znamy — kończymy horyzont tutaj
+                    ctx["hold_reason"] = "Wstrzymanie: brak cen zakupu na część horyzontu — plan nie ocenia, czy bateria ma stać."
                     return
                 day, hh = divmod(h, 24)
                 arr = ctx["rce"][day] if day < len(ctx["rce"]) else None
@@ -1110,6 +1210,9 @@ class ScheduleOptimizer:
                               "grid": h in grid, "sale": h in sale, "target": (ctx.get("grid_targets") or {}).get(h, ctx.get("grid_target"))})
             idx = plan_hold(hours, float(ctx["soc"]), float(ctx["cap"]), float(ctx["eff"]), float(ctx.get("wear") or 0.0), float(ctx["max_chg_kw"]))
             ctx["hold"] = {h0 + i for i in idx}
+            if not idx:
+                ctx["hold_reason"] = ("Bateria nie jest wstrzymywana: symulacja kosztu horyzontu nie pokazuje zysku — "
+                                      "różnica cen jest za mała na straty cyklu i zużycie baterii albo PV doładuje ją i tak.")
             chosen = set(idx)
             eff = max(0.5, min(1.0, float(ctx["eff"]) or 1.0))
             info: dict[int, tuple[float, float]] = {}
@@ -1208,6 +1311,9 @@ class ScheduleOptimizer:
             "wear_cost": round(float(ctx.get("wear", 0.0)), 3),
             "sale_windows": [dict(w) for w in (ctx.get("sale_windows") or [])],
             "mode": ctx["mode"],
+            "hold_reason": ctx.get("hold_reason"),
+            "price_warning": self._price_warning(ctx),
+            **(ctx.get("plan_extra") or {}),
         }
 
     def _p(self, key: str, current: str, proposed: str | None, reason: str,
