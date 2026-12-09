@@ -845,7 +845,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     except Exception as err:  # noqa: BLE001
         _LOGGER.error("EMS wstrzymanie baterii (start): %s", err, exc_info=True)
     entry.async_on_unload(async_track_time_interval(hass, battery_hold_tick, timedelta(seconds=5)))
-    entry.async_on_unload(lambda: hass.async_create_task(runtime.battery_hold.restore_on_start()))
+    entry.async_on_unload(runtime.battery_hold.restore_on_start)      # coroutine function: HA sam zaplanuje (lambda zwracająca Task psuła wyładowanie wpisu)
 
     _register_services(hass)
 

@@ -3,6 +3,7 @@
 - **Taryfa dynamiczna — tania noc po krótkim szczycie od 00:00:** gdy jutro zaczyna się szczytem 0–1 (np. 00:00 po 1,57 zł), a tania noc jest dopiero po nim, okno nocne wychodziło puste i plan ładował w najdroższych godzinach wieczoru (17–23). Teraz tania noc to przerwa po tym szczycie.
 - **Raport diagnostyczny:** sekcja „Wstrzymanie baterii” z powodem braku wstrzymania.
 - **Autotest:** godzinowa prognoza PV porównywana z surową sumą dzienną (koniec fałszywego ostrzeżenia).
+- **Naprawa wyładowania wpisu:** przy przeładowaniu/wyłączeniu integracji HA zgłaszał „TypeError: a coroutine was expected, got <Task>” (callback `restore_on_start` zwracał gotowy Task). Teraz bateria jest puszczana poprawnie także przy wyładowaniu.
 - **Autostosowanie szybsze:** plan na żywo stabilny ≥ 10 min (było 30), odstęp między zmianami 30 min (było 60).
 - **Taryfa dynamiczna — cała reszta dnia:** najtańszy blok ładowania z sieci jest szukany od następnej godziny, także w dzień (godziny, w których PV i tak nie naładuje baterii mocniej niż połowa mocy ładowania).
 - **Plan pod wykresem:** szacunek kosztu planu w zł i oszczędności względem „bez planu”; dwa scenariusze PV (słabe ×0,6 / dobre ×1,2) z ostrzeżeniem, gdy przy słabym PV bateria dojdzie do progu falownika; powód, dla którego bateria nie jest wstrzymywana; ostrzeżenie, gdy cena zakupu z encji różni się o > 0,15 zł od tabeli cen planu.
