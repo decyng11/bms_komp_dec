@@ -6,6 +6,7 @@ sys.path.insert(0, ".")
 from common import *   # noqa
 from custom_components.bms_komp_dec import automation, notify_cfg as N
 from homeassistant.util import dt as dt_util
+import legacy_notify; from custom_components.bms_komp_dec import notify_cfg as _NL; legacy_notify.use_legacy_defaults(_NL)
 
 
 def pp(cur, new, **kw):
@@ -32,8 +33,8 @@ def T(h, m=0):
 
 
 async def main():
-    check("katalog powiadomień zawiera „Straż poranka” (włączona, na telefon, raz na 12 h)",
-          "morning_guard" in N.CATALOG and N.CATALOG["morning_guard"][3] is True and N.CATALOG["morning_guard"][4] is True and N.CATALOG["morning_guard"][5] == 720 and 720 in N.COOLDOWNS)
+    check("katalog powiadomień zawiera „Straż poranka” (domyślnie wyłączona, raz na 12 h)",
+          "morning_guard" in N.CATALOG and N.CATALOG["morning_guard"][3] is False and N.CATALOG["morning_guard"][5] == 720 and 720 in N.COOLDOWNS)
 
     hass, rt, S, sent = setup()
     await automation.async_morning_guard(rt, hass, plan(), T(16, 30))

@@ -5,6 +5,7 @@ from common import *   # noqa
 import common
 from custom_components.bms_komp_dec import notify_cfg as N, monitor as mon
 from homeassistant.exceptions import HomeAssistantError
+import legacy_notify; from custom_components.bms_komp_dec import notify_cfg as _NL; legacy_notify.use_legacy_defaults(_NL)
 
 def push(h): return [c for c in h.services.calls if c[0] == "notify"]
 def pn(h, nid=None): return [c for c in h.services.calls if c[0] == "persistent_notification" and c[1] == "create" and (nid is None or c[2].get("notification_id") == nid)]

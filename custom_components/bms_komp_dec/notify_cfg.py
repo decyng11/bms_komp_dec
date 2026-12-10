@@ -84,6 +84,19 @@ CATALOG: dict[str, tuple] = {
     "summary_weekly": ("Podsumowania", "Podsumowanie tygodnia", "Sumy tygodnia, porównanie z poprzednim, najlepszy/najgorszy dzień, sprawność.", True, True, 0, False, None),
     "summary_monthly": ("Podsumowania", "Raport miesięczny", "Raport za poprzedni miesiąc z porównaniem do wcześniejszego.", True, True, 0, False, None),
 }
+
+# Domyślne ustawienia po przeglądzie (0.9.6.11): na telefon tylko to, co wymaga reakcji; reszta w skrzynce (dzwonek) albo wyłączona.
+# Zapisane ustawienia użytkownika mają pierwszeństwo — zmiana dotyczy tylko rodzajów, których jeszcze nie ruszał.
+_PHONE = ("low_soc alarm comm_loss grid_outage grid_limit command_unconfirmed battery_temp_high plan_floor plan_error "
+          "grid_charge_stalled data_repair fleet_alert island_overload").split()
+_BELL = ("rce_missing buy_prices_missing pv_forecast_missing set_off weak_pv load_above night_draw device_hint device_anomaly "
+         "device_shed battery_temp_low battery_health bill_goal drift sensor_fault grid_charge_target guard_action device_cycle").split()
+_OFF = "rce_high rce_negative auto_apply profile_plan morning_guard summary_weekly summary_monthly".split()
+for _keys, _on, _ph in ((_PHONE, True, True), (_BELL, True, False), (_OFF, False, False)):
+    for _k in _keys:
+        _row = list(CATALOG[_k])
+        _row[3], _row[4] = _on, _ph
+        CATALOG[_k] = tuple(_row)
 GROUPS = ("Bateria", "Falownik", "Ceny i plan", "Działanie", "Urządzenia", "Podsumowania")
 
 # Ważność rodzaju: 1 = krytyczne (zawsze przerywa: bateria, falownik, zabezpieczenia, plan zagrożony), 2 = ważne (braki danych, zmiany

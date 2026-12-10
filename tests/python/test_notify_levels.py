@@ -16,7 +16,8 @@ def env(level=None, auto_read=None, kinds=None):
     hass, c, opt, rt = build()
     c.config["notify_service"] = "notify.mobile_app_tel"
     hass.states.set("switch.bms_notifications_enabled", "on")
-    raw = {"kinds": kinds or {}}
+    # testy poziomów używają rodzajów device_cycle i rce_negative — dawniej domyślnie na telefon; nowe domyślne mają je w skrzynce/wyłączone
+    raw = {"kinds": {"device_cycle": {"on": True, "phone": True}, "rce_negative": {"on": True, "phone": True}, **(kinds or {})}}
     if level is not None: raw["phone_level"] = level
     if auto_read is not None: raw["auto_read"] = auto_read
     rt.state["notify_cfg"] = N.effective(raw)

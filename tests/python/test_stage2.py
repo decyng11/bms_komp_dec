@@ -8,6 +8,7 @@ from custom_components.bms_komp_dec.battery_stats import BatteryStats
 from custom_components.bms_komp_dec.diag_store import DiagStore
 from custom_components.bms_komp_dec.sensor import BmsRuntimeSensor
 from stubs import HomeAssistantError, Unauthorized
+import legacy_notify; from custom_components.bms_komp_dec import notify_cfg as _NL; legacy_notify.use_legacy_defaults(_NL)
 
 ERRS = []
 class _H(logging.Handler):

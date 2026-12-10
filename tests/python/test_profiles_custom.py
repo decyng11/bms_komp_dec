@@ -8,6 +8,7 @@ from common import *   # noqa
 from custom_components.bms_komp_dec import profiles as P, state_guard, const, notify_cfg as N
 import custom_components.bms_komp_dec as pkg
 from stubs import HomeAssistantError, Unauthorized
+import legacy_notify; from custom_components.bms_komp_dec import notify_cfg as _NL; legacy_notify.use_legacy_defaults(_NL)
 
 TODAY = date(2026, 11, 20)
 
@@ -276,7 +277,7 @@ async def runtime_part():
     fixed = state_guard.sanitize(st)
     check("state_guard: zła zawartość czyszczona, poprawna zostaje", len(st["custom_profiles"]) == 1 and st["custom_profiles"][0]["set"] == {"reserve_floor_soc": 20.0} and "custom_profiles" in fixed, st)
     check("state_guard: poprawny stan bez zmian", state_guard.sanitize(st) == [])
-    check("katalog: profile_plan ważny, domyślnie na telefon", N.PRIORITY["profile_plan"] == 2 and N.CATALOG["profile_plan"][4] is True)
+    check("katalog: profile_plan ważny, domyślnie wyłączony (zmiana widać w logu)", N.PRIORITY["profile_plan"] == 2 and N.CATALOG["profile_plan"][3] is False)
 
     # ---------- usługi i uprawnienia
     at(2026, 11, 20, 10, 0)
