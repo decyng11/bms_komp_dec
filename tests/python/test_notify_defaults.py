@@ -4,7 +4,7 @@ from common import *   # noqa
 import common
 from custom_components.bms_komp_dec import notify_cfg as N
 
-PHONE = set("low_soc alarm comm_loss grid_outage grid_limit command_unconfirmed battery_temp_high plan_floor plan_error grid_charge_stalled data_repair fleet_alert island_overload summary_daily".split())
+PHONE = set("low_soc alarm comm_loss grid_outage grid_limit command_unconfirmed battery_temp_high plan_floor plan_error grid_charge_stalled data_repair fleet_alert island_overload pv_string pv_dead summary_daily".split())
 e = N.effective(None)["kinds"]
 on_phone = {k for k, v in e.items() if v["on"] and v["phone"]}
 check("na telefon dokładnie lista krytycznych + podsumowanie dnia", on_phone == PHONE, sorted(on_phone ^ PHONE))

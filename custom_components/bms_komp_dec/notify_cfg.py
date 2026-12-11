@@ -79,6 +79,8 @@ CATALOG: dict[str, tuple] = {
     "devices_unknown": ("Urządzenia", "Nierozpoznany odbiornik", "Powtarzalny pobór w „reszcie domu” o tej samej godzinie — warto dodać takie urządzenie.", True, False, 10080, False, None),
     "grid_voltage_high": ("Falownik", "Wysokie napięcie sieci", "Średnia 10-minutowa napięcia sieci zbliża się do progu odłączenia falownika (253 V) — produkcja PV może być ucinana. Raz na dobę.", True, False, 1440, False,
                           ("próg", "V", 250.0, 240.0, 256.0, 1.0)),
+    "pv_string": ("Falownik", "Jeden ze stringów PV nie produkuje", "String PV1 albo PV2 daje prawie zero, a drugi pracuje normalnie (ponad 30 minut). Tylko dla stringa, który w ostatnich 30 dobach realnie produkował. Raz na dobę.", True, True, 1440, False, None),
+    "pv_dead": ("Falownik", "PV nie produkuje mimo słońca", "Prognoza na tę godzinę to co najmniej 1 kW, a PV daje prawie zero od ponad 40 minut (bateria nie jest pełna). Śnieg, wyłączony rozłącznik DC, awaria falownika. Raz na dobę.", True, True, 1440, False, None),
     "pv_under": ("Falownik", "PV poniżej prognozy kilka dni z rzędu", "Przez 3 kolejne doby produkcja PV była poniżej 60% prognozy (śnieg, zabrudzenie, zacienienie, awaria stringu?). Najwyżej raz w tygodniu.", True, False, 10080, False, None),
     "island_overload": ("Urządzenia", "Duży pobór przy zaniku sieci", "W czasie zaniku sieci pobór domu przekracza próg — lista urządzeń, które obciążają baterię.", True, True, 15, True,
                         ("próg", "kW", 5.0, 0.5, 30.0, 0.5)),
@@ -112,7 +114,7 @@ PRIORITY: dict[str, int] = {
     "rce_missing": 2, "data_repair": 2, "buy_prices_missing": 2, "pv_forecast_missing": 2, "plan_error": 2, "auto_apply": 2, "battery_health": 2,
     "device_anomaly": 2, "device_shed": 2, "profile_plan": 2, "night_draw": 2, "weak_pv": 2, "rce_negative": 2, "summary_daily": 2, "summary_weekly": 2, "summary_monthly": 2,
     "bill_goal": 2, "forecast_drift": 3, "sunny_day": 3, "rce_high": 3, "plan_tomorrow": 3, "pv_caution": 3, "load_above": 3, "high_import": 3, "battery_full": 3, "proposal": 3, "schedule_skipped": 3, "sale": 3, "grid_charge": 3,
-    "price_reaction": 3, "grid_voltage_high": 2, "pv_under": 2, "device_cycle": 3, "ev_session": 3, "fleet_alert": 2, "device_hint": 3, "device_plan": 3, "devices_unknown": 3,
+    "price_reaction": 3, "grid_voltage_high": 2, "pv_under": 2, "pv_string": 2, "pv_dead": 2, "device_cycle": 3, "ev_session": 3, "fleet_alert": 2, "device_hint": 3, "device_plan": 3, "devices_unknown": 3,
 }
 PRIO_LABELS = {1: "krytyczne", 2: "ważne", 3: "info"}
 PHONE_LEVELS = ("all", "important", "critical")           # wszystkie / ważne i krytyczne / tylko krytyczne

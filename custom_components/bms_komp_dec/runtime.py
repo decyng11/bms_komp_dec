@@ -26,6 +26,7 @@ from . import planstory
 from . import settingsio
 from . import yoy as yoy_mod
 from . import gridwatch as gridwatch_mod
+from . import pvwatch as pvwatch_mod
 from . import batteryhold as hold_mod
 from .batteryhold import BatteryHold
 from .gridlimit import GridLimiter
@@ -2677,6 +2678,28 @@ class BmsRuntime:
         except Exception:  # noqa: BLE001
             _LOGGER.debug("EMS: widok napięcia sieci nieudany", exc_info=True)
             return {"rows": [], "worst": None, "days_over": 0, "pv_under": None, "note": ""}
+
+    def pv_watch(self) -> dict[str, Any]:
+        """Monitor PV: dzisiejsze stringi, tabela ostatnich dób z oceną, seria dób poniżej prognozy."""
+        try:
+            today = dt_util.now().date()
+            cold: set[str] = set()
+            src = getattr(self.insights, "temps_src", None)
+            temps = src() if callable(src) else None
+            if isinstance(temps, dict):
+                for k, v in temps.items():
+                    try:
+                        if float(v) <= 1.0:
+                            cold.add(str(k))
+                    except (TypeError, ValueError):
+                        pass
+            out = pvwatch_mod.view(self.state.get("pvwatch") or {}, getattr(self.insights, "fc", {}) or {}, today, 14, cold)
+            pairs = self.insights.pv_caution_pairs(today) if hasattr(self.insights, "pv_caution_pairs") else []
+            out["pv_under"] = gridwatch_mod.pv_shortfall(pairs, today)
+            return out
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("EMS: widok monitora PV nieudany", exc_info=True)
+            return {"rows": [], "today": {}, "avg_ratio": None, "pv_under": None}
 
     def wear_view(self) -> dict[str, Any]:
         try:

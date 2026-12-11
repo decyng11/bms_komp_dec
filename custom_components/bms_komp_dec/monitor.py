@@ -24,8 +24,9 @@ from . import pricewin as pricewin_mod
 from . import sunny as sunny_mod
 from . import sensorfault
 from . import gridwatch
+from . import pvwatch
 from . import notify_cfg as ncfg
-from .const import CONF_BATTERY_TEMPERATURE, CONF_GRID_POWER, CONF_GRID_VOLTAGE_L1, CONF_GRID_VOLTAGE_L2, CONF_GRID_VOLTAGE_L3
+from .const import CONF_BATTERY_TEMPERATURE, CONF_GRID_POWER, CONF_GRID_VOLTAGE_L1, CONF_GRID_VOLTAGE_L2, CONF_GRID_VOLTAGE_L3, CONF_PV_POWER, CONF_PV1_VOLTAGE, CONF_PV1_CURRENT, CONF_PV2_VOLTAGE, CONF_PV2_CURRENT
 from .helpers import switch_on
 from .tariff import get_profile, next_offpeak_window
 
@@ -190,7 +191,7 @@ class Monitor:
         for name, chk in (("niski SOC", self._low_soc), ("alarmy", self._alarms),
                           ("ceny RCE", self._rce), ("łączność", self._comm),
                           ("SOC dnia", self._soc_track), ("bateria pełna", self._battery_full),
-                          ("temperatura", self._battery_temp), ("sieć", self._grid_outage), ("napięcie sieci", self._grid_voltage), ("PV a prognoza", self._pv_under),
+                          ("temperatura", self._battery_temp), ("sieć", self._grid_outage), ("napięcie sieci", self._grid_voltage), ("PV a prognoza", self._pv_under), ("stringi PV", self._pv_watch),
                           ("ładowanie z sieci stoi", self._grid_charge_stalled), 
                           ("pobór z sieci", self._high_import), ("ceny jutro", self._prices_tomorrow),
                           ("źródła danych", self._sources), ("zużycie", self._load_above),
@@ -440,6 +441,53 @@ class Monitor:
             "pv_under", "☀️ EMS: PV poniżej prognozy od kilku dni",
             f"Produkcja to tylko {res['ratio'] * 100:.0f}% prognozy przez {len(res['days'])} doby z rzędu ({txt}). "
             f"Sprawdź, czy panele nie są przykryte śniegiem lub zabrudzone, czy nic ich nie zacienia i czy oba stringi pracują.", level="info")
+
+    def _pv_expected_kw(self, loc: datetime) -> float | None:
+        """Oczekiwana moc PV w bieżącej godzinie (kW) z prognozy godzinowej po korekcie z historii."""
+        opt = self.rt.optimizer
+        raw = opt._read_pv_hourly(0)  # noqa: SLF001
+        if not raw or loc.hour >= len(raw) or not isinstance(raw[loc.hour], (int, float)):
+            return None
+        try:
+            m = float(opt.pv_mults(0, raw)[loc.hour])
+        except Exception:  # noqa: BLE001
+            m = 1.0
+        return float(raw[loc.hour]) * m
+
+    async def _pv_watch(self, now: datetime) -> None:
+        """Moc stringów PV1 i PV2, szczyt dnia, brak produkcji mimo słońca (pvwatch)."""
+        rt = self.rt
+        co = rt.coordinator
+        loc = dt_util.as_local(now)
+        iso = loc.date().isoformat()
+        v1, i1 = co.get_float_opt(CONF_PV1_VOLTAGE), co.get_float_opt(CONF_PV1_CURRENT)
+        v2, i2 = co.get_float_opt(CONF_PV2_VOLTAGE), co.get_float_opt(CONF_PV2_CURRENT)
+        p1, p2 = pvwatch.string_w(v1, i1), pvwatch.string_w(v2, i2)
+        total = co.get_float_opt(CONF_PV_POWER)
+        st = rt.state.setdefault("pvwatch", {})
+        ts = now.timestamp()
+        last_dead = st.get("dead_ts")
+        st["dead_ts"] = ts
+        res = pvwatch.sample(st, ts, iso, p1, p2, total, v1, v2)
+        if res["string_down"] and self._once("pv_string", f"{iso}:{res['string_down']}"):
+            key = res["string_down"]
+            name, other = ("PV1", "PV2") if key == "p1" else ("PV2", "PV1")
+            po, pt = (p2, p1) if key == "p1" else (p1, p2)
+            await self.notifier.send(
+                "pv_string", f"☀️ EMS: string {name} nie produkuje",
+                f"{name} daje {pt:.0f} W od {res['down_s'] / 60:.0f} min, a {other} {po:.0f} W. Ten string wcześniej produkował. "
+                f"Sprawdź zacienienie lub śnieg na tej połaci, rozłącznik DC i złącza.", level="error")
+        exp = None
+        try:
+            exp = self._pv_expected_kw(loc)
+        except Exception:  # noqa: BLE001
+            exp = None
+        dead_s = pvwatch.dead_check(st, 0.0 if last_dead is None else ts - float(last_dead), exp, total, rt.soc())
+        if dead_s >= pvwatch.DEAD_S and self._once("pv_dead", iso):
+            await self.notifier.send(
+                "pv_dead", "☀️ EMS: PV nie produkuje mimo słońca",
+                f"Prognoza na tę godzinę to ok. {exp:.1f} kW, a PV daje {total or 0:.0f} W od {dead_s / 60:.0f} min (bateria nie jest pełna). "
+                f"Sprawdź, czy panele nie są przykryte śniegiem, rozłącznik DC, falownik i komunikaty o błędach.", level="error")
 
     async def _grid_outage(self, now: datetime) -> None:
         v = self.rt.coordinator.get_float_opt(CONF_GRID_VOLTAGE_L1)
