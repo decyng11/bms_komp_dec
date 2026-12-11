@@ -85,7 +85,7 @@ CATALOG: dict[str, tuple] = {
     "summary_monthly": ("Podsumowania", "Raport miesięczny", "Raport za poprzedni miesiąc z porównaniem do wcześniejszego.", True, True, 0, False, None),
 }
 
-# Domyślne ustawienia po przeglądzie (0.9.6.11): na telefon tylko to, co wymaga reakcji; reszta w skrzynce (dzwonek) albo wyłączona.
+# Domyślne ustawienia po przeglądzie (0.9.6.12): na telefon tylko to, co wymaga reakcji; reszta w skrzynce (dzwonek) albo wyłączona.
 # Zapisane ustawienia użytkownika mają pierwszeństwo — zmiana dotyczy tylko rodzajów, których jeszcze nie ruszał.
 _PHONE = ("low_soc alarm comm_loss grid_outage grid_limit command_unconfirmed battery_temp_high plan_floor plan_error "
           "grid_charge_stalled data_repair fleet_alert island_overload").split()

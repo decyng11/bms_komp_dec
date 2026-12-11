@@ -1,4 +1,4 @@
-// 0.9.6.11: pod wykresem planu — szacunek kosztu, scenariusze PV, powód braku wstrzymania, ostrzeżenie o cenie
+// 0.9.6.12: pod wykresem planu — szacunek kosztu, scenariusze PV, powód braku wstrzymania, ostrzeżenie o cenie
 const { openCard, chromium } = require('./ui_env');
 const { seed, curve, tab, sr } = require('./extras_helpers');
 let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m); } else console.log('ok  ', m); };

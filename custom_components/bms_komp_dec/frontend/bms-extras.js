@@ -9,16 +9,23 @@
     const BMS_INFO = { card: shared.version || '', url: shared.urlVersion || '' };
     // Co nowego po aktualizacji: pokazywane raz na przeglądarkę, po zmianie wersji karty. Dopisuj nową wersję na górze.
     const WHATS_NEW = {
+      '0.9.6.12': {
+        items: [
+          ['Plan na dziś: najtańsze godziny', 'Taryfa dynamiczna: ładowanie z sieci szuka najtańszego bloku w całej reszcie dnia, także w dzień (gdy PV i tak nie naładuje baterii).'],
+          ['Plan: koszt i scenariusze', 'Pod wykresem planu: szacunek kosztu w zł wobec „bez planu”, scenariusze słabego i dobrego PV, powód braku wstrzymania baterii oraz ostrzeżenie o rozjechanej cenie.'],
+          ['Własne ceny z PSE', 'Osobne dopasowanie dla dni roboczych i wolnych (weekend, święta); prawdziwe ceny zapamiętywane na stałe, więc nauka trwa także po przełączeniu źródła na feed.'],
+          ['Prognoza PV: dzień, poziom, śnieg', 'Korekta na żywo uwzględnia cały dotychczasowy dzień, dni słabe i mocne mają osobne współczynniki, a po mrozie i słabym wczoraj prognoza rano jest obcinana (śnieg na panelach).'],
+          ['Mniej powiadomień', 'Nowe ustawienia domyślne: na telefon tylko to, co wymaga reakcji (alarmy, niski SOC, zanik sieci, plan dojdzie do progu); ceny, prognozy i wskazówki trafiają do skrzynki, część jest wyłączona. Twoje zapisane ustawienia zostają.'],
+          ['Tabela: kolumna Wczoraj', 'W tabeli „Sprzedaż i zakup energii” jest nowa kolumna z wczorajszym dniem.'],
+          ['Naprawa wyładowania wpisu', 'Koniec błędu „a coroutine was expected” w logu HA przy przeładowaniu integracji.'],
+        ],
+      },
       '0.9.6.11': {
         items: [
           ['Taryfa dynamiczna: tania noc', 'Gdy jutro zaczyna się krótkim szczytem od 00:00, plan wyznacza tanią noc po nim i ładuje tam, a nie w drogich godzinach wieczoru.'],
           ['Raport: Wstrzymanie baterii', 'Raport diagnostyczny ma sekcję z powodem, dla którego bateria nie jest wstrzymywana (brak programów Time of Use, ładowanie w aktywnym programie, brak godzin w planie).'],
           ['Autotest PV', 'Koniec fałszywego ostrzeżenia o sumie godzinowej prognozy PV (porównanie surowej z surową).'],
           ['Autostosowanie szybsze', 'Plan na żywo jest wpisywany do falownika, gdy jest stabilny ≥ 10 min (było 30), a kolejna zmiana najwcześniej po 30 min (było 60).'],
-          ['Plan na dziś: najtańsze godziny', 'Taryfa dynamiczna: ładowanie z sieci szuka najtańszego bloku w całej reszcie dnia, także w dzień (gdy PV i tak nie naładuje baterii).'],
-          ['Plan: koszt i scenariusze', 'Pod wykresem planu: szacunek kosztu w zł wobec „bez planu”, scenariusze słabego i dobrego PV, powód braku wstrzymania baterii oraz ostrzeżenie o rozjechanej cenie.'],
-          ['Własne ceny z PSE', 'Osobne dopasowanie dla dni roboczych i wolnych (weekend, święta); prawdziwe ceny zapamiętywane na stałe, więc nauka trwa także po przełączeniu źródła na feed.'],
-          ['Prognoza PV: dzień, poziom, śnieg', 'Korekta na żywo uwzględnia cały dotychczasowy dzień, dni słabe i mocne mają osobne współczynniki, a po mrozie i słabym wczoraj prognoza rano jest obcinana (śnieg na panelach).'],
         ],
       },
       '0.9.6.10': {
@@ -2129,6 +2136,6 @@
 
   };
   install.contract = 1;
-  install.version = '0.9.6.11';
+  install.version = '0.9.6.12';
   window.__bmsExtrasInstall = install;
 })();

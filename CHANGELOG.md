@@ -1,16 +1,19 @@
+# EMS komp-dec 0.9.6.12
+
+- **Naprawa wyładowania wpisu:** przy przeładowaniu/wyłączeniu integracji HA zgłaszał „TypeError: a coroutine was expected, got <Task>” (callback `restore_on_start` zwracał gotowy Task). Teraz bateria jest puszczana poprawnie także przy wyładowaniu.
+- **Mniej powiadomień (nowe ustawienia domyślne):** na telefon tylko to, co wymaga reakcji (14 rodzajów: alarmy, niski SOC, zanik sieci, brak danych, plan dojdzie do progu itd. + podsumowanie dnia); informacje o cenach, prognozach i urządzeniach trafiają do skrzynki (dzwonek); wyłączone domyślnie: wysoka/ujemna cena RCE jutro, auto-stosowanie, profil z kalendarza, straż poranka, podsumowanie tygodnia i miesiąca. Dotyczy rodzajów, których jeszcze nie ruszałeś — zapisane ustawienia zostają.
+- **Tabela „Sprzedaż i zakup energii”:** nowa kolumna „Wczoraj” (sprzedałem, kupiłem, saldo, bez PV i baterii, oszczędzam).
+- **Taryfa dynamiczna — cała reszta dnia:** najtańszy blok ładowania z sieci jest szukany od następnej godziny, także w dzień (godziny, w których PV i tak nie naładuje baterii mocniej niż połowa mocy ładowania).
+- **Plan pod wykresem:** szacunek kosztu planu w zł i oszczędności względem „bez planu”; dwa scenariusze PV (słabe ×0,6 / dobre ×1,2) z ostrzeżeniem, gdy przy słabym PV bateria dojdzie do progu falownika; powód, dla którego bateria nie jest wstrzymywana; ostrzeżenie, gdy cena zakupu z encji różni się o > 0,15 zł od tabeli cen planu.
+- **Własne ceny z PSE:** osobne b dla dób wolnych (sobota, niedziela, święta) i roboczych, nachylenie liczone w obrębie godziny i rodzaju doby; prawdziwe ceny zakupu zapamiętywane na stałe (35 dób), więc dopasowanie ma dane także gdy źródłem ceny jest sam feed.
+- **Prognoza PV:** korekta „na żywo” bierze pod uwagę cały dzień (gdy zgadza się z ostatnimi godzinami — mocniejsza i wolniej wygasa); współczynnik zależny od poziomu prognozy (dni słabe osobno od mocnych, tylko gdy to poprawia błąd); korekta na śnieg na panelach (mróz dwie doby + wczoraj PV ≤ 35% prognozy → rano do −35%).
+
 # EMS komp-dec 0.9.6.11
 
 - **Taryfa dynamiczna — tania noc po krótkim szczycie od 00:00:** gdy jutro zaczyna się szczytem 0–1 (np. 00:00 po 1,57 zł), a tania noc jest dopiero po nim, okno nocne wychodziło puste i plan ładował w najdroższych godzinach wieczoru (17–23). Teraz tania noc to przerwa po tym szczycie.
 - **Raport diagnostyczny:** sekcja „Wstrzymanie baterii” z powodem braku wstrzymania.
 - **Autotest:** godzinowa prognoza PV porównywana z surową sumą dzienną (koniec fałszywego ostrzeżenia).
-- **Naprawa wyładowania wpisu:** przy przeładowaniu/wyłączeniu integracji HA zgłaszał „TypeError: a coroutine was expected, got <Task>” (callback `restore_on_start` zwracał gotowy Task). Teraz bateria jest puszczana poprawnie także przy wyładowaniu.
-- **Mniej powiadomień (nowe ustawienia domyślne):** na telefon tylko to, co wymaga reakcji (14 rodzajów: alarmy, niski SOC, zanik sieci, brak danych, plan dojdzie do progu itd. + podsumowanie dnia); informacje o cenach, prognozach i urządzeniach trafiają do skrzynki (dzwonek); wyłączone domyślnie: wysoka/ujemna cena RCE jutro, auto-stosowanie, profil z kalendarza, straż poranka, podsumowanie tygodnia i miesiąca. Dotyczy rodzajów, których jeszcze nie ruszałeś — zapisane ustawienia zostają.
-- **Tabela „Sprzedaż i zakup energii”:** nowa kolumna „Wczoraj” (sprzedałem, kupiłem, saldo, bez PV i baterii, oszczędzam).
 - **Autostosowanie szybsze:** plan na żywo stabilny ≥ 10 min (było 30), odstęp między zmianami 30 min (było 60).
-- **Taryfa dynamiczna — cała reszta dnia:** najtańszy blok ładowania z sieci jest szukany od następnej godziny, także w dzień (godziny, w których PV i tak nie naładuje baterii mocniej niż połowa mocy ładowania).
-- **Plan pod wykresem:** szacunek kosztu planu w zł i oszczędności względem „bez planu”; dwa scenariusze PV (słabe ×0,6 / dobre ×1,2) z ostrzeżeniem, gdy przy słabym PV bateria dojdzie do progu falownika; powód, dla którego bateria nie jest wstrzymywana; ostrzeżenie, gdy cena zakupu z encji różni się o > 0,15 zł od tabeli cen planu.
-- **Własne ceny z PSE:** osobne b dla dób wolnych (sobota, niedziela, święta) i roboczych, nachylenie liczone w obrębie godziny i rodzaju doby; prawdziwe ceny zakupu zapamiętywane na stałe (35 dób), więc dopasowanie ma dane także gdy źródłem ceny jest sam feed.
-- **Prognoza PV:** korekta „na żywo” bierze pod uwagę cały dzień (gdy zgadza się z ostatnimi godzinami — mocniejsza i wolniej wygasa); współczynnik zależny od poziomu prognozy (dni słabe osobno od mocnych, tylko gdy to poprawia błąd); korekta na śnieg na panelach (mróz dwie doby + wczoraj PV ≤ 35% prognozy → rano do −35%).
 
 # EMS komp-dec 0.9.6.10
 

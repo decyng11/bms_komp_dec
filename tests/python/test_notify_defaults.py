@@ -1,4 +1,4 @@
-"""Domyślne ustawienia powiadomień (0.9.6.11): na telefon tylko to, co wymaga reakcji; reszta w skrzynce albo wyłączona."""
+"""Domyślne ustawienia powiadomień (0.9.6.12): na telefon tylko to, co wymaga reakcji; reszta w skrzynce albo wyłączona."""
 import sys
 from common import *   # noqa
 import common

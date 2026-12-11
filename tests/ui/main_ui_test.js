@@ -24,7 +24,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   const m = await e.q(() => { const b = __el.shadowRoot.getElementById('exMainBox'); return { bill: b.querySelector('.mp-bill').textContent, svg: !!b.querySelector('.mp-chart svg'), paths: b.querySelectorAll('.mp-chart path').length, chips: b.querySelectorAll('.mp-chip').length, btns: b.querySelectorAll('[data-mp]').length }; });
   ok(/4,20 zł/.test(m.bill) && /1,10 zł/.test(m.bill) && /6,05 zł/.test(m.bill), 'rachunek dnia: oszczędzone, sprzedałem, bez PV: ' + m.bill);
   const wn1 = await e.q(() => { const x = __el.shadowRoot.querySelector('#exMainBox [data-role="whatsnew"]'); return x ? x.textContent : null; });
-  ok(wn1 && /Nowości w wersji/.test(wn1) && /Taryfa dynamiczna: tania noc/.test(wn1), 'nowości po aktualizacji widoczne: ' + (wn1 || '').slice(0, 50));
+  ok(wn1 && /Nowości w wersji/.test(wn1) && /Mniej powiadomień/.test(wn1), 'nowości po aktualizacji widoczne: ' + (wn1 || '').slice(0, 50));
   await e.q(() => __el.shadowRoot.querySelector('#exMainBox [data-mp-wn]').click()); await sleep(300);
   ok(await e.q(() => !__el.shadowRoot.querySelector('#exMainBox [data-role="whatsnew"]') && !!localStorage.getItem('bms_whatsnew_seen')), '„Rozumiem” chowa nowości i zapamiętuje wersję');
   const td = await e.q(() => { const x = __el.shadowRoot.querySelector('#exMainBox [data-role="plan-today"]'); return x ? x.textContent : null; });
