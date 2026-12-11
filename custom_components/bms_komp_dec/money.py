@@ -6,7 +6,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 from typing import Any
 
-SCOPES = ("day", "week", "month", "prev_month", "year", "total")
+SCOPES = ("day", "yesterday", "week", "month", "prev_month", "year", "total")
 
 
 def prev_month_prefix(d: date) -> str:
@@ -25,6 +25,9 @@ def _keys(days: dict, d: date, scope: str, start: date | None = None) -> list[st
         return [k for k in days if k.startswith(f"{d.year:04d}-")]
     if scope == "day":
         return [d.isoformat()] if d.isoformat() in days else []
+    if scope == "yesterday":
+        y = (d - timedelta(days=1)).isoformat()
+        return [y] if y in days else []
     if scope == "month":
         pre = f"{d.year:04d}-{d.month:02d}-"
         return [k for k in days if k.startswith(pre)]

@@ -20,6 +20,8 @@ let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m);
   ok(/Kupiłem\|2,38\|6,20\|96,20\|160,70\|1 011$/m.test(t), 'kupiłem: wszystkie okresy');
   ok(/Saldo\|−1,23\|\+2,30\|\+46,40\|−10,50\|\+193,30$/m.test(t), 'saldo ze znakiem (− dla straty, + dla zysku)');
   ok(!/Śr\. cena/.test(t) && /Dziś\|Tydz\.\|Miesiąc\|Poprz\. m\.\|Rok/.test(t), 'bez wiersza średnich cen; kolumny: Dziś, Tydz., Miesiąc, Poprz. m., Rok');
+  const t2 = await render({ ...S, yesterday: { revenue: 3.1, cost: 4.4, export_kwh: 8, import_kwh: 6, net: -1.3 } });
+  ok(/Dziś\|Wczoraj\|Tydz\.\|Miesiąc\|Poprz\. m\.\|Rok/.test(t2) && /Sprzedałem\|1,15\|3,10\|8,50/.test(t2) && /Saldo\|−1,23\|−1,30\|\+2,30/.test(t2), 'kolumna „Wczoraj” po „Dziś” (gdy backend ją podaje)');
   const colors = await e.q(() => [...__el.shadowRoot.querySelectorAll('[data-role=money-table] tr')].map(r => [...r.querySelectorAll('td')].slice(1).map(c => c.style.color).join('|')));
   ok(/#34c759|rgb\(52, 199, 89\)/.test(colors[1]) && /#ff9f0a|rgb\(255, 159, 10\)/.test(colors[2]), 'kolory: sprzedaż zielona, zakup pomarańczowy');
   ok(/rgb\(255, 69, 58\)\|rgb\(52, 199, 89\)\|rgb\(52, 199, 89\)\|rgb\(255, 69, 58\)\|rgb\(52, 199, 89\)/.test(colors[3]), 'saldo: czerwone dla straty, zielone dla zysku');

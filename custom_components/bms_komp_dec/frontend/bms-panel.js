@@ -6307,13 +6307,13 @@
       const st = this._hass && this._hass.states[this._eid('sensor', 'profit_today')];
       const sums = st && st.attributes && st.attributes.sums;
       if (!sums || !sums.day) return '';
-      const cols = [['Dziś', sums.day], ['Tydz.', sums.week || {}], ['Miesiąc', sums.month || {}], ['Poprz. m.', sums.prev_month || {}], ['Rok', sums.year || sums.total || {}]];
+      const cols = [['Dziś', sums.day], ...(sums.yesterday ? [['Wczoraj', sums.yesterday]] : []), ['Tydz.', sums.week || {}], ['Miesiąc', sums.month || {}], ['Poprz. m.', sums.prev_month || {}], ['Rok', sums.year || sums.total || {}]];
       const money = (v, sign) => { const n = Number(v); if (!isFinite(n)) return '—'; const a = Math.abs(n); const t = a >= 1000 ? String(Math.round(a)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0') : a.toFixed(2).replace('.', ','); return (sign ? (n < 0 ? '−' : '+') : '') + t; };
       const td = (c, st2) => `<td style="text-align:right;padding:7px 0;border-top:0.5px solid rgba(128,128,128,.3);${st2 || ''}">${c}</td>`;
       const lab = (t, st2) => `<td style="text-align:left;padding:7px 0;border-top:0.5px solid rgba(128,128,128,.3);${st2 || ''}">${t}</td>`;
       const mut = 'color:var(--muted);';
       const ex = (st.attributes && st.attributes.extras) || {};
-      const keys = ['day', 'week', 'month', 'prev_month', 'year'];
+      const keys = ['day', ...(sums.yesterday ? ['yesterday'] : []), 'week', 'month', 'prev_month', 'year'];
       const sv = (k) => ex[k] && ex[k].savings;
       const hasSv = keys.some(k => sv(k) && sv(k).saving != null);
       const pc = (v) => String(Math.round(Number(v) || 0));
