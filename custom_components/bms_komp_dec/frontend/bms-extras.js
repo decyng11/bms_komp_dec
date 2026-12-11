@@ -14,6 +14,7 @@
           ['Plan a obecne ustawienia falownika', 'Pod wykresem planu widać koszt najbliższych godzin przy programach Time of Use, które falownik ma wpisane teraz, obok kosztu planu EMS. Od razu wiadomo, ile daje plan i czy ręczny program nie jest gorszy.'],
           ['Ostrożność zużycia z cen', 'Nowy przełącznik (domyślnie wyłączony): plan liczy z zużyciem wyższym o margines wynikający z różnicy cen szczyt i noc oraz z błędów prognozy. Przy płaskich cenach nic się nie zmienia. Pod wykresem widać podgląd także przy wyłączonym przełączniku.'],
           ['Napięcie sieci', 'W „Zysk i log” tabela napięcia sieci z ostatnich dni (maksimum, minuty powyżej 250 V i 253 V). Ostrzeżenie o wysokim napięciu raz na dobę, do skrzynki.'],
+          ['Napięcia i temperatury', 'Nowa karta w „Zysk i log”: napięcie każdej fazy sieci, baterii i stringów PV oraz temperatury baterii i falownika. Wartość teraz, dziś, 7 dni i rekord. Ostrzeżenia o gorącym falowniku i zbyt wysokim napięciu stringu (progi w ustawieniach powiadomień).'],
           ['Monitor PV', 'Nowa karta w „Zysk i log”: moc i energia stringów PV1 i PV2, szczyt mocy, tabela dni z oceną (zgodnie z prognozą, słabo, śnieg, ograniczanie). Ostrzeżenia na telefon, gdy string przestaje produkować albo PV daje zero mimo słońca, oraz do skrzynki, gdy PV jest poniżej prognozy 3 doby z rzędu.'],
         ],
       },
@@ -1293,7 +1294,17 @@
             + (pu ? `<div class="ex-note" style="margin-top:4px;color:var(--red);">☀️ PV poniżej prognozy ${pu.days.length} doby z rzędu (łącznie ${exEsc(exFmt(Number(pu.ratio) * 100, 0))}% prognozy). Sprawdź śnieg, zabrudzenie, zacienienie i oba stringi.</div>` : '')
             + '</div>';
         }
-        cfHtml += wearHtml + storyHtml + yoyHtml + gridHtml + pvHtml;
+        const vw = s.data.vt_watch && typeof s.data.vt_watch === 'object' ? s.data.vt_watch : null;
+        let vtHtml = '';
+        if (vw && Array.isArray(vw.rows) && vw.rows.length) {
+          const f1 = (v, u) => (exNum(v) === null ? '—' : exFmt(v, u === '°C' ? 1 : 0) + ' ' + u);
+          const rng = (a, u) => (Array.isArray(a) && a.length === 2 ? (Number(a[0]) === Number(a[1]) ? f1(a[0], u) : `${exFmt(a[0], u === '°C' ? 1 : 0)}–${f1(a[1], u)}`) : '—');
+          const rowsV = vw.rows.map((r) => `<tr><td>${exEsc(r.label)}</td><td style="text-align:right;"><b>${f1(r.now, r.unit)}</b></td><td style="text-align:right;">${rng(r.today, r.unit)}</td><td style="text-align:right;">${rng(r.week, r.unit)}</td><td style="text-align:right;">${f1(r.record, r.unit)}</td></tr>`).join('');
+          vtHtml = `<div data-role="vt-watch" style="margin:8px 0;"><div style="font-size:12px;font-weight:600;margin-bottom:2px;">🌡 Napięcia i temperatury</div>`
+            + '<div class="ex-note">Napięcia sieci (każda faza), baterii i stringów PV oraz temperatury baterii i falownika. „Rekord” to największa wartość z zapisanych dni (do 45).</div>'
+            + `<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:12px;margin-top:4px;"><thead><tr style="color:var(--muted);text-align:right;"><th style="text-align:left;font-weight:600;"></th><th style="font-weight:600;">Teraz</th><th style="font-weight:600;">Dziś (min–maks.)</th><th style="font-weight:600;">7 dni (min–maks.)</th><th style="font-weight:600;">Rekord</th></tr></thead><tbody>${rowsV}</tbody></table></div></div>`;
+        }
+        cfHtml += wearHtml + storyHtml + yoyHtml + gridHtml + pvHtml + vtHtml;
         if (!p.days) {
           return `<div class="ex-nav" style="justify-content:flex-start;flex-wrap:wrap;gap:6px;">${pills}</div>${cfHtml}
             <div class="chart-empty">Brak danych za ten okres. Oszczędności liczą się od dnia instalacji wersji 0.8.5 — pierwszy pełny dzień pojawi się jutro.</div>`;

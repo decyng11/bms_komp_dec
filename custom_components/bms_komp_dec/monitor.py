@@ -25,9 +25,10 @@ from . import sunny as sunny_mod
 from . import sensorfault
 from . import gridwatch
 from . import pvwatch
+from . import vtwatch
 from . import notify_cfg as ncfg
-from .const import CONF_BATTERY_TEMPERATURE, CONF_GRID_POWER, CONF_GRID_VOLTAGE_L1, CONF_GRID_VOLTAGE_L2, CONF_GRID_VOLTAGE_L3, CONF_PV_POWER, CONF_PV1_VOLTAGE, CONF_PV1_CURRENT, CONF_PV2_VOLTAGE, CONF_PV2_CURRENT
-from .helpers import switch_on
+from .const import CONF_BATTERY_TEMPERATURE, CONF_GRID_POWER, CONF_GRID_VOLTAGE_L1, CONF_GRID_VOLTAGE_L2, CONF_GRID_VOLTAGE_L3, CONF_PV_POWER, CONF_PV1_VOLTAGE, CONF_PV1_CURRENT, CONF_PV2_VOLTAGE, CONF_PV2_CURRENT, CONF_BATTERY_VOLTAGE
+from .helpers import state_float, switch_on
 from .tariff import get_profile, next_offpeak_window
 
 _LOGGER = logging.getLogger(__name__)
@@ -191,7 +192,7 @@ class Monitor:
         for name, chk in (("niski SOC", self._low_soc), ("alarmy", self._alarms),
                           ("ceny RCE", self._rce), ("łączność", self._comm),
                           ("SOC dnia", self._soc_track), ("bateria pełna", self._battery_full),
-                          ("temperatura", self._battery_temp), ("sieć", self._grid_outage), ("napięcie sieci", self._grid_voltage), ("PV a prognoza", self._pv_under), ("stringi PV", self._pv_watch),
+                          ("temperatura", self._battery_temp), ("sieć", self._grid_outage), ("napięcie sieci", self._grid_voltage), ("PV a prognoza", self._pv_under), ("stringi PV", self._pv_watch), ("napięcia i temperatury", self._vt_watch),
                           ("ładowanie z sieci stoi", self._grid_charge_stalled), 
                           ("pobór z sieci", self._high_import), ("ceny jutro", self._prices_tomorrow),
                           ("źródła danych", self._sources), ("zużycie", self._load_above),
@@ -488,6 +489,68 @@ class Monitor:
                 "pv_dead", "☀️ EMS: PV nie produkuje mimo słońca",
                 f"Prognoza na tę godzinę to ok. {exp:.1f} kW, a PV daje {total or 0:.0f} W od {dead_s / 60:.0f} min (bateria nie jest pełna). "
                 f"Sprawdź, czy panele nie są przykryte śniegiem, rozłącznik DC, falownik i komunikaty o błędach.", level="error")
+
+    VT_DISCOVER_S = 600.0
+
+    def _inverter_temps(self, now_ts: float) -> dict[str, str]:
+        """{klucz kanału: entity_id} — czujniki temperatury falownika (poza baterią) znalezione po prefiksie encji falownika."""
+        rt = self.rt
+        cache = getattr(rt, "_vt_temps", None)
+        if cache and now_ts - cache[0] < self.VT_DISCOVER_S:
+            return cache[1]
+        out: dict[str, str] = {}
+        try:
+            from .inverter_floor import _prefix
+            prefix = _prefix(rt.hass)
+            batt = str(rt.coordinator.config.get(CONF_BATTERY_TEMPERATURE, "") or "") if hasattr(rt.coordinator, "config") else ""
+            for stt in rt.hass.states.async_all("sensor"):
+                eid = stt.entity_id
+                tail = eid.split(".", 1)[-1]
+                if "temp" not in tail or eid == batt or "battery" in tail or not tail.startswith(prefix + "_"):
+                    continue
+                key, label = vtwatch.temp_label(eid, prefix)
+                out[key] = eid
+                rt._vt_labels = {**getattr(rt, "_vt_labels", {}), key: (label, "°C")}   # noqa: SLF001
+        except Exception:  # noqa: BLE001
+            out = {}
+        rt._vt_temps = (now_ts, out)   # noqa: SLF001
+        return out
+
+    async def _vt_watch(self, now: datetime) -> None:
+        """Napięcia i temperatury do karty „Napięcia i temperatury”; ostrzeżenia o gorącym falowniku i wysokim napięciu stringu."""
+        rt = self.rt
+        co = rt.coordinator
+        loc = dt_util.as_local(now)
+        iso = loc.date().isoformat()
+        ts = now.timestamp()
+        read = {
+            "grid_l1": co.get_float_opt(CONF_GRID_VOLTAGE_L1), "grid_l2": co.get_float_opt(CONF_GRID_VOLTAGE_L2),
+            "grid_l3": co.get_float_opt(CONF_GRID_VOLTAGE_L3), "batt_v": co.get_float_opt(CONF_BATTERY_VOLTAGE),
+            "pv1_v": co.get_float_opt(CONF_PV1_VOLTAGE), "pv2_v": co.get_float_opt(CONF_PV2_VOLTAGE),
+            "batt_t": co.get_float_opt(CONF_BATTERY_TEMPERATURE),
+        }
+        temps = self._inverter_temps(ts)
+        for key, eid in temps.items():
+            read[key] = state_float(rt.hass, eid)
+        st = rt.state.setdefault("vtwatch", {})
+        vtwatch.sample(st, iso, read)
+        hot = [(k, read[k]) for k in temps if isinstance(read.get(k), (int, float))]
+        thr = self._thr("inverter_temp_high") or 75.0
+        worst = max(hot, key=lambda x: x[1], default=None)
+        if worst and worst[1] >= thr and self._once("inverter_temp_high", iso):
+            label = (getattr(rt, "_vt_labels", {}) or {}).get(worst[0], (worst[0], ""))[0]
+            await self.notifier.send(
+                "inverter_temp_high", "🌡 EMS: wysoka temperatura falownika",
+                f"{label}: {worst[1]:.0f} °C (próg {thr:.0f} °C). Przy dalszym wzroście falownik zmniejsza moc, więc PV może dawać mniej. "
+                f"Sprawdź wentylację i czy nic nie zasłania radiatora.", level="warn")
+        vthr = self._thr("pv_voltage_high") or 480.0
+        pvv = [(k, read[k]) for k in ("pv1_v", "pv2_v") if isinstance(read.get(k), (int, float))]
+        w2 = max(pvv, key=lambda x: x[1], default=None)
+        if w2 and w2[1] >= vthr and self._once("pv_voltage_high", iso):
+            await self.notifier.send(
+                "pv_voltage_high", "⚡ EMS: wysokie napięcie stringu PV",
+                f"{'PV1' if w2[0] == 'pv1_v' else 'PV2'}: {w2[1]:.0f} V (próg {vthr:.0f} V). Zimą napięcie paneli rośnie, a po przekroczeniu limitu falownika "
+                f"może się wyłączyć albo ulec uszkodzeniu. Sprawdź limit swojego falownika i liczbę paneli w stringu.", level="warn")
 
     async def _grid_outage(self, now: datetime) -> None:
         v = self.rt.coordinator.get_float_opt(CONF_GRID_VOLTAGE_L1)

@@ -27,6 +27,7 @@ from . import settingsio
 from . import yoy as yoy_mod
 from . import gridwatch as gridwatch_mod
 from . import pvwatch as pvwatch_mod
+from . import vtwatch as vtwatch_mod
 from . import batteryhold as hold_mod
 from .batteryhold import BatteryHold
 from .gridlimit import GridLimiter
@@ -2700,6 +2701,14 @@ class BmsRuntime:
         except Exception:  # noqa: BLE001
             _LOGGER.debug("EMS: widok monitora PV nieudany", exc_info=True)
             return {"rows": [], "today": {}, "avg_ratio": None, "pv_under": None}
+
+    def vt_watch(self) -> dict[str, Any]:
+        """Napięcia i temperatury: teraz, dziś, 7 dni i rekordy (vtwatch)."""
+        try:
+            return vtwatch_mod.view(self.state.get("vtwatch") or {}, dt_util.now().date(), getattr(self, "_vt_labels", None))
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("EMS: widok napięć i temperatur nieudany", exc_info=True)
+            return {"rows": []}
 
     def wear_view(self) -> dict[str, Any]:
         try:

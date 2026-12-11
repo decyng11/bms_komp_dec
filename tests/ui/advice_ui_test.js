@@ -8,6 +8,7 @@ const BASE = () => ({ savings: { last30: { days: 0 } }, accuracy: { pv: {}, load
   advice_done: [],
   yoy: { available: true, window: 30, cur: { revenue: 40, cost: 10, net: 30, import_kwh: 100, export_kwh: 150 }, prev: { revenue: 20, cost: 30, net: -10, import_kwh: 160, export_kwh: 60 }, diff: { revenue: 20, cost: -20, net: 40, import_kwh: -60, export_kwh: 90 }, pct: { revenue: 100, cost: -66.7, net: null, import_kwh: -37.5, export_kwh: 150 }, note: 'Okres porównywany: test.' },
   grid_watch: { rows: [{ date: '2026-12-10', max10: 252, max: 254, min: 231, m250: 41, m253: 0 }], worst: null, warn_v: 250, limit_v: 253, days_over: 1, note: 'Falownik odłącza się powyżej ok. 253 V.', pv_under: null },
+  vt_watch: { rows: [{ key: 'grid_l1', label: 'Sieć L1', unit: 'V', now: 243, today: [236, 252], week: [230, 253], record: 254, avg_today: 244 }, { key: 't_dc', label: 'Falownik: DC', unit: '°C', now: 52.5, today: [30.1, 61.2], week: [28, 66.4], record: 70.9, avg_today: 45 }] },
   pv_watch: { rows: [{ date: '2026-12-10', forecast: 6.0, actual: 5.5, ratio: 0.92, peak_w: 4800, share1: 56, status: 'ok', text: 'zgodnie z prognozą' }, { date: '2026-12-09', forecast: 6.0, actual: 2.0, ratio: 0.33, peak_w: 1900, share1: 50, status: 'snow', text: 'poniżej prognozy, możliwy śnieg' }],
     today: { peak_w: 3200, e1: 2.0, e2: 0.0, p1_peak: 2100, p2_peak: 20 }, avg_ratio: 0.62, best_peak_w: 4800, pv_under: { days: [{}, {}, {}], ratio: 0.42 } },
   wear_view: { wear_per_kwh: 0.2, total_wear: 2, days: [{ date: '2026-11-24', dis_kwh: 10, wear_pln: 2, net: 5, net_after: 3 }] },
@@ -37,6 +38,7 @@ const BASE = () => ({ savings: { last30: { days: 0 } }, accuracy: { pv: {}, load
     ok(/Zużycie baterii w złotówkach/.test(t2) && /Po zużyciu/.test(t2), 'tabela zużycia baterii');
     ok(/Napięcie sieci i PV/.test(t2) && /252 V/.test(t2) && /41 min/.test(t2), 'napięcie sieci: tabela');
     ok(/Monitor PV/.test(t2) && /PV1 2,0 kWh/.test(t2) && /PV2 0,0 kWh/.test(t2) && /możliwy śnieg/.test(t2) && /56\/44/.test(t2) && /4,8 kW/.test(t2) && /PV poniżej prognozy 3 doby z rzędu/.test(t2) && /42%/.test(t2), 'monitor PV: stringi, tabela dni, ocena, seria poniżej prognozy');
+    ok(/Napięcia i temperatury/.test(t2) && /Sieć L1/.test(t2) && /243 V/.test(t2) && /236–252 V/.test(t2) && /Falownik: DC/.test(t2) && /52,5 °C/.test(t2) && /30,1–61,2 °C/.test(t2) && /70,9 °C/.test(t2), 'napięcia i temperatury: tabela');
     ok(/Decyzje planu w ciągu doby/.test(t2) && /Plan jest stabilny/.test(t2) && /pomijam/.test(t2), 'oś decyzji planu');
     if (admin) {
       await e.q(() => __el.shadowRoot.querySelector('#exAccBox [data-exi="adv-apply"]').click()); await sleep(500);
