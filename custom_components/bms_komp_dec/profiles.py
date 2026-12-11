@@ -42,7 +42,7 @@ BY_ID = {p["id"]: p for p in PROFILES}
 # prądy i moce (sprzęt), znak baterii, ręczne wymuszanie ładowania, autostosowanie oraz zabezpieczenia (blokada sprzedaży po imporcie,
 # blokada arbitrażu, dzienny limit importu) — profil nie może ich po cichu zmienić.
 CUSTOM_SWITCHES = ("sell_enabled", "grid_charge_enabled", "dynamic_reserve", "auto_enable_sets", "grid_stop_at_target", "negative_price_reaction",
-                   "profit_check", "vacation_mode", "pv_forecast_correction", "pv_fallback_forecast", "live_load_correction",
+                   "profit_check", "vacation_mode", "pv_forecast_correction", "pv_fallback_forecast", "live_load_correction", "load_price_caution",
                    "sale_power_fit", "device_control", "notifications_enabled")
 CUSTOM_NUMBERS = ("min_soc_for_sell", "min_soc_for_pv_export", "min_soc_for_pv_export_stop", "pv_plan_pessimism_pct", "low_price_threshold",
                   "min_sell_margin", "reserve_floor_soc", "dawn_margin_soc", "auto_apply_max_shift_h", "vacation_load_w",

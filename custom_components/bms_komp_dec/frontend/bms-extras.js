@@ -9,6 +9,13 @@
     const BMS_INFO = { card: shared.version || '', url: shared.urlVersion || '' };
     // Co nowego po aktualizacji: pokazywane raz na przeglądarkę, po zmianie wersji karty. Dopisuj nową wersję na górze.
     const WHATS_NEW = {
+      '0.9.6.13': {
+        items: [
+          ['Plan a obecne ustawienia falownika', 'Pod wykresem planu widać koszt najbliższych godzin przy programach Time of Use, które falownik ma wpisane teraz, obok kosztu planu EMS. Od razu wiadomo, ile daje plan i czy ręczny program nie jest gorszy.'],
+          ['Ostrożność zużycia z cen', 'Nowy przełącznik (domyślnie wyłączony): plan liczy z zużyciem wyższym o margines wynikający z różnicy cen szczyt i noc oraz z błędów prognozy. Przy płaskich cenach nic się nie zmienia. Pod wykresem widać podgląd także przy wyłączonym przełączniku.'],
+          ['Napięcie sieci i PV', 'W „Zysk i log” tabela napięcia sieci z ostatnich dni (maksimum, minuty powyżej 250 V i 253 V). Ostrzeżenie o wysokim napięciu oraz o produkcji PV poniżej prognozy przez 3 doby z rzędu (śnieg, zabrudzenie, awaria stringu). Oba trafiają do skrzynki, bez telefonu.'],
+        ],
+      },
       '0.9.6.12': {
         items: [
           ['Plan na dziś: najtańsze godziny', 'Taryfa dynamiczna: ładowanie z sieci szuka najtańszego bloku w całej reszcie dnia, także w dzień (gdy PV i tak nie naładuje baterii).'],
@@ -647,6 +654,17 @@
             const sv = exNum(pcs.saving);
             lines.push(`<div>💵 Szacunek na ${exFmt(pcs.hours, 0)} h: z planem <b>${exFmt(pcs.cost_plan, 2)} zł</b>, bez planu <b>${exFmt(pcs.cost_base, 2)} zł</b> — ${sv >= 0.01 ? `plan oszczędza ok. <b>${exFmt(sv, 2)} zł</b>` : 'plan nie zmienia kosztu'} (z wyceną energii zostającej w baterii; SOC na końcu ${exFmt(pcs.end_soc_plan, 0, '%')} wobec ${exFmt(pcs.end_soc_base, 0, '%')} bez planu).</div>`);
           }
+          const ic = as.inverter_cmp;
+          if (ic && ic.available) {
+            const sv = exNum(ic.saving);
+            lines.push(`<div>🔌 Plan a obecne ustawienia falownika (${exFmt(ic.hours, 0)} h): z planem <b>${exFmt(ic.cost_plan, 2)} zł</b>, przy programach z falownika <b>${exFmt(ic.cost_inv, 2)} zł</b> — ${sv !== null && sv >= 0.01 ? `plan jest lepszy o ok. <b>${exFmt(sv, 2)} zł</b>` : (sv !== null && sv <= -0.01 ? `<span style="color:var(--red);">obecne ustawienia wychodzą taniej o ok. ${exFmt(-sv, 2)} zł</span>` : 'bez różnicy (plan prawdopodobnie już jest zastosowany)')}. Falownik liczony bez sprzedaży z baterii; SOC na końcu: plan ${exFmt(ic.end_soc_plan, 0, '%')}, falownik ${exFmt(ic.end_soc_inv, 0, '%')}.</div>`);
+          } else if (ic && ic.reason) {
+            lines.push(`<div style="color:var(--muted);">🔌 ${exEsc(ic.reason)}</div>`);
+          }
+          const lcn = as.load_caution;
+          if (lcn && exNum(lcn.q) !== null && exNum(lcn.mult) > 1.001) {
+            lines.push(`<div>🛡 Ostrożność zużycia z cen: kwantyl <b>${exFmt(Number(lcn.q) * 100, 0)}%</b> (szczyt ${exFmt(lcn.price_hi, 2)} zł, noc ${exFmt(lcn.price_lo, 2)} zł), zużycie × <b>${exFmt(lcn.mult, 2)}</b> = +${exFmt(lcn.extra_kwh, 1)} kWh jutro — ${lcn.applied ? 'plan to uwzględnia' : 'tylko podgląd, przełącznik „Ostrożność zużycia z cen” jest wyłączony'}.</div>`);
+          }
           const scn = as.scenarios;
           if (scn && scn.weak && scn.good) {
             const w = scn.weak, g = scn.good;
@@ -1250,7 +1268,17 @@
               + '</tbody></table></div></div>';
           }
         }
-        cfHtml += wearHtml + storyHtml + yoyHtml;
+        const gw = s.data.grid_watch && typeof s.data.grid_watch === 'object' ? s.data.grid_watch : null;
+        let gridHtml = '';
+        if (gw && ((Array.isArray(gw.rows) && gw.rows.length) || gw.pv_under)) {
+          const rowsG = (gw.rows || []).slice(0, 7).map((r) => `<tr><td>${exEsc(String(r.date).slice(5))}</td><td style="text-align:right;">${exEsc(exFmt(r.max10, 0))} V</td><td style="text-align:right;">${exEsc(exFmt(r.max, 0))} V</td><td style="text-align:right;color:${r.m250 > 0 ? 'var(--red)' : 'inherit'}">${exEsc(String(r.m250))} min</td><td style="text-align:right;color:${r.m253 > 0 ? 'var(--red)' : 'inherit'}">${exEsc(String(r.m253))} min</td></tr>`).join('');
+          const pu = gw.pv_under;
+          gridHtml = `<div data-role="grid-watch" style="margin:8px 0;"><div style="font-size:12px;font-weight:600;margin-bottom:2px;">⚡ Napięcie sieci i PV</div>`
+            + (rowsG ? `<div class="ex-note">${exEsc(gw.note || '')}</div><div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:12px;margin-top:4px;"><thead><tr style="color:var(--muted);text-align:right;"><th style="text-align:left;font-weight:600;">Dzień</th><th style="font-weight:600;">Maks. (średnia 10 min)</th><th style="font-weight:600;">Maks.</th><th style="font-weight:600;">≥ ${exEsc(exFmt(gw.warn_v, 0))} V</th><th style="font-weight:600;">≥ ${exEsc(exFmt(gw.limit_v, 0))} V</th></tr></thead><tbody>${rowsG}</tbody></table></div>` : '')
+            + (pu ? `<div class="ex-note" style="margin-top:4px;color:var(--red);">☀️ PV poniżej prognozy ${pu.days.length} doby z rzędu (łącznie ${exEsc(exFmt(Number(pu.ratio) * 100, 0))}% prognozy). Sprawdź śnieg, zabrudzenie, zacienienie i oba stringi.</div>` : '')
+            + '</div>';
+        }
+        cfHtml += wearHtml + storyHtml + yoyHtml + gridHtml;
         if (!p.days) {
           return `<div class="ex-nav" style="justify-content:flex-start;flex-wrap:wrap;gap:6px;">${pills}</div>${cfHtml}
             <div class="chart-empty">Brak danych za ten okres. Oszczędności liczą się od dnia instalacji wersji 0.8.5 — pierwszy pełny dzień pojawi się jutro.</div>`;
@@ -2136,6 +2164,6 @@
 
   };
   install.contract = 1;
-  install.version = '0.9.6.12';
+  install.version = '0.9.6.13';
   window.__bmsExtrasInstall = install;
 })();

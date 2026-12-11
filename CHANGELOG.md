@@ -1,3 +1,10 @@
+# EMS komp-dec 0.9.6.13
+
+- **Plan a obecne ustawienia falownika:** pod wykresem planu koszt najbliższych godzin przy programach Time of Use, które falownik ma wpisane teraz (ładowanie do SOC programu, rozładowanie do progu, bez sprzedaży z baterii), obok kosztu planu EMS. Pokazuje oszczędność w zł albo informację, że obecne ustawienia wychodzą taniej. Bez programów lub przy wyłączonym Time of Use widać powód zamiast liczby.
+- **Ostrożność zużycia z cen:** nowy przełącznik `load_price_caution` (domyślnie wyłączony). Docelowy kwantyl prognozy zużycia liczy się z cen: q = Cu / (Cu + Co), gdzie Cu to koszt zaniżenia zużycia (zakup w szczycie zamiast taniej nocy, ze stratami), a Co to koszt zawyżenia (straty cyklu, zużycie baterii). Mnożnik = 1 + z(q) × σ / prognoza z przedziału prognozy, najwyżej ×1,25; reszta dzisiejszej doby dostaje połowę mnożnika. Przy płaskich cenach mnożnik wynosi 1. Podgląd (kwantyl, mnożnik, dodatkowe kWh) jest pod wykresem także przy wyłączonym przełączniku.
+- **Monitor napięcia sieci:** średnia 10-minutowa z trzech faz, dobowe maksimum i minuty ≥ 250 V oraz ≥ 253 V (30 dób). Ostrzeżenie raz na dobę, gdy średnia dochodzi do progu (domyślnie 250 V, do ustawienia). Tabela w „Zysk i log”.
+- **Monitor PV względem prognozy:** gdy przez 3 kolejne doby produkcja jest poniżej 60% prognozy (przy prognozie co najmniej 2,5 kWh), przychodzi ostrzeżenie (śnieg, zabrudzenie, zacienienie, awaria stringu). Nowe rodzaje powiadomień `grid_voltage_high` i `pv_under` trafiają do skrzynki, bez telefonu.
+
 # EMS komp-dec 0.9.6.12
 
 - **Naprawa wyładowania wpisu:** przy przeładowaniu/wyłączeniu integracji HA zgłaszał „TypeError: a coroutine was expected, got <Task>” (callback `restore_on_start` zwracał gotowy Task). Teraz bateria jest puszczana poprawnie także przy wyładowaniu.

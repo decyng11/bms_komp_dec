@@ -23,8 +23,9 @@ from . import tomorrowplan as tomorrowplan_mod
 from . import pricewin as pricewin_mod
 from . import sunny as sunny_mod
 from . import sensorfault
+from . import gridwatch
 from . import notify_cfg as ncfg
-from .const import CONF_BATTERY_TEMPERATURE, CONF_GRID_POWER, CONF_GRID_VOLTAGE_L1
+from .const import CONF_BATTERY_TEMPERATURE, CONF_GRID_POWER, CONF_GRID_VOLTAGE_L1, CONF_GRID_VOLTAGE_L2, CONF_GRID_VOLTAGE_L3
 from .helpers import switch_on
 from .tariff import get_profile, next_offpeak_window
 
@@ -189,7 +190,7 @@ class Monitor:
         for name, chk in (("niski SOC", self._low_soc), ("alarmy", self._alarms),
                           ("ceny RCE", self._rce), ("łączność", self._comm),
                           ("SOC dnia", self._soc_track), ("bateria pełna", self._battery_full),
-                          ("temperatura", self._battery_temp), ("sieć", self._grid_outage),
+                          ("temperatura", self._battery_temp), ("sieć", self._grid_outage), ("napięcie sieci", self._grid_voltage), ("PV a prognoza", self._pv_under),
                           ("ładowanie z sieci stoi", self._grid_charge_stalled), 
                           ("pobór z sieci", self._high_import), ("ceny jutro", self._prices_tomorrow),
                           ("źródła danych", self._sources), ("zużycie", self._load_above),
@@ -404,6 +405,41 @@ class Monitor:
                                          f"Temperatura baterii {t:.1f} °C (próg {lo:.0f} °C). Ładowanie w niskiej temperaturze skraca życie ogniw.")
             elif t > lo + 3.0:
                 st["lo"] = False
+
+    async def _grid_voltage(self, now: datetime) -> None:
+        """Średnia 10-min napięcia sieci i statystyki doby (gridwatch); ostrzeżenie raz na dobę przy zbliżaniu się do 253 V."""
+        co = self.rt.coordinator
+        volts = [co.get_float_opt(k) for k in (CONF_GRID_VOLTAGE_L1, CONF_GRID_VOLTAGE_L2, CONF_GRID_VOLTAGE_L3)]
+        st = self.rt.state.setdefault("gridwatch", {})
+        smp = gridwatch.sample(st, now.timestamp(), volts)
+        if smp is None:
+            return
+        day = dt_util.as_local(now).date().isoformat()
+        gridwatch.record(st, day, smp)
+        thr = self._thr("grid_voltage_high") or gridwatch.WARN_V
+        if smp["avg10"] >= thr and self._once("grid_voltage_high", day):
+            d = st["days"][day]
+            await self.notifier.send(
+                "grid_voltage_high", "⚡ EMS: wysokie napięcie sieci",
+                f"Napięcie sieci (średnia 10 min) {smp['avg10']:.0f} V, próg ostrzeżenia {thr:.0f} V. Falownik odłącza się przy ok. {gridwatch.LIMIT_V:.0f} V, "
+                f"więc produkcja PV może być ucinana. Dziś maksimum {d['max10']:.0f} V.", level="info")
+
+    async def _pv_under(self, now: datetime) -> None:
+        """Produkcja PV przez kilka dób z rzędu wyraźnie poniżej prognozy po korekcie z historii."""
+        loc = dt_util.as_local(now)
+        if loc.hour < 9:
+            return
+        ins = getattr(self.rt, "insights", None)
+        if ins is None or not hasattr(ins, "pv_caution_pairs"):
+            return
+        res = gridwatch.pv_shortfall(ins.pv_caution_pairs(loc.date()), loc.date())
+        if res is None or not self._once("pv_under", loc.date().isoformat()):
+            return
+        txt = ", ".join(f"{r['date'][5:]} {r['actual']:.1f}/{r['forecast']:.1f} kWh" for r in reversed(res["days"]))
+        await self.notifier.send(
+            "pv_under", "☀️ EMS: PV poniżej prognozy od kilku dni",
+            f"Produkcja to tylko {res['ratio'] * 100:.0f}% prognozy przez {len(res['days'])} doby z rzędu ({txt}). "
+            f"Sprawdź, czy panele nie są przykryte śniegiem lub zabrudzone, czy nic ich nie zacienia i czy oba stringi pracują.", level="info")
 
     async def _grid_outage(self, now: datetime) -> None:
         v = self.rt.coordinator.get_float_opt(CONF_GRID_VOLTAGE_L1)

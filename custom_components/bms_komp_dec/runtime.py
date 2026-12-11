@@ -25,6 +25,7 @@ from . import planhold
 from . import planstory
 from . import settingsio
 from . import yoy as yoy_mod
+from . import gridwatch as gridwatch_mod
 from . import batteryhold as hold_mod
 from .batteryhold import BatteryHold
 from .gridlimit import GridLimiter
@@ -2664,6 +2665,18 @@ class BmsRuntime:
         except Exception:  # noqa: BLE001
             _LOGGER.debug("EMS: porównanie rok do roku nieudane", exc_info=True)
             return {"available": False, "note": "Porównanie rok do roku jest chwilowo niedostępne."}
+
+    def grid_watch(self) -> dict[str, Any]:
+        """Napięcie sieci z ostatnich dób (gridwatch) i seria dni z PV poniżej prognozy."""
+        try:
+            today = dt_util.now().date()
+            out = gridwatch_mod.view(self.state.get("gridwatch") or {}, today)
+            pairs = self.insights.pv_caution_pairs(today) if hasattr(self.insights, "pv_caution_pairs") else []
+            out["pv_under"] = gridwatch_mod.pv_shortfall(pairs, today)
+            return out
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("EMS: widok napięcia sieci nieudany", exc_info=True)
+            return {"rows": [], "worst": None, "days_over": 0, "pv_under": None, "note": ""}
 
     def wear_view(self) -> dict[str, Any]:
         try:

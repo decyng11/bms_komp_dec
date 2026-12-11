@@ -5,6 +5,7 @@ import logging
 import math
 import re
 from datetime import date, datetime, time as dtime, timedelta, timezone
+from statistics import NormalDist
 from typing import Any
 
 from homeassistant.core import HomeAssistant
@@ -25,10 +26,10 @@ from .const import (
     DEFAULT_PV_FORECAST_TODAY, DEFAULT_PV_FORECAST_TOMORROW, DEFAULT_MIN_SELL_MARGIN,
 )
 from .reserve import compute_reserve
-from .batteryhold import plan_hold, programs_available
+from .batteryhold import plan_hold, programs_available, NO_CHARGE
 from .helpers import clean_forecast, find_eid, normalize_price, number_value, state_str, switch_on, wear_cost_per_kwh
 from .tariff import G12wTariff, get_profile, is_g12w_peak
-from .inverter_floor import floor_profile
+from .inverter_floor import floor_profile, read_programs, HOLD_KEY
 from .pv_forecast import PvForecast, SOLCAST_DAY_ENTITIES
 from . import pvfallback as pvfb
 
@@ -945,7 +946,61 @@ class ScheduleOptimizer:
         # próg z falownika + margines (jak „margines świtu”): plan nie schodzi tak nisko, by alarmy odzywały się przy normalnej pracy
         ctx["night_floor"] = max(ctx["stop_soc"], ctx["reserve_floor"], HARD_FLOOR_SOC + 5.0,
                                  min(90.0, ctx["inv_dawn"] + ctx["dawn_margin"]) if ctx["inv_dawn"] > 0 else 0.0)
+        try:
+            self._apply_load_caution(ctx)
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.debug("EMS: ostrożność zużycia z cen: %s", err)
         return ctx
+
+    # ------------------------------------------------ ostrożność zużycia z cen
+    LOAD_Q_MIN, LOAD_Q_MAX = 0.5, 0.9
+    LOAD_MULT_MAX = 1.25
+
+    def _load_caution(self, ctx: dict) -> dict[str, Any]:
+        """Docelowy kwantyl prognozy zużycia z cen: q = Cu / (Cu + Co).
+
+        Cu: koszt zaniżenia zużycia o 1 kWh (brakuje baterii, kupujesz w szczycie zamiast w tanich godzinach, z uwzględnieniem strat).
+        Co: koszt zawyżenia o 1 kWh (nadmiarowe ładowanie: straty cyklu, zużycie baterii, drobny koszt zamrożonej energii).
+        Mnożnik = 1 + z(q) × (σ / prognoza) z przedziału prognozy; plan dostaje zużycie × mnożnik. Przy płaskich cenach q ≈ 0,5, mnożnik 1."""
+        on = switch_on(self.hass, "load_price_caution", False)
+        out: dict[str, Any] = {"on": on, "mult": 1.0, "q": None, "applied": False}
+        if ctx.get("mode") == "vacation" or clean_forecast(self.hass):
+            out["reason"] = "tryb urlopowy albo czysta prognoza"
+            return out
+        h0 = ctx["now"].hour + 1
+        ps = sorted(p for p in (self._buy_at(ctx, h) for h in range(h0, 48)) if p is not None)
+        if len(ps) < 12:
+            out["reason"] = "za mało cen"
+            return out
+        lo, hi = ps[max(0, int(0.1 * (len(ps) - 1)))], ps[min(len(ps) - 1, int(round(0.9 * (len(ps) - 1))))]
+        eff = max(0.5, min(1.0, float(ctx["eff"]) or 1.0))
+        wear = float(ctx.get("wear") or 0.0)
+        cu = max(0.0, hi - lo / eff)
+        co = max(0.03, wear + (1.0 - eff) * lo + 0.02)
+        q = min(self.LOAD_Q_MAX, max(self.LOAD_Q_MIN, cu / (cu + co) if cu + co > 0 else 0.5))
+        lf = (getattr(self.coordinator, "data", None) or {}).get("load_forecast") or {}
+        ci, fc = lf.get("confidence_interval"), lf.get("tomorrow_forecast")
+        try:
+            rel = float(ci["sigma"]) / float(fc)
+        except (TypeError, ValueError, KeyError, ZeroDivisionError):
+            out["reason"] = "brak przedziału prognozy zużycia"
+            return out
+        mult = min(self.LOAD_MULT_MAX, max(1.0, 1.0 + NormalDist().inv_cdf(q) * rel))
+        out.update({"q": round(q, 2), "mult": round(mult, 3), "cu": round(cu, 2), "co": round(co, 2), "price_lo": round(lo, 2),
+                    "price_hi": round(hi, 2), "extra_kwh": round(float(fc) * (mult - 1.0), 1), "applied": on and mult > 1.001})
+        return out
+
+    def _apply_load_caution(self, ctx: dict) -> None:
+        info = self._load_caution(ctx)
+        ctx["load_caution"] = info
+        if not info["applied"]:
+            return
+        m = float(info["mult"])
+        ctx["load_h"] = [float(v) * m for v in ctx["load_h"]]
+        lt = ctx.get("load_today")
+        if lt:
+            m_today = 1.0 + (m - 1.0) * 0.5            # reszta dzisiejszej doby jest pewniejsza niż jutro
+            ctx["load_today"] = [None if v is None else float(v) * m_today for v in lt]
 
     def _pv_abs(self, ctx: dict, h_abs: int) -> float:
         day, hh = divmod(h_abs, 24)
@@ -1086,6 +1141,9 @@ class ScheduleOptimizer:
         """Koszt netto energii z sieci (zł; import × cena zakupu − eksport × cena sprzedaży) dla godzin [h0, h1) i ślad SOC."""
         trace: list[float] = []
         self._run(ctx, soc0, h0, h1, grid, sale, trace=trace)
+        return self._cost_from_trace(ctx, soc0, h0, h1, trace), trace
+
+    def _cost_from_trace(self, ctx: dict, soc0: float, h0: int, h1: int, trace: list[float]) -> float | None:
         cap = float(ctx["cap"])
         eff = max(0.5, min(1.0, float(ctx["eff"]) or 1.0))
         prev, cost, known = soc0, 0.0, 0
@@ -1104,7 +1162,54 @@ class ScheduleOptimizer:
                 continue
             known += 1
             cost += g * float(price)
-        return (cost if known >= max(1, (h1 - h0) // 2) else None), trace
+        return cost if known >= max(1, (h1 - h0) // 2) else None
+
+    def _inverter_trace(self, ctx: dict, soc0: float, h0: int, h1: int, progs: list[tuple[int, float, str]]) -> list[float]:
+        """SOC godzina po godzinie przy programach Time of Use, jakie falownik ma wpisane TERAZ (bez sprzedaży i wstrzymania):
+        w programie z dozwolonym ładowaniem z sieci bateria ładuje się do SOC programu, poza tym zasila dom do progu."""
+        cap, eff, max_chg = float(ctx["cap"]), float(ctx["eff"]), float(ctx["max_chg_kw"])
+        soc, trace = soc0, []
+        for h in range(h0, h1):
+            m = (h % 24) * 60
+            cur = [p for p in progs if p[0] <= m]
+            _st, socp, chg = cur[-1] if cur else progs[-1]
+            delta = self._pv_abs(ctx, h) - self._load_abs(ctx, h)
+            new = soc + delta / cap * 100.0
+            if str(chg).lower() not in NO_CHARGE and soc < socp:
+                new = min(soc + (delta + max_chg * eff) / cap * 100.0, max(socp, soc))
+            fl = min(max(float(HARD_FLOOR_SOC), float(ctx["inv_floor_h"][h % 24])), soc)
+            soc = min(100.0, max(fl, new))
+            trace.append(soc)
+        return trace
+
+    def _inverter_compare(self, ctx: dict, h0: int, h1: int, c_plan: float | None, tr_plan: list[float]) -> dict[str, Any]:
+        """Koszt horyzontu przy obecnych ustawieniach falownika kontra plan EMS (zł). Falownik liczony bez sprzedaży z baterii."""
+        try:
+            prog = read_programs(self.hass)
+        except Exception:  # noqa: BLE001
+            prog = None
+        if not prog or not prog.get("progs"):
+            return {"available": False, "reason": "Brak kompletu programów Time of Use w falowniku, więc nie ma z czym porównać planu."}
+        if not prog.get("tou_on"):
+            return {"available": False, "reason": "Time of Use jest wyłączone w falowniku: bateria nie ładuje się z sieci według programów."}
+        orig = {}
+        try:
+            orig = self.hass.data.get(HOLD_KEY) or {}
+        except Exception:  # noqa: BLE001
+            pass
+        progs = sorted(((int(p["start"]), float(orig.get(p["soc_eid"], p["soc"])), str(p["charging"])) for p in prog["progs"]), key=lambda x: x[0])
+        soc0 = float(ctx["soc"])
+        tr = self._inverter_trace(ctx, soc0, h0, h1, progs)
+        c_inv = self._cost_from_trace(ctx, soc0, h0, h1, tr)
+        if c_inv is None or c_plan is None or not tr or not tr_plan:
+            return {"available": False, "reason": "Za mało cen, żeby porównać koszt."}
+        ps = [p for p in (self._buy_at(ctx, h) for h in range(h0, h1)) if p is not None]
+        ref = sorted(ps)[len(ps) // 2] if ps else 0.0
+        eff = max(0.5, min(1.0, float(ctx["eff"]) or 1.0))
+        end_val = (tr_plan[-1] - tr[-1]) / 100.0 * float(ctx["cap"]) * eff * ref
+        return {"available": True, "hours": h1 - h0, "cost_inv": round(c_inv, 2), "cost_plan": round(c_plan, 2),
+                "saving": round(c_inv - c_plan + end_val, 2), "end_soc_inv": round(tr[-1], 0), "end_soc_plan": round(tr_plan[-1], 0),
+                "min_soc_inv": round(min(tr), 0)}
 
     def _plan_insights(self, ctx: dict) -> dict[str, Any]:
         """Koszt planu w zł względem „bez planu” i dwa scenariusze PV (słabe ×0,6, dobre ×1,2) — jak plan zniesie błąd prognozy."""
@@ -1131,6 +1236,7 @@ class ScheduleOptimizer:
             out["plan_cost"] = {"hours": h1 - h0, "cost_plan": round(c_plan, 2), "cost_base": round(c_base, 2),
                                 "saving": round(c_base - c_plan + end_val, 2), "end_soc_plan": round(tr_plan[-1], 0),
                                 "end_soc_base": round(tr_base[-1], 0)}
+        out["inverter_cmp"] = self._inverter_compare(ctx, h0, h1, c_plan, tr_plan)
         floor_at = lambda h: max(float(HARD_FLOOR_SOC), float(ctx["inv_floor_h"][h % 24]))   # noqa: E731
         scen: dict[str, Any] = {}
         for name, k in (("weak", 0.6), ("good", 1.2)):
@@ -1312,6 +1418,7 @@ class ScheduleOptimizer:
             "sale_windows": [dict(w) for w in (ctx.get("sale_windows") or [])],
             "mode": ctx["mode"],
             "hold_reason": ctx.get("hold_reason"),
+            "load_caution": ctx.get("load_caution"),
             "price_warning": self._price_warning(ctx),
             **(ctx.get("plan_extra") or {}),
         }
