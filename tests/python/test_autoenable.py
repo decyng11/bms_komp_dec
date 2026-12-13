@@ -17,7 +17,7 @@ async def main():
         S.set(f"time.bms_{k}", v)
     for sw in ("ladowanie_z_sieci_1", "bateria_sprzedaz_1"):
         S.set(f"switch.bms_{sw}", "off")
-    S.set("switch.bms_auto_apply", "on")
+    S.set("switch.bms_auto_apply", "on"); S.set("switch.bms_day_lock", "off")
     res = {"proposals": {
         "start_grid_charge": prop("22:00", "23:00"), "stop_grid_charge": prop("04:00", "05:00"),
         "bateria_sprzedaz_start": prop("17:00", "18:00"), "bateria_sprzedaz_stop": prop("19:00", "20:00")}}
@@ -38,7 +38,7 @@ async def main():
     for sw in ("ladowanie_z_sieci_1", "bateria_sprzedaz_1"):
         S.set(f"switch.bms_{sw}", "off")
     c.data = {**(c.data or {}), "energy_battery_charge_today": 12.0, "energy_pv_today": 2.0}
-    S.set("switch.bms_auto_apply", "on")
+    S.set("switch.bms_auto_apply", "on"); S.set("switch.bms_day_lock", "off")
     check("warunek testu: arbitraż blokuje sprzedaż", rt.arbitrage_status()[0] is True)
     out = await automation.async_auto_apply(rt, hass, res)
     check("arbitraż: sprzedaży nie włączono", S.get("switch.bms_bateria_sprzedaz_1").state == "off", S.get("switch.bms_bateria_sprzedaz_1").state)
@@ -62,7 +62,7 @@ async def main():
     same = lambda v: {"skip": False, "proposed": v, "current": v, "confidence": "high", "reason": "x"}
     hass, c, opt, rt = build(); S = hass.states
     S.set("time.bms_start_grid_charge", "03:00:00"); S.set("time.bms_stop_grid_charge", "05:00:00")
-    S.set("switch.bms_ladowanie_z_sieci_1", "off"); S.set("switch.bms_auto_apply", "on")
+    S.set("switch.bms_ladowanie_z_sieci_1", "off"); S.set("switch.bms_auto_apply", "on"); S.set("switch.bms_day_lock", "off")
     pl = {"proposals": {"start_grid_charge": same("03:00"), "stop_grid_charge": same("05:00")}}
     await automation.async_auto_apply(rt, hass, pl)
     check("te same godziny + zestaw wyłączony: auto-stosowanie włącza zestaw", S.get("switch.bms_ladowanie_z_sieci_1").state == "on")
@@ -84,7 +84,7 @@ async def main():
     # sprzedaż: na żywo nie uzbrajamy, a w propozycji dziennej tylko bez zakazu sprzedaży
     hass, c, opt, rt = build(); S = hass.states
     S.set("time.bms_bateria_sprzedaz_start", "17:00:00"); S.set("time.bms_bateria_sprzedaz_stop", "19:00:00")
-    S.set("switch.bms_bateria_sprzedaz_1", "off"); S.set("switch.bms_auto_apply", "on")
+    S.set("switch.bms_bateria_sprzedaz_1", "off"); S.set("switch.bms_auto_apply", "on"); S.set("switch.bms_day_lock", "off")
     ps = {"proposals": {"bateria_sprzedaz_start": same("17:00"), "bateria_sprzedaz_stop": same("19:00")}}
     await automation.async_live_apply(rt, hass, ps, dt_util.now().replace(hour=12, minute=0))
     check("sprzedaż: plan na żywo nie włącza zestawu", S.get("switch.bms_bateria_sprzedaz_1").state == "off")
@@ -118,7 +118,7 @@ async def main():
     # --- po STOP-ie stary plan (sprzed STOP-u) nie włącza zestawu z powrotem; świeży plan tak
     hass, c, opt, rt = build(); S = hass.states
     S.set("time.bms_start_grid_charge_2", "11:00:00"); S.set("time.bms_stop_grid_charge_2", "13:00:00")
-    S.set("switch.bms_ladowanie_z_sieci_2", "off"); S.set("switch.bms_auto_apply", "on")
+    S.set("switch.bms_ladowanie_z_sieci_2", "off"); S.set("switch.bms_auto_apply", "on"); S.set("switch.bms_day_lock", "off")
     t13 = dt_util.now().replace(hour=13, minute=0, second=30, microsecond=0)
     rt.fired["stop_grid_charge_2"] = t13
     pl2 = {"generated_at": (t13 - timedelta(minutes=10)).isoformat(),

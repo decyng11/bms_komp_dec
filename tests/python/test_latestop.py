@@ -75,7 +75,7 @@ async def main():
 
     # --- limit przesunięcia nie blokuje pustego (wyzerowanego) okna
     hass, c, opt, rt = build(); S = hass.states
-    S.set("switch.bms_auto_apply", "on"); S.set("switch.bms_bateria_sprzedaz_2", "off")
+    S.set("switch.bms_auto_apply", "on"); S.set("switch.bms_day_lock", "off"); S.set("switch.bms_bateria_sprzedaz_2", "off")
     S.set("time.bms_bateria_sprzedaz_start_2", "08:00:00"); S.set("time.bms_bateria_sprzedaz_stop_2", "08:00:00")
     c.data = {"energy_battery_charge_today": 0.0, "energy_pv_today": 30.0}
     pp = lambda cur, new: {"skip": False, "proposed": new, "current": cur, "confidence": "high", "reason": "x"}
@@ -89,7 +89,7 @@ async def main():
 
     # --- cofnięcie przywraca wyzerowane godziny sprzedaży
     hass, c, opt, rt = build(); S = hass.states
-    S.set("switch.bms_auto_apply", "on"); S.set("switch.bms_bateria_sprzedaz_2", "on")
+    S.set("switch.bms_auto_apply", "on"); S.set("switch.bms_day_lock", "off"); S.set("switch.bms_bateria_sprzedaz_2", "on")
     S.set("time.bms_bateria_sprzedaz_start_2", "18:00:00"); S.set("time.bms_bateria_sprzedaz_stop_2", "19:00:00")
     sk = {"skip": True, "proposed": None, "current": "18:00", "confidence": "high", "reason": "Pomiń — nieopłacalna"}
     await automation.async_auto_apply(rt, hass, {"proposals": {"bateria_sprzedaz_start_2": sk, "bateria_sprzedaz_stop_2": sk}})
@@ -100,7 +100,7 @@ async def main():
 
     # --- plan na żywo: odstęp 30 min tylko po faktycznej zmianie; odrzucona propozycja nie zaśmieca dziennika
     hass, c, opt, rt = build(); S = hass.states
-    S.set("switch.bms_auto_apply", "on"); S.set("switch.bms_ladowanie_z_sieci_2", "on")
+    S.set("switch.bms_auto_apply", "on"); S.set("switch.bms_day_lock", "off"); S.set("switch.bms_ladowanie_z_sieci_2", "on")
     S.set("time.bms_start_grid_charge_2", "12:00:00"); S.set("time.bms_stop_grid_charge_2", "13:00:00")
     t0 = base.replace(hour=1); m = lambda x: t0 + timedelta(minutes=x)
     pl = {"proposals": {"start_grid_charge_2": pp("12:00", "11:00"), "stop_grid_charge_2": pp("13:00", "13:00")}}
@@ -114,7 +114,7 @@ async def main():
     check("po 30 min od nieudanej próby (bez czekania godziny): zastosowano", S.get("time.bms_start_grid_charge_2").state[:5] == "11:00")
     # limit przesunięcia: jedna próba, potem cisza przez 6 h
     hass, c, opt, rt = build(); S = hass.states
-    S.set("switch.bms_auto_apply", "on"); S.set("switch.bms_ladowanie_z_sieci_2", "on")
+    S.set("switch.bms_auto_apply", "on"); S.set("switch.bms_day_lock", "off"); S.set("switch.bms_ladowanie_z_sieci_2", "on")
     S.set("time.bms_start_grid_charge_2", "12:00:00"); S.set("time.bms_stop_grid_charge_2", "13:00:00")
     farp = {"proposals": {"start_grid_charge_2": pp("12:00", "18:00"), "stop_grid_charge_2": pp("13:00", "19:00")}}
     for x in (0, 31, 100, 200, 300):

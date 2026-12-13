@@ -19,7 +19,7 @@ def plan(a="11:00", b="13:00"):
 def setup():
     hass, c, opt, rt = build(); S = hass.states
     S.set("time.bms_start_grid_charge_2", "12:00:00"); S.set("time.bms_stop_grid_charge_2", "13:00:00")
-    S.set("switch.bms_auto_apply", "on"); S.set("switch.bms_ladowanie_z_sieci_2", "on")
+    S.set("switch.bms_auto_apply", "on"); S.set("switch.bms_day_lock", "off"); S.set("switch.bms_ladowanie_z_sieci_2", "on")
     return hass, c, opt, rt, S
 
 

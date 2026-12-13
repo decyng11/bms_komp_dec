@@ -9,6 +9,12 @@
     const BMS_INFO = { card: shared.version || '', url: shared.urlVersion || '' };
     // Co nowego po aktualizacji: pokazywane raz na przeglądarkę, po zmianie wersji karty. Dopisuj nową wersję na górze.
     const WHATS_NEW = {
+      '0.9.6.14': {
+        items: [
+          ['Plan dnia zamrożony', 'Okna ładowania i sprzedaży zmieniają się tylko o 23:00, kiedy system stosuje plan na następny dzień. W ciągu dnia niczego nie przestawia, więc ustawienia są stałe od północy do północy. Przełącznik „Plan dnia zamrożony” jest domyślnie włączony; wyłączony przywraca dotychczasowe poprawki w ciągu dnia.'],
+          ['Uczenie się na błędach', 'Po każdej dobie system sprawdza, czy wieczorem zabrakło energii (bateria na progu i pobór z sieci) albo został duży nadmiar. Margines zużycia w planie rośnie o 3 punkty procentowe po niedoborze i maleje o 2 po dwóch dobach nadmiaru, w granicach 1,00–1,20. Zmiany są w dzienniku.'],
+        ]
+      },
       '0.9.6.13': {
         items: [
           ['Plan a obecne ustawienia falownika', 'Pod wykresem planu widać koszt najbliższych godzin przy programach Time of Use, które falownik ma wpisane teraz, obok kosztu planu EMS. Od razu wiadomo, ile daje plan i czy ręczny program nie jest gorszy.'],
@@ -2213,6 +2219,6 @@
 
   };
   install.contract = 1;
-  install.version = '0.9.6.13';
+  install.version = '0.9.6.14';
   window.__bmsExtrasInstall = install;
 })();

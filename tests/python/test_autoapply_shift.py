@@ -19,7 +19,7 @@ def pp(cur, new, **kw):
 def setup(cs, ce, shift=None):
     hass, c, opt, rt = build(); S = hass.states
     S.set("time.bms_start_grid_charge", cs + ":00"); S.set("time.bms_stop_grid_charge", ce + ":00")
-    S.set("switch.bms_auto_apply", "on"); S.set("switch.bms_ladowanie_z_sieci_1", "on")
+    S.set("switch.bms_auto_apply", "on"); S.set("switch.bms_day_lock", "off"); S.set("switch.bms_ladowanie_z_sieci_1", "on")
     if shift is not None:
         S.set("number.bms_auto_apply_max_shift_h", str(shift))
     return hass, c, opt, rt, S

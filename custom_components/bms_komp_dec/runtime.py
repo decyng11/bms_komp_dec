@@ -3531,7 +3531,26 @@ class BmsRuntime:
         except Exception:  # noqa: BLE001
             pass
 
+    def _day_learn_tick(self, now: datetime) -> None:
+        """Uczenie się na błędach planu: wieczorne próbki niedoboru + zamknięcie doby o 23:00 (raz)."""
+        from . import daylearn
+        loc = dt_util.as_local(now)
+        st = self.state.setdefault("daylearn", {})
+        iso = loc.date().isoformat()
+        soc = self.soc()
+        daylearn.sample(st, iso, loc.hour, now.timestamp(), soc, self.grid_power(),
+                        number_value(self.hass, "reserve_floor_soc", 15.0))
+        if loc.hour == 23 and st.get("closed") != iso:
+            res = daylearn.close_day(st, iso, soc)
+            if res["margin"] != res["was"]:
+                self.log.add("auto", f"Uczenie planu: margines zużycia {res['was']:.2f} → {res['margin']:.2f} ({res['reason']})", "info")
+            self._save_state()
+
     async def _plan_tick(self, now: datetime) -> None:
+        try:
+            self._day_learn_tick(now)
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.debug("EMS: uczenie planu dnia: %s", err)
         await self.refresh_plan()
         if self.plan_pause_until(now):          # „Ignoruj plan”: plan się liczy i pokazuje, ale niczego nie zapisujemy do falownika
             return

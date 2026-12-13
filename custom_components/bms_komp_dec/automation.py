@@ -133,6 +133,7 @@ LIVE_STABLE_S = 600        # propozycja musi się utrzymać tyle czasu bez zmian
 LIVE_RETRY_S = 6 * 3600   # ta sama propozycja odrzucona przez zabezpieczenie: kolejna próba po 6 h
 LIVE_COOLDOWN_S = 1800     # i nie częściej niż co 30 min
 LIVE_NEAR_START_MIN = 10   # nie ruszamy okna, które zaczyna się za chwilę
+DAY_LOCK_HOUR = 23         # „Plan dnia zamrożony”: okna zmieniamy tylko w tej godzinie (plan na następny dzień)
 
 
 async def _disarm_skipped_grid_sets(runtime, hass: HomeAssistant, props: dict[str, Any]) -> list[str]:
@@ -180,6 +181,15 @@ async def async_live_apply(runtime, hass: HomeAssistant, plan: dict[str, Any] | 
     props = (plan or {}).get("proposals") or {}
     now = now or dt_util.now()
     ts = now.timestamp()
+    force = False
+    if switch_on(hass, "day_lock", True):
+        loc0 = dt_util.as_local(now)
+        dl = runtime.state.setdefault("day_lock", {})
+        if loc0.hour != DAY_LOCK_HOUR:
+            return None                                   # w ciągu dnia nic nie przestawiamy
+        if dl.get("done") == loc0.date().isoformat():
+            return None                                   # plan na jutro już zastosowany tej nocy
+        force = True
     # okno ładowania zgodne z planem, ale zestaw wyłączony (np. STOP wyłączył go po poprzednim oknie) → włącz.
     # Plan starszy niż ostatni STOP tego okna opisuje okno, które właśnie się skończyło — czekamy na świeży plan.
     gen = dt_util.parse_datetime(str((plan or {}).get("generated_at") or "")) if plan else None
@@ -217,6 +227,8 @@ async def async_live_apply(runtime, hass: HomeAssistant, plan: dict[str, Any] | 
     if near:
         _remember_auto_skip(runtime, {k: ("okno zaczyna się za mniej niż 10 min — nie zmieniam go w ostatniej chwili", p.get("proposed"))
                                       for k, p in near.items()}, kind="wait")
+    if force:
+        return await _day_lock_apply(runtime, hass, wanted, sig, now)
     if not sig:
         if mem.get("sig"):
             runtime.state["live_apply"] = {"last": mem.get("last", 0)}
@@ -245,6 +257,28 @@ async def async_live_apply(runtime, hass: HomeAssistant, plan: dict[str, Any] | 
         busy = any(str(x).startswith("Auto-stosowanie wstrzymane") for x in res.get("skipped") or [])
         runtime.state["live_apply"] = {"sig": sig, "since": ts if busy else ts + LIVE_RETRY_S - LIVE_STABLE_S,
                                        "last": mem.get("last", 0)}
+    return res
+
+
+async def _day_lock_apply(runtime, hass: HomeAssistant, wanted: dict[str, Any], sig: dict[str, str], now) -> dict[str, Any] | None:
+    """Plan dnia zamrożony: zastosowanie planu na następny dzień o 23:00 (bez czekania na stabilność i przerwę).
+    Zajęty system (trwa ładowanie/sprzedaż) → ponawiamy w kolejnych tickach do 23:59; potem zostają dotychczasowe okna."""
+    loc = dt_util.as_local(now)
+    dl = runtime.state.setdefault("day_lock", {})
+    iso = loc.date().isoformat()
+    if not sig:
+        dl["done"] = iso
+        runtime.log.add("auto", "Plan dnia zamrożony: plan na jutro nie wymaga zmian okien", "info")
+        runtime._save_state()  # noqa: SLF001
+        return None
+    runtime.log.add("auto", "Plan dnia zamrożony: zastosowanie planu na jutro o 23:00 — " + ", ".join(f"{k} → {v}" for k, v in sig.items()), "info")
+    res = await async_auto_apply(runtime, hass, {"proposals": wanted}, source="nightly")
+    busy = any(str(x).startswith("Auto-stosowanie wstrzymane") for x in res.get("skipped") or [])
+    if res.get("applied") or not busy or loc.minute >= 55:
+        dl["done"] = iso
+        if busy and not res.get("applied"):
+            runtime.log.add("auto", "Plan dnia zamrożony: system był zajęty do końca godziny — zostają dotychczasowe okna", "warn")
+        runtime._save_state()  # noqa: SLF001
     return res
 
 
@@ -712,8 +746,9 @@ async def async_daily_suggest(runtime, hass: HomeAssistant, optimizer) -> None:
         if not p.get("skip") and p.get("proposed") and p.get("proposed") != p.get("current")
         and not inbox.is_rejected(runtime.state, k, p.get("proposed"))
     ]
+    locked = switch_on(hass, "day_lock", True)
     if not worthwhile:
-        if switch_on(hass, "auto_apply", False):      # nawet bez zmian godzin: wyłącz zestaw sprzedaży, gdy plan jej nie przewiduje
+        if switch_on(hass, "auto_apply", False) and not locked:      # nawet bez zmian godzin: wyłącz zestaw sprzedaży, gdy plan jej nie przewiduje
             outcome = await async_auto_apply(runtime, hass, result, source="daily")
             off = outcome.get("disabled_sets") or []
             if off:
@@ -729,7 +764,10 @@ async def async_daily_suggest(runtime, hass: HomeAssistant, optimizer) -> None:
     for p in worthwhile:
         lines.append(f"• {p['label']}: {p['current']} → {p['proposed']}")
 
-    if switch_on(hass, "auto_apply", False):
+    if switch_on(hass, "auto_apply", False) and locked:
+        runtime.log.add("auto", f"Nowa propozycja harmonogramu ({len(worthwhile)} zmian) — plan dnia zamrożony, zastosuję o {DAY_LOCK_HOUR}:00")
+        lines += ["", f"Plan dnia zamrożony: zastosuję te zmiany o {DAY_LOCK_HOUR}:00 (plan na następny dzień), w ciągu dnia niczego nie przestawiam."]
+    elif switch_on(hass, "auto_apply", False):
         outcome = await async_auto_apply(runtime, hass, result, source="daily")
         if outcome.get("dry_run"):
             lines += ["", f"PODGLĄD (przełącznik „Auto-stosowanie: tylko podgląd”): zmieniłbym {len(outcome.get('would_apply') or {})}, "

@@ -17,7 +17,7 @@ def ok_p(cur, new):
 def setup():
     hass, c, opt, rt = build(); S = hass.states
     S.set("time.bms_bateria_sprzedaz_start_2", "18:00:00"); S.set("time.bms_bateria_sprzedaz_stop_2", "19:00:00")
-    S.set("switch.bms_bateria_sprzedaz_2", "on"); S.set("switch.bms_auto_apply", "on")
+    S.set("switch.bms_bateria_sprzedaz_2", "on"); S.set("switch.bms_auto_apply", "on"); S.set("switch.bms_day_lock", "off")
     return hass, c, opt, rt, S
 
 

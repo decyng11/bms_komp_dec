@@ -29,6 +29,7 @@ from .reserve import compute_reserve
 from .batteryhold import plan_hold, programs_available, NO_CHARGE
 from .helpers import clean_forecast, find_eid, normalize_price, number_value, state_str, switch_on, wear_cost_per_kwh
 from .tariff import G12wTariff, get_profile, is_g12w_peak
+from . import daylearn
 from .inverter_floor import floor_profile, read_programs, HOLD_KEY
 from .pv_forecast import PvForecast, SOLCAST_DAY_ENTITIES
 from . import pvfallback as pvfb
@@ -948,6 +949,7 @@ class ScheduleOptimizer:
                                  min(90.0, ctx["inv_dawn"] + ctx["dawn_margin"]) if ctx["inv_dawn"] > 0 else 0.0)
         try:
             self._apply_load_caution(ctx)
+            self._apply_day_margin(ctx)
         except Exception as err:  # noqa: BLE001
             _LOGGER.debug("EMS: ostrożność zużycia z cen: %s", err)
         return ctx
@@ -989,6 +991,18 @@ class ScheduleOptimizer:
         out.update({"q": round(q, 2), "mult": round(mult, 3), "cu": round(cu, 2), "co": round(co, 2), "price_lo": round(lo, 2),
                     "price_hi": round(hi, 2), "extra_kwh": round(float(fc) * (mult - 1.0), 1), "applied": on and mult > 1.001})
         return out
+
+    def _apply_day_margin(self, ctx: dict) -> None:
+        """Margines z uczenia się na błędach (daylearn): mnoży zużycie planu, gdy wieczorami brakowało energii."""
+        rt = getattr(self.coordinator, "runtime", None)
+        st = (getattr(rt, "state", None) or {}).get("daylearn") or {}
+        m = daylearn.margin(st) if switch_on(self.hass, "day_lock", True) else 1.0
+        ctx["day_margin"] = m
+        if m > 1.0:
+            ctx["load_h"] = [float(v) * m for v in ctx["load_h"]]
+            lt = ctx.get("load_today")
+            if lt:
+                ctx["load_today"] = [None if v is None else float(v) * (1.0 + (m - 1.0) * 0.5) for v in lt]
 
     def _apply_load_caution(self, ctx: dict) -> None:
         info = self._load_caution(ctx)
