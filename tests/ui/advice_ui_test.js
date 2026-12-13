@@ -36,9 +36,13 @@ const BASE = () => ({ savings: { last30: { days: 0 } }, accuracy: { pv: {}, load
     ok(has === admin, `${admin ? 'admin ma' : 'zwykły nie ma'} przycisk Zastosuj`);
     ok(/Rok do roku/.test(t2) && /Rok temu/.test(t2) && /−37%|−38%/.test(t2) && /\+40,00 zł/.test(t2), 'rok do roku: tabela i różnice');
     ok(/Zużycie baterii w złotówkach/.test(t2) && /Po zużyciu/.test(t2), 'tabela zużycia baterii');
-    ok(/Napięcie sieci i PV/.test(t2) && /252 V/.test(t2) && /41 min/.test(t2), 'napięcie sieci: tabela');
-    ok(/Monitor PV/.test(t2) && /PV1 2,0 kWh/.test(t2) && /PV2 0,0 kWh/.test(t2) && /możliwy śnieg/.test(t2) && /56\/44/.test(t2) && /4,8 kW/.test(t2) && /PV poniżej prognozy 3 doby z rzędu/.test(t2) && /42%/.test(t2), 'monitor PV: stringi, tabela dni, ocena, seria poniżej prognozy');
-    ok(/Napięcia i temperatury/.test(t2) && /Sieć L1/.test(t2) && /243 V/.test(t2) && /236–252 V/.test(t2) && /Falownik: DC/.test(t2) && /52,5 °C/.test(t2) && /30,1–61,2 °C/.test(t2) && /70,9 °C/.test(t2), 'napięcia i temperatury: tabela');
+    ok(!/Monitor PV|Napięcie sieci|Napięcia i temperatury/.test(t2), 'Zysk i log: monitory przeniesione do Ustawienia → Monitor');
+    await tab(e, 'monitor'); await sleep(1200);
+    const t3 = await sr(e, '#monitorRoot');
+    ok(/Napięcie sieci/.test(t3) && /252 V/.test(t3) && /41 min/.test(t3), 'monitor: napięcie sieci, tabela');
+    ok(/Monitor PV/.test(t3) && /PV1 2,0 kWh/.test(t3) && /PV2 0,0 kWh/.test(t3) && /możliwy śnieg/.test(t3) && /56\/44/.test(t3) && /4,8 kW/.test(t3) && /PV poniżej prognozy 3 doby z rzędu/.test(t3) && /42%/.test(t3), 'monitor PV: stringi, tabela dni, ocena, seria poniżej prognozy');
+    ok(/Napięcia i temperatury/.test(t3) && /Sieć L1/.test(t3) && /243 V/.test(t3) && /236–252 V/.test(t3) && /Falownik: DC/.test(t3) && /52,5 °C/.test(t3) && /30,1–61,2 °C/.test(t3) && /70,9 °C/.test(t3), 'napięcia i temperatury: tabela');
+    await tab(e, 'log'); await sleep(600);
     ok(/Decyzje planu w ciągu doby/.test(t2) && /Plan jest stabilny/.test(t2) && /pomijam/.test(t2), 'oś decyzji planu');
     if (admin) {
       await e.q(() => __el.shadowRoot.querySelector('#exAccBox [data-exi="adv-apply"]').click()); await sleep(500);

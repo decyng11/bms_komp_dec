@@ -13,9 +13,9 @@
         items: [
           ['Plan a obecne ustawienia falownika', 'Pod wykresem planu widać koszt najbliższych godzin przy programach Time of Use, które falownik ma wpisane teraz, obok kosztu planu EMS. Od razu wiadomo, ile daje plan i czy ręczny program nie jest gorszy.'],
           ['Ostrożność zużycia z cen', 'Nowy przełącznik (domyślnie wyłączony): plan liczy z zużyciem wyższym o margines wynikający z różnicy cen szczyt i noc oraz z błędów prognozy. Przy płaskich cenach nic się nie zmienia. Pod wykresem widać podgląd także przy wyłączonym przełączniku.'],
-          ['Napięcie sieci', 'W „Zysk i log” tabela napięcia sieci z ostatnich dni (maksimum, minuty powyżej 250 V i 253 V). Ostrzeżenie o wysokim napięciu raz na dobę, do skrzynki.'],
-          ['Napięcia i temperatury', 'Nowa karta w „Zysk i log”: napięcie każdej fazy sieci, baterii i stringów PV oraz temperatury baterii i falownika. Wartość teraz, dziś, 7 dni i rekord. Ostrzeżenia o gorącym falowniku i zbyt wysokim napięciu stringu (progi w ustawieniach powiadomień).'],
-          ['Monitor PV', 'Nowa karta w „Zysk i log”: moc i energia stringów PV1 i PV2, szczyt mocy, tabela dni z oceną (zgodnie z prognozą, słabo, śnieg, ograniczanie). Ostrzeżenia na telefon, gdy string przestaje produkować albo PV daje zero mimo słońca, oraz do skrzynki, gdy PV jest poniżej prognozy 3 doby z rzędu.'],
+          ['Napięcie sieci', 'W Ustawienia → Monitor sieci i PV tabela napięcia sieci z ostatnich dni (maksimum, minuty powyżej 250 V i 253 V). Ostrzeżenie o wysokim napięciu raz na dobę, do skrzynki.'],
+          ['Napięcia i temperatury', 'W Ustawienia → Monitor sieci i PV: napięcie każdej fazy sieci, baterii i stringów PV oraz temperatury baterii i falownika. Wartość teraz, dziś, 7 dni i rekord. Ostrzeżenia o gorącym falowniku i zbyt wysokim napięciu stringu (progi w ustawieniach powiadomień).'],
+          ['Monitor PV', 'W Ustawienia → Monitor sieci i PV: moc i energia stringów PV1 i PV2, szczyt mocy, tabela dni z oceną (zgodnie z prognozą, słabo, śnieg, ograniczanie). Ostrzeżenia na telefon, gdy string przestaje produkować albo PV daje zero mimo słońca, oraz do skrzynki, gdy PV jest poniżej prognozy 3 doby z rzędu.'],
         ],
       },
       '0.9.6.12': {
@@ -203,8 +203,64 @@
         this._safe(() => this._exPlus());
         this._safe(() => this._exModels());
         this._safe(() => this._exBill());
+        this._safe(() => this._exMonitor());
         this._safe(() => this._exScore());
       },
+      // ------------------------------------------------------------ zakładka Monitor (Ustawienia → Monitor sieci i PV): napięcie sieci, stringi PV, napięcia i temperatury
+      _exMonitor() {
+        if (this._activeTab !== 'monitor') return;
+        const root = this._el('monitorRoot'); if (!root) return;
+        const s = this._exS().ins;
+        if (!s.loading && Date.now() - s.at > 120000) this._exInsLoad();
+        const key = JSON.stringify([s.at, s.err, !!s.data, s.loading]);
+        if (root.dataset.key === key) return;
+        root.dataset.key = key;
+        root.innerHTML = this._exMonitorHtml(s);
+      },
+      _exMonitorHtml(s) {
+        if (!s.data) {
+          if (s.err) return `<div class="chart-empty" style="color:var(--red);">Nie udało się wczytać: ${exEsc(s.err)}</div>`;
+          return '<div class="chart-empty">Ładowanie…</div>';
+        }
+        const gw = s.data.grid_watch && typeof s.data.grid_watch === 'object' ? s.data.grid_watch : null;
+        let gridHtml = '';
+        if (gw && Array.isArray(gw.rows) && gw.rows.length) {
+          const rowsG = (gw.rows || []).slice(0, 7).map((r) => `<tr><td>${exEsc(String(r.date).slice(5))}</td><td style="text-align:right;">${exEsc(exFmt(r.max10, 0))} V</td><td style="text-align:right;">${exEsc(exFmt(r.max, 0))} V</td><td style="text-align:right;color:${r.m250 > 0 ? 'var(--red)' : 'inherit'}">${exEsc(String(r.m250))} min</td><td style="text-align:right;color:${r.m253 > 0 ? 'var(--red)' : 'inherit'}">${exEsc(String(r.m253))} min</td></tr>`).join('');
+          gridHtml = `<div data-role="grid-watch" style="margin:8px 0;"><div style="font-size:12px;font-weight:600;margin-bottom:2px;">⚡ Napięcie sieci</div>`
+            + (rowsG ? `<div class="ex-note">${exEsc(gw.note || '')}</div><div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:12px;margin-top:4px;"><thead><tr style="color:var(--muted);text-align:right;"><th style="text-align:left;font-weight:600;">Dzień</th><th style="font-weight:600;">Maks. (średnia 10 min)</th><th style="font-weight:600;">Maks.</th><th style="font-weight:600;">≥ ${exEsc(exFmt(gw.warn_v, 0))} V</th><th style="font-weight:600;">≥ ${exEsc(exFmt(gw.limit_v, 0))} V</th></tr></thead><tbody>${rowsG}</tbody></table></div>` : '')
+            + '</div>';
+        }
+        const pw = s.data.pv_watch && typeof s.data.pv_watch === 'object' ? s.data.pv_watch : null;
+        let pvHtml = '';
+        if (pw && ((Array.isArray(pw.rows) && pw.rows.length) || pw.pv_under)) {
+          const ICON = { ok: '✅', mid: '🟡', low: '⚠️', dead: '⛔', snow: '❄️', limited: '🔒', none: '·' };
+          const tdp = pw.today || {};
+          const pct = (r) => (exNum(r) === null ? '—' : exFmt(Number(r) * 100, 0) + '%');
+          const rowsP = (pw.rows || []).slice(0, 10).map((r) => `<tr><td>${exEsc(String(r.date).slice(5))}</td><td style="text-align:right;">${exNum(r.forecast) === null ? '—' : exFmt(r.forecast, 1)}</td><td style="text-align:right;">${exNum(r.actual) === null ? '—' : exFmt(r.actual, 1)}</td><td style="text-align:right;">${pct(r.ratio)}</td><td style="text-align:right;">${exNum(r.peak_w) === null ? '—' : exFmt(Number(r.peak_w) / 1000, 1) + ' kW'}</td><td style="text-align:right;">${exNum(r.share1) === null ? '—' : r.share1 + '/' + (100 - r.share1)}</td><td title="${exEsc(r.text || '')}">${ICON[r.status] || '·'} ${exEsc(r.text || '')}</td></tr>`).join('');
+          const strTxt = exNum(tdp.e1) !== null && (Number(tdp.e1) + Number(tdp.e2)) > 0.1
+            ? `Dziś: PV1 ${exFmt(tdp.e1, 1)} kWh (szczyt ${exNum(tdp.p1_peak) === null ? '—' : exFmt(tdp.p1_peak, 0) + ' W'}), PV2 ${exFmt(tdp.e2, 1)} kWh (szczyt ${exNum(tdp.p2_peak) === null ? '—' : exFmt(tdp.p2_peak, 0) + ' W'}).` : '';
+          const pu = pw.pv_under;
+          pvHtml = `<div data-role="pv-watch" style="margin:8px 0;"><div style="font-size:12px;font-weight:600;margin-bottom:2px;">☀️ Monitor PV</div>`
+            + `<div class="ex-note">${strTxt ? exEsc(strTxt) + ' ' : ''}${exNum(tdp.peak_w) === null ? '' : 'Szczyt mocy dziś ' + exFmt(Number(tdp.peak_w) / 1000, 1) + ' kW. '}${exNum(pw.best_peak_w) === null ? '' : 'Rekord z zapisanych dni ' + exFmt(Number(pw.best_peak_w) / 1000, 1) + ' kW. '}${exNum(pw.avg_ratio) === null ? '' : 'Średnio ' + pct(pw.avg_ratio) + ' prognozy z ostatnich dni.'}</div>`
+            + (rowsP ? `<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:12px;margin-top:4px;"><thead><tr style="color:var(--muted);text-align:right;"><th style="text-align:left;font-weight:600;">Dzień</th><th style="font-weight:600;">Prognoza kWh</th><th style="font-weight:600;">Wykonanie kWh</th><th style="font-weight:600;">Stosunek</th><th style="font-weight:600;">Szczyt</th><th style="font-weight:600;">PV1/PV2 %</th><th style="text-align:left;font-weight:600;">Ocena</th></tr></thead><tbody>${rowsP}</tbody></table></div>` : '')
+            + (pu ? `<div class="ex-note" style="margin-top:4px;color:var(--red);">☀️ PV poniżej prognozy ${pu.days.length} doby z rzędu (łącznie ${exEsc(exFmt(Number(pu.ratio) * 100, 0))}% prognozy). Sprawdź śnieg, zabrudzenie, zacienienie i oba stringi.</div>` : '')
+            + '</div>';
+        }
+        const vw = s.data.vt_watch && typeof s.data.vt_watch === 'object' ? s.data.vt_watch : null;
+        let vtHtml = '';
+        if (vw && Array.isArray(vw.rows) && vw.rows.length) {
+          const f1 = (v, u) => (exNum(v) === null ? '—' : exFmt(v, u === '°C' ? 1 : 0) + ' ' + u);
+          const rng = (a, u) => (Array.isArray(a) && a.length === 2 ? (Number(a[0]) === Number(a[1]) ? f1(a[0], u) : `${exFmt(a[0], u === '°C' ? 1 : 0)}–${f1(a[1], u)}`) : '—');
+          const rowsV = vw.rows.map((r) => `<tr><td>${exEsc(r.label)}</td><td style="text-align:right;"><b>${f1(r.now, r.unit)}</b></td><td style="text-align:right;">${rng(r.today, r.unit)}</td><td style="text-align:right;">${rng(r.week, r.unit)}</td><td style="text-align:right;">${f1(r.record, r.unit)}</td></tr>`).join('');
+          vtHtml = `<div data-role="vt-watch" style="margin:8px 0;"><div style="font-size:12px;font-weight:600;margin-bottom:2px;">🌡 Napięcia i temperatury</div>`
+            + '<div class="ex-note">Napięcia sieci (każda faza), baterii i stringów PV oraz temperatury baterii i falownika. „Rekord” to największa wartość z zapisanych dni (do 45).</div>'
+            + `<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:12px;margin-top:4px;"><thead><tr style="color:var(--muted);text-align:right;"><th style="text-align:left;font-weight:600;"></th><th style="font-weight:600;">Teraz</th><th style="font-weight:600;">Dziś (min–maks.)</th><th style="font-weight:600;">7 dni (min–maks.)</th><th style="font-weight:600;">Rekord</th></tr></thead><tbody>${rowsV}</tbody></table></div></div>`;
+        }
+        const body = gridHtml + pvHtml + vtHtml;
+        const hint = '<div class="ex-note">Progi ostrzeżeń (napięcie sieci, napięcie stringu PV, temperatura falownika, PV poniżej prognozy) ustawisz w Ustawienia → Tryby i powiadomienia. Dane zbierają się od uruchomienia wersji 0.9.6.13.</div>';
+        return body ? hint + body : hint + '<div class="chart-empty">Dane pojawią się po kilku minutach pracy: napięcia i moc stringów EMS czyta z encji falownika.</div>';
+      },
+
       _exLog() {
         if (!this._tabNeeds('log')) return;
         this._exInsights();
@@ -999,6 +1055,7 @@
         catch (e) { s.err = exErr(e); s.at = Date.now(); }
         finally { s.loading = false; }
         this._exInsights();
+        this._exMonitor();
       },
       _exInsights() {
         const sb = this._el('exSavBox'), ab = this._el('exAccBox');
@@ -1270,41 +1327,7 @@
               + '</tbody></table></div></div>';
           }
         }
-        const gw = s.data.grid_watch && typeof s.data.grid_watch === 'object' ? s.data.grid_watch : null;
-        let gridHtml = '';
-        if (gw && Array.isArray(gw.rows) && gw.rows.length) {
-          const rowsG = (gw.rows || []).slice(0, 7).map((r) => `<tr><td>${exEsc(String(r.date).slice(5))}</td><td style="text-align:right;">${exEsc(exFmt(r.max10, 0))} V</td><td style="text-align:right;">${exEsc(exFmt(r.max, 0))} V</td><td style="text-align:right;color:${r.m250 > 0 ? 'var(--red)' : 'inherit'}">${exEsc(String(r.m250))} min</td><td style="text-align:right;color:${r.m253 > 0 ? 'var(--red)' : 'inherit'}">${exEsc(String(r.m253))} min</td></tr>`).join('');
-          gridHtml = `<div data-role="grid-watch" style="margin:8px 0;"><div style="font-size:12px;font-weight:600;margin-bottom:2px;">⚡ Napięcie sieci i PV</div>`
-            + (rowsG ? `<div class="ex-note">${exEsc(gw.note || '')}</div><div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:12px;margin-top:4px;"><thead><tr style="color:var(--muted);text-align:right;"><th style="text-align:left;font-weight:600;">Dzień</th><th style="font-weight:600;">Maks. (średnia 10 min)</th><th style="font-weight:600;">Maks.</th><th style="font-weight:600;">≥ ${exEsc(exFmt(gw.warn_v, 0))} V</th><th style="font-weight:600;">≥ ${exEsc(exFmt(gw.limit_v, 0))} V</th></tr></thead><tbody>${rowsG}</tbody></table></div>` : '')
-            + '</div>';
-        }
-        const pw = s.data.pv_watch && typeof s.data.pv_watch === 'object' ? s.data.pv_watch : null;
-        let pvHtml = '';
-        if (pw && ((Array.isArray(pw.rows) && pw.rows.length) || pw.pv_under)) {
-          const ICON = { ok: '✅', mid: '🟡', low: '⚠️', dead: '⛔', snow: '❄️', limited: '🔒', none: '·' };
-          const tdp = pw.today || {};
-          const pct = (r) => (exNum(r) === null ? '—' : exFmt(Number(r) * 100, 0) + '%');
-          const rowsP = (pw.rows || []).slice(0, 10).map((r) => `<tr><td>${exEsc(String(r.date).slice(5))}</td><td style="text-align:right;">${exNum(r.forecast) === null ? '—' : exFmt(r.forecast, 1)}</td><td style="text-align:right;">${exNum(r.actual) === null ? '—' : exFmt(r.actual, 1)}</td><td style="text-align:right;">${pct(r.ratio)}</td><td style="text-align:right;">${exNum(r.peak_w) === null ? '—' : exFmt(Number(r.peak_w) / 1000, 1) + ' kW'}</td><td style="text-align:right;">${exNum(r.share1) === null ? '—' : r.share1 + '/' + (100 - r.share1)}</td><td title="${exEsc(r.text || '')}">${ICON[r.status] || '·'} ${exEsc(r.text || '')}</td></tr>`).join('');
-          const strTxt = exNum(tdp.e1) !== null && (Number(tdp.e1) + Number(tdp.e2)) > 0.1
-            ? `Dziś: PV1 ${exFmt(tdp.e1, 1)} kWh (szczyt ${exNum(tdp.p1_peak) === null ? '—' : exFmt(tdp.p1_peak, 0) + ' W'}), PV2 ${exFmt(tdp.e2, 1)} kWh (szczyt ${exNum(tdp.p2_peak) === null ? '—' : exFmt(tdp.p2_peak, 0) + ' W'}).` : '';
-          const pu = pw.pv_under;
-          pvHtml = `<div data-role="pv-watch" style="margin:8px 0;"><div style="font-size:12px;font-weight:600;margin-bottom:2px;">☀️ Monitor PV</div>`
-            + `<div class="ex-note">${strTxt ? exEsc(strTxt) + ' ' : ''}${exNum(tdp.peak_w) === null ? '' : 'Szczyt mocy dziś ' + exFmt(Number(tdp.peak_w) / 1000, 1) + ' kW. '}${exNum(pw.best_peak_w) === null ? '' : 'Rekord z zapisanych dni ' + exFmt(Number(pw.best_peak_w) / 1000, 1) + ' kW. '}${exNum(pw.avg_ratio) === null ? '' : 'Średnio ' + pct(pw.avg_ratio) + ' prognozy z ostatnich dni.'}</div>`
-            + (rowsP ? `<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:12px;margin-top:4px;"><thead><tr style="color:var(--muted);text-align:right;"><th style="text-align:left;font-weight:600;">Dzień</th><th style="font-weight:600;">Prognoza kWh</th><th style="font-weight:600;">Wykonanie kWh</th><th style="font-weight:600;">Stosunek</th><th style="font-weight:600;">Szczyt</th><th style="font-weight:600;">PV1/PV2 %</th><th style="text-align:left;font-weight:600;">Ocena</th></tr></thead><tbody>${rowsP}</tbody></table></div>` : '')
-            + (pu ? `<div class="ex-note" style="margin-top:4px;color:var(--red);">☀️ PV poniżej prognozy ${pu.days.length} doby z rzędu (łącznie ${exEsc(exFmt(Number(pu.ratio) * 100, 0))}% prognozy). Sprawdź śnieg, zabrudzenie, zacienienie i oba stringi.</div>` : '')
-            + '</div>';
-        }
-        const vw = s.data.vt_watch && typeof s.data.vt_watch === 'object' ? s.data.vt_watch : null;
-        let vtHtml = '';
-        if (vw && Array.isArray(vw.rows) && vw.rows.length) {
-          const f1 = (v, u) => (exNum(v) === null ? '—' : exFmt(v, u === '°C' ? 1 : 0) + ' ' + u);
-          const rng = (a, u) => (Array.isArray(a) && a.length === 2 ? (Number(a[0]) === Number(a[1]) ? f1(a[0], u) : `${exFmt(a[0], u === '°C' ? 1 : 0)}–${f1(a[1], u)}`) : '—');
-          const rowsV = vw.rows.map((r) => `<tr><td>${exEsc(r.label)}</td><td style="text-align:right;"><b>${f1(r.now, r.unit)}</b></td><td style="text-align:right;">${rng(r.today, r.unit)}</td><td style="text-align:right;">${rng(r.week, r.unit)}</td><td style="text-align:right;">${f1(r.record, r.unit)}</td></tr>`).join('');
-          vtHtml = `<div data-role="vt-watch" style="margin:8px 0;"><div style="font-size:12px;font-weight:600;margin-bottom:2px;">🌡 Napięcia i temperatury</div>`
-            + '<div class="ex-note">Napięcia sieci (każda faza), baterii i stringów PV oraz temperatury baterii i falownika. „Rekord” to największa wartość z zapisanych dni (do 45).</div>'
-            + `<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:12px;margin-top:4px;"><thead><tr style="color:var(--muted);text-align:right;"><th style="text-align:left;font-weight:600;"></th><th style="font-weight:600;">Teraz</th><th style="font-weight:600;">Dziś (min–maks.)</th><th style="font-weight:600;">7 dni (min–maks.)</th><th style="font-weight:600;">Rekord</th></tr></thead><tbody>${rowsV}</tbody></table></div></div>`;
-        }
-        cfHtml += wearHtml + storyHtml + yoyHtml + gridHtml + pvHtml + vtHtml;
+        cfHtml += wearHtml + storyHtml + yoyHtml;
         if (!p.days) {
           return `<div class="ex-nav" style="justify-content:flex-start;flex-wrap:wrap;gap:6px;">${pills}</div>${cfHtml}
             <div class="chart-empty">Brak danych za ten okres. Oszczędności liczą się od dnia instalacji wersji 0.8.5 — pierwszy pełny dzień pojawi się jutro.</div>`;
