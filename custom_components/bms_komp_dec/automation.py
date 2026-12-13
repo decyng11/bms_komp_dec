@@ -133,6 +133,7 @@ LIVE_STABLE_S = 600        # propozycja musi się utrzymać tyle czasu bez zmian
 LIVE_RETRY_S = 6 * 3600   # ta sama propozycja odrzucona przez zabezpieczenie: kolejna próba po 6 h
 LIVE_COOLDOWN_S = 1800     # i nie częściej niż co 30 min
 LIVE_NEAR_START_MIN = 10   # nie ruszamy okna, które zaczyna się za chwilę
+DAY_FIX_HOUR = 8           # jedyna poprawka planu w ciągu dnia
 DAY_LOCK_HOUR = 23         # „Plan dnia zamrożony”: okna zmieniamy tylko w tej godzinie (plan na następny dzień)
 
 
@@ -185,11 +186,12 @@ async def async_live_apply(runtime, hass: HomeAssistant, plan: dict[str, Any] | 
     if switch_on(hass, "day_lock", True):
         loc0 = dt_util.as_local(now)
         dl = runtime.state.setdefault("day_lock", {})
-        if loc0.hour != DAY_LOCK_HOUR:
+        slot = "done" if loc0.hour == DAY_LOCK_HOUR else ("done_am" if loc0.hour == DAY_FIX_HOUR else None)
+        if slot is None:
             return None                                   # w ciągu dnia nic nie przestawiamy
-        if dl.get("done") == loc0.date().isoformat():
-            return None                                   # plan na jutro już zastosowany tej nocy
-        force = True
+        if dl.get(slot) == loc0.date().isoformat():
+            return None                                   # ten termin (23:00 / poprawka 8:00) już wykorzystany
+        force = slot
     # okno ładowania zgodne z planem, ale zestaw wyłączony (np. STOP wyłączył go po poprzednim oknie) → włącz.
     # Plan starszy niż ostatni STOP tego okna opisuje okno, które właśnie się skończyło — czekamy na świeży plan.
     gen = dt_util.parse_datetime(str((plan or {}).get("generated_at") or "")) if plan else None
@@ -228,7 +230,7 @@ async def async_live_apply(runtime, hass: HomeAssistant, plan: dict[str, Any] | 
         _remember_auto_skip(runtime, {k: ("okno zaczyna się za mniej niż 10 min — nie zmieniam go w ostatniej chwili", p.get("proposed"))
                                       for k, p in near.items()}, kind="wait")
     if force:
-        return await _day_lock_apply(runtime, hass, wanted, sig, now)
+        return await _day_lock_apply(runtime, hass, wanted, sig, now, force)
     if not sig:
         if mem.get("sig"):
             runtime.state["live_apply"] = {"last": mem.get("last", 0)}
@@ -260,22 +262,23 @@ async def async_live_apply(runtime, hass: HomeAssistant, plan: dict[str, Any] | 
     return res
 
 
-async def _day_lock_apply(runtime, hass: HomeAssistant, wanted: dict[str, Any], sig: dict[str, str], now) -> dict[str, Any] | None:
+async def _day_lock_apply(runtime, hass: HomeAssistant, wanted: dict[str, Any], sig: dict[str, str], now, slot: str = "done") -> dict[str, Any] | None:
     """Plan dnia zamrożony: zastosowanie planu na następny dzień o 23:00 (bez czekania na stabilność i przerwę).
     Zajęty system (trwa ładowanie/sprzedaż) → ponawiamy w kolejnych tickach do 23:59; potem zostają dotychczasowe okna."""
     loc = dt_util.as_local(now)
     dl = runtime.state.setdefault("day_lock", {})
     iso = loc.date().isoformat()
+    what = "plan na jutro o 23:00" if slot == "done" else "poprawka planu o 8:00"
     if not sig:
-        dl["done"] = iso
-        runtime.log.add("auto", "Plan dnia zamrożony: plan na jutro nie wymaga zmian okien", "info")
+        dl[slot] = iso
+        runtime.log.add("auto", f"Plan dnia zamrożony: {what} — bez zmian okien", "info")
         runtime._save_state()  # noqa: SLF001
         return None
-    runtime.log.add("auto", "Plan dnia zamrożony: zastosowanie planu na jutro o 23:00 — " + ", ".join(f"{k} → {v}" for k, v in sig.items()), "info")
+    runtime.log.add("auto", f"Plan dnia zamrożony: {what} — " + ", ".join(f"{k} → {v}" for k, v in sig.items()), "info")
     res = await async_auto_apply(runtime, hass, {"proposals": wanted}, source="nightly")
     busy = any(str(x).startswith("Auto-stosowanie wstrzymane") for x in res.get("skipped") or [])
     if res.get("applied") or not busy or loc.minute >= 55:
-        dl["done"] = iso
+        dl[slot] = iso
         if busy and not res.get("applied"):
             runtime.log.add("auto", "Plan dnia zamrożony: system był zajęty do końca godziny — zostają dotychczasowe okna", "warn")
         runtime._save_state()  # noqa: SLF001

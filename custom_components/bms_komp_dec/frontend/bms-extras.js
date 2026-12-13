@@ -11,7 +11,7 @@
     const WHATS_NEW = {
       '0.9.6.14': {
         items: [
-          ['Plan dnia zamrożony', 'Okna ładowania i sprzedaży zmieniają się tylko o 23:00, kiedy system stosuje plan na następny dzień. W ciągu dnia niczego nie przestawia, więc ustawienia są stałe od północy do północy. Przełącznik „Plan dnia zamrożony” jest domyślnie włączony; wyłączony przywraca dotychczasowe poprawki w ciągu dnia.'],
+          ['Plan dnia zamrożony', 'Okna ładowania i sprzedaży zmieniają się tylko o 23:00, kiedy system stosuje plan na następny dzień. Jedyny wyjątek to jedna poprawka całego planu o 8:00 rano, na świeżych cenach i prognozie PV. Przełącznik „Plan dnia zamrożony” jest domyślnie włączony; wyłączony przywraca dotychczasowe poprawki w ciągu dnia.'],
           ['Uczenie się na błędach', 'Po każdej dobie system sprawdza, czy wieczorem zabrakło energii (bateria na progu i pobór z sieci) albo został duży nadmiar. Margines zużycia w planie rośnie o 3 punkty procentowe po niedoborze i maleje o 2 po dwóch dobach nadmiaru, w granicach 1,00–1,20. Zmiany są w dzienniku.'],
         ]
       },

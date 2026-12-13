@@ -1,6 +1,6 @@
 # EMS komp-dec 0.9.6.14
 
-- **Plan dnia zamrożony** (przełącznik `day_lock`, domyślnie włączony): okna ładowania z sieci i sprzedaży z baterii zmieniają się tylko o 23:00, gdy stosowany jest plan na następny dzień. W ciągu dnia automat niczego nie przestawia; propozycja z 16:00 czeka na 23:00. Gdy o 23:00 system jest zajęty (trwa ładowanie lub sprzedaż), ponawia próbę do 23:55. Wyłączenie przełącznika przywraca poprawki na żywo. Zabezpieczenia (awaryjny STOP, straż poranna) działają jak dotąd.
+- **Plan dnia zamrożony** (przełącznik `day_lock`, domyślnie włączony): okna ładowania z sieci i sprzedaży z baterii zmieniają się tylko o 23:00, gdy stosowany jest plan na następny dzień. W ciągu dnia automat niczego nie przestawia; propozycja z 16:00 czeka na 23:00. Jedyny wyjątek w ciągu dnia: jedna poprawka całego planu o 8:00 (świeże ceny i prognoza PV z rana). Gdy o 23:00 lub 8:00 system jest zajęty (trwa ładowanie lub sprzedaż), ponawia próbę do 23:55. Wyłączenie przełącznika przywraca poprawki na żywo. Zabezpieczenia (awaryjny STOP, straż poranna) działają jak dotąd.
 - **Uczenie się na błędach:** po każdej dobie (o 23:00) margines zużycia w planie rośnie o 0,03, gdy wieczorem (od 16:00) bateria była na progu rezerwy i dom pobierał z sieci co najmniej 20 minut, a maleje o 0,02 po dwóch dobach z rzędu, gdy o 23:00 bateria miała ≥ 60%. Zakres 1,00–1,20. Zmiany widać w dzienniku.
 
 # EMS komp-dec 0.9.6.13
