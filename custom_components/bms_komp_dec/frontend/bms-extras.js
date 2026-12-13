@@ -9,23 +9,15 @@
     const BMS_INFO = { card: shared.version || '', url: shared.urlVersion || '' };
     // Co nowego po aktualizacji: pokazywane raz na przeglądarkę, po zmianie wersji karty. Dopisuj nową wersję na górze.
     const WHATS_NEW = {
-      '0.9.6.14': {
+      '0.9.6.12': {
         items: [
           ['Plan dnia zamrożony', 'Okna ładowania i sprzedaży zmieniają się tylko o 23:00, kiedy system stosuje plan na następny dzień. Jedyny wyjątek to jedna poprawka całego planu o 8:00 rano, na świeżych cenach i prognozie PV. Przełącznik „Plan dnia zamrożony” jest domyślnie włączony; wyłączony przywraca dotychczasowe poprawki w ciągu dnia.'],
           ['Uczenie się na błędach', 'Po każdej dobie system sprawdza, czy wieczorem zabrakło energii (bateria na progu i pobór z sieci) albo został duży nadmiar. Margines zużycia w planie rośnie o 3 punkty procentowe po niedoborze i maleje o 2 po dwóch dobach nadmiaru, w granicach 1,00–1,20. Zmiany są w dzienniku.'],
-        ]
-      },
-      '0.9.6.13': {
-        items: [
           ['Plan a obecne ustawienia falownika', 'Pod wykresem planu widać koszt najbliższych godzin przy programach Time of Use, które falownik ma wpisane teraz, obok kosztu planu EMS. Od razu wiadomo, ile daje plan i czy ręczny program nie jest gorszy.'],
           ['Ostrożność zużycia z cen', 'Nowy przełącznik (domyślnie wyłączony): plan liczy z zużyciem wyższym o margines wynikający z różnicy cen szczyt i noc oraz z błędów prognozy. Przy płaskich cenach nic się nie zmienia. Pod wykresem widać podgląd także przy wyłączonym przełączniku.'],
           ['Napięcie sieci', 'W Ustawienia → Monitor sieci i PV tabela napięcia sieci z ostatnich dni (maksimum, minuty powyżej 250 V i 253 V). Ostrzeżenie o wysokim napięciu raz na dobę, do skrzynki.'],
           ['Napięcia i temperatury', 'W Ustawienia → Monitor sieci i PV: napięcie każdej fazy sieci, baterii i stringów PV oraz temperatury baterii i falownika. Wartość teraz, dziś, 7 dni i rekord. Ostrzeżenia o gorącym falowniku i zbyt wysokim napięciu stringu (progi w ustawieniach powiadomień).'],
           ['Monitor PV', 'W Ustawienia → Monitor sieci i PV: moc i energia stringów PV1 i PV2, szczyt mocy, tabela dni z oceną (zgodnie z prognozą, słabo, śnieg, ograniczanie). Ostrzeżenia na telefon, gdy string przestaje produkować albo PV daje zero mimo słońca, oraz do skrzynki, gdy PV jest poniżej prognozy 3 doby z rzędu.'],
-        ],
-      },
-      '0.9.6.12': {
-        items: [
           ['Plan na dziś: najtańsze godziny', 'Taryfa dynamiczna: ładowanie z sieci szuka najtańszego bloku w całej reszcie dnia, także w dzień (gdy PV i tak nie naładuje baterii).'],
           ['Plan: koszt i scenariusze', 'Pod wykresem planu: szacunek kosztu w zł wobec „bez planu”, scenariusze słabego i dobrego PV, powód braku wstrzymania baterii oraz ostrzeżenie o rozjechanej cenie.'],
           ['Własne ceny z PSE', 'Osobne dopasowanie dla dni roboczych i wolnych (weekend, święta); prawdziwe ceny zapamiętywane na stałe, więc nauka trwa także po przełączeniu źródła na feed.'],
@@ -263,7 +255,7 @@
             + `<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:12px;margin-top:4px;"><thead><tr style="color:var(--muted);text-align:right;"><th style="text-align:left;font-weight:600;"></th><th style="font-weight:600;">Teraz</th><th style="font-weight:600;">Dziś (min–maks.)</th><th style="font-weight:600;">7 dni (min–maks.)</th><th style="font-weight:600;">Rekord</th></tr></thead><tbody>${rowsV}</tbody></table></div></div>`;
         }
         const body = gridHtml + pvHtml + vtHtml;
-        const hint = '<div class="ex-note">Progi ostrzeżeń (napięcie sieci, napięcie stringu PV, temperatura falownika, PV poniżej prognozy) ustawisz w Ustawienia → Tryby i powiadomienia. Dane zbierają się od uruchomienia wersji 0.9.6.13.</div>';
+        const hint = '<div class="ex-note">Progi ostrzeżeń (napięcie sieci, napięcie stringu PV, temperatura falownika, PV poniżej prognozy) ustawisz w Ustawienia → Tryby i powiadomienia. Dane zbierają się od uruchomienia wersji 0.9.6.12.</div>';
         return body ? hint + body : hint + '<div class="chart-empty">Dane pojawią się po kilku minutach pracy: napięcia i moc stringów EMS czyta z encji falownika.</div>';
       },
 
@@ -2219,6 +2211,6 @@
 
   };
   install.contract = 1;
-  install.version = '0.9.6.14';
+  install.version = '0.9.6.12';
   window.__bmsExtrasInstall = install;
 })();

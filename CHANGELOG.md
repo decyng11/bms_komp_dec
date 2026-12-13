@@ -1,9 +1,7 @@
-# EMS komp-dec 0.9.6.14
+# EMS komp-dec 0.9.6.12
 
 - **Plan dnia zamrożony** (przełącznik `day_lock`, domyślnie włączony): okna ładowania z sieci i sprzedaży z baterii zmieniają się tylko o 23:00, gdy stosowany jest plan na następny dzień. W ciągu dnia automat niczego nie przestawia; propozycja z 16:00 czeka na 23:00. Jedyny wyjątek w ciągu dnia: jedna poprawka całego planu o 8:00 (świeże ceny i prognoza PV z rana). Gdy o 23:00 lub 8:00 system jest zajęty (trwa ładowanie lub sprzedaż), ponawia próbę do 23:55. Wyłączenie przełącznika przywraca poprawki na żywo. Zabezpieczenia (awaryjny STOP, straż poranna) działają jak dotąd.
 - **Uczenie się na błędach:** po każdej dobie (o 23:00) margines zużycia w planie rośnie o 0,03, gdy wieczorem (od 16:00) bateria była na progu rezerwy i dom pobierał z sieci co najmniej 20 minut, a maleje o 0,02 po dwóch dobach z rzędu, gdy o 23:00 bateria miała ≥ 60%. Zakres 1,00–1,20. Zmiany widać w dzienniku.
-
-# EMS komp-dec 0.9.6.13
 
 - **Nowa zakładka Ustawienia → Monitor sieci i PV:** w jednym miejscu napięcie sieci, monitor PV (stringi PV1 i PV2, tabela dni z oceną) oraz napięcia i temperatury (sieć, bateria, stringi, falownik). Karty nie są już w „Zysk i log”.
 - **Plan a obecne ustawienia falownika:** pod wykresem planu koszt najbliższych godzin przy programach Time of Use, które falownik ma wpisane teraz (ładowanie do SOC programu, rozładowanie do progu, bez sprzedaży z baterii), obok kosztu planu EMS. Pokazuje oszczędność w zł albo informację, że obecne ustawienia wychodzą taniej. Bez programów lub przy wyłączonym Time of Use widać powód zamiast liczby.
@@ -11,8 +9,6 @@
 - **Monitor napięcia sieci:** średnia 10-minutowa z trzech faz, dobowe maksimum i minuty ≥ 250 V oraz ≥ 253 V (30 dób). Ostrzeżenie raz na dobę, gdy średnia dochodzi do progu (domyślnie 250 V, do ustawienia). Tabela w Ustawienia → Monitor sieci i PV.
 - **Monitor PV:** karta „Monitor PV” w Ustawienia → Monitor sieci i PV. Pokazuje energię i szczyt mocy każdego stringa (PV1 i PV2 z napięcia i prądu) oraz szczyt mocy dnia i rekord z zapisanych dni. Tabela ostatnich dób: prognoza, wykonanie, stosunek, szczyt, podział PV1/PV2 i ocena (zgodnie z prognozą, nieco poniżej, wyraźnie poniżej, możliwy śnieg przy mrozie, prawie brak produkcji, ograniczana przez pełną baterię albo limit eksportu). Trzy ostrzeżenia: **string nie produkuje** (`pv_string`: drugi string pracuje powyżej 800 W, a ten daje poniżej 60 W przez 30 minut; tylko dla stringa, który w ostatnich 30 dobach dawał co najmniej 300 W, więc instalacja z jednym stringiem nie dostaje alarmów; raz na dobę, na telefon), **PV nie produkuje mimo słońca** (`pv_dead`: prognoza na tę godzinę co najmniej 1 kW, a moc poniżej 8% prognozy przez 40 minut przy baterii poniżej 95%, bo przy pełnej baterii falownik sam ogranicza PV; raz na dobę, na telefon) oraz **PV poniżej prognozy 3 doby z rzędu** (`pv_under`: poniżej 60% prognozy przy prognozie co najmniej 2,5 kWh; najwyżej raz w tygodniu, do skrzynki).
 - **Napięcia i temperatury:** karta w Ustawienia → Monitor sieci i PV. Dla każdej fazy sieci, baterii, stringów PV oraz temperatur baterii i falownika (radiator, DC, AC… wykrywane automatycznie po encjach falownika) widać: wartość teraz, dziś (min–maks.), 7 dni (min–maks.) i rekord z zapisanych dni (45 dób). Dwa nowe ostrzeżenia, do skrzynki, raz na dobę: **wysoka temperatura falownika** (`inverter_temp_high`, próg domyślnie 75 °C) i **wysokie napięcie stringu PV** (`pv_voltage_high`, próg domyślnie 480 V; zimą napięcie paneli rośnie, więc ustaw próg poniżej limitu swojego falownika).
-
-# EMS komp-dec 0.9.6.12
 
 - **Naprawa wyładowania wpisu:** przy przeładowaniu/wyłączeniu integracji HA zgłaszał „TypeError: a coroutine was expected, got <Task>” (callback `restore_on_start` zwracał gotowy Task). Teraz bateria jest puszczana poprawnie także przy wyładowaniu.
 - **Mniej powiadomień (nowe ustawienia domyślne):** na telefon tylko to, co wymaga reakcji (14 rodzajów: alarmy, niski SOC, zanik sieci, brak danych, plan dojdzie do progu itd. + podsumowanie dnia); informacje o cenach, prognozach i urządzeniach trafiają do skrzynki (dzwonek); wyłączone domyślnie: wysoka/ujemna cena RCE jutro, auto-stosowanie, profil z kalendarza, straż poranka, podsumowanie tygodnia i miesiąca. Dotyczy rodzajów, których jeszcze nie ruszałeś — zapisane ustawienia zostają.
@@ -347,7 +343,6 @@ W „Zysk i log” pojawiła się tabela: ile zapłaciłbyś za ten sam pobór z
 - Uwaga: godzina 00:00 w oknach nadal oznacza „nieustawione” (świadoma konwencja); okno ustaw na 00:01 albo później.
 - Testy: `test_hardening.py` (52 kontrole), rozszerzony `test_stage2.py`.
 
-
 - **Ceny zakupu na jutro: karta mówi, dlaczego „Jutro” jest puste.** Przy taryfie dynamicznej (Pstryk) kolumna „Jutro” zostawała samymi „--” bez wyjaśnienia. Na prawdziwych atrybutach `sensor.pstryk_current_buy_price` widać przyczynę: „All prices” zawiera tylko dzisiejsze 24 godziny (`Price count: 24`), choć integracja ma już ceny na jutro (`Tomorrow prices available: true`, `MQTT price count: 48`) — jutro wystawia dopiero opcjonalny sensor JSON. Teraz pod tabelą zakupu pojawia się objaśnienie: ⏳ *jeszcze niepublikowane* (integracja sama zgłasza brak jutra albo jest przed godz. 13; tabela i plan uzupełnią się same), ℹ️ *integracja ma jutro, ale encja wystawia tylko dziś* (z instrukcją: w opcjach integracji Pstryk włącz „Włącz sensory JSON z cenami” — pojawi się `sensor.pstryk_json_buy` z `prices_tomorrow`, a EMS użyje go sam) albo ℹ️ *brak po godzinach publikacji, przyczyny nie widać* (z listą atrybutów, które EMS widzi w encji). Gdy jutro jest, objaśnienia nie ma.
 - **Czytnik cen zakupu szuka jutra we wszystkich encjach `sensor.pstryk*`** (poza sprzedażowymi), a nie tylko w trzech znanych nazwach — nazwy zależą od wersji integracji i od włączonych sensorów. Encje sprzedaży Pstryka nadal nigdy nie stają się cenami zakupu.
 - **Raport do zgłoszenia ma nową sekcję „Źródła cen”:** encje sprawdzone przez czytniki zakupu i sprzedaży, atrybuty z listami cen (np. `All prices[24]`), źródło użyte dla dziś i jutra oraz stan cen na jutro. Autotest („Taryfa”) dopisuje wyjaśnienie, gdy jutro nie dochodzi mimo godzin publikacji (status bez zmian).
@@ -478,7 +473,6 @@ W „Zysk i log” pojawiła się tabela: ile zapłaciłbyś za ten sam pobór z
 - **Prognoza zużycia:** osobna korekta dla dni roboczych i wolnych/świąt, opóźniona temperatura, diagnostyka błędu wg typu dnia, ostrożna prognoza P75 (tylko informacyjnie — planer jej nie używa).
 - Poniżej: zabezpieczenia i dziennik zmian dodane po 0.9.5.1.
 
-
 - **Skoki licznika dnia.** Dzień z sumą zużycia ponad 2,5× większą niż sąsiednie dni (np. po restarcie czujnika) jest oznaczany jako podejrzany („skok licznika”) i pomijany w modelu prognozy, tak jak dni zdublowane i niepełne.
 - **Ostrzeżenie o zawyżonej prognozie PV.** Gdy produkcja PV przez 3 dni z rzędu wynosi poniżej 70% prognozy, pojawia się wpis w dzienniku i powiadomienie (raz dziennie).
 - **„Dlaczego?” na stronie głównej** uwzględnia tryb awaryjny i rozjazd oraz podaje właściwy powód ładowania z sieci (okno / wymuszone / włączone ręcznie).
@@ -590,7 +584,6 @@ W „Zysk i log” pojawiła się tabela: ile zapłaciłbyś za ten sam pobór z
 
 ## Sprzedaż i zakup energii
 - Tabela ma kolumny: Dziś, Tydz. (od poniedziałku), Miesiąc, Poprz. m., Rok (zamiast „Razem”). Usunięty wiersz średnich cen. Kwoty w zł podane raz w nagłówku.
-
 
 ## Oszczędności: prostsze opisy
 - Kafelki „Oszczędności” mają zrozumiałe nazwy: „Zapłaciłeś”, „Bez baterii zapłaciłbyś”, „Z samą baterią (bez EMS)”, „Zaoszczędziłeś”, „Z tego zasługa EMS”; krótszy opis pod spodem (3 porównywane sytuacje).
