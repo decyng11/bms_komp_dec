@@ -9,6 +9,11 @@
     const BMS_INFO = { card: shared.version || '', url: shared.urlVersion || '' };
     // Co nowego po aktualizacji: pokazywane raz na przeglądarkę, po zmianie wersji karty. Dopisuj nową wersję na górze.
     const WHATS_NEW = {
+      '0.9.6.13': {
+        items: [
+          ['Znaczniki ładowania przy pełnej baterii', 'Gdy bateria ma 100%, znaczniki „Ładowanie” i „Ładowanie z sieci” nie sugerują już, że coś się ładuje. Są przerywane i opisane „bateria pełna”: ładowanie jest tylko dozwolone.'],
+        ]
+      },
       '0.9.6.12': {
         items: [
           ['Plan dnia zamrożony', 'Okna ładowania i sprzedaży zmieniają się tylko o 23:00, kiedy system stosuje plan na następny dzień. Jedyny wyjątek to jedna poprawka całego planu o 8:00 rano, na świeżych cenach i prognozie PV. Przełącznik „Plan dnia zamrożony” jest domyślnie włączony; wyłączony przywraca dotychczasowe poprawki w ciągu dnia.'],
@@ -2211,6 +2216,6 @@
 
   };
   install.contract = 1;
-  install.version = '0.9.6.12';
+  install.version = '0.9.6.13';
   window.__bmsExtrasInstall = install;
 })();

@@ -4940,7 +4940,14 @@
       if (txtGrid) txtGrid.textContent = gridOn ? 'włączone' : 'wyłączone';
       if (iconGrid) iconGrid.textContent = gridOn ? '⚡' : '🔌';
       const badgeGrid = this._el('badge-ladowanie-siec');
-      if (badgeGrid) badgeGrid.classList.toggle('on', gridOn);
+      if (badgeGrid) {
+        badgeGrid.classList.toggle('on', gridOn);
+        const socG = this._num('soc', null), fullG = socG !== null && isFinite(socG) && socG >= 99;
+        if (!badgeGrid.dataset.label) badgeGrid.dataset.label = badgeGrid.textContent.trim();
+        const tg = badgeGrid.dataset.label + (gridOn && fullG ? ' dozwolone · bateria pełna' : '');
+        if (badgeGrid.textContent !== tg) badgeGrid.textContent = tg;
+        badgeGrid.classList.toggle('soon', gridOn && fullG);
+      }
 
       const sellBlocked = this._isSellBlockedByImport();
       const badgeSellBlock = this._el('badge-sprzedaz-zablokowana');
@@ -4977,6 +4984,18 @@
       this._updateBadge('switch', 'ladowanie_z_sieci_1', 'badge-laduj-1', ['start_grid_charge', 'stop_grid_charge']);
       this._updateBadge('switch', 'ladowanie_z_sieci_2', 'badge-laduj-2', ['start_grid_charge_2', 'stop_grid_charge_2']);
       this._updateBadge('switch', 'force_charge_battery', 'badge-force-charge');
+      {
+        // ładowanie z sieci jest tylko „dozwolone”, gdy bateria jest pełna — nie udajemy, że coś się ładuje
+        const socF = this._num('soc', null), full = socF !== null && isFinite(socF) && socF >= 99;
+        for (const id of ['badge-laduj-1', 'badge-laduj-2']) {
+          const bd = this._el(id);
+          if (!bd || !bd.classList.contains('on')) continue;
+          const base = bd.textContent.replace(/ · bateria pełna$/, '');
+          const t = full ? base + ' · bateria pełna' : base;
+          if (bd.textContent !== t) bd.textContent = t;
+          if (full) bd.classList.add('soon');
+        }
+      }
       this._syncBadges();
 
       this._updateBtn('switch', 'bateria_sprzedaz_1', 'btn-sprzedaz-1', 'txt-sprzedaz-1');
@@ -6352,7 +6371,7 @@
   // =====================================================================
   // Wersja tego pliku (ustawiana skryptem pakującym z manifest.json). Każdy moduł niesie tę samą w install.version:
   // gdy się różnią, przeglądarka podała starą kopię modułu z pamięci podręcznej.
-  const CARD_VERSION = '0.9.6.12';
+  const CARD_VERSION = '0.9.6.13';
   const MOD_TIMEOUT_MS = 20000;
   const MODULES = {
     diag:   { file: 'bms-diag.js',   global: '__bmsDiagInstall',   contract: 1, label: 'Diagnostyki', p: null, ready: false, err: '', got: '' },

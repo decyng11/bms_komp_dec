@@ -1,3 +1,7 @@
+# EMS komp-dec 0.9.6.13
+
+- **Znaczniki ładowania przy pełnej baterii:** przy SOC ≥ 99% „Ładowanie (1/2)” i „Ładowanie z sieci” są przerywane i opisane „bateria pełna” (ładowanie dozwolone, ale nic się nie ładuje), zamiast wyglądać jak trwające ładowanie.
+
 # EMS komp-dec 0.9.6.12
 
 - **Plan dnia zamrożony** (przełącznik `day_lock`, domyślnie włączony): okna ładowania z sieci i sprzedaży z baterii zmieniają się tylko o 23:00, gdy stosowany jest plan na następny dzień. W ciągu dnia automat niczego nie przestawia; propozycja z 16:00 czeka na 23:00. Jedyny wyjątek w ciągu dnia: jedna poprawka całego planu o 8:00 (świeże ceny i prognoza PV z rana). Gdy o 23:00 lub 8:00 system jest zajęty (trwa ładowanie lub sprzedaż), ponawia próbę do 23:55. Wyłączenie przełącznika przywraca poprawki na żywo. Zabezpieczenia (awaryjny STOP, straż poranna) działają jak dotąd.
