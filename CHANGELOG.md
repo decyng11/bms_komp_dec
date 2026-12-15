@@ -1,7 +1,7 @@
 # EMS komp-dec 0.9.6.14
 
 - **Zysk wg PGE (net-billing, bilans godzinowy):** nowe sensory „EMS Zysk wg PGE (dziś)” (zł) i „EMS Wysłano netto wg PGE (dziś)” (kWh). Na każdej pełnej godzinie EMS liczy przyrost liczników skumulowanych (domyślnie `sensor.zamel_mew_01_electricity_meter_total_forward_active_energy` i `..._reverse_active_energy`, albo znalezione po końcówce nazwy), netto = max(0, oddanie − pobór), wartość = netto × cena sprzedaży zapamiętana W TEJ godzinie. Godzina 23–24 należy do swojej doby. Migawka liczników, ceny i godziny są zapisywane trwale; godziny pominięte (restart, przerwa) uzupełnia rejestrator HA. Atrybuty: `brutto_zl`, `brutto_kwh`, `godziny` (godzina, pobór, oddanie, netto, cena, wartość), `luki`. Bilans EMS (brutto) zostaje bez zmian. W Zysk i log kafelki „Zysk wg PGE” i „Wysłano netto” z brutto drobnym drukiem oraz rozwijana tabela godzin.
-- **Prognoza PV na dziś nie spada poniżej tego, co już wyprodukowano:** kafelek pogody liczy dzień jako wyprodukowane do tej pory + reszta dnia po korekcie (wcześniej korekta mogła pokazać mniej niż już było na liczniku).
+- **Korekta prognozy PV mniej zaniża:** dolny sufit korekty podniesiony z ×0,12 do ×0,4 (po serii pochmurnych dni potrafiła obciąć prognozę do 0,1 kWh). Prognoza na dziś w kafelku pogody to teraz wyprodukowane do tej pory + reszta dnia po korekcie, czyli ta sama liczba co „dotąd / na cały dzień” na schemacie przepływu, więc nie może być niższa niż już wyprodukowano.
 
 # EMS komp-dec 0.9.6.13
 

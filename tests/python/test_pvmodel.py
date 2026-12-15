@@ -50,7 +50,7 @@ async def main():
     for i in range(1, 15):
         d = (TODAY - timedelta(days=i)).isoformat()
         ins.fc[d] = {"pv_fc": 9.0, "pv_act": 3.0, "pv_fc_by_h": {"0": 9.0, "1": 9.0}}
-    check("prognoza 3× za wysoka: korekta 0,33 (nie zamrożona na 0,5)", abs(ins.pv_horizon_factor(0, TODAY)[0] - 0.333) < 0.01, ins.pv_horizon_factor(0, TODAY))
+    check("prognoza 3× za wysoka: korekta ograniczona sufitem 0,4 (nie obcina więcej niż o 60%)", abs(ins.pv_horizon_factor(0, TODAY)[0] - 0.4) < 0.01, ins.pv_horizon_factor(0, TODAY))
     for i in range(1, 7):                    # h=4: tylko 6 par i przypadkowo „zaniżone” (×1,6)
         d = (TODAY - timedelta(days=i)).isoformat()
         ins.fc[d]["pv_fc_by_h"]["4"] = 2.0
@@ -216,12 +216,12 @@ async def main():
     outf = {"pv_hourly_today": [1.0 if 9 <= h < 15 else 0.0 for h in range(24)], "pv_hourly_tomorrow": None,
             "pv_daily": [{"date": "2026-11-20", "kwh": 6.0}]}
     sched._pv_adjust_payload(outf)
-    check("karta: dziś nie niżej niż już wyprodukowano (8,8)", outf["pv_daily"][0]["kwh"] >= 8.8, outf["pv_daily"][0])
+    check("karta: dziś nie niżej niż już wyprodukowano (8,8)", outf["pv_daily"][0]["kwh"] >= 8.8 and outf["pv_daily"][0].get("live"), outf["pv_daily"][0])
     c.data["energy_pv_today"] = 1.0
     outg = {"pv_hourly_today": [1.0 if 9 <= h < 15 else 0.0 for h in range(24)], "pv_hourly_tomorrow": None,
             "pv_daily": [{"date": "2026-11-20", "kwh": 6.0}]}
     sched._pv_adjust_payload(outg)
-    check("karta: mało wyprodukowane → bez podbicia", not outg["pv_daily"][0].get("floor"), outg["pv_daily"][0])
+    check("karta: dziś = wyprodukowane + reszta dnia (tu 1,0 + 0)", abs(outg["pv_daily"][0]["kwh"] - 1.0) < 0.01 and outg["pv_daily"][0].get("live"), outg["pv_daily"][0])
     c.data.pop("energy_pv_today", None)
     S.set("switch.bms_pv_forecast_correction", "off")
     out2 = {"pv_hourly_today": None, "pv_hourly_tomorrow": None, "pv_daily": [{"date": "2026-11-20", "kwh": 10.0}]}

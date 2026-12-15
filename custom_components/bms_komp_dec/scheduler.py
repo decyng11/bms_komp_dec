@@ -242,20 +242,20 @@ class ScheduleOptimizer:
                 if tot_h > 0:
                     adj = raw_kwh * sum(v or 0.0 for v in adj_h) / tot_h
             if i == 0:
-                # dziś: prognoza dnia nie może być niższa niż to, co już wyprodukowano + reszta dnia po korekcie
+                # dziś: prognoza dnia = już wyprodukowane + reszta dnia po korekcie (bieżąca godzina proporcjonalnie) —
+                # ta sama liczba, którą pokazuje schemat przepływu („dotąd / na cały dzień”), więc kafelki się zgadzają
                 try:
                     act = (getattr(self.coordinator, "data", None) or {}).get("energy_pv_today")
                     act = float(act) if act is not None and not isinstance(act, bool) else None
                 except (TypeError, ValueError):
                     act = None
-                if act is not None and math.isfinite(act) and act > 0:
-                    h_now = dt_util.as_local(dt_util.now()).hour
-                    arr = adj_h or out.get("pv_hourly_today") or []
-                    rest = sum(float(v or 0.0) for h, v in enumerate(arr) if h > h_now)
-                    floor_kwh = act + rest
-                    if adj < floor_kwh:
-                        adj = floor_kwh
-                        row["floor"] = True
+                arr = adj_h or out.get("pv_hourly_today") or []
+                if act is not None and math.isfinite(act) and act > 0 and arr:
+                    loc_now = dt_util.as_local(dt_util.now())
+                    left = (60 - loc_now.minute) / 60.0
+                    rest = sum(float(v or 0.0) * (left if h == loc_now.hour else 1.0) for h, v in enumerate(arr) if h >= loc_now.hour)
+                    adj = act + rest
+                    row["live"] = True
             row["kwh"] = round(adj, 2)
             row["factor"] = round(adj / raw_kwh, 3) if raw_kwh > 0 else fac
             row["n"] = n
