@@ -137,7 +137,7 @@ class BmsRuntimeSensor(BmsBaseEntity, SensorEntity):
         "price_buy_tomorrow_state", "price_buy_tomorrow_note", "prices_buy_tomorrow_est", "price_buy_tomorrow_est_note",
         "pv_forecast_source", "pv_hourly_today", "pv_hourly_tomorrow", "pv_daily", "pv_sources", "pv_fallback", "assumptions",
         "prices_today", "prices_tomorrow", "rce_today", "rce_tomorrow",
-        "devices", "power_total", "accuracy", "table", "yesterday", "pause", "quick", "overrides", "soc_history", "why", "control_test", "issues", "reviews",
+        "devices", "power_total", "godziny", "accuracy", "table", "yesterday", "pause", "quick", "overrides", "soc_history", "why", "control_test", "issues", "reviews",
     })
 
     def __init__(self, coordinator, key, name, unit, icon):
@@ -177,6 +177,10 @@ class BmsRuntimeSensor(BmsBaseEntity, SensorEntity):
             return rt.pricefeed_payload().get("now")
         if self._key == "profit_today":
             return round(rt.ledger.day_net(today), 2)
+        if self._key == "pge_profit_today":
+            return round(rt.pge_view()["zysk_zl"], 2)
+        if self._key == "pge_sent_net_today":
+            return round(rt.pge_view()["netto_kwh"], 3)
         if self._key == "profit_month":
             return round(rt.ledger.month_net(today), 2)
         if self._key == "profit_total":
@@ -367,6 +371,10 @@ class BmsRuntimeSensor(BmsBaseEntity, SensorEntity):
             if self._key == "bill_balance":
                 return {"mode": cfg.get("mode"), "unit": "kWh" if cfg.get("mode") == "net_metering" else "zł", "lots": b.get("lots") or [],
                         "balance_period": cur.get("balance")}
+        if self._key in ("pge_profit_today", "pge_sent_net_today"):
+            v = rt.pge_view()
+            return {"brutto_zl": round(v["brutto_zl"], 2), "brutto_kwh": round(v["brutto_kwh"], 3),
+                    "godziny": v["godziny"], "luki": v["luki"]}
         if self._key == "profit_today":
             day = rt.ledger.days.get(dt_util.now().date().isoformat()) or {}
             return {

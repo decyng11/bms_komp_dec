@@ -210,6 +210,19 @@ async def main():
     check("karta: zakres ze Solcast przeskalowany współczynnikiem (h=3 → h=1 fallback 0,9)", d3["lo"] == 5.4 and d3["hi"] == 11.7 and d3["range"] == "solcast", d3)
     check("karta: brak prognozy zostaje brakiem", out["pv_daily"][5]["kwh"] is None and out["pv_daily"][5]["raw"] is None)
     check("karta: godzinowa prognoza jutra po korekcie", abs(out["pv_hourly_tomorrow_adj"][10] - 0.9) < 0.001, out["pv_hourly_tomorrow_adj"][9:12])
+    # dziś: prognoza dnia nie spada poniżej tego, co już wyprodukowano (+ reszta dnia)
+    stubs.CLOCK["now"] = datetime(2026, 11, 20, 16, 10, tzinfo=TZ)
+    c.data = dict(c.data or {}); c.data["energy_pv_today"] = 8.8
+    outf = {"pv_hourly_today": [1.0 if 9 <= h < 15 else 0.0 for h in range(24)], "pv_hourly_tomorrow": None,
+            "pv_daily": [{"date": "2026-11-20", "kwh": 6.0}]}
+    sched._pv_adjust_payload(outf)
+    check("karta: dziś nie niżej niż już wyprodukowano (8,8)", outf["pv_daily"][0]["kwh"] >= 8.8, outf["pv_daily"][0])
+    c.data["energy_pv_today"] = 1.0
+    outg = {"pv_hourly_today": [1.0 if 9 <= h < 15 else 0.0 for h in range(24)], "pv_hourly_tomorrow": None,
+            "pv_daily": [{"date": "2026-11-20", "kwh": 6.0}]}
+    sched._pv_adjust_payload(outg)
+    check("karta: mało wyprodukowane → bez podbicia", not outg["pv_daily"][0].get("floor"), outg["pv_daily"][0])
+    c.data.pop("energy_pv_today", None)
     S.set("switch.bms_pv_forecast_correction", "off")
     out2 = {"pv_hourly_today": None, "pv_hourly_tomorrow": None, "pv_daily": [{"date": "2026-11-20", "kwh": 10.0}]}
     sched._pv_adjust_payload(out2)

@@ -3215,6 +3215,8 @@
       const pToday = st('sensor', 'profit_today');
       const pMonth = st('sensor', 'profit_month');
       const pTotal = st('sensor', 'profit_total');
+      const pgeZ = st('sensor', 'pge_profit_today');
+      const pgeK = st('sensor', 'pge_sent_net_today');
       const reserve = st('sensor', 'reserve_soc');
       const entries = (logSt && logSt.attributes && logSt.attributes.entries) || [];
       const hist = (pToday && pToday.attributes && pToday.attributes.history) || [];
@@ -3264,7 +3266,7 @@
       const numState = (k) => { const s = st('number', k); return s ? s.state : ''; };
       const key = JSON.stringify([
         logSt && logSt.last_updated, entries.length, pToday && pToday.state, pMonth && pMonth.state,
-        pTotal && pTotal.state, reserve && reserve.state,
+        pTotal && pTotal.state, reserve && reserve.state, pgeZ && pgeZ.state, pgeK && pgeK.state, pgeZ && pgeZ.last_updated,
         FEATURES.map(f => swState(f[0])), DAYS.map(d => swState(d[0])), NUMS.map(n => numState(n[0])),
         (st('sensor', 'monthly_report') || {}).last_updated, (st('sensor', 'battery_health') || {}).last_updated,
       ]);
@@ -3282,8 +3284,28 @@
 
       const ra = (reserve && reserve.attributes) || {};
       const pa = (pToday && pToday.attributes) || {};
+      // Rozliczenie wg PGE: bilans godzinowy (net-billing) — do rozliczenia tylko nadwyżka max(0, oddanie − pobór) w każdej godzinie
+      const fz = (n) => (Number(n) || 0).toFixed(2).replace('.', ',');
+      const fk = (n, d = 3) => (Number(n) || 0).toFixed(d).replace('.', ',');
+      const pgA = (pgeZ && pgeZ.attributes) || {};
+      const pgeOk = !!pgeZ && pgeZ.state !== 'unknown' && pgeZ.state !== 'unavailable';
+      const pgeTiles = pgeOk ? tile('Zysk wg PGE (dziś)', `<span style="color:#34d399">${fz(pgeZ.state)} zł</span>`, `brutto ${fz(pgA.brutto_zl)} zł`)
+        + tile('Wysłano netto (dziś)', `${fk(pgeK && pgeK.state)} kWh`, `brutto ${fk(pgA.brutto_kwh)} kWh`) : '';
+      const pgeRows = (pgA.godziny || []);
+      const pgeTable = pgeOk && pgeRows.length ? `
+        <details data-role="pge-hours" style="margin-top:8px;"><summary style="cursor:pointer;font-size:12px;color:var(--muted);">Godziny wg PGE (pobór, oddanie, netto, cena, wartość)</summary>
+          <div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:12px;margin-top:6px;">
+            <tr style="color:var(--muted);text-align:right;"><th style="text-align:left;">godz.</th><th>pobór</th><th>oddanie</th><th>netto</th><th>cena</th><th>wartość</th></tr>
+            ${pgeRows.map(r => `<tr style="text-align:right;border-top:1px solid var(--line);${r.trwa ? 'opacity:.6;' : ''}">
+              <td style="text-align:left;">${this._esc(r.godzina)}${r.trwa ? ' (trwa)' : ''}</td><td>${fk(r.pobor)}</td><td>${fk(r.oddanie)}</td><td>${fk(r.netto)}</td>
+              <td>${r.cena == null ? '—' : fz(r.cena)}</td><td>${fz(r.wartosc)} zł</td></tr>`).join('')}
+            <tr style="text-align:right;border-top:2px solid var(--line);font-weight:600;"><td style="text-align:left;">razem</td><td></td><td>${fk(pgA.brutto_kwh)}</td><td>${fk(pgeK && pgeK.state)}</td><td></td><td>${fz(pgeZ.state)} zł</td></tr>
+          </table></div>
+          <div style="font-size:11px;color:var(--muted);margin-top:4px;">PGE odejmuje pobór od oddania w każdej pełnej godzinie; do rozliczenia trafia tylko nadwyżka, wyceniona ceną rynkową tej godziny.${pgA.luki ? ` Do uzupełnienia z rejestratora: ${pgA.luki} godz.` : ''}</div>
+        </details>` : '';
       const tiles = `
         <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          ${pgeTiles}
           ${moneyTile('Dziś', pToday, `eksport ${pa.export_kwh ?? 0} kWh · import ${pa.import_kwh ?? 0} kWh`)}
           ${moneyTile('Ten miesiąc', pMonth, '')}
           ${moneyTile('Łącznie', pTotal, '')}
@@ -3355,7 +3377,7 @@
       body.innerHTML = `
         <div class="section" data-tile="log-bilans" style="margin-top:6px;">
           <div class="section-title">💰 Bilans w PLN</div>
-          <div class="chart-card full" style="padding:14px 16px;">${tiles}${bars}</div>
+          <div class="chart-card full" style="padding:14px 16px;">${tiles}${pgeTable}${bars}</div>
         </div>
         <div class="section" data-tile="log-today" id="logToday">
           <div class="section-title">🗓️ Co EMS zrobił dziś</div>
@@ -6371,7 +6393,7 @@
   // =====================================================================
   // Wersja tego pliku (ustawiana skryptem pakującym z manifest.json). Każdy moduł niesie tę samą w install.version:
   // gdy się różnią, przeglądarka podała starą kopię modułu z pamięci podręcznej.
-  const CARD_VERSION = '0.9.6.13';
+  const CARD_VERSION = '0.9.6.14';
   const MOD_TIMEOUT_MS = 20000;
   const MODULES = {
     diag:   { file: 'bms-diag.js',   global: '__bmsDiagInstall',   contract: 1, label: 'Diagnostyki', p: null, ready: false, err: '', got: '' },

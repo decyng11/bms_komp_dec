@@ -1,6 +1,6 @@
 """Constants for EMS komp-dec integration."""
 DOMAIN = "bms_komp_dec"
-VERSION = "0.9.6.13"
+VERSION = "0.9.6.14"
 
 # Mapowanie encji źródłowych
 CONF_PV_POWER = "pv_power"
@@ -323,6 +323,8 @@ RUNTIME_SENSORS = [
     ("bill_avg_sell", "EMS Rachunek – średnia cena sprzedaży", "PLN/kWh", "mdi:cash-plus"),
     ("buy_rce", "EMS Cena zakupu z RCE (dopasowana)", "PLN/kWh", "mdi:cash-clock"),
     ("profit_today", "EMS Bilans dziś", "PLN", "mdi:cash"),
+    ("pge_profit_today", "EMS Zysk wg PGE (dziś)", "PLN", "mdi:cash-check"),
+    ("pge_sent_net_today", "EMS Wysłano netto wg PGE (dziś)", "kWh", "mdi:transmission-tower-export"),
     ("profit_month", "EMS Bilans miesiąc", "PLN", "mdi:cash-multiple"),
     ("profit_total", "EMS Bilans łącznie", "PLN", "mdi:cash-register"),
     ("reserve_soc", "EMS Rezerwa SOC", "%", "mdi:battery-heart-variant"),

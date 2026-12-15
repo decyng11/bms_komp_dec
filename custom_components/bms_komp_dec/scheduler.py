@@ -241,6 +241,21 @@ class ScheduleOptimizer:
                 tot_h = sum(v or 0.0 for v in out["pv_hourly_today"])
                 if tot_h > 0:
                     adj = raw_kwh * sum(v or 0.0 for v in adj_h) / tot_h
+            if i == 0:
+                # dziś: prognoza dnia nie może być niższa niż to, co już wyprodukowano + reszta dnia po korekcie
+                try:
+                    act = (getattr(self.coordinator, "data", None) or {}).get("energy_pv_today")
+                    act = float(act) if act is not None and not isinstance(act, bool) else None
+                except (TypeError, ValueError):
+                    act = None
+                if act is not None and math.isfinite(act) and act > 0:
+                    h_now = dt_util.as_local(dt_util.now()).hour
+                    arr = adj_h or out.get("pv_hourly_today") or []
+                    rest = sum(float(v or 0.0) for h, v in enumerate(arr) if h > h_now)
+                    floor_kwh = act + rest
+                    if adj < floor_kwh:
+                        adj = floor_kwh
+                        row["floor"] = True
             row["kwh"] = round(adj, 2)
             row["factor"] = round(adj / raw_kwh, 3) if raw_kwh > 0 else fac
             row["n"] = n

@@ -64,6 +64,7 @@ from .device_ctl import DeviceController
 from . import energybill as energybill_mod
 from . import fcscore as fcscore_mod
 from .billhours import BillHours
+from .pgenet import PgeNet
 from .insights import Insights, SOC as _INS_SOC
 from .repairs_bms import Repairs
 from .ledger import Ledger
@@ -176,6 +177,8 @@ class BmsRuntime:
         self.insights = Insights(hass)
         self.insights.temps_src = lambda: getattr(getattr(coordinator, "load_forecast", None), "temperatures", None)
         self.billhours = BillHours(hass)
+        self.pgenet = PgeNet(hass)
+        self._pge_backfill_ts = 0.0
         self.dev_ctl = DeviceController(self)
         self.repairs = Repairs(self)
         self.monitor = Monitor(self)
@@ -230,7 +233,7 @@ class BmsRuntime:
     async def async_load(self) -> None:
         # każdy plik osobno: uszkodzony jeden nie może zatrzymać startu ani pozostałych (kopia i powiadomienie — store_repair_tick)
         for label, store in (("dziennika decyzji", self.log), ("księgi zysków", self.ledger), ("statystyk baterii", self.stats),
-                             ("magazynu Diagnostyki", self.diag_store), ("urządzeń", self.devices), ("historii godzinowej", self.insights), ("godzin rachunku", self.billhours)):
+                             ("magazynu Diagnostyki", self.diag_store), ("urządzeń", self.devices), ("historii godzinowej", self.insights), ("godzin rachunku", self.billhours), ("rozliczenia PGE", self.pgenet)):
             try:
                 await store.async_load()
             except Exception as err:  # noqa: BLE001
@@ -3562,6 +3565,39 @@ class BmsRuntime:
         except Exception as err:  # noqa: BLE001
             _LOGGER.error("EMS auto-stosowanie z planu: %s", err, exc_info=True)
 
+    # ------------------------------------------------------------ rozliczenie wg PGE (net-billing, bilans godzinowy)
+    def _pge_cfg(self) -> dict:
+        return self.optimizer.config if isinstance(getattr(self.optimizer, "config", None), dict) else {}
+
+    def _pge_read(self) -> tuple[float | None, float | None]:
+        f, r = self.pgenet.entities(self._pge_cfg())
+        return self.pgenet._read(f), self.pgenet._read(r)  # noqa: SLF001
+
+    def _pge_tick(self, now: datetime) -> None:
+        fwd, rev = self._pge_read()
+        self.pgenet.tick(now, fwd, rev, self.sell_price())
+        if self.pgenet.gaps and now.timestamp() - self._pge_backfill_ts > 600:
+            self._pge_backfill_ts = now.timestamp()
+            self._spawn(self.pgenet.backfill(self._pge_fetch, self._pge_cfg(), self.billhours.hours))
+
+    async def _pge_fetch(self, eid: str, start: datetime, end: datetime) -> dict[str, float]:
+        """Zmiana licznika w godzinie z statystyk rejestratora: {'RRRR-MM-DDTHH': kWh}."""
+        from homeassistant.components.recorder import get_instance
+        from homeassistant.components.recorder.statistics import statistics_during_period
+        a, b = dt_util.as_utc(dt_util.as_local(start)), dt_util.as_utc(dt_util.as_local(end))
+        stats = await get_instance(self.hass).async_add_executor_job(
+            statistics_during_period, self.hass, a, b, {eid}, "hour", None, {"change"})
+        out: dict[str, float] = {}
+        for row in stats.get(eid) or []:
+            ch = row.get("change")
+            if ch is not None:
+                out[start.isoformat()[:13]] = float(ch)
+        return out
+
+    def pge_view(self) -> dict[str, Any]:
+        fwd, rev = self._pge_read()
+        return self.pgenet.view(dt_util.now(), fwd, rev, self.sell_price())
+
     def battery_params(self) -> dict[str, float]:
         """Pojemność, sprawność, próg rozładowania i moce — do symulacji „bateria bez planera”."""
         cfg = self.optimizer.config if isinstance(getattr(self.optimizer, "config", None), dict) else {}
@@ -3704,6 +3740,10 @@ class BmsRuntime:
             self.ledger.update(now, self.grid_power(), self.sell_price(), self.buy_price(), peak)
         except Exception as err:  # noqa: BLE001
             _LOGGER.debug("EMS ledger: %s", err)
+        try:
+            self._pge_tick(now)
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.debug("EMS rozliczenie wg PGE: %s", err)
         try:
             self._track_load(now)
         except Exception as err:  # noqa: BLE001
