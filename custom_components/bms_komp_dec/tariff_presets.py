@@ -96,3 +96,20 @@ def dynamic_fit(cfg: dict) -> dict | None:
     k = VAT if cfg.get("tariff_prices_gross", True) else 1.0
     b = round(((d["mark_net"] + AKCYZA) * VAT + d["dist"]) / (1.0 if k == VAT else VAT), 4)
     return {"a": round(k, 4), "b": [b] * 24, "rmse": None, "quality": "szacunek", "days": 0, "pairs": 0, "b_free": None, "preset": True}
+
+
+SELL_ENTITY = "sensor.bms_sell_rce"
+BUY_ENTITY = "sensor.bms_buy_rce"
+
+
+def apply_to_config(cfg: dict) -> dict:
+    """Po wybraniu gotowej taryfy: źródła cen z PSE bez własnych encji (sprzedaż = RCE; zakup dynamiczny = RCE + opłaty) i tryb taryfy."""
+    if not has_preset(cfg):
+        return cfg
+    cfg["price_sell_entity"] = SELL_ENTITY
+    if is_dynamic(cfg):
+        cfg["price_buy_entity"] = BUY_ENTITY
+        cfg["tariff_mode"] = "dynamic"
+    else:
+        cfg["tariff_mode"] = "zone"
+    return cfg

@@ -5421,7 +5421,7 @@
       const ra = this._rsAttrs() || {}, pb = Number(ra.price_buy), pm = Number(ra.tariff_model_price);
       if (!(pb > 0) || !(pm > 0) || Math.abs(pb - pm) <= 0.08 * pm) return '';
       const f = (v) => v.toFixed(2).replace('.', ',') + ' zł';
-      const wk = new Date().getDay() % 6 === 0 && ra.tariff_weekend_offpeak === false ? ' W konfiguracji weekendy NIE są tańsze — jeśli u Ciebie są, włącz „Weekendy całodobowo w strefie taniej”.' : '';
+      const wk = new Date().getDay() % 6 === 0 && ra.tariff_weekend_offpeak === false && (!ra.tariff_preset || ra.tariff_preset === 'custom') ? ' W konfiguracji weekendy NIE są tańsze — jeśli u Ciebie są, włącz „Weekendy całodobowo w strefie taniej”.' : '';
       return `<div class="ps-l"><i aria-hidden="true">⚠️</i><span><b>Ceny:</b> encja ceny zakupu pokazuje teraz ${bmsEsc(f(pb))}, a plan liczy po ${bmsEsc(f(pm))} (z okien taryfy).${bmsEsc(wk)} Sprawdź okna szczytu i weekendy w konfiguracji integracji.</span></div>`;
     }
     // bieżące moce i SOC (jak na ekranie głównym) — dla małej karty

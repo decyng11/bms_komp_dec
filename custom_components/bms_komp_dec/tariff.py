@@ -137,29 +137,40 @@ class TariffProfile:
     def night_window(self) -> tuple[int, int] | None:
         """(start, koniec) taniego okna przechodzącego przez północ: od końca ostatniego szczytu
         do początku pierwszego (np. (22, 6)). None, gdy taki przedział nie istnieje."""
-        if not self.peaks:
+        pk = self._today_peaks()
+        if not pk:
             return None
-        start, end = self.peaks[-1][1], self.peaks[0][0]
+        start, end = pk[-1][1], pk[0][0]
         if start >= 24 and end <= 0:
             return None
         return start, end
 
     def midday_window(self) -> tuple[int, int] | None:
         """Tanie okno między dwoma szczytami (np. (13, 15)); None, gdy szczyt jest jeden."""
-        if len(self.peaks) < 2:
+        pk = self._today_peaks()
+        if len(pk) < 2:
             return None
-        a, b = self.peaks[0][1], self.peaks[1][0]
+        a, b = pk[0][1], pk[1][0]
         return (a, b) if b > a else None
 
     # --- interfejs „na dany dzień” (wspólny z taryfą dynamiczną); w taryfie strefowej okna są co dzień takie same
     def peaks_for(self, d: date) -> tuple[tuple[int, int], ...]:
         return season_peaks(self.season, d) if self.season else self.peaks
 
+    def _today_peaks(self) -> tuple[tuple[int, int], ...]:
+        """Okna na dziś (taryfy sezonowe zmieniają je z porą roku bez restartu)."""
+        return self.peaks_for(dt_util.now().date())
+
     def midday_window_for(self, d: date) -> tuple[int, int] | None:
-        return self.midday_window()
+        pk = self.peaks_for(d)
+        if len(pk) < 2:
+            return None
+        a, b = pk[0][1], pk[1][0]
+        return (a, b) if b > a else None
 
     def night_start_for(self, d: date) -> int | None:
-        return self.peaks[-1][1] if self.peaks else None
+        pk = self.peaks_for(d)
+        return pk[-1][1] if pk else None
 
     def night_bounds(self, now: datetime) -> tuple[int | None, int | None, int | None] | None:
         """(początek nocy dziś, pierwszy szczyt dziś, pierwszy szczyt jutro) — w taryfie strefowej (ns, ne, ne)."""
@@ -174,10 +185,12 @@ class TariffProfile:
         return "zone"
 
     def label(self) -> str:
-        return ", ".join(f"{a}–{b}" for a, b in self.peaks) if self.peaks else "brak (taryfa jednostrefowa)"
+        pk = self._today_peaks()
+        return ", ".join(f"{a}–{b}" for a, b in pk) if pk else "brak (taryfa jednostrefowa)"
 
     def as_text(self) -> str:
-        return ",".join(f"{a}-{b}" for a, b in self.peaks) if self.peaks else "brak"
+        pk = self._today_peaks()
+        return ",".join(f"{a}-{b}" for a, b in pk) if pk else "brak"
 
 
 def _finite(v) -> bool:

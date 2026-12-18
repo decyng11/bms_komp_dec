@@ -273,6 +273,7 @@ class BmsRuntimeSensor(BmsBaseEntity, SensorEntity):
             out["tariff_midday"] = f"{mw[0]}-{mw[1]}" if mw else None
             out["tariff_weekend_offpeak"] = prof.weekend_offpeak
             out["tariff_holiday_offpeak"] = prof.holiday_offpeak
+            out["tariff_preset"] = (getattr(getattr(rt, "optimizer", None), "config", {}) or {}).get("tariff_preset") or None
         except Exception:  # noqa: BLE001
             pass
         try:
