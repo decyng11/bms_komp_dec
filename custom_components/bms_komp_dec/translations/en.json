@@ -448,6 +448,8 @@
         "eon_g11": "E.ON (Stoen) G11 (całodobowa) — 0.96 zł/kWh brutto",
         "eon_g12": "E.ON (Stoen) G12 — 1.03/0.65 zł/kWh brutto",
         "eon_g12w": "E.ON (Stoen) G12w — 1.02/0.73 zł/kWh brutto",
+        "energa_g12r": "Energa G12r — 1.33/0.54 zł/kWh brutto",
+        "pge_g12n": "PGE G12n (tania niedziela) — 1.16/0.58 zł/kWh brutto",
         "tauron_g13": "Tauron G13 (3 strefy, cena szczytu uśredniona) — 1.14/0.63 zł/kWh brutto",
         "dyn_tauron": "Tauron Ceny Dynamiczne (RDN + 0,11 zł) — hourly prices from PSE (RCE), no entity",
         "dyn_pge": "PGE Dynamiczna energia (RDN + 0,11 zł) — hourly prices from PSE (RCE), no entity",

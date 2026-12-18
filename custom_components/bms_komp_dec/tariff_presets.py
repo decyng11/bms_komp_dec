@@ -14,8 +14,9 @@ _G12_STD = "6-13,15-22"
 PRESETS: dict[str, dict] = {}
 
 
-def _add(key: str, label: str, peaks: str, wk: bool, hd: bool, peak: float, off: float) -> None:
-    PRESETS[key] = {"label": label, "peaks": peaks, "weekend_offpeak": wk, "holiday_offpeak": hd, "peak": peak, "off": off}
+def _add(key: str, label: str, peaks: str, wk: bool, hd: bool, peak: float, off: float, sunday_only: bool = False) -> None:
+    PRESETS[key] = {"label": label, "peaks": peaks, "weekend_offpeak": wk, "holiday_offpeak": hd, "peak": peak, "off": off,
+                    "sunday_only": sunday_only}
 
 
 # (operator, G11, G12 (szczyt, poza), G12w (szczyt, poza), okna G12, okna G12w); PGE G12 zmienia okna sezonowo (g12pge)
@@ -30,6 +31,10 @@ for _op, _g11, _g12, _g12w, _w12, _w12w in (
     _add(f"{k}_g11", f"{_op} G11 (całodobowa)", "brak", False, False, _g11, _g11)
     _add(f"{k}_g12", f"{_op} G12", _w12, False, False, *_g12)
     _add(f"{k}_g12w", f"{_op} G12w", _w12w, True, True, *_g12w)
+# Energa G12r: tania 13–16 i 22–7 (szczyt 7–13 i 16–22); ceny z cennika Energa-Obrót (energia 0,83/0,38 + sieć 0,50/0,16)
+_add("energa_g12r", "Energa G12r", "7-13,16-22", False, False, 1.33, 0.54)
+# PGE G12n (niedzielna): tania 1–5 od poniedziałku do soboty, niedziela i święta całą dobę
+_add("pge_g12n", "PGE G12n (tania niedziela)", "0-1,5-24", True, True, 1.1643, 0.5835, sunday_only=True)
 # Tauron G13 (trzy strefy): szczyt przedpołudniowy 0,9048 zł, popołudniowy 1,4960 zł, reszta 0,6257 zł; model ma dwa koszyki,
 # więc „szczyt” to średnia ważona godzinami (3 strefy → 2): przybliżenie, dokładne ceny dają okna i tania reszta doby.
 _add("tauron_g13", "Tauron G13 (3 strefy, cena szczytu uśredniona)", "g13", True, True, 1.14, 0.6257)

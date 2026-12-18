@@ -115,13 +115,14 @@ class TariffProfile:
     peaks: tuple[tuple[int, int], ...] = DEFAULT_PEAKS
     weekend_offpeak: bool = True
     holiday_offpeak: bool = True
+    sunday_only: bool = False   # G12n (PGE): tania cała niedziela i święta, ale sobota jak dzień roboczy
     season: str = ""      # „g13” / „g12pge”: okna szczytu zależą od pory roku (peaks = okna na dziś)
 
     def peak_day(self, d: date) -> bool:
         """Czy w danym dniu obowiązują w ogóle godziny szczytu."""
         if not self.peaks:
             return False
-        if self.weekend_offpeak and d.weekday() >= 5:
+        if self.weekend_offpeak and (d.weekday() == 6 if self.sunday_only else d.weekday() >= 5):
             return False
         if self.holiday_offpeak and is_holiday(d):
             return False
@@ -395,7 +396,8 @@ def profile_from_config(cfg: dict) -> TariffProfile:
     if pr:                                           # gotowa taryfa zakupu: okna i zasady weekendów z niej
         peaks, _e = parse_peaks(pr["peaks"])
         season = pr["peaks"] if pr["peaks"] in ("g13", "g12pge") else ""
-        return TariffProfile(peaks=peaks, weekend_offpeak=pr["weekend_offpeak"], holiday_offpeak=pr["holiday_offpeak"], season=season)
+        return TariffProfile(peaks=peaks, weekend_offpeak=pr["weekend_offpeak"], holiday_offpeak=pr["holiday_offpeak"],
+                             sunday_only=bool(pr.get("sunday_only")), season=season)
     wk = bool(cfg.get("tariff_weekend_offpeak", True))
     hd = bool(cfg.get("tariff_holiday_offpeak", True))
     if str(cfg.get("tariff_peaks") or "").strip().lower() == "g12":

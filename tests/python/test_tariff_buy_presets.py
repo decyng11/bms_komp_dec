@@ -13,7 +13,7 @@ def check(c, m):
     print(("ok   " if c else "FAIL ") + m)
     fails += 0 if c else 1
 
-check(len(TP.PRESETS) == 25 and TP.options()[0] == "custom", "16 strefowych + 9 dynamicznych + własna")
+check(len(TP.PRESETS) == 27 and TP.options()[0] == "custom", "18 strefowych + 9 dynamicznych + własna")
 check(TP.prices_for({}) is None and TP.prices_for({"tariff_preset": "custom"}) is None, "własna: brak cen stałych")
 p = TP.prices_for({"tariff_preset": "pge_g12"})
 check(p == {"peak": 1.2491, "off_peak": 0.6111}, "PGE G12 brutto")
@@ -53,4 +53,9 @@ en = T.profile_from_config({"tariff_preset": "enea_g12w"}); st = T.profile_from_
 check(en.is_peak(datetime(2026, 12, 18, 20)) and not en.is_peak(datetime(2026, 12, 18, 21)), "Enea G12w: tanio od 21")
 check(st.is_peak(datetime(2026, 12, 18, 21)) and not st.is_peak(datetime(2026, 12, 19, 21)), "Stoen G12w: szczyt do 22, weekend tani")
 check(TP.prices_for({"tariff_preset": "eon_g12"})["off_peak"] == 0.6501 and TP.is_dynamic({"tariff_preset": "pstryk_eon"}), "E.ON G12 cena, Pstryk w Stoen")
+n = T.profile_from_config({"tariff_preset": "pge_g12n"})
+check(n.is_peak(datetime(2026, 12, 19, 10)) and not n.is_peak(datetime(2026, 12, 20, 10)), "G12n: sobota szczyt, niedziela tania")
+check(not n.is_peak(datetime(2026, 12, 18, 3)) and n.is_peak(datetime(2026, 12, 18, 6)), "G12n: tanio 1-5, potem szczyt")
+er = T.profile_from_config({"tariff_preset": "energa_g12r"})
+check(not er.is_peak(datetime(2026, 12, 18, 14)) and er.is_peak(datetime(2026, 12, 18, 17)) and not er.is_peak(datetime(2026, 12, 18, 23)), "Energa G12r: 13-16 i 22-7 tanio")
 print("BUY PRESETS FAILS", fails); sys.exit(1 if fails else 0)
