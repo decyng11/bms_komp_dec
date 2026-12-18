@@ -9,6 +9,12 @@
     const BMS_INFO = { card: shared.version || '', url: shared.urlVersion || '' };
     // Co nowego po aktualizacji: pokazywane raz na przeglądarkę, po zmianie wersji karty. Dopisuj nową wersję na górze.
     const WHATS_NEW = {
+      '0.9.6.15': {
+        items: [
+          ['Ranking taryf na Twoim poborze', 'W Zysk i log nowa tabela: koszt Twojego poboru z sieci (ostatnie 30 dób, godzina po godzinie) w każdej z 27 gotowych taryf, w tym dynamicznych, z różnicą do Twojej taryfy.'],
+          ['Kalkulator oszczędności bez dziwnych liczb', 'Ceny orientacyjne G11 i strefowej są aktualne (około 1,10 i 1,25/0,61 zł brutto), a po wybraniu gotowej taryfy porównania używają jej cen. Roczny zysk z PV uwzględnia porę roku, więc kilka zimowych dni nie zawyża ani nie zaniża wyniku liniowym ×365.']
+        ]
+      },
       '0.9.6.14': {
         items: [
           ['Koniec fałszywego alarmu na falownikach HV', 'Na Deye HV flagi „battery_1_alarm” i „battery_1_fault” są włączone także przy zdrowym systemie, więc nie pokazują już czerwonego alarmu. Kody błędów Fxx działają jak dotąd.'],
@@ -2199,7 +2205,15 @@
             + tcRows.map(r => `<tr class="${tc.best === r.key ? 'px-best' : ''}"><td style="text-align:left;">${exEsc(r.name)}${r.what_if ? ' <small>(scenariusz, nie taryfa)</small>' : ''}</td><td>${exFmt(r.per_month, 2)} zł</td><td style="${tcol(r.diff_month)}">${r.key === 'actual' ? '—' : tcSign(r.diff_month)}</td></tr>`).join('')
             + `</tbody></table></div><div class="px-note">${exEsc(tc.note || '')} Wiersze „6 najdroższych / najtańszych godzin” pokazują, ile kosztuje samo przesunięcie poboru w czasie.</div>`
           : '';
-        if (!sim) return asmNote + plainBox + tariffBox + battBox + '<div class="chart-empty">Za mało pełnych dób z danymi godzinowymi (potrzeba co najmniej 3) — symulacja pojawi się po kilku dniach pracy.</div>' + form;
+        const rk = an.data.rank, rkRows = rk && Array.isArray(rk.rows) ? rk.rows : [];
+        const cur = rkRows.find(r => r.current), curCost = cur ? exNum(cur.per_month) : null;
+        const rankBox = rkRows.length && rk.days > 0
+          ? `<div class="px-tbl-wrap"><table class="px-tbl sim" id="exRankTbl"><thead><tr><th style="text-align:left;">Ranking taryf na Twoim poborze (${exEsc(String(rk.days))} dób, ${exFmt(rk.import_kwh, 1)} kWh z sieci)</th><th>Na miesiąc</th><th>${curCost === null ? 'Śr. zł/kWh' : 'Różnica do Twojej'}</th></tr></thead><tbody>`
+            + rkRows.slice(0, 12).map((r, i) => { const dv = curCost === null ? null : exNum(r.per_month) - curCost;
+              return `<tr class="${i === 0 ? 'px-best' : ''}"><td style="text-align:left;">${i + 1}. ${exEsc(r.name)}${r.current ? ' <b>(Twoja)</b>' : ''} <small>${exEsc(r.kind)}</small></td><td>${exFmt(r.per_month, 2)} zł</td><td style="${dv === null ? '' : tcol(dv)}">${dv === null ? exFmt(r.avg, 3) : (r.current ? '—' : tcSign(dv))}</td></tr>`; }).join('')
+            + `</tbody></table></div><div class="px-note">${exEsc(rk.note || '')}${rkRows.length > 12 ? ' Pokazuję 12 najtańszych z ' + exEsc(String(rkRows.length)) + '.' : ''}</div>`
+          : '';
+        if (!sim) return asmNote + rankBox + plainBox + tariffBox + battBox + '<div class="chart-empty">Za mało pełnych dób z danymi godzinowymi (potrzeba co najmniej 3) — symulacja pojawi się po kilku dniach pracy.</div>' + form;
         const rows = (sim.scenarios || []).map(s => `<tr class="${s.key === 'ems' ? 'px-best' : ''}"><td style="text-align:left;">${exEsc(s.name)}</td><td>${pxZl0(s.period)}</td><td>${pxZl0(s.year)}</td></tr>`).join('');
         const sv = sim.savings_year || {}, pb = sim.payback || {};
         const yrs = (v) => exFmt(v, 1) + ' lat';
@@ -2213,7 +2227,7 @@
           ? `⚠ „Samo PV” wychodzi drożej niż „Bez PV”, bo w danych są godziny z ujemną ceną (${exEsc(String(neg.sell_h))} h sprzedaży, ${exEsc(String(neg.buy_h))} h zakupu) — to nie błąd obliczeń, ale wynik roczny jest przez to mało wiarygodny.`
           : (neg ? `⚠ „Samo PV” wychodzi drożej niż „Bez PV”, a w ostatnich ${exEsc(String(neg.days))} dobach nie widzę godzin z ujemną ceną — więc to najpewniej błędne ceny w danych (np. zły sensor ceny zakupu/sprzedaży albo stare doby). Sprawdź ceny w zakładce „Ceny”. Wynik roczny jest niewiarygodny.`
                  : '⚠ „Samo PV” wychodzi drożej niż „Bez PV” — to możliwe tylko przy ujemnych cenach albo błędnych cenach w danych. Wynik roczny jest niewiarygodny.'));
-        return asmNote + plainBox + tariffBox + battBox + `<div class="px-tbl-wrap"><table class="px-tbl sim"><thead><tr><th style="text-align:left;">Scenariusz</th><th>${exEsc(String(sim.days))} dób</th><th>Rocznie</th></tr></thead><tbody>${rows}</tbody></table></div>`
+        return asmNote + rankBox + plainBox + tariffBox + battBox + `<div class="px-tbl-wrap"><table class="px-tbl sim"><thead><tr><th style="text-align:left;">Scenariusz</th><th>${exEsc(String(sim.days))} dób</th><th>Rocznie</th></tr></thead><tbody>${rows}</tbody></table></div>`
           + `<div class="ex-sum" style="margin-top:10px;">${sav('☀️', 'PV', sv.pv, ' / rok')}${sav('🔋', 'bateria', sv.battery, ' / rok')}${sav('🤖', 'EMS', sv.ems, ' / rok')}<span class="ex-chip">razem ≈ ${pxZl0(sv.total)} / rok</span></div>`
           + (pvWorseTxt ? `<div class="ex-sum"><span class="ex-chip warn" style="white-space:normal;">${pvWorseTxt}</span></div>` : '') + negBox
           + (Object.keys(pb).length ? `<div class="ex-sum"><span class="ex-chip">${pb.pv_years != null ? '⏱ zwrot PV: ' + yrs(pb.pv_years) : ''}</span><span class="ex-chip">${pb.battery_years != null ? '⏱ zwrot baterii (z EMS): ' + yrs(pb.battery_years) : ''}</span><span class="ex-chip">${pb.total_years != null ? '⏱ całość: ' + yrs(pb.total_years) : ''}</span></div>` : '')
@@ -2224,6 +2238,6 @@
 
   };
   install.contract = 1;
-  install.version = '0.9.6.14';
+  install.version = '0.9.6.15';
   window.__bmsExtrasInstall = install;
 })();

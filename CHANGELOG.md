@@ -1,3 +1,9 @@
+# EMS komp-dec 0.9.6.15
+
+- **Ranking taryf na Twoim poborze:** w Zysk i log tabela kosztu rzeczywistego poboru z sieci (ostatnie 30 dób, godzina po godzinie) we wszystkich 27 gotowych taryfach: strefowe z oknami i zasadami weekendów z presetu, dynamiczne jako `a × RCE + b` z godziny. Bez opłat stałych i bez zmiany zachowania EMS (zapisane w uwadze pod tabelą); taryfy dynamiczne pomijane, gdy RCE w danych jest stałe lub brakuje godzin z ceną. Nowa funkcja `analysis.tariff_rank`, pole `rank` w odpowiedzi `analysis_get`.
+- **Kalkulator oszczędności i porównania bardziej realne:** domyślne ceny orientacyjne G11 0,65 → 1,10 zł i strefowa 0,80/0,50 → 1,25/0,61 zł (brutto, 2026); po wybraniu gotowej taryfy porównania i „Zwykły dom” używają jej cen zamiast orientacyjnych lub wyliczonych z danych. Symulacja roczna liczy oszczędność z PV z wagą miesięcy pokrytych danymi (grudzień ≈ 2 % rocznej produkcji PV, czerwiec ≈ 14 %), a nie liniowo ×365/dni; zużycie, bateria i EMS zostają liniowe. Zwrot z inwestycji liczy się od tej samej wartości.
+- Testy: `test_tariff_rank.py` (17 sprawdzeń, oracle godzina po godzinie, mutacja), `test_features.py` (sezonowość PV, ceny z presetu), UI `plain_house_ui_test.js` (tabela rankingu na 320 i 390 px).
+
 # EMS komp-dec 0.9.6.14
 
 - **Falowniki HV: koniec fałszywego „Alarm falownika”:** binarne `battery_1_alarm` i `battery_1_fault` są na Deye HV włączone także przy zdrowym systemie (to flagi statusu BMS), więc przy baterii ≥ 100 V nie są już alarmem w banerze, Diagnostyce ani powiadomieniach. Prawdziwy błąd HV nadal zgłasza kod Fxx. Na falownikach niskonapięciowych bez zmian.

@@ -2,6 +2,7 @@
 import asyncio, sys
 from datetime import date, datetime, timedelta, timezone
 import common
+from custom_components.bms_komp_dec import tariff_presets
 sys.path.insert(0, ".")
 from common import *   # noqa
 from custom_components.bms_komp_dec import planview, overrides, analysis, ctltest, scheduler
@@ -285,10 +286,14 @@ async def main():
         days[(today - timedelta(days=i + 1)).isoformat()] = {"complete": True, "nopv": 10.0, "nobat": 6.0, "simple": 4.0, "actual": 3.0, "load_kwh": 12.0, "pv_kwh": 5.0}
     sim = analysis.year_sim(days, {"invest_pv": 20000, "invest_batt": 15000}, 0.8)
     s = {x["key"]: x for x in sim["scenarios"]}
-    check("symulacja: cztery scenariusze, rocznie = okres × 365/30", len(s) == 4 and abs(s["ems"]["year"] - 3.0 * 30 * 365 / 30) < 0.1, sim["scenarios"])
+    # oszczędność z PV jest ważona porą roku (15.10–13.11 to ok. 5,5 % i 3,5 % rocznej produkcji w miesiącu), reszta liniowo × 365/30
+    cov = 17 * 5.5 / 100 / 31 + 13 * 3.5 / 100 / 30
+    pv_y = 4.0 * 30 / cov
+    check("symulacja: cztery scenariusze, EMS (reszta liniowo) = okres × 365/30", len(s) == 4 and abs(s["ems"]["year"] - (s["nopv"]["year"] - pv_y - 2 * 365 - 365)) < 0.5 and abs(s["nopv"]["year"] - 10.0 * 365) < 0.1, sim["scenarios"])
     sv = sim["savings_year"]
-    check("symulacja: oszczędności PV / bateria / EMS", abs(sv["pv"] - 4 * 365) < 0.5 and abs(sv["battery"] - 2 * 365) < 0.5 and abs(sv["ems"] - 365) < 0.5 and abs(sv["total"] - 7 * 365) < 0.5, sv)
-    check("symulacja: zwrot PV = 20000 / 1460 ≈ 13,7 lat", sim["payback"]["pv_years"] == 13.7, sim.get("payback"))
+    check("symulacja: oszczędności PV (sezonowo) / bateria / EMS (liniowo)", abs(sv["pv"] - pv_y) < 0.5 and abs(sv["battery"] - 2 * 365) < 0.5 and abs(sv["ems"] - 365) < 0.5 and abs(sv["total"] - (pv_y + 3 * 365)) < 0.5, (sv, pv_y))
+    check("symulacja: PV jesienią wychodzi lepiej niż liniowo (bo jesień ≈ 4,5 % roku, nie 8,3 %)", sv["pv"] > 4 * 365 * 1.5, sv)
+    check("symulacja: zwrot PV = 20000 / oszczędność PV", sim["payback"]["pv_years"] == round(20000 / pv_y, 1), sim.get("payback"))
     check("symulacja: zwrot baterii = 15000 / (730+365) ≈ 13,7", sim["payback"]["battery_years"] == 13.7, sim.get("payback"))
     check("symulacja: mało danych oznaczone jako ekstrapolacja", sim["extrapolated"] is True and "sezonowość" in sim["note"])
     check("symulacja: poniżej 3 dób — brak wyniku", analysis.year_sim(dict(list(days.items())[:2]), {}, 0.8) is None)
@@ -305,7 +310,15 @@ async def main():
     rt.analysis_set({"g11": None})
     check("analiza: pusta wartość usuwa ustawienie", "g11" not in rt.state["analysis_cfg"])
     pl = rt.analysis_payload()
-    check("analiza: payload bez danych nie wywala", pl["sim"] is None and pl["tariff"]["days"] == 0)
+    check("analiza: payload bez danych nie wywala", pl["sim"] is None and pl["tariff"]["days"] == 0 and pl["rank"] is None)
+    check("analiza: orientacyjne ceny G11/strefowa są aktualne (≈ 1,10 zł i 1,25 / 0,61 zł brutto)", 1.0 <= analysis.DEFAULT_G11 <= 1.2 and 1.1 <= analysis.DEFAULT_ZONE["peak"] <= 1.4 and 0.5 <= analysis.DEFAULT_ZONE["off"] <= 0.7)
+    rt.optimizer.config["tariff_preset"] = "tauron_g12"
+    pl = rt.analysis_payload()
+    tz = tariff_presets.get("tauron_g12")
+    check("analiza: wybrana gotowa taryfa podaje swoje ceny do porównań (nie orientacyjne)", pl["auto"].get("zone", {}).get("peak") == tz["peak"] and pl["auto"]["zone"]["off"] == tz["off"] and "zone" not in pl["assumed"], (pl["auto"], pl["assumed"]))
+    rt.optimizer.config["tariff_preset"] = "tauron_g11"
+    pl = rt.analysis_payload()
+    check("analiza: preset jednostrefowy podaje cenę G11", pl["auto"].get("g11") == tariff_presets.get("tauron_g11")["off"] and "g11" not in pl["assumed"], (pl["auto"], pl["assumed"]))
 
     # ---------------------------------------------------------------- przełączniki trybu prostego: sprzedaż / ładowanie z sieci
     t0 = at(2026, 11, 14, 5, 0)

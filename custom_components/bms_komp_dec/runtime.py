@@ -2116,13 +2116,24 @@ class BmsRuntime:
                                          bool(getattr(base, "weekend_offpeak", True)), bool(getattr(base, "holiday_offpeak", True)))
         except Exception:  # noqa: BLE001
             _LOGGER.debug("EMS: automatyczne stawki taryf nieudane", exc_info=True)
+        pre = self.optimizer.config.get("tariff_preset")
+        if tariff_presets.has_preset(self.optimizer.config) and not tariff_presets.from_entities(self.optimizer.config):
+            pv = tariff_presets.get(pre)       # wybrana gotowa taryfa: jej ceny zastępują wyliczenia z danych
+            if pv and not pv.get("dynamic"):
+                auto = {**auto, "zone": {"peak": pv["peak"], "off": pv["off"], "windows": pv["peaks"] if pv["peaks"][0].isdigit() else "6-13,15-22",
+                                         "weekend_offpeak": pv["weekend_offpeak"], "holiday_offpeak": pv["holiday_offpeak"]}} if pv["peak"] != pv["off"] else {**auto, "g11": pv["off"]}
         eff, assumed = analysis_mod.with_defaults(cfg, auto)      # wpisane > wyliczone z Twoich danych > ceny orientacyjne
         plain = None
         try:
             plain = analysis_mod.plain_house({k: b for k, b in buckets.items() if b}, eff, today)
         except Exception:  # noqa: BLE001
             _LOGGER.debug("EMS: porównanie ze zwykłym domem nieudane", exc_info=True)
-        return {"batt": batt, "tariff": analysis_mod.tariff_compare(buckets, eff, today), "auto": auto,
+        rank = None
+        try:
+            rank = analysis_mod.tariff_rank({k: b for k, b in buckets.items() if b}, today, current=pre if pre and pre != "custom" else None)
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("EMS: ranking taryf nieudany", exc_info=True)
+        return {"batt": batt, "rank": rank, "tariff": analysis_mod.tariff_compare(buckets, eff, today), "auto": auto,
                 "plain": plain, "assumed": assumed, "defaults": {"g11": analysis_mod.DEFAULT_G11, "zone": analysis_mod.DEFAULT_ZONE},
                 "sim": analysis_mod.year_sim(dict(self.insights.days), eff, avg), "cfg": cfg, "neg": neg,
                 "neg_reaction": switch_on(self.hass, "negative_price_reaction", False),
