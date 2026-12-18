@@ -15,6 +15,10 @@ def check(c, name):
 w, s = date(2026, 11, 24), date(2026, 7, 15)
 check(T.parse_peaks("g12r") == (((7, 13), (16, 22)), None), "g12r: 7–13 i 16–22")
 check(T.parse_peaks("g12") == (((6, 13), (15, 22)), None), "g12: 6–13 i 15–22 (jak g12w, weekendy osobnym przełącznikiem)")
+from datetime import datetime as _D
+_g=T.profile_from_config({"tariff_peaks":"g12"}); _w=T.profile_from_config({"tariff_peaks":"g12w"})
+check(_g.is_peak(_D(2026,12,19,10)) and not _w.is_peak(_D(2026,12,19,10)), "g12: sobota 10:00 szczyt, g12w: tania")
+check(not _g.is_peak(_D(2026,12,18,14)), "g12: pt 14:00 tanio (13-15)")
 check(T.parse_peaks("G12W") == (((6, 13), (15, 22)), None), "g12w (wielkość liter bez znaczenia)")
 check(T.parse_peaks("g13", w) == (((7, 13), (16, 21)), None), "g13 zimą: 7–13 i 16–21")
 check(T.parse_peaks("g13", s) == (((7, 13), (19, 22)), None), "g13 latem: 7–13 i 19–22")

@@ -5,7 +5,7 @@
 - **Czyszczenie dziennika decyzji:** w Zysk i log pod dziennikiem przyciski „Usuń ostrzeżenia i błędy” i „Wyczyść cały dziennik” (usługa `log_clear`, administrator). Stare błędy dało się wcześniej tylko przeczekać.
 - **Kody błędów falowników wysokonapięciowych:** przy baterii ≥ 100 V (np. Deye HP3) kody F42, F46 i F56 są opisywane wg tabeli HV (F46 = zbyt niskie napięcie AC, F56 = zbyt niskie napięcie baterii 1), a nie jako „błąd baterii zapasowej” z serii niskonapięciowych. Dotyczy powiadomień i zakładki Alarmy.
 - **Wysokie napięcie stringu PV:** na falowniku wysokonapięciowym (HV) domyślny próg to 950 V zamiast 480 V, więc 484 V nie wywołuje już fałszywego ostrzeżenia (próg nadal można zmienić w powiadomieniach).
-- **Taryfa „g12”:** słowo `g12` w oknach szczytu jest teraz rozpoznawane (6–13 i 15–22, jak `g12w`); weekendy i święta ustawia się osobnymi przełącznikami.
+- **Taryfa „g12”:** słowo `g12` w oknach szczytu jest teraz rozpoznawane (6–13 i 15–22) jako zwykła G12: weekendy i święta NIE są tańsze. `g12w` ma weekendy i święta całe tanie.
 - **Zakładka Ustawienia / „Serwis i diagnostyka”** nie znika, gdy pojedyncza aktualizacja Home Assistant przyjdzie bez informacji o użytkowniku: pamiętana jest ostatnia znana rola, a widoczność jest odświeżana przy każdym wejściu w zakładkę.
 
 # EMS komp-dec 0.9.6.13

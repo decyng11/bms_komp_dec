@@ -377,11 +377,11 @@ def profile_from_config(cfg: dict) -> TariffProfile:
     if peaks is None:
         _LOGGER.warning("EMS: nieprawidłowe okna szczytu taryfy (%s) — używam domyślnych %s", err, DEFAULT_PEAKS_TEXT)
         peaks = DEFAULT_PEAKS
-    return TariffProfile(
-        peaks=peaks,
-        weekend_offpeak=bool(cfg.get("tariff_weekend_offpeak", True)),
-        holiday_offpeak=bool(cfg.get("tariff_holiday_offpeak", True)),
-    )
+    wk = bool(cfg.get("tariff_weekend_offpeak", True))
+    hd = bool(cfg.get("tariff_holiday_offpeak", True))
+    if str(cfg.get("tariff_peaks") or "").strip().lower() == "g12":
+        wk = hd = False   # G12 „zwykła”: weekendy i święta bez obniżki (tylko G12w ma je tanie)
+    return TariffProfile(peaks=peaks, weekend_offpeak=wk, holiday_offpeak=hd)
 
 
 def is_g12w_peak(dt: datetime) -> bool:
