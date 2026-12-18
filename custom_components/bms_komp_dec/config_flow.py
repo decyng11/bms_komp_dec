@@ -34,7 +34,7 @@ from .const import (
     CONF_BATTERY_VOLTAGE, CONF_BATTERY_CURRENT, CONF_BATTERY_TEMPERATURE,
     CONF_WORK_MODE, CONF_CHARGE_CURRENT, CONF_EXPORT_SURPLUS, CONF_TOU,
     CONF_NOTIFY_SERVICE, CONF_TARIFF_PEAKS, CONF_TARIFF_WEEKEND_OFFPEAK, CONF_TARIFF_HOLIDAY_OFFPEAK, DEFAULT_TARIFF_PEAKS,
-    CONF_TARIFF_MODE, CONF_TARIFF_PRESET, CONF_TARIFF_PRICES_GROSS,
+    CONF_TARIFF_MODE, CONF_TARIFF_PRESET, CONF_TARIFF_PRICES_GROSS, CONF_TARIFF_PRICE_SOURCE,
 )
 from .direct import is_inverter_entry
 from .helpers import entry_settings
@@ -131,6 +131,8 @@ def build_schema(values: dict, redetect: bool = False) -> vol.Schema:
     d[vol.Optional(CONF_NOTIFY_SERVICE, description={"suggested_value": values.get(CONF_NOTIFY_SERVICE) or ""})] = selector.TextSelector()
     d[vol.Optional(CONF_TARIFF_PRESET, default=values.get(CONF_TARIFF_PRESET) or tariff_presets.CUSTOM)] = selector.SelectSelector(
         selector.SelectSelectorConfig(options=tariff_presets.options(), mode="dropdown", translation_key="tariff_preset"))
+    d[vol.Optional(CONF_TARIFF_PRICE_SOURCE, default=values.get(CONF_TARIFF_PRICE_SOURCE) or "preset")] = selector.SelectSelector(
+        selector.SelectSelectorConfig(options=["preset", "entity"], mode="dropdown", translation_key="tariff_price_source"))
     d[vol.Optional(CONF_TARIFF_PRICES_GROSS, default=bool(values.get(CONF_TARIFF_PRICES_GROSS, True)))] = selector.BooleanSelector()
     d[vol.Optional(CONF_TARIFF_PEAKS, default=values.get(CONF_TARIFF_PEAKS) or DEFAULT_TARIFF_PEAKS)] = selector.TextSelector()
     d[vol.Optional(CONF_TARIFF_WEEKEND_OFFPEAK, default=bool(values.get(CONF_TARIFF_WEEKEND_OFFPEAK, True)))] = selector.BooleanSelector()

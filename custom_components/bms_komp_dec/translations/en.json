@@ -40,6 +40,7 @@
           "tou_select": "Time of Use (select)",
           "notify_service": "Phone notification service (e.g. notify.mobile_app_phone; empty = Home Assistant notifications only)",
           "tariff_preset": "Purchase tariff (preset: PGE, Tauron, Enea, Energa)",
+          "tariff_price_source": "Price source for the preset tariff",
           "tariff_prices_gross": "Tariff prices gross (incl. VAT)",
           "tariff_peaks": "Tariff peak hours (e.g. 6-13,15-22; \"none\" = flat tariff; presets: g12w, g12r, g13)",
           "tariff_weekend_offpeak": "Weekends fully off-peak (G12w: yes)",
@@ -136,6 +137,7 @@
           "tou_select": "Time of Use (select)",
           "notify_service": "Phone notification service (e.g. notify.mobile_app_phone; empty = Home Assistant notifications only)",
           "tariff_preset": "Purchase tariff (preset: PGE, Tauron, Enea, Energa)",
+          "tariff_price_source": "Price source for the preset tariff",
           "tariff_prices_gross": "Tariff prices gross (incl. VAT)",
           "tariff_peaks": "Tariff peak hours (e.g. 6-13,15-22; \"none\" = flat tariff; presets: g12w, g12r, g13)",
           "tariff_weekend_offpeak": "Weekends fully off-peak (G12w: yes)",
@@ -328,6 +330,7 @@
           "tou_select": "Time of Use (select)",
           "notify_service": "Phone notification service (e.g. notify.mobile_app_phone; empty = Home Assistant notifications only)",
           "tariff_preset": "Purchase tariff (preset: PGE, Tauron, Enea, Energa)",
+          "tariff_price_source": "Price source for the preset tariff",
           "tariff_prices_gross": "Tariff prices gross (incl. VAT)",
           "tariff_peaks": "Tariff peak hours (e.g. 6-13,15-22; \"none\" = flat tariff; presets: g12w, g12r, g13)",
           "tariff_weekend_offpeak": "Weekends fully off-peak (G12w: yes)",
@@ -460,6 +463,12 @@
         "pstryk_enea": "Pstryk (marża 0,08 zł) w sieci Enea — hourly prices from PSE (RCE), no entity",
         "pstryk_energa": "Pstryk (marża 0,08 zł) w sieci Energa — hourly prices from PSE (RCE), no entity",
         "pstryk_eon": "Pstryk (marża 0,08 zł) w sieci E.ON (Stoen) — hourly prices from PSE (RCE), no entity"
+      }
+    },
+    "tariff_price_source": {
+      "options": {
+        "preset": "Prices from the preset (dynamic and RCE sell prices from PSE, no entities)",
+        "entity": "Prices from my entities (only the zone hours come from the preset)"
       }
     }
   },

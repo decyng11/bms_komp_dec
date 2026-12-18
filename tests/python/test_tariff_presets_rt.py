@@ -44,6 +44,20 @@ async def run():
         else:
             ck(pl["fit"] is None, f"{key}: strefowa nie tworzy modelu zakupu")
 
+    hass, c, opt, rt = build(); S = hass.states
+    calls = []
+    async def fake2(d):
+        calls.append(d); return served.get(d)
+    rt._pricefeed_fetch_day = fake2
+    rt.insights.buy_history = lambda t, n=14: {}
+    cfg = dict(const.SCHEDULER_DEFAULTS); cfg.update({"tariff_preset": "dyn_tauron", "tariff_price_source": "entity"})
+    TP.apply_to_config(cfg)
+    rt.optimizer = scheduler.ScheduleOptimizer(hass, c, cfg)
+    S.set("switch.bms_price_feed", "off")
+    rt.pricefeed_state()["fetched_ts"] = 0.0
+    await rt.pricefeed_tick(dt_util.now())
+    ck(not calls and rt.pricefeed_payload()["enabled"] is False, "ceny z encji: PSE nie jest pobierane, brak modelu dynamicznego")
+
 asyncio.run(run())
 print("PRESETS RT FAILS", fails)
 sys.exit(1 if fails else 0)

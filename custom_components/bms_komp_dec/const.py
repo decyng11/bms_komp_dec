@@ -52,6 +52,7 @@ CONF_TARIFF_PEAKS = "tariff_peaks"
 CONF_TARIFF_WEEKEND_OFFPEAK = "tariff_weekend_offpeak"
 CONF_TARIFF_HOLIDAY_OFFPEAK = "tariff_holiday_offpeak"
 CONF_TARIFF_PRESET = "tariff_preset"            # gotowa taryfa zakupu (tariff_presets.py) albo „custom”
+CONF_TARIFF_PRICE_SOURCE = "tariff_price_source"   # „preset” (ceny z gotowej taryfy i PSE) albo „entity” (ceny z Twoich encji)
 CONF_TARIFF_PRICES_GROSS = "tariff_prices_gross"  # ceny gotowej taryfy: True = brutto (końcowe), False = netto
 CONF_TARIFF_MODE = "tariff_mode"          # auto / zone / dynamic (patrz tariff.TARIFF_MODES)
 DEFAULT_TARIFF_PEAKS = "6-13,15-22"

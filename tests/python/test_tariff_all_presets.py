@@ -107,6 +107,16 @@ async def main():
             ck(isinstance(res, dict) and "proposals" in res, f"{k}: planista (dynamiczna) zwraca propozycje")
         except Exception as e:  # noqa: BLE001
             ck(False, f"{k}: planista (dynamiczna) rzucił {type(e).__name__}: {e}")
+    # ---- E: „ceny z encji” jako alternatywa: preset daje tylko okna
+    for k in keys + dyn:
+        cfg = {"tariff_preset": k, "tariff_price_source": "entity", "price_buy_entity": "sensor.moja_cena", "price_sell_entity": "sensor.moja_sprzedaz"}
+        TP.apply_to_config(cfg)
+        ck(cfg["price_buy_entity"] == "sensor.moja_cena" and cfg["price_sell_entity"] == "sensor.moja_sprzedaz", f"{k}: encje użytkownika zostają")
+        ck(TP.prices_for(cfg) is None and TP.dynamic_fit(cfg) is None and not TP.feeds(cfg) and TP.from_entities(cfg), f"{k}: bez cen z presetu")
+        ck(cfg["tariff_mode"] == ("auto" if TP.PRESETS[k].get("dynamic") else "zone"), f"{k}: tryb {cfg['tariff_mode']}")
+        if k in keys:
+            prof = T.profile_from_config(cfg)
+            ck(all(prof.is_peak(datetime(2026, 12, 16, h)) == oracle(k, date(2026, 12, 16), h) for h in range(24)), f"{k}: okna z presetu także przy cenach z encji")
     print("ALL PRESETS FAILS", fails)
     sys.exit(1 if fails else 0)
 asyncio.run(main())

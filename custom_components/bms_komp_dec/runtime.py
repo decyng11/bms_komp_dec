@@ -2406,7 +2406,7 @@ class BmsRuntime:
 
     def _preset_feed(self) -> bool:
         """Wybrana gotowa taryfa zakupu: ceny z PSE pobieramy automatycznie (sprzedaż = RCE, zakup dynamiczny = RCE + opłaty)."""
-        return tariff_presets.has_preset(self.optimizer.config)
+        return tariff_presets.feeds(self.optimizer.config)
 
     def sell_rce_payload(self) -> dict[str, Any]:
         """Cena sprzedaży = RCE z PSE (godzinowa, bez własnej encji) w formacie czytelnym dla czytnika cen."""

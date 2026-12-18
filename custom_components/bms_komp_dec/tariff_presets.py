@@ -51,7 +51,7 @@ def get(key: str | None) -> dict | None:
 def prices_for(cfg: dict) -> dict[str, float] | None:
     """{"peak","off_peak"} z wybranej taryfy (brutto albo netto wg `tariff_prices_gross`) albo None (taryfa „własna”)."""
     p = get(cfg.get("tariff_preset"))
-    if not p or p.get("dynamic"):
+    if not p or p.get("dynamic") or from_entities(cfg):
         return None
     k = 1.0 if cfg.get("tariff_prices_gross", True) else 1.0 / VAT
     return {"peak": round(p["peak"] * k, 4), "off_peak": round(p["off"] * k, 4)}
@@ -88,10 +88,20 @@ def has_preset(cfg: dict) -> bool:
     return get(cfg.get("tariff_preset")) is not None
 
 
+def from_entities(cfg: dict) -> bool:
+    """Gotowa taryfa daje tylko okna/zasady, a ceny (zakup i sprzedaż) idą z Twoich encji („tariff_price_source” = entity)."""
+    return str(cfg.get("tariff_price_source") or "preset") == "entity"
+
+
+def feeds(cfg: dict) -> bool:
+    """Czy EMS sam podaje ceny (z presetu i PSE), a nie z encji użytkownika."""
+    return has_preset(cfg) and not from_entities(cfg)
+
+
 def dynamic_fit(cfg: dict) -> dict | None:
     """Gotowy model ceny zakupu `a × RCE + b` dla taryfy dynamicznej (zamiast uczenia z prawdziwych cen)."""
     d = DYNAMIC.get(str(cfg.get("tariff_preset") or ""))
-    if not d:
+    if not d or from_entities(cfg):
         return None
     k = VAT if cfg.get("tariff_prices_gross", True) else 1.0
     b = round(((d["mark_net"] + AKCYZA) * VAT + d["dist"]) / (1.0 if k == VAT else VAT), 4)
@@ -103,8 +113,12 @@ BUY_ENTITY = "sensor.bms_buy_rce"
 
 
 def apply_to_config(cfg: dict) -> dict:
-    """Po wybraniu gotowej taryfy: źródła cen z PSE bez własnych encji (sprzedaż = RCE; zakup dynamiczny = RCE + opłaty) i tryb taryfy."""
+    """Po wybraniu gotowej taryfy: źródła cen z PSE bez własnych encji (sprzedaż = RCE; zakup dynamiczny = RCE + opłaty) i tryb taryfy.
+    Przy „ceny z encji” encje zostają Twoje: strefowa liczy okna z presetu, dynamiczna czyta godzinowe ceny z encji zakupu."""
     if not has_preset(cfg):
+        return cfg
+    if from_entities(cfg):
+        cfg["tariff_mode"] = "auto" if is_dynamic(cfg) else "zone"
         return cfg
     cfg["price_sell_entity"] = SELL_ENTITY
     if is_dynamic(cfg):
