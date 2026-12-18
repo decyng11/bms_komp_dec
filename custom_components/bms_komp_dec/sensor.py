@@ -175,6 +175,8 @@ class BmsRuntimeSensor(BmsBaseEntity, SensorEntity):
             return rt.log.latest_text
         if self._key == "buy_rce":
             return rt.pricefeed_payload().get("now")
+        if self._key == "sell_rce":
+            return rt.sell_rce_payload().get("now")
         if self._key == "profit_today":
             return round(rt.ledger.day_net(today), 2)
         if self._key == "pge_profit_today":
@@ -352,6 +354,8 @@ class BmsRuntimeSensor(BmsBaseEntity, SensorEntity):
         if self._key == "buy_rce":
             pl = rt.pricefeed_payload()
             return {k: v for k, v in pl.items() if k != "now"}
+        if self._key == "sell_rce":
+            return {k: v for k, v in rt.sell_rce_payload().items() if k != "now"}
         if self._key.startswith("bill_"):
             b = rt.energybill_cached()
             cur, fc = b.get("current") or {}, b.get("forecast") or {}

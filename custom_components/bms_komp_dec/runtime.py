@@ -56,6 +56,7 @@ from . import adviser as adviser_mod
 from . import expand as expand_mod
 from . import fleet as fleet_mod
 from . import pricefeed as pricefeed_mod
+from . import tariff_presets
 from . import costforecast as costforecast_mod
 
 ISSUES_EVERY_S = 55          # lista „co dziś nie działa” liczy się co tyle sekund
@@ -2403,8 +2404,28 @@ class BmsRuntime:
             resp.release()
         return pricefeed_mod.parse_rce(data, d)
 
+    def _preset_feed(self) -> bool:
+        """Wybrana gotowa taryfa zakupu: ceny z PSE pobieramy automatycznie (sprzedaż = RCE, zakup dynamiczny = RCE + opłaty)."""
+        return tariff_presets.has_preset(self.optimizer.config)
+
+    def sell_rce_payload(self) -> dict[str, Any]:
+        """Cena sprzedaży = RCE z PSE (godzinowa, bez własnej encji) w formacie czytelnym dla czytnika cen."""
+        st = self.pricefeed_state()
+        now = dt_util.now()
+        today = now.date()
+        tom = today + timedelta(days=1)
+        rce = pricefeed_mod.prune(st.get("rce"), today)
+        tz = lambda d: dt_util.as_local(datetime(d.year, d.month, d.day, 12, tzinfo=timezone.utc)).strftime("%z")  # noqa: E731
+        fmt = lambda d: (lambda z: f"{z[:3]}:{z[3:]}")(tz(d))  # noqa: E731
+        r0, r1 = rce.get(today.isoformat()), rce.get(tom.isoformat())
+        cur = r0[now.hour] if r0 else None
+        return {"now": None if cur is None else round(float(cur), 4),
+                "prices_today": pricefeed_mod.series(today, r0, fmt(today)),
+                "prices_tomorrow": pricefeed_mod.series(tom, r1, fmt(tom)),
+                "tomorrow_available": bool(r1), "error": st.get("err"), "unit_of_measurement": "PLN/kWh"}
+
     async def pricefeed_tick(self, now: datetime) -> None:
-        if not switch_on(self.hass, "price_feed", False):
+        if not (switch_on(self.hass, "price_feed", False) or self._preset_feed()):
             return
         st = self.pricefeed_state()
         loc = dt_util.as_local(now)
@@ -2438,9 +2459,12 @@ class BmsRuntime:
             st["ok_at"] = loc.isoformat(timespec="minutes")
         # Uczymy się tylko z PRAWDZIWEJ ceny zakupu (nie z własnej prognozy). Prawdziwe ceny zapamiętujemy na stałe (35 dób),
         # więc dopasowanie ma dane także po przełączeniu źródła ceny na sam feed (z tego czasu historii nie dopisujemy).
-        if not self.pricefeed_is_buy_source():
+        pfit = tariff_presets.dynamic_fit(self.optimizer.config)
+        if pfit:
+            st["fit"], st["fit_at"] = pfit, loc.isoformat(timespec="minutes")     # taryfa dynamiczna z listy: model gotowy
+        elif not self.pricefeed_is_buy_source():
             st["buy_hist"] = pricefeed_mod.merge_history(st.get("buy_hist"), self.insights.buy_history(today, self.PRICEFEED_HISTORY_DAYS), today)
-        if got:
+        if got and not pfit:
             hist = st.get("buy_hist") or {}
             fit = pricefeed_mod.fit(rce, hist) if hist else None
             if fit:
@@ -2455,7 +2479,10 @@ class BmsRuntime:
         tom = today + timedelta(days=1)
         rce = pricefeed_mod.prune(st.get("rce"), today)
         fit = st.get("fit") if isinstance(st.get("fit"), dict) else None
-        enabled = switch_on(self.hass, "price_feed", False)
+        pfit = tariff_presets.dynamic_fit(self.optimizer.config)
+        if pfit:
+            fit = pfit
+        enabled = switch_on(self.hass, "price_feed", False) or self._preset_feed()
         tz = lambda d: dt_util.as_local(datetime(d.year, d.month, d.day, 12, tzinfo=timezone.utc)).strftime("%z")  # noqa: E731
         fmt = lambda d: (lambda z: f"{z[:3]}:{z[3:]}")(tz(d))  # noqa: E731
         p0 = pricefeed_mod.predict(rce.get(today.isoformat()), fit, pricefeed_mod.free_day(today.isoformat()))

@@ -7,6 +7,8 @@ import re
 
 import voluptuous as vol
 
+from . import tariff_presets
+
 from homeassistant import config_entries
 from homeassistant.data_entry_flow import section
 from homeassistant.helpers import selector
@@ -32,7 +34,7 @@ from .const import (
     CONF_BATTERY_VOLTAGE, CONF_BATTERY_CURRENT, CONF_BATTERY_TEMPERATURE,
     CONF_WORK_MODE, CONF_CHARGE_CURRENT, CONF_EXPORT_SURPLUS, CONF_TOU,
     CONF_NOTIFY_SERVICE, CONF_TARIFF_PEAKS, CONF_TARIFF_WEEKEND_OFFPEAK, CONF_TARIFF_HOLIDAY_OFFPEAK, DEFAULT_TARIFF_PEAKS,
-    CONF_TARIFF_MODE,
+    CONF_TARIFF_MODE, CONF_TARIFF_PRESET, CONF_TARIFF_PRICES_GROSS,
 )
 from .direct import is_inverter_entry
 from .helpers import entry_settings
@@ -127,6 +129,9 @@ def build_schema(values: dict, redetect: bool = False) -> vol.Schema:
     d[vol.Optional(CONF_TARGET_SOC_CHARGE, default=values.get(CONF_TARGET_SOC_CHARGE, DEFAULT_TARGET_SOC_CHARGE))] = _num(50, 100, 1, "%", "slider")
     d[vol.Optional(CONF_MIN_SELL_MARGIN, default=values.get(CONF_MIN_SELL_MARGIN, DEFAULT_MIN_SELL_MARGIN))] = _num(0, 2, 0.01, "PLN/kWh")
     d[vol.Optional(CONF_NOTIFY_SERVICE, description={"suggested_value": values.get(CONF_NOTIFY_SERVICE) or ""})] = selector.TextSelector()
+    d[vol.Optional(CONF_TARIFF_PRESET, default=values.get(CONF_TARIFF_PRESET) or tariff_presets.CUSTOM)] = selector.SelectSelector(
+        selector.SelectSelectorConfig(options=tariff_presets.options(), mode="dropdown", translation_key="tariff_preset"))
+    d[vol.Optional(CONF_TARIFF_PRICES_GROSS, default=bool(values.get(CONF_TARIFF_PRICES_GROSS, True)))] = selector.BooleanSelector()
     d[vol.Optional(CONF_TARIFF_PEAKS, default=values.get(CONF_TARIFF_PEAKS) or DEFAULT_TARIFF_PEAKS)] = selector.TextSelector()
     d[vol.Optional(CONF_TARIFF_WEEKEND_OFFPEAK, default=bool(values.get(CONF_TARIFF_WEEKEND_OFFPEAK, True)))] = selector.BooleanSelector()
     d[vol.Optional(CONF_TARIFF_HOLIDAY_OFFPEAK, default=bool(values.get(CONF_TARIFF_HOLIDAY_OFFPEAK, True)))] = selector.BooleanSelector()

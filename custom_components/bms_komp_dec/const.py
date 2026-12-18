@@ -51,6 +51,8 @@ CONF_NOTIFY_SERVICE = "notify_service"        # np. notify.mobile_app_telefon (o
 CONF_TARIFF_PEAKS = "tariff_peaks"
 CONF_TARIFF_WEEKEND_OFFPEAK = "tariff_weekend_offpeak"
 CONF_TARIFF_HOLIDAY_OFFPEAK = "tariff_holiday_offpeak"
+CONF_TARIFF_PRESET = "tariff_preset"            # gotowa taryfa zakupu (tariff_presets.py) albo „custom”
+CONF_TARIFF_PRICES_GROSS = "tariff_prices_gross"  # ceny gotowej taryfy: True = brutto (końcowe), False = netto
 CONF_TARIFF_MODE = "tariff_mode"          # auto / zone / dynamic (patrz tariff.TARIFF_MODES)
 DEFAULT_TARIFF_PEAKS = "6-13,15-22"
 
@@ -322,6 +324,7 @@ RUNTIME_SENSORS = [
     ("bill_buy_now", "EMS Rachunek – cena zakupu teraz", "PLN/kWh", "mdi:cash-minus"),
     ("bill_avg_sell", "EMS Rachunek – średnia cena sprzedaży", "PLN/kWh", "mdi:cash-plus"),
     ("buy_rce", "EMS Cena zakupu z RCE (dopasowana)", "PLN/kWh", "mdi:cash-clock"),
+    ("sell_rce", "EMS Cena sprzedaży RCE (PSE)", "PLN/kWh", "mdi:cash-plus"),
     ("profit_today", "EMS Bilans dziś", "PLN", "mdi:cash"),
     ("pge_profit_today", "EMS Zysk wg PGE (dziś)", "PLN", "mdi:cash-check"),
     ("pge_sent_net_today", "EMS Wysłano netto wg PGE (dziś)", "kWh", "mdi:transmission-tower-export"),

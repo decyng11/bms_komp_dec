@@ -28,6 +28,7 @@ from .const import (
 from .reserve import compute_reserve
 from .batteryhold import plan_hold, programs_available, NO_CHARGE
 from .helpers import clean_forecast, find_eid, normalize_price, number_value, state_str, switch_on, wear_cost_per_kwh
+from . import tariff_presets
 from .tariff import G12wTariff, get_profile, is_g12w_peak
 from . import daylearn
 from .inverter_floor import floor_profile, read_programs, HOLD_KEY
@@ -98,6 +99,7 @@ class ScheduleOptimizer:
     # ---------------------------------------------------------------- I/O
     async def async_load(self) -> None:
         await self.tariff.async_load()
+        self.tariff.set_fixed(tariff_presets.prices_for(self.config))   # gotowa taryfa zakupu: ceny stałe (brutto)
 
     # --------------------------------------------------------------- helpers
     def _cfg(self, key, default):

@@ -39,6 +39,8 @@
           "export_surplus": "Export surplus power (number)",
           "tou_select": "Time of Use (select)",
           "notify_service": "Phone notification service (e.g. notify.mobile_app_phone; empty = Home Assistant notifications only)",
+          "tariff_preset": "Purchase tariff (preset: PGE, Tauron, Enea, Energa)",
+          "tariff_prices_gross": "Tariff prices gross (incl. VAT)",
           "tariff_peaks": "Tariff peak hours (e.g. 6-13,15-22; \"none\" = flat tariff; presets: g12w, g12r, g13)",
           "tariff_weekend_offpeak": "Weekends fully off-peak (G12w: yes)",
           "tariff_holiday_offpeak": "Public holidays fully off-peak (G12w: yes)",
@@ -133,6 +135,8 @@
           "export_surplus": "Export surplus power (number)",
           "tou_select": "Time of Use (select)",
           "notify_service": "Phone notification service (e.g. notify.mobile_app_phone; empty = Home Assistant notifications only)",
+          "tariff_preset": "Purchase tariff (preset: PGE, Tauron, Enea, Energa)",
+          "tariff_prices_gross": "Tariff prices gross (incl. VAT)",
           "tariff_peaks": "Tariff peak hours (e.g. 6-13,15-22; \"none\" = flat tariff; presets: g12w, g12r, g13)",
           "tariff_weekend_offpeak": "Weekends fully off-peak (G12w: yes)",
           "tariff_holiday_offpeak": "Public holidays fully off-peak (G12w: yes)",
@@ -323,6 +327,8 @@
           "export_surplus": "Export surplus power (number)",
           "tou_select": "Time of Use (select)",
           "notify_service": "Phone notification service (e.g. notify.mobile_app_phone; empty = Home Assistant notifications only)",
+          "tariff_preset": "Purchase tariff (preset: PGE, Tauron, Enea, Energa)",
+          "tariff_prices_gross": "Tariff prices gross (incl. VAT)",
           "tariff_peaks": "Tariff peak hours (e.g. 6-13,15-22; \"none\" = flat tariff; presets: g12w, g12r, g13)",
           "tariff_weekend_offpeak": "Weekends fully off-peak (G12w: yes)",
           "tariff_holiday_offpeak": "Public holidays fully off-peak (G12w: yes)",
@@ -422,6 +428,31 @@
       "options": {
         "direct": "Direct connection to the Solarman logger (the wizard adds the inverter)",
         "solarman": "I already have the inverter in ha-solarman (use its entities)"
+      }
+    },
+    "tariff_preset": {
+      "options": {
+        "custom": "Custom (windows below, prices from buy entity)",
+        "pge_g11": "PGE G11 (całodobowa) — 1.10 zł/kWh brutto",
+        "pge_g12": "PGE G12 — 1.25/0.61 zł/kWh brutto",
+        "pge_g12w": "PGE G12w — 1.30/0.68 zł/kWh brutto",
+        "tauron_g11": "Tauron G11 (całodobowa) — 0.97 zł/kWh brutto",
+        "tauron_g12": "Tauron G12 — 1.08/0.64 zł/kWh brutto",
+        "tauron_g12w": "Tauron G12w — 1.23/0.63 zł/kWh brutto",
+        "enea_g11": "Enea G11 (całodobowa) — 0.97 zł/kWh brutto",
+        "enea_g12": "Enea G12 — 1.11/0.59 zł/kWh brutto",
+        "enea_g12w": "Enea G12w — 1.19/0.59 zł/kWh brutto",
+        "energa_g11": "Energa G11 (całodobowa) — 1.10 zł/kWh brutto",
+        "energa_g12": "Energa G12 — 1.24/0.62 zł/kWh brutto",
+        "energa_g12w": "Energa G12w — 1.30/0.65 zł/kWh brutto",
+        "dyn_tauron": "Tauron Ceny Dynamiczne (RDN + 0,11 zł) — hourly prices from PSE (RCE), no entity",
+        "dyn_pge": "PGE Dynamiczna energia (RDN + 0,11 zł) — hourly prices from PSE (RCE), no entity",
+        "dyn_enea": "Enea Ceny Dynamiczne (RDN + 0,107 zł) — hourly prices from PSE (RCE), no entity",
+        "dyn_energa": "Energa dynamiczna (RDN + 0,15 zł) — hourly prices from PSE (RCE), no entity",
+        "pstryk_tauron": "Pstryk (marża 0,08 zł) w sieci Tauron — hourly prices from PSE (RCE), no entity",
+        "pstryk_pge": "Pstryk (marża 0,08 zł) w sieci PGE — hourly prices from PSE (RCE), no entity",
+        "pstryk_enea": "Pstryk (marża 0,08 zł) w sieci Enea — hourly prices from PSE (RCE), no entity",
+        "pstryk_energa": "Pstryk (marża 0,08 zł) w sieci Energa — hourly prices from PSE (RCE), no entity"
       }
     }
   },

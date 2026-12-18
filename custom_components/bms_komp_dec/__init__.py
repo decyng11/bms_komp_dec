@@ -809,6 +809,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     for k, v in SCHEDULER_DEFAULTS.items():
         merged_config.setdefault(k, v)
 
+    from . import tariff_presets as _tp
+    if _tp.has_preset(merged_config):      # gotowa taryfa: ceny z PSE bez ustawiania encji (sprzedaż = RCE, zakup dynamiczny = RCE + opłaty)
+        merged_config["price_sell_entity"] = "sensor.bms_sell_rce"
+        if _tp.is_dynamic(merged_config):
+            merged_config["price_buy_entity"] = "sensor.bms_buy_rce"
+            merged_config["tariff_mode"] = "dynamic"
+        else:
+            merged_config["tariff_mode"] = "zone"
     set_profile(profile_from_config(merged_config))      # okna szczytu taryfy (domyślnie G12w)
     optimizer = ScheduleOptimizer(hass, coordinator, merged_config)
     await optimizer.async_load()

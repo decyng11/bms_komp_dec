@@ -377,6 +377,11 @@ def profile_from_config(cfg: dict) -> TariffProfile:
     if peaks is None:
         _LOGGER.warning("EMS: nieprawidłowe okna szczytu taryfy (%s) — używam domyślnych %s", err, DEFAULT_PEAKS_TEXT)
         peaks = DEFAULT_PEAKS
+    from .tariff_presets import get as _preset
+    pr = _preset(cfg.get("tariff_preset"))
+    if pr:                                           # gotowa taryfa zakupu: okna i zasady weekendów z niej
+        peaks, _e = parse_peaks(pr["peaks"])
+        return TariffProfile(peaks=peaks, weekend_offpeak=pr["weekend_offpeak"], holiday_offpeak=pr["holiday_offpeak"])
     wk = bool(cfg.get("tariff_weekend_offpeak", True))
     hd = bool(cfg.get("tariff_holiday_offpeak", True))
     if str(cfg.get("tariff_peaks") or "").strip().lower() == "g12":
@@ -426,7 +431,14 @@ class G12wTariff:
         self._hourly_fn = hourly_fn      # ceny godzinowe zakupu (taryfa dynamiczna); None = tylko kubełki
         self._store = ThrottledStore(hass, STORAGE_VERSION, STORAGE_KEY, delay=60)
         self.prices: dict[str, float | None] = {"peak": None, "off_peak": None}
+        self.fixed: dict[str, float] | None = None    # ceny z gotowej taryfy zakupu: mają pierwszeństwo przed nauczonymi
         self.integrity = SG.Integrity(STORAGE_KEY, "nauczone ceny taryfy")
+
+    def set_fixed(self, prices: dict[str, float] | None) -> None:
+        """Ustaw (albo zdejmij) ceny stałe z gotowej taryfy zakupu."""
+        self.fixed = dict(prices) if prices else None
+        if self.fixed:
+            self.prices.update(self.fixed)
 
     async def async_load(self) -> None:
         try:
@@ -463,6 +475,8 @@ class G12wTariff:
         now = dt_util.now()
         if _PROFILE.dynamic_for(now.date()):
             return      # taryfa dynamiczna: dwa kubełki z jednej bieżącej ceny dałyby przypadkowe wartości
+        if self.fixed:
+            return      # wybrana gotowa taryfa: ceny stałe, nie uczymy się z encji
         bucket = "peak" if is_g12w_peak(now) else "off_peak"
         if self.prices.get(bucket) != price:
             self.prices[bucket] = price
