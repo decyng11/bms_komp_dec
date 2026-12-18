@@ -1,4 +1,4 @@
-# EMS komp-dec 0.9.6.14
+# EMS komp-dec 0.9.6.13
 
 - **Zysk wg PGE (net-billing, bilans godzinowy):** nowe sensory „EMS Zysk wg PGE (dziś)” (zł) i „EMS Wysłano netto wg PGE (dziś)” (kWh). Na każdej pełnej godzinie EMS liczy przyrost liczników skumulowanych (domyślnie `sensor.zamel_mew_01_electricity_meter_total_forward_active_energy` i `..._reverse_active_energy`, albo znalezione po końcówce nazwy), netto = max(0, oddanie − pobór), wartość = netto × cena sprzedaży zapamiętana W TEJ godzinie. Godzina 23–24 należy do swojej doby. Migawka liczników, ceny i godziny są zapisywane trwale; godziny pominięte (restart, przerwa) uzupełnia rejestrator HA. Atrybuty: `brutto_zl`, `brutto_kwh`, `godziny` (godzina, pobór, oddanie, netto, cena, wartość), `luki`. Bilans EMS (brutto) zostaje bez zmian. W Zysk i log kafelki „Zysk wg PGE” i „Wysłano netto” z brutto drobnym drukiem oraz rozwijana tabela godzin.
 - **Korekta prognozy PV mniej zaniża:** dolny sufit korekty podniesiony z ×0,12 do ×0,4 (po serii pochmurnych dni potrafiła obciąć prognozę do 0,1 kWh). Prognoza na dziś w kafelku pogody to teraz wyprodukowane do tej pory + reszta dnia po korekcie, czyli ta sama liczba co „dotąd / na cały dzień” na schemacie przepływu, więc nie może być niższa niż już wyprodukowano.
@@ -10,9 +10,6 @@
 - **Wysokie napięcie stringu PV:** na falowniku wysokonapięciowym (HV) domyślny próg to 950 V zamiast 480 V, więc 484 V nie wywołuje już fałszywego ostrzeżenia (próg nadal można zmienić w powiadomieniach).
 - **Taryfa „g12”:** słowo `g12` w oknach szczytu jest teraz rozpoznawane (6–13 i 15–22) jako zwykła G12: weekendy i święta NIE są tańsze. `g12w` ma weekendy i święta całe tanie.
 - **Zakładka Ustawienia / „Serwis i diagnostyka”** nie znika, gdy pojedyncza aktualizacja Home Assistant przyjdzie bez informacji o użytkowniku: pamiętana jest ostatnia znana rola, a widoczność jest odświeżana przy każdym wejściu w zakładkę.
-
-# EMS komp-dec 0.9.6.13
-
 - **Znaczniki ładowania przy pełnej baterii:** przy SOC ≥ 99% „Ładowanie (1/2)” i „Ładowanie z sieci” są przerywane i opisane „bateria pełna” (ładowanie dozwolone, ale nic się nie ładuje), zamiast wyglądać jak trwające ładowanie.
 
 # EMS komp-dec 0.9.6.12

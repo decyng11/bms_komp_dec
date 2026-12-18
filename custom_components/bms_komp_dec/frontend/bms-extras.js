@@ -9,14 +9,12 @@
     const BMS_INFO = { card: shared.version || '', url: shared.urlVersion || '' };
     // Co nowego po aktualizacji: pokazywane raz na przeglądarkę, po zmianie wersji karty. Dopisuj nową wersję na górze.
     const WHATS_NEW = {
-      '0.9.6.14': {
-        items: [
-          ['Zysk wg PGE', 'W Zysk i log nowe kafelki „Zysk wg PGE (dziś)” i „Wysłano netto (dziś)”. PGE rozlicza godzinami: pobór odejmuje się od oddania, a do rozliczenia trafia tylko nadwyżka wyceniona ceną z tej godziny. Brutto jest pod spodem drobnym drukiem, a tabela godzin pod kafelkami.'],
-        ]
-      },
       '0.9.6.13': {
         items: [
+          ['Zysk wg PGE', 'W Zysk i log nowe kafelki „Zysk wg PGE (dziś)” i „Wysłano netto (dziś)”. PGE rozlicza godzinami: pobór odejmuje się od oddania, a do rozliczenia trafia tylko nadwyżka wyceniona ceną z tej godziny. Brutto jest pod spodem drobnym drukiem, a tabela godzin pod kafelkami.'],
           ['Znaczniki ładowania przy pełnej baterii', 'Gdy bateria ma 100%, znaczniki „Ładowanie” i „Ładowanie z sieci” nie sugerują już, że coś się ładuje. Są przerywane i opisane „bateria pełna”: ładowanie jest tylko dozwolone.'],
+          ['Taryfa zakupu do wyboru', 'W ustawieniach wybierasz gotową taryfę: PGE, Tauron, Enea, Energa, E.ON/Stoen (G11, G12, G12w, G13, G12r, G12n) albo dynamiczną (Tauron, PGE, Enea, Energa, Pstryk). Ustawia godziny stref i ceny końcowe brutto; ceny z PSE (RCE) EMS pobiera sam, więc nie trzeba ustawiać encji. Pole „Skąd ceny” pozwala wrócić do własnych encji.'],
+          ['Czyszczenie dziennika i błędy HV', 'W Zysk i log są przyciski „Usuń ostrzeżenia i błędy” i „Wyczyść cały dziennik”. Falowniki wysokonapięciowe (np. Deye HP3) mają własne opisy kodów błędów, a 484 V na stringu PV nie jest już ostrzeżeniem (próg HV 950 V).'],
         ]
       },
       '0.9.6.12': {
@@ -2221,6 +2219,6 @@
 
   };
   install.contract = 1;
-  install.version = '0.9.6.14';
+  install.version = '0.9.6.13';
   window.__bmsExtrasInstall = install;
 })();
