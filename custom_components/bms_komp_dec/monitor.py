@@ -82,7 +82,16 @@ def fault_text(value: Any, hv: bool = False) -> str:
     return "; ".join(out)
 
 
-def detect_alarms(hass, prefix: str) -> list[dict[str, str]]:
+# Falowniki HV (Deye HP3 + bateria wysokonapięciowa): binarne „battery_N_alarm/fault” są włączone także przy zdrowym systemie
+# (to flagi statusu BMS, nie błąd), więc nie są alarmem. Prawdziwy błąd HV zgłasza kod Fxx w czujniku błędu falownika.
+_HV_BATT_FLAG_RE = re.compile(r"battery(_\d+)?_(alarm|fault)$")
+
+
+def hv_ignored(key: str, hv: bool) -> bool:
+    return bool(hv and _HV_BATT_FLAG_RE.search(key))
+
+
+def detect_alarms(hass, prefix: str, hv: bool = False) -> list[dict[str, str]]:
     """Aktywne alarmy/błędy czujników falownika (te same reguły co zakładka Alarmy w Diagnostyce)."""
     found: list[dict[str, str]] = []
     pre = f"{prefix}_" if prefix else ""
@@ -96,6 +105,8 @@ def detect_alarms(hass, prefix: str) -> list[dict[str, str]]:
         if dom not in ("sensor", "binary_sensor") or (pre and not obj.startswith(pre)):
             continue
         key = obj[len(pre):]
+        if hv_ignored(key, hv):
+            continue
         dc = str((getattr(st, "attributes", None) or {}).get("device_class") or "")
         if not (_ALARM_KEY_RE.search(key) or (dom == "binary_sensor" and re.search(r"problem|safety|tamper", dc))):
             continue
@@ -272,7 +283,7 @@ class Monitor:
     async def _alarms(self, now: datetime) -> None:
         rt = self.rt
         prefix = ictl.prefix_of(rt.eid("work_mode"))
-        active = {a["entity_id"]: a for a in detect_alarms(rt.hass, prefix)}
+        active = {a["entity_id"]: a for a in detect_alarms(rt.hass, prefix, self._is_hv())}
         known: dict[str, str] = rt.state.setdefault("alarms_active", {})
         changed = False
         for eid, a in active.items():

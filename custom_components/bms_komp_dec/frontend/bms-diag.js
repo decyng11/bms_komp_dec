@@ -1141,6 +1141,7 @@
     },
     _dgAlarmActive(a) {
       const v = String(a.st.state).toLowerCase();
+      if (Number(this._num('battery_voltage', 0)) >= 100 && /battery(_\d+)?_(alarm|fault)$/.test(a.key)) return false; // HV: flagi statusu BMS, nie błąd
       if (['unknown', 'unavailable', '', '0', '0.0', 'off', 'ok', 'normal', 'none', 'no_fault', 'no fault', 'standby', 'waiting', 'on-grid', 'on grid', 'selling', 'stand-by', 'self-test', 'running', 'grid'].includes(v)) return false;
       if (/status|state/.test(a.key) && !/fault|alarm|warn|error/.test(a.key)) return false;
       return true;
@@ -1905,6 +1906,6 @@
 
   };
   install.contract = 1;
-  install.version = '0.9.6.13';
+  install.version = '0.9.6.14';
   window.__bmsDiagInstall = install;
 })();

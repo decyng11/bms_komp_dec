@@ -9,6 +9,11 @@
     const BMS_INFO = { card: shared.version || '', url: shared.urlVersion || '' };
     // Co nowego po aktualizacji: pokazywane raz na przeglądarkę, po zmianie wersji karty. Dopisuj nową wersję na górze.
     const WHATS_NEW = {
+      '0.9.6.14': {
+        items: [
+          ['Koniec fałszywego alarmu na falownikach HV', 'Na Deye HV flagi „battery_1_alarm” i „battery_1_fault” są włączone także przy zdrowym systemie, więc nie pokazują już czerwonego alarmu. Kody błędów Fxx działają jak dotąd.'],
+        ]
+      },
       '0.9.6.13': {
         items: [
           ['Zysk wg PGE', 'W Zysk i log nowe kafelki „Zysk wg PGE (dziś)” i „Wysłano netto (dziś)”. PGE rozlicza godzinami: pobór odejmuje się od oddania, a do rozliczenia trafia tylko nadwyżka wyceniona ceną z tej godziny. Brutto jest pod spodem drobnym drukiem, a tabela godzin pod kafelkami.'],
@@ -2219,6 +2224,6 @@
 
   };
   install.contract = 1;
-  install.version = '0.9.6.13';
+  install.version = '0.9.6.14';
   window.__bmsExtrasInstall = install;
 })();

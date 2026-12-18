@@ -1,3 +1,7 @@
+# EMS komp-dec 0.9.6.14
+
+- **Falowniki HV: koniec fałszywego „Alarm falownika”:** binarne `battery_1_alarm` i `battery_1_fault` są na Deye HV włączone także przy zdrowym systemie (to flagi statusu BMS), więc przy baterii ≥ 100 V nie są już alarmem w banerze, Diagnostyce ani powiadomieniach. Prawdziwy błąd HV nadal zgłasza kod Fxx. Na falownikach niskonapięciowych bez zmian.
+
 # EMS komp-dec 0.9.6.13
 
 - **Zysk wg PGE (net-billing, bilans godzinowy):** nowe sensory „EMS Zysk wg PGE (dziś)” (zł) i „EMS Wysłano netto wg PGE (dziś)” (kWh). Na każdej pełnej godzinie EMS liczy przyrost liczników skumulowanych (domyślnie `sensor.zamel_mew_01_electricity_meter_total_forward_active_energy` i `..._reverse_active_energy`, albo znalezione po końcówce nazwy), netto = max(0, oddanie − pobór), wartość = netto × cena sprzedaży zapamiętana W TEJ godzinie. Godzina 23–24 należy do swojej doby. Migawka liczników, ceny i godziny są zapisywane trwale; godziny pominięte (restart, przerwa) uzupełnia rejestrator HA. Atrybuty: `brutto_zl`, `brutto_kwh`, `godziny` (godzina, pobór, oddanie, netto, cena, wartość), `luki`. Bilans EMS (brutto) zostaje bez zmian. W Zysk i log kafelki „Zysk wg PGE” i „Wysłano netto” z brutto drobnym drukiem oraz rozwijana tabela godzin.

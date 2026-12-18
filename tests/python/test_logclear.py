@@ -25,6 +25,14 @@ async def main():
     check("51 V → nie HV", monitor.Monitor(rt)._is_hv() is False)
     S.set("sensor.inverter_battery_voltage", 412.0)
     check("412 V → HV", monitor.Monitor(rt)._is_hv() is True)
+    # HV: binarne battery_N_alarm/fault = on to nie alarm; kod Fxx nadal jest
+    S.set("binary_sensor.inverter_battery_1_alarm", "on"); S.set("binary_sensor.inverter_battery_1_fault", "on")
+    S.set("sensor.inverter_fault_code", "F56")
+    hv_ids = {a["entity_id"] for a in monitor.detect_alarms(hass, "inverter", True)}
+    lv_ids = {a["entity_id"] for a in monitor.detect_alarms(hass, "inverter", False)}
+    check("HV: flagi baterii pominięte", not (hv_ids & {"binary_sensor.inverter_battery_1_alarm", "binary_sensor.inverter_battery_1_fault"}), hv_ids)
+    check("HV: kod błędu F56 nadal alarmem", "sensor.inverter_fault_code" in hv_ids, hv_ids)
+    check("LV: flagi baterii nadal alarmem", {"binary_sensor.inverter_battery_1_alarm", "binary_sensor.inverter_battery_1_fault"} <= lv_ids, lv_ids)
     print(f"LOGCLEAR PASS={common.PASS} FAIL={common.FAIL}")
 
 
