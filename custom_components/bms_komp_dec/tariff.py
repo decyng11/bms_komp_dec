@@ -46,6 +46,16 @@ _SPAN_RE = re.compile(r"^\s*(\d{1,2})(?::(\d{2}))?\s*[-–—]\s*(\d{1,2})(?::(\
 PRESET_PEAKS = {"g12": ((6, 13), (15, 22)), "g12w": ((6, 13), (15, 22)), "g12r": ((7, 13), (16, 22))}
 G13_WINTER = ((7, 13), (16, 21))
 G13_SUMMER = ((7, 13), (19, 22))
+PGE_G12_WINTER = ((6, 13), (15, 22))     # PGE Dystrybucja G12: tania noc 22–6 i zimą (1.X–31.III) 13–15, latem (1.IV–30.IX) 15–17
+PGE_G12_SUMMER = ((6, 15), (17, 22))
+
+
+def season_peaks(season: str, d: date) -> tuple[tuple[int, int], ...]:
+    """Okna szczytu taryf sezonowych dla dnia d: „g13” (Tauron) i „g12pge” (PGE G12)."""
+    summer = 4 <= d.month <= 9
+    if season == "g13":
+        return G13_SUMMER if summer else G13_WINTER
+    return PGE_G12_SUMMER if summer else PGE_G12_WINTER
 
 
 def g13_peaks(today: date | None = None) -> tuple[tuple[int, int], ...]:
@@ -68,6 +78,8 @@ def parse_peaks(text: str | None, today: date | None = None) -> tuple[tuple[tupl
         return PRESET_PEAKS[raw], None
     if raw == "g13":
         return g13_peaks(today), None
+    if raw == "g12pge":
+        return season_peaks("g12pge", today or dt_util.now().date()), None
     spans: list[tuple[int, int]] = []
     for part in re.split(r"[;,]", raw):
         if not part.strip():
@@ -103,6 +115,7 @@ class TariffProfile:
     peaks: tuple[tuple[int, int], ...] = DEFAULT_PEAKS
     weekend_offpeak: bool = True
     holiday_offpeak: bool = True
+    season: str = ""      # „g13” / „g12pge”: okna szczytu zależą od pory roku (peaks = okna na dziś)
 
     def peak_day(self, d: date) -> bool:
         """Czy w danym dniu obowiązują w ogóle godziny szczytu."""
@@ -118,7 +131,7 @@ class TariffProfile:
         if not self.peak_day(dt.date()):
             return False
         h = dt.hour
-        return any(a <= h < b for a, b in self.peaks)
+        return any(a <= h < b for a, b in self.peaks_for(dt.date()))
 
     def night_window(self) -> tuple[int, int] | None:
         """(start, koniec) taniego okna przechodzącego przez północ: od końca ostatniego szczytu
@@ -139,7 +152,7 @@ class TariffProfile:
 
     # --- interfejs „na dany dzień” (wspólny z taryfą dynamiczną); w taryfie strefowej okna są co dzień takie same
     def peaks_for(self, d: date) -> tuple[tuple[int, int], ...]:
-        return self.peaks
+        return season_peaks(self.season, d) if self.season else self.peaks
 
     def midday_window_for(self, d: date) -> tuple[int, int] | None:
         return self.midday_window()
@@ -381,7 +394,8 @@ def profile_from_config(cfg: dict) -> TariffProfile:
     pr = _preset(cfg.get("tariff_preset"))
     if pr:                                           # gotowa taryfa zakupu: okna i zasady weekendów z niej
         peaks, _e = parse_peaks(pr["peaks"])
-        return TariffProfile(peaks=peaks, weekend_offpeak=pr["weekend_offpeak"], holiday_offpeak=pr["holiday_offpeak"])
+        season = pr["peaks"] if pr["peaks"] in ("g13", "g12pge") else ""
+        return TariffProfile(peaks=peaks, weekend_offpeak=pr["weekend_offpeak"], holiday_offpeak=pr["holiday_offpeak"], season=season)
     wk = bool(cfg.get("tariff_weekend_offpeak", True))
     hd = bool(cfg.get("tariff_holiday_offpeak", True))
     if str(cfg.get("tariff_peaks") or "").strip().lower() == "g12":

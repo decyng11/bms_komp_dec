@@ -1,4 +1,4 @@
-"""Gotowe taryfy zakupu (PGE, Tauron, Enea, Energa: G11, G12, G12w) z cenami KOŃCOWYMI brutto za 1 kWh.
+"""Gotowe taryfy zakupu (PGE, Tauron, Enea, Energa, E.ON/Stoen: G11, G12, G12w; Tauron G13; taryfy dynamiczne) z cenami KOŃCOWYMI brutto za 1 kWh.
 
 Cena końcowa = energia + dystrybucja zmienna + opłaty zmienne + akcyza + VAT 23%, bez opłat stałych (zł/mies.).
 To wartości orientacyjne z cenników na 2026 rok (zestawienie vaspero.pl, dane URE): cennik zmienia się, a dystrybucja zależy
@@ -11,7 +11,6 @@ PRICES_AS_OF = "2026"
 
 # klucz: (nazwa, okna szczytu, weekend tani, święta tanie, cena szczytu brutto, cena poza szczytem brutto)
 _G12_STD = "6-13,15-22"
-_ENERGA = "7-13,16-21"
 PRESETS: dict[str, dict] = {}
 
 
@@ -19,16 +18,21 @@ def _add(key: str, label: str, peaks: str, wk: bool, hd: bool, peak: float, off:
     PRESETS[key] = {"label": label, "peaks": peaks, "weekend_offpeak": wk, "holiday_offpeak": hd, "peak": peak, "off": off}
 
 
-for _op, _g11, _g12, _g12w, _pk in (
-    ("PGE", 1.0991, (1.2491, 0.6111), (1.3016, 0.6845), _G12_STD),
-    ("Tauron", 0.9740, (1.0770, 0.6363), (1.2304, 0.6306), _G12_STD),
-    ("Enea", 0.9743, (1.1123, 0.5863), (1.1937, 0.5858), _G12_STD),
-    ("Energa", 1.0994, (1.2445, 0.6230), (1.2988, 0.6489), _ENERGA),
+# (operator, G11, G12 (szczyt, poza), G12w (szczyt, poza), okna G12, okna G12w); PGE G12 zmienia okna sezonowo (g12pge)
+for _op, _g11, _g12, _g12w, _w12, _w12w in (
+    ("PGE", 1.0991, (1.2491, 0.6111), (1.3016, 0.6845), "g12pge", _G12_STD),
+    ("Tauron", 0.9740, (1.0770, 0.6363), (1.2304, 0.6306), _G12_STD, _G12_STD),
+    ("Enea", 0.9743, (1.1123, 0.5863), (1.1937, 0.5858), _G12_STD, "6-21"),
+    ("Energa", 1.0994, (1.2445, 0.6230), (1.2988, 0.6489), _G12_STD, _G12_STD),
+    ("E.ON (Stoen)", 0.9628, (1.0300, 0.6501), (1.0208, 0.7329), _G12_STD, "6-22"),
 ):
-    k = _op.lower()
+    k = _op.lower().split()[0].replace(".", "")
     _add(f"{k}_g11", f"{_op} G11 (całodobowa)", "brak", False, False, _g11, _g11)
-    _add(f"{k}_g12", f"{_op} G12", _pk, False, False, *_g12)
-    _add(f"{k}_g12w", f"{_op} G12w", _pk, True, True, *_g12w)
+    _add(f"{k}_g12", f"{_op} G12", _w12, False, False, *_g12)
+    _add(f"{k}_g12w", f"{_op} G12w", _w12w, True, True, *_g12w)
+# Tauron G13 (trzy strefy): szczyt przedpołudniowy 0,9048 zł, popołudniowy 1,4960 zł, reszta 0,6257 zł; model ma dwa koszyki,
+# więc „szczyt” to średnia ważona godzinami (3 strefy → 2): przybliżenie, dokładne ceny dają okna i tania reszta doby.
+_add("tauron_g13", "Tauron G13 (3 strefy, cena szczytu uśredniona)", "g13", True, True, 1.14, 0.6257)
 
 
 def options() -> list[str]:
@@ -59,12 +63,13 @@ def _dyn(key: str, label: str, mark_net: float, dist: float) -> None:
 
 
 _DIST = {"PGE": 0.480, "Tauron": 0.3565, "Enea": 0.3568, "Energa": 0.4819}   # dystrybucja zmienna + opłaty, brutto zł/kWh (G11)
+_DIST["E.ON (Stoen)"] = 0.3416
 _dyn("dyn_tauron", "Tauron Ceny Dynamiczne (RDN + 0,11 zł)", 0.0892, _DIST["Tauron"])
 _dyn("dyn_pge", "PGE Dynamiczna energia (RDN + 0,11 zł)", 0.0905, _DIST["PGE"])
 _dyn("dyn_enea", "Enea Ceny Dynamiczne (RDN + 0,107 zł)", 0.0870, _DIST["Enea"])
 _dyn("dyn_energa", "Energa dynamiczna (RDN + 0,15 zł)", 0.1220, _DIST["Energa"])
-for _op in ("Tauron", "PGE", "Enea", "Energa"):
-    _dyn(f"pstryk_{_op.lower()}", f"Pstryk (marża 0,08 zł) w sieci {_op}", 0.08, _DIST[_op])
+for _op in ("Tauron", "PGE", "Enea", "Energa", "E.ON (Stoen)"):
+    _dyn(f"pstryk_{_op.lower().split()[0].replace('.', '')}", f"Pstryk (marża 0,08 zł) w sieci {_op}", 0.08, _DIST[_op])
 for _k, _v in DYNAMIC.items():
     PRESETS[_k] = {"label": _v["label"], "peaks": "brak", "weekend_offpeak": False, "holiday_offpeak": False,
                    "peak": 0.0, "off": 0.0, "dynamic": True}

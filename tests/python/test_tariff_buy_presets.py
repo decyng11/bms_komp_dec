@@ -13,7 +13,7 @@ def check(c, m):
     print(("ok   " if c else "FAIL ") + m)
     fails += 0 if c else 1
 
-check(len(TP.PRESETS) == 20 and TP.options()[0] == "custom", "12 strefowych + 8 dynamicznych + własna")
+check(len(TP.PRESETS) == 25 and TP.options()[0] == "custom", "16 strefowych + 9 dynamicznych + własna")
 check(TP.prices_for({}) is None and TP.prices_for({"tariff_preset": "custom"}) is None, "własna: brak cen stałych")
 p = TP.prices_for({"tariff_preset": "pge_g12"})
 check(p == {"peak": 1.2491, "off_peak": 0.6111}, "PGE G12 brutto")
@@ -43,4 +43,14 @@ check(abs(pr[10] - exp) < 2e-3, f"cena godzinowa Tauron przy RCE 0,50 = {pr[10]}
 fn = TP.dynamic_fit({"tariff_preset": "dyn_tauron", "tariff_prices_gross": False})
 check(abs(PF.predict([0.5] * 24, fn)[10] - exp / 1.23) < 2e-3, "netto = brutto/1,23")
 check(TP.dynamic_fit({"tariff_preset": "pge_g12"}) is None and not TP.is_dynamic({"tariff_preset": "pge_g12"}), "strefowa: bez modelu dynamicznego")
+pg = T.profile_from_config({"tariff_preset": "pge_g12"})
+check(not pg.is_peak(datetime(2026, 12, 18, 14)) and pg.is_peak(datetime(2026, 12, 18, 16)), "PGE G12 zimą: 13-15 tanio, 16 szczyt")
+check(not pg.is_peak(datetime(2026, 7, 15, 16)) and pg.is_peak(datetime(2026, 7, 15, 14)), "PGE G12 latem: 15-17 tanio, 14 szczyt")
+g13 = T.profile_from_config({"tariff_preset": "tauron_g13"})
+check(g13.is_peak(datetime(2026, 12, 18, 17)) and not g13.is_peak(datetime(2026, 7, 15, 17)) and g13.is_peak(datetime(2026, 7, 15, 20)), "G13: popołudnie zimą 16-21, latem 19-22")
+check(not g13.is_peak(datetime(2026, 12, 19, 8)), "G13: sobota tania")
+en = T.profile_from_config({"tariff_preset": "enea_g12w"}); st = T.profile_from_config({"tariff_preset": "eon_g12w"})
+check(en.is_peak(datetime(2026, 12, 18, 20)) and not en.is_peak(datetime(2026, 12, 18, 21)), "Enea G12w: tanio od 21")
+check(st.is_peak(datetime(2026, 12, 18, 21)) and not st.is_peak(datetime(2026, 12, 19, 21)), "Stoen G12w: szczyt do 22, weekend tani")
+check(TP.prices_for({"tariff_preset": "eon_g12"})["off_peak"] == 0.6501 and TP.is_dynamic({"tariff_preset": "pstryk_eon"}), "E.ON G12 cena, Pstryk w Stoen")
 print("BUY PRESETS FAILS", fails); sys.exit(1 if fails else 0)

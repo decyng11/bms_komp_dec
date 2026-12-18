@@ -445,6 +445,10 @@
         "energa_g11": "Energa G11 (całodobowa) — 1.10 zł/kWh brutto",
         "energa_g12": "Energa G12 — 1.24/0.62 zł/kWh brutto",
         "energa_g12w": "Energa G12w — 1.30/0.65 zł/kWh brutto",
+        "eon_g11": "E.ON (Stoen) G11 (całodobowa) — 0.96 zł/kWh brutto",
+        "eon_g12": "E.ON (Stoen) G12 — 1.03/0.65 zł/kWh brutto",
+        "eon_g12w": "E.ON (Stoen) G12w — 1.02/0.73 zł/kWh brutto",
+        "tauron_g13": "Tauron G13 (3 strefy, cena szczytu uśredniona) — 1.14/0.63 zł/kWh brutto",
         "dyn_tauron": "Tauron Ceny Dynamiczne (RDN + 0,11 zł) — hourly prices from PSE (RCE), no entity",
         "dyn_pge": "PGE Dynamiczna energia (RDN + 0,11 zł) — hourly prices from PSE (RCE), no entity",
         "dyn_enea": "Enea Ceny Dynamiczne (RDN + 0,107 zł) — hourly prices from PSE (RCE), no entity",
@@ -452,7 +456,8 @@
         "pstryk_tauron": "Pstryk (marża 0,08 zł) w sieci Tauron — hourly prices from PSE (RCE), no entity",
         "pstryk_pge": "Pstryk (marża 0,08 zł) w sieci PGE — hourly prices from PSE (RCE), no entity",
         "pstryk_enea": "Pstryk (marża 0,08 zł) w sieci Enea — hourly prices from PSE (RCE), no entity",
-        "pstryk_energa": "Pstryk (marża 0,08 zł) w sieci Energa — hourly prices from PSE (RCE), no entity"
+        "pstryk_energa": "Pstryk (marża 0,08 zł) w sieci Energa — hourly prices from PSE (RCE), no entity",
+        "pstryk_eon": "Pstryk (marża 0,08 zł) w sieci E.ON (Stoen) — hourly prices from PSE (RCE), no entity"
       }
     }
   },
