@@ -43,7 +43,7 @@ _SPAN_RE = re.compile(r"^\s*(\d{1,2})(?::(\d{2}))?\s*[-–—]\s*(\d{1,2})(?::(\
 # Gotowe taryfy wpisywane słowem zamiast okien (godziny z taryf operatorów; weekendy i święta ustawia się osobnymi przełącznikami):
 #  g12w — Pn–Pt 6–13 i 15–22 (Tauron/Enea/PGE), g12r — Energa: 7–13 i 16–22 codziennie,
 #  g13  — Tauron: przedpołudnie 7–13 oraz popołudnie 16–21 (zima 1.X–31.III) albo 19–22 (lato 1.IV–30.IX); reszta doby, weekendy i święta tanie.
-PRESET_PEAKS = {"g12w": ((6, 13), (15, 22)), "g12r": ((7, 13), (16, 22))}
+PRESET_PEAKS = {"g12": ((6, 13), (15, 22)), "g12w": ((6, 13), (15, 22)), "g12r": ((7, 13), (16, 22))}
 G13_WINTER = ((7, 13), (16, 21))
 G13_SUMMER = ((7, 13), (19, 22))
 
@@ -55,7 +55,7 @@ def g13_peaks(today: date | None = None) -> tuple[tuple[int, int], ...]:
 
 
 def parse_peaks(text: str | None, today: date | None = None) -> tuple[tuple[tuple[int, int], ...] | None, str | None]:
-    """„6-13,15-22” → ((6, 13), (15, 22)); także słowa „g12w”, „g12r”, „g13” (G13 przełącza się sezonowo). Zwraca (okna, błąd); przy błędzie okna = None.
+    """„6-13,15-22” → ((6, 13), (15, 22)); także słowa „g12”, „g12w”, „g12r”, „g13” (G13 przełącza się sezonowo). Zwraca (okna, błąd); przy błędzie okna = None.
 
     „brak” oznacza taryfę jednostrefową (bez szczytu). Okna tylko w pełnych godzinach, rosnąco,
     bez przecięć przez północ (dla szczytu przez północ podaj dwa okna, np. „0-6,22-24”)."""

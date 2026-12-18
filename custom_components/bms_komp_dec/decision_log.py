@@ -86,6 +86,21 @@ class DecisionLog:
             except Exception:  # noqa: BLE001
                 pass
 
+    def clear(self, levels: tuple[str, ...] | None = None) -> int:
+        """Usuwa wpisy dziennika: wszystkie albo tylko o podanych poziomach (np. warn/error). Zwraca liczbę usuniętych."""
+        keep = [e for e in self.entries if levels is not None and e.get("level") not in levels]
+        n = len(self.entries) - len(keep)
+        if n:
+            self.entries.clear()
+            self.entries.extend(keep)
+            self._store.request_save(lambda: {"entries": list(self.entries)})
+            for cb in list(self._listeners):
+                try:
+                    cb()
+                except Exception:  # noqa: BLE001
+                    pass
+        return n
+
     def last(self, n: int = 60) -> list[dict[str, Any]]:
         items = list(self.entries)[-n:]
         items.reverse()  # najnowsze pierwsze

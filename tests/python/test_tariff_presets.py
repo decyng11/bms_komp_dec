@@ -14,6 +14,7 @@ def check(c, name):
 
 w, s = date(2026, 11, 24), date(2026, 7, 15)
 check(T.parse_peaks("g12r") == (((7, 13), (16, 22)), None), "g12r: 7–13 i 16–22")
+check(T.parse_peaks("g12") == (((6, 13), (15, 22)), None), "g12: 6–13 i 15–22 (jak g12w, weekendy osobnym przełącznikiem)")
 check(T.parse_peaks("G12W") == (((6, 13), (15, 22)), None), "g12w (wielkość liter bez znaczenia)")
 check(T.parse_peaks("g13", w) == (((7, 13), (16, 21)), None), "g13 zimą: 7–13 i 16–21")
 check(T.parse_peaks("g13", s) == (((7, 13), (19, 22)), None), "g13 latem: 7–13 i 19–22")

@@ -240,6 +240,8 @@
     ['🔴 Tylko instalator / zgodnie z kartą baterii', 'Tryb sterowania baterią, typ BMS, pojemność, napięcia (absorpcja, float, wyrównanie, odcięcia), maks. prądy baterii, zabezpieczenia i częstotliwość sieci, współczynnik mocy, Off-grid, restart i wyłącznik główny.'],
   ];
   const DG_DOMAINS = ['number', 'select', 'switch', 'time', 'button'];
+  // hybrydy wysokonapięciowe (HP3, bateria ≥ 100 V): te kody znaczą co innego niż w seriach niskonapięciowych
+  const DG_FAULTS_HV = { F42: 'Niezgodne wersje oprogramowania w systemie równoległym', F46: 'Zbyt niskie napięcie AC', F56: 'Zbyt niskie napięcie baterii 1' };
   const DG_FAULTS = {
     F13: 'Zmiana trybu pracy', F18: 'Nadprądowy błąd sprzętowy AC', F20: 'Nadprądowy błąd sprzętowy DC',
     F23: 'Przejściowy prąd upływu (GFCI)', F24: 'Błąd izolacji DC', F26: 'Niezbalansowana szyna DC', F29: 'Błąd magistrali równoległej CAN',
@@ -338,7 +340,14 @@
       return this._dg;
     },
     _dgLS() { return DG_LS; },
-    _dgIsAdmin() { const u = this._hass && this._hass.user; return !!(u && u.is_admin); },
+    _dgIsAdmin() {
+      // zakładka Ustawienia/Serwis nie może znikać, gdy pojedyncza aktualizacja hass przyjdzie bez obiektu user:
+      // pamiętamy ostatnią znaną wartość (zmienia ją tylko jawne is_admin true/false)
+      const u = this._hass && this._hass.user;
+      if (u && typeof u.is_admin === 'boolean') { this._adminKnown = u.is_admin; try { window.__bmsAdmin = u.is_admin; } catch (e) { /* brak window */ } }
+      if (typeof this._adminKnown === 'boolean') return this._adminKnown;
+      try { return window.__bmsAdmin === true; } catch (e) { return false; }
+    },
     _dgNeedsPw() { return DG_REQUIRE_PW || window.__BMS_DG_PW === true; },
     _dgUnlocked() { return !this._dgNeedsPw() || Date.now() < this._dgS().until; },
     _dgSyncTab() {
@@ -1137,7 +1146,8 @@
       return true;
     },
     _dgFaultText(v) {
-      const codes = String(v).match(/F\d{2}/gi) || []; const out = codes.map(c => DG_FAULTS[c.toUpperCase()] ? `${c.toUpperCase()}: ${DG_FAULTS[c.toUpperCase()]}` : c.toUpperCase());
+      const hv = Number(this._num('battery_voltage', 0)) >= 100;
+      const codes = String(v).match(/F\d{2}/gi) || []; const out = codes.map(c => { const C = c.toUpperCase(), t = (hv && DG_FAULTS_HV[C]) || DG_FAULTS[C]; return t ? `${C}: ${t}` : C; });
       return out.join('; ');
     },
     _dgAlarmRows() {

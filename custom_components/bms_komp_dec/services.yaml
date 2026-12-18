@@ -418,6 +418,15 @@ pv_caution_revert:
   name: Cofnij zmianę ostrożności prognozy PV
   description: Przywraca ostrożność sprzed ostatniej zmiany z propozycji, o ile nie zmieniono jej ręcznie w międzyczasie (administrator).
 
+log_clear:
+  name: Wyczyść dziennik decyzji
+  description: Usuwa wpisy dziennika decyzji (administrator). only=problems usuwa tylko ostrzeżenia i błędy, only=all cały dziennik.
+  fields:
+    only:
+      name: Zakres
+      description: problems albo all.
+      example: problems
+
 pv_caution_dismiss:
   name: Odrzuć propozycję ostrożności prognozy PV
   description: Ucisza propozycję zmiany ostrożności prognozy PV na 7 dni (administrator).

@@ -40,7 +40,7 @@ _SERVICES = (
     "test_schedule", "suggest_schedule", "apply_schedule_times", "undo_auto_apply", "auto_apply_now",
     "watch_write", "watch_status", "watch_clear", "health_check", "monthly_report", "get_plan",
     "diag_store_get_all", "diag_store_set", "diag_store_delete",
-    "notify_settings_get", "notify_settings_set", "notify_test", "inbox_action", "devices_get", "devices_set", "devices_discover", "insights_get", "pv_chart_get", "self_test", "diagnostic_report",
+    "notify_settings_get", "notify_settings_set", "notify_test", "inbox_action", "log_clear", "devices_get", "devices_set", "devices_discover", "insights_get", "pv_chart_get", "self_test", "diagnostic_report",
     "override_set", "override_clear", "plan_pause_set", "plan_pause_clear", "quick_set", "quick_clear", "analysis_get", "analysis_set", "control_test", "settings_log_get",
     "profiles_get", "profile_apply", "profile_revert", "profile_save", "profile_delete", "profile_schedule", "profile_schedule_clear", "pv_caution_apply", "pv_caution_revert", "pv_caution_dismiss", "advice_apply", "advice_revert", "settings_export", "settings_import",
     "grid_outage_test", "expand_estimate", "fleet_get", "fleet_set", "energybill_get", "energybill_set", "energybill_reading", "energybill_backfill", "forecast_scorecard",
@@ -579,6 +579,14 @@ def _register_services(hass: HomeAssistant) -> None:
             raise HomeAssistantError(str(err)) from err
         return {**res, "pv_caution": rt.pv_caution()}
 
+    async def handle_log_clear(call):
+        """Czyszczenie dziennika decyzji: `only` = "problems" (tylko ostrzeżenia i błędy) albo "all"."""
+        await _require_admin(hass, call)
+        rt = _need_runtime(hass)
+        only = str(call.data.get("only") or "all")
+        n = rt.log.clear(("warn", "error") if only == "problems" else None)
+        return {"removed": n}
+
     async def handle_pv_caution_dismiss(call):
         await _require_admin(hass, call)
         rt = _need_runtime(hass)
@@ -762,6 +770,7 @@ def _register_services(hass: HomeAssistant) -> None:
         ("notify_settings_set", handle_notify_set, SupportsResponse.OPTIONAL),
         ("notify_test", handle_notify_test, SupportsResponse.OPTIONAL),
         ("inbox_action", handle_inbox, SupportsResponse.OPTIONAL),
+        ("log_clear", handle_log_clear, SupportsResponse.OPTIONAL),
         ("test_schedule", handle_test, SupportsResponse.OPTIONAL),
         ("suggest_schedule", handle_suggest, SupportsResponse.ONLY),
         ("apply_schedule_times", handle_apply, SupportsResponse.OPTIONAL),

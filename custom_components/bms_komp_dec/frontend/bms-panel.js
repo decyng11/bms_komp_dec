@@ -3420,6 +3420,7 @@
         <div class="section" data-tile="log-journal">
           <div class="section-title">📋 Dziennik decyzji (ostatnie ${entries.length})</div>
           <div class="chart-card full" style="padding:8px 16px;max-height:520px;overflow-y:auto;">${rows}</div>
+          ${entries.length ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;"><button type="button" class="btn" data-logclear="problems" style="padding:8px 12px;flex-direction:row;gap:6px;"><span>🧹</span><span class="label">Usuń ostrzeżenia i błędy</span></button><button type="button" class="btn" data-logclear="all" style="padding:8px 12px;flex-direction:row;gap:6px;"><span>🗑</span><span class="label">Wyczyść cały dziennik</span></button></div>` : ''}
         </div>`;
       this._applyLayout();   // kafelki Zysku i logu powstają od nowa przy każdym rysowaniu — przywróć kolejność i ukrycia
       this._safe(() => this._exEnsure());
@@ -3624,6 +3625,7 @@
       if (this._layEdit) this._layEditBar();
       if (this._tabNeeds('log')) { this._lastLogKey = null; this._safe(() => this._renderLogTab()); }
       if (this._tileOn('main-flow')) this._startFlowLoop(); else this._stopFlowLoop();
+      this._safe(() => this._dgSyncTab());          // widoczność Serwisu i diagnostyki przy każdym wejściu w zakładkę
       if (tab === 'diag') this._safe(() => this._dgOpen());
       else if (this._dg) this._dgDestroyChart();
       if (tab === 'ems' || tab === 'diag' || tab === 'charts' || this._tabNeeds('ems') || this._tabNeeds('charts')) this._safe(() => this._exEnsure());
@@ -4268,6 +4270,15 @@
       const logBody = wrap.querySelector('#logTabBody');
       if (logBody) {
         logBody.addEventListener('click', (ev) => {
+          const lc = ev.target.closest('[data-logclear]');
+          if (lc && this._hass) {
+            const only = lc.dataset.logclear === 'problems' ? 'problems' : 'all';
+            const toast = (msg) => { const el = this._el('logToast'); if (el) { el.textContent = msg; setTimeout(() => { el.textContent = ''; }, 6000); } };
+            this._hass.callService('bms_komp_dec', 'log_clear', { only })
+              .then(() => { toast(only === 'problems' ? 'Usunięto ostrzeżenia i błędy z dziennika.' : 'Dziennik wyczyszczony.'); setTimeout(() => { try { this._renderLogTab(); } catch (e) { /* ignore */ } }, 600); })
+              .catch((e) => toast('Błąd: ' + (e && e.message ? e.message : e)));
+            return;
+          }
           const t = ev.target.closest('[data-switch],[data-service]');
           if (!t || !this._hass) return;
           if (t.dataset.switch) {
@@ -6554,7 +6565,14 @@
       box._sig = sig;
       box.innerHTML = items.map(([sw, name, a, b]) => `<div class="set-warn-row"><span>⚠️ <b>${name}</b> jest wyłączony, a ma ustawione godziny ${a}–${b} — okno nie wystartuje.</span><button type="button" data-set-on="${sw}">Włącz</button></div>`).join('');
     },
-    _dgIsAdmin() { const u = this._hass && this._hass.user; return !!(u && u.is_admin); },
+    _dgIsAdmin() {
+      // zakładka Ustawienia/Serwis nie może znikać, gdy pojedyncza aktualizacja hass przyjdzie bez obiektu user:
+      // pamiętamy ostatnią znaną wartość (zmienia ją tylko jawne is_admin true/false)
+      const u = this._hass && this._hass.user;
+      if (u && typeof u.is_admin === 'boolean') { this._adminKnown = u.is_admin; try { window.__bmsAdmin = u.is_admin; } catch (e) { /* brak window */ } }
+      if (typeof this._adminKnown === 'boolean') return this._adminKnown;
+      try { return window.__bmsAdmin === true; } catch (e) { return false; }
+    },
     _dgSyncTab() {
       const b = this._el('tabDiag');
       if (b) {

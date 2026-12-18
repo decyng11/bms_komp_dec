@@ -47,6 +47,8 @@ LOW_SOC_MIN_THRESHOLD = 12.0      # gdy nie znamy progu falownika: HARD_FLOOR (1
 # F56 = zbyt niskie napięcie baterii 1; falowniki sieciowe: F29 = przełącznik obciążenia AC) — stąd FAULT_NOTE.
 FAULT_NOTE = ("Opis kodu dotyczy hybryd niskonapięciowych Deye (SG01LP1/SG03LP1/SG04LP3/SG05LP1). W innych modelach "
               "(np. wysokonapięciowe HP3, falowniki sieciowe) znaczenie kodu bywa inne — sprawdź instrukcję swojego modelu.")
+FAULT_NOTE_HV = ("Opis kodu dotyczy hybryd wysokonapięciowych Deye (HP3). W innym modelu znaczenie kodu bywa inne — sprawdź instrukcję "
+                 "swojego modelu.")
 FAULT_TEXT = {
     "F13": "Zmiana trybu pracy", "F18": "Nadprądowy błąd sprzętowy AC", "F20": "Nadprądowy błąd sprzętowy DC",
     "F23": "Przejściowy prąd upływu (GFCI)", "F24": "Błąd izolacji DC", "F26": "Niezbalansowana szyna DC",
@@ -64,12 +66,19 @@ _OK_STATES = {
 }
 
 
-def fault_text(value: Any) -> str:
+# Hybrydy WYSOKONAPIĘCIOWE (HP3, bateria ≥ 100 V): te trzy kody znaczą co innego niż w seriach niskonapięciowych.
+# Opis „błąd baterii zapasowej” dla F46 jest tam fałszywy — nie pokazujemy go (ani FAULT_NOTE o LV).
+FAULT_TEXT_HV = {"F42": "Niezgodne wersje oprogramowania w systemie równoległym", "F46": "Zbyt niskie napięcie AC",
+                 "F56": "Zbyt niskie napięcie baterii 1"}
+
+
+def fault_text(value: Any, hv: bool = False) -> str:
     codes = re.findall(r"F\d{2}", str(value), flags=re.IGNORECASE)
     out = []
     for c in codes:
         c = c.upper()
-        out.append(f"{c}: {FAULT_TEXT[c]}" if c in FAULT_TEXT else c)
+        txt = (FAULT_TEXT_HV.get(c) if hv else None) or FAULT_TEXT.get(c)
+        out.append(f"{c}: {txt}" if txt else c)
     return "; ".join(out)
 
 
@@ -251,6 +260,14 @@ class Monitor:
             rt._save_state()  # noqa: SLF001
             await self.notifier.dismiss("low_soc")
 
+    def _is_hv(self) -> bool:
+        """Bateria wysokonapięciowa (≥ 100 V): wtedy kody błędów falownika czytamy wg tabeli HP3."""
+        try:
+            v = self.rt.coordinator.get_float_opt(CONF_BATTERY_VOLTAGE)
+        except Exception:  # noqa: BLE001
+            return False
+        return v is not None and v >= 100.0
+
     # ----------------------------------------------------------------- alarmy
     async def _alarms(self, now: datetime) -> None:
         rt = self.rt
@@ -263,11 +280,12 @@ class Monitor:
                 continue
             known[eid] = a["state"]
             changed = True
-            txt = fault_text(a["state"])
+            hv = self._is_hv()
+            txt = fault_text(a["state"], hv)
             body = f"{a['name']}: {a['state']}" + (f" — {txt}" if txt else "")
             await self.notifier.send(
                 "alarm", "⚠ EMS: alarm falownika",
-                body + (f"\n{FAULT_NOTE}" if txt else "") + "\nSzczegóły: Ustawienia → Alarmy.",
+                body + ((f"\n{FAULT_NOTE_HV}" if hv else f"\n{FAULT_NOTE}") if txt else "") + "\nSzczegóły: Ustawienia → Alarmy.",
                 key=f"alarm:{eid}:{a['state']}", cooldown_s=ALARM_COOLDOWN_S, level="error")
         for eid in [e for e in known if e not in active]:
             known.pop(eid, None)
@@ -544,6 +562,8 @@ class Monitor:
                 f"{label}: {worst[1]:.0f} °C (próg {thr:.0f} °C). Przy dalszym wzroście falownik zmniejsza moc, więc PV może dawać mniej. "
                 f"Sprawdź wentylację i czy nic nie zasłania radiatora.", level="warn")
         vthr = self._thr("pv_voltage_high") or 480.0
+        if vthr == 480.0 and self._is_hv():
+            vthr = 950.0  # falowniki HV (MPPT do 1000 V): domyślne 480 V jest dla LV i dawałoby fałszywy alarm
         pvv = [(k, read[k]) for k in ("pv1_v", "pv2_v") if isinstance(read.get(k), (int, float))]
         w2 = max(pvv, key=lambda x: x[1], default=None)
         if w2 and w2[1] >= vthr and self._once("pv_voltage_high", iso):
