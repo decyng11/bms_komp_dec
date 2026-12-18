@@ -9,14 +9,10 @@
     const BMS_INFO = { card: shared.version || '', url: shared.urlVersion || '' };
     // Co nowego po aktualizacji: pokazywane raz na przeglądarkę, po zmianie wersji karty. Dopisuj nową wersję na górze.
     const WHATS_NEW = {
-      '0.9.6.15': {
-        items: [
-          ['Ranking taryf na Twoim poborze', 'W Zysk i log nowa tabela: koszt Twojego poboru z sieci (ostatnie 30 dób, godzina po godzinie) w każdej z 27 gotowych taryf, w tym dynamicznych, z różnicą do Twojej taryfy.'],
-          ['Kalkulator oszczędności bez dziwnych liczb', 'Ceny orientacyjne G11 i strefowej są aktualne (około 1,10 i 1,25/0,61 zł brutto), a po wybraniu gotowej taryfy porównania używają jej cen. Roczny zysk z PV uwzględnia porę roku, więc kilka zimowych dni nie zawyża ani nie zaniża wyniku liniowym ×365.']
-        ]
-      },
       '0.9.6.14': {
         items: [
+          ['Ranking taryf na Twoim poborze', 'W Zysk i log nowa tabela: koszt Twojego poboru z sieci (ostatnie 30 dób, godzina po godzinie) w każdej z 27 gotowych taryf, w tym dynamicznych, z różnicą do Twojej taryfy.'],
+          ['Kalkulator oszczędności bez dziwnych liczb', 'Ceny orientacyjne G11 i strefowej są aktualne (około 1,10 i 1,25/0,61 zł brutto), a po wybraniu gotowej taryfy porównania używają jej cen. Roczny zysk z PV uwzględnia porę roku, więc kilka zimowych dni nie zawyża ani nie zaniża wyniku liniowym ×365.'],
           ['Koniec fałszywego alarmu na falownikach HV', 'Na Deye HV flagi „battery_1_alarm” i „battery_1_fault” są włączone także przy zdrowym systemie, więc nie pokazują już czerwonego alarmu. Kody błędów Fxx działają jak dotąd.'],
         ]
       },
@@ -2238,6 +2234,6 @@
 
   };
   install.contract = 1;
-  install.version = '0.9.6.15';
+  install.version = '0.9.6.14';
   window.__bmsExtrasInstall = install;
 })();
