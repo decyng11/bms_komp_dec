@@ -24,10 +24,15 @@ from .const import (
 )
 from .daycounters import CounterGuard
 from .load_forecast import LoadForecaster
+from .sourcewatch import SourceWatch
 
 _LOGGER = logging.getLogger(__name__)
 
 _BAD_STATES = ("unknown", "unavailable", "none", "")
+_SOURCE_NAMES = {"pv_power": "Moc PV", "battery_power": "Moc baterii", "grid_power": "Moc sieci", "load_power": "Moc domu",
+                 "soc": "SOC baterii", "energy_pv_today": "Licznik PV dziś", "energy_load_today": "Licznik zużycia dziś",
+                 "energy_grid_export_today": "Licznik oddania do sieci dziś", "energy_grid_import_today": "Licznik poboru z sieci dziś",
+                 "energy_battery_charge_today": "Licznik ładowania baterii dziś", "energy_battery_discharge_today": "Licznik rozładowania baterii dziś"}
 
 
 class BmsCoordinator(DataUpdateCoordinator):
@@ -45,6 +50,8 @@ class BmsCoordinator(DataUpdateCoordinator):
         self.runtime = None
         # liczniki „dziś” z falownika: spadek w ciągu doby (zerwane połączenie) nie zeruje wartości w panelu (daycounters.py)
         self.counter_guard = CounterGuard()
+        # przerwy w źródłach: krótką przerwę moc przeczekuje na ostatniej wartości, dłuższa = „unknown”, nie 0 W (sourcewatch.py)
+        self.source_watch = SourceWatch()
 
     # ------------------------------------------------------------ helpers
     def get_str(self, key: str, default: str = "") -> str:
@@ -79,6 +86,11 @@ class BmsCoordinator(DataUpdateCoordinator):
     # zachowana nazwa dla kompatybilności ze starszym kodem
     _get_float = get_float
 
+    def _any_ok(self, *keys: str) -> bool:
+        """Czy jakakolwiek z podanych encji źródłowych jest dostępna. Gdy żadna nie jest skonfigurowana, nie ma czego pilnować (True)."""
+        cfg = [k for k in keys if self.config.get(k)]
+        return not cfg or any(self.get_float_opt(k) is not None for k in cfg)
+
     # ------------------------------------------------------------- update
     async def _async_update_data(self) -> dict[str, Any]:
         data: dict[str, Any] = {}
@@ -97,14 +109,29 @@ class BmsCoordinator(DataUpdateCoordinator):
         grid_direct = self.get_float(CONF_GRID_POWER)
         load_direct = self.get_float(CONF_LOAD_POWER)
 
-        data["pv_power"] = round(max(pv_direct, pv_calc), 1)
-        data["battery_power"] = round(batt_direct if abs(batt_direct) > 1 else batt_calc, 1)
-        data["grid_power"] = round(grid_direct if abs(grid_direct) > 1 else grid_calc, 1)
-        data["load_power"] = round(load_direct if abs(load_direct) > 1 else abs(load_calc), 1)
+        ts = dt_util.now().timestamp()
+        stale: list[str] = []
+        for key, val, ok in (
+            ("pv_power", round(max(pv_direct, pv_calc), 1),
+             self._any_ok(CONF_PV_POWER, CONF_PV1_VOLTAGE, CONF_PV1_CURRENT, CONF_PV2_VOLTAGE, CONF_PV2_CURRENT)),
+            ("battery_power", round(batt_direct if abs(batt_direct) > 1 else batt_calc, 1),
+             self._any_ok(CONF_BATTERY_POWER, CONF_BATTERY_VOLTAGE, CONF_BATTERY_CURRENT)),
+            ("grid_power", round(grid_direct if abs(grid_direct) > 1 else grid_calc, 1),
+             self._any_ok(CONF_GRID_POWER, CONF_GRID_POWER_L1, CONF_GRID_POWER_L2, CONF_GRID_POWER_L3, CONF_GRID_VOLTAGE_L1, CONF_GRID_CURRENT_L1)),
+            ("load_power", round(load_direct if abs(load_direct) > 1 else abs(load_calc), 1),
+             self._any_ok(CONF_LOAD_POWER, CONF_LOAD_POWER_L1, CONF_LOAD_POWER_L2, CONF_LOAD_POWER_L3, CONF_LOAD_VOLTAGE_L1, CONF_LOAD_CURRENT_L1)),
+        ):
+            data[key], is_stale = self.source_watch.hold(key, val, ok, ts)
+            self.source_watch.track(key, ok, ts, _SOURCE_NAMES.get(key))
+            if is_stale:
+                stale.append(key)
+        data["stale_sources"] = stale
 
         # SOC i liczniki energii: None gdy źródło niedostępne. Zwracanie 0 powodowało
         # fałszywe "resety" liczników total_increasing i skoki w statystykach energii.
         data["soc"] = self.get_float_opt(CONF_SOC)
+        if self.config.get(CONF_SOC):
+            self.source_watch.track("soc", data["soc"] is not None, ts, _SOURCE_NAMES["soc"])
         now = dt_util.as_local(dt_util.now())
         for key, conf in (("energy_pv_today", CONF_ENERGY_PV_TODAY), ("energy_load_today", CONF_ENERGY_LOAD_TODAY),
                           ("energy_grid_export_today", CONF_ENERGY_GRID_EXPORT_TODAY),
@@ -112,6 +139,8 @@ class BmsCoordinator(DataUpdateCoordinator):
                           ("energy_battery_charge_today", CONF_ENERGY_BATT_CHARGE_TODAY),
                           ("energy_battery_discharge_today", CONF_ENERGY_BATT_DISCHARGE_TODAY)):
             raw = self.get_float_opt(conf)
+            if self.config.get(conf):
+                self.source_watch.track(key, raw is not None, ts, _SOURCE_NAMES.get(key))
             try:
                 data[key] = self.counter_guard.update(key, raw, now)
             except Exception as err:  # noqa: BLE001  ochrona nie może zatrzymać koordynatora: wtedy surowy odczyt

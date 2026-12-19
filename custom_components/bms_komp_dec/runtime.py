@@ -3810,6 +3810,9 @@ class BmsRuntime:
             if cg is not None:
                 for msg in cg.drain_events():
                     self.log.add("system", f"Licznik dzienny: {msg}", "warn")
+                sw = getattr(self.coordinator, "source_watch", None)
+                for msg in (sw.drain_events() if sw is not None else []):
+                    self.log.add("system", f"Przerwa w danych z falownika — {msg}", "warn")
                 if cg.dirty:
                     cg.dirty = False
                     self.state["day_counters"] = cg.export()

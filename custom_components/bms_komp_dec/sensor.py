@@ -68,6 +68,8 @@ class BmsSensor(BmsBaseEntity, SensorEntity):
     def native_value(self):
         if not self.coordinator.data:
             return None
+        if self._key in (self.coordinator.data.get("stale_sources") or ()):
+            return None       # źródło milczy dłużej niż „przeczekanie” — „unknown”, nie 0 W
         return self.coordinator.data.get(self._key)
 
 
