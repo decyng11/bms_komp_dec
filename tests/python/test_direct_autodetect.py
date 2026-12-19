@@ -1,6 +1,6 @@
 REPO = __import__("pathlib").Path(__file__).resolve().parents[2].as_posix()
 """Autodetekcja profilu Deye 3-fazowego: wariant (mod) zależny od typu falownika w rejestrze 0x0000.
-LV → 0, HV 6–15 kW → 1, HV 20–50 kW (0x0601/0x0008) → 2: liczniki energii w pełnych kWh (skala 1, nie 0,1)."""
+LV → 0, HV hybrydowy 0x0006 → 2 (potwierdzone na SG01HP3 15K), HV 6–15 kW 0x0007/0x0600 → 1, HV 20–50 kW (0x0601/0x0008) → 2: liczniki energii w pełnych kWh (skala 1, nie 0,1)."""
 import asyncio, importlib, sys
 sys.path.insert(0, "."); import direct_env; direct_env.install()
 sys.path.insert(0, REPO + "")
@@ -25,7 +25,7 @@ def detect(device_type, packs=1):
     f = asyncio.run(common.lookup_profile(request, p))
     return f, p[const.PARAM_[const.CONF_MOD]]
 
-for typ, name, want in [(0x0005, "LV 0x0005", 0), (0x0500, "LV 0x0500", 0), (0x0006, "HV 0x0006", 1), (0x0007, "HV 0x0007", 1),
+for typ, name, want in [(0x0005, "LV 0x0005", 0), (0x0500, "LV 0x0500", 0), (0x0006, "HV hybrydowy 0x0006 (SG01HP3 15K, potwierdzone)", 2), (0x0007, "HV 0x0007", 1),
                         (0x0600, "HV 6–15 kW 0x0600", 1), (0x0008, "HV 20–50 kW 0x0008", 2), (0x0601, "HV 20–50 kW 0x0601", 2)]:
     f, mod = detect(typ)
     check(f"{name}: profil deye_p3", f == "deye_p3.yaml", f)

@@ -78,9 +78,10 @@ AUTODETECTION_DEYE_STRING = ((0x0002, 0x0200), "deye_string.yaml")
 AUTODETECTION_DEYE_P1 = ((0x0003, 0x0300, 0x0103, 0x0104), "deye_hybrid.yaml")
 AUTODETECTION_DEYE_MICRO = ((0x0004, 0x0400), "deye_micro.yaml")
 AUTODETECTION_DEYE_4P3 = ((0x0005, 0x0500), "deye_p3.yaml")
-AUTODETECTION_DEYE_1P3 = ((0x0006, 0x0007, 0x0600), "deye_p3.yaml")
-# HV 20–50 kW (0x0008 / 0x0601): liczniki energii w pełnych kWh (skala 1 = trzeci element listy w profilu), stąd wariant 2
-AUTODETECTION_DEYE_1P3_HP = ((0x0008, 0x0601), "deye_p3.yaml")
+AUTODETECTION_DEYE_1P3 = ((0x0007, 0x0600), "deye_p3.yaml")
+# HV hybrydowy 0x0006 (SG01HP3, potwierdzone na 15K: liczniki zgodne z aplikacją Deye po skali 1) oraz HV 20–50 kW (0x0008 / 0x0601):
+# liczniki energii w pełnych kWh (skala 1 = trzeci element listy w profilu), stąd wariant 2
+AUTODETECTION_DEYE_1P3_HP = ((0x0006, 0x0008, 0x0601), "deye_p3.yaml")
 AUTODETECTION_REDIRECT = [DEFAULT_[CONF_LOOKUP_FILE], AUTODETECTION_DEYE_STRING[1], "deye_p1.yaml", AUTODETECTION_DEYE_P1[1], AUTODETECTION_DEYE_MICRO[1], "deye_4mppt.yaml", "deye_2mppt.yaml", AUTODETECTION_DEYE_4P3[1], "deye_sg04lp3.yaml", "deye_sg01hp3.yaml"]
 AUTODETECTION_CODE_DEYE = 0x03
 AUTODETECTION_REGISTERS_DEYE = (0x0000, 0x0016)
