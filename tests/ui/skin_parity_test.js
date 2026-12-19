@@ -47,7 +47,7 @@ const TOK = () => {
     }
     for (const sk of SK) {
       const L = R[sk].labels;
-      const need = ['do rezerwy 25%', 'przy tym tempie', 'straty falownika', 'zysk dziś', 'dziś 12,4 kwh', 'dziś 9,8 kwh', '↓3,1', '↑5,2', '↓4,1', '↑3,6'];
+      const need = ['do rezerwy 25%', 'przy tym tempie', 'straty falownika', 'zysk dziś', 'dziś 12,4 kwh', 'dziś 9,8 kwh', 'pobór 3,1', 'oddane 5,2', 'ład. 4,1', 'rozł. 3,6'];
       const miss = need.filter(x => !L.includes(x));
       ok(!miss.length, `[${sn}] ${sk}: komplet etykiet i dziennych kWh` + (miss.length ? ' · brakuje: ' + miss.join(' | ') : ''));
       ok(!R[sk].dots, `[${sn}] ${sk}: liczby z przecinkiem (bez „12.4 kWh”)`);

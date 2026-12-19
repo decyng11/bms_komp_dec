@@ -20,7 +20,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     await sleep(1200);
     const txt = await e.q(() => __el.shadowRoot.querySelector('[data-tile="main-flow"]').innerText.replace(/\s+/g, ' '));
     ok(/dziś 3,2 \/ \d+,\d kWh/.test(txt) && /dziś 4,1 \/ \d+,\d kWh/.test(txt), `${skin}: PV i dom „dziś dotąd / prognoza”: ` + (txt.match(/dziś[^d]{0,40}kWh/g) || []).join(' | '));
-    ok(/↓1,1 \/ \d+,\d/.test(txt), `${skin}: sieć „↓ dotąd / prognoza”`);
+    ok(/pobór 1,1 · oddane 0,0 kWh/.test(txt), `${skin}: sieć czytelnie „pobór 1,1 · oddane 0,0 kWh” (bez strzałek)`);
     await e.page.context().close();
   }
   await b.close();

@@ -5445,9 +5445,9 @@
       const hasFc = rows.some((rw) => rw && rw.day === tk);
       const k1 = (v) => this._fx(v, 1);
       const one = (cur, f) => (cur === null || cur === undefined ? '' : (hasFc ? `dziś ${k1(cur)} / ${k1(cur + rest(f))} kWh` : `dziś ${k1(cur)} kWh`));
-      const expFc = D.exp !== null && hasFc && (D.exp + rest('export_kwh')) >= 0.05;
-      const grid = (D.imp === null && D.exp === null) ? '' : (hasFc ? `dziś ↓${k1(D.imp || 0)} / ${k1((D.imp || 0) + rest('import_kwh'))}${expFc ? ` ↑${k1(D.exp)} / ${k1(D.exp + rest('export_kwh'))}` : ''} kWh` : `dziś ↓${k1(D.imp)} ↑${k1(D.exp)} kWh`);
-      const batt = (D.chg === null && D.dis === null) ? '' : `dziś ↓${k1(D.chg)} ↑${k1(D.dis)} kWh`;
+      // sieć i bateria: krótko i po polsku („pobór 11,8 · oddane 1,5 kWh”), bez strzałek i bez drugiej, prognozowanej wartości; długi napis był obcinany na węźle
+      const grid = (D.imp === null && D.exp === null) ? '' : `pobór ${k1(D.imp || 0)}${D.exp !== null ? ` · oddane ${k1(D.exp)}` : ''} kWh`;
+      const batt = (D.chg === null && D.dis === null) ? '' : `ład. ${k1(D.chg || 0)} · rozł. ${k1(D.dis || 0)} kWh`;
       return { D, hasFc, pv: one(D.pv, 'pv'), home: one(D.load, 'load'), grid, batt };
     }
 
@@ -6737,9 +6737,9 @@
       const hasFc = rows.some((rw) => rw && rw.day === tk);
       const k1 = (v) => this._fx(v, 1);
       const dayLn = (cur, f) => (cur === null || cur === undefined ? '' : (hasFc ? `dziś ${k1(cur)} / ${k1(cur + rest(f))} kWh` : `dziś ${k1(cur)} kWh`));
-      const gridLn = (D.imp === null && D.exp === null) ? '' : (hasFc ? `↓${k1(D.imp || 0)} / ${k1((D.imp || 0) + rest('import_kwh'))} kWh` : `↓${k1(D.imp || 0)} ↑${k1(D.exp || 0)} kWh`);
-      const gridLn2 = hasFc && D.exp !== null && (D.exp + rest('export_kwh')) >= 0.05 ? `↑${k1(D.exp)} / ${k1(D.exp + rest('export_kwh'))} kWh` : '';
-      const battLn = (D.chg === null && D.dis === null) ? '' : `dziś ↓${k1(D.chg || 0)} ↑${k1(D.dis || 0)} kWh`;
+      const gridLn = (D.imp === null && D.exp === null) ? '' : `pobór ${k1(D.imp || 0)} kWh`;
+      const gridLn2 = D.exp !== null && D.exp >= 0.05 ? `oddane ${k1(D.exp)} kWh` : '';
+      const battLn = (D.chg === null && D.dis === null) ? '' : `ład. ${k1(D.chg || 0)} · rozł. ${k1(D.dis || 0)} kWh`;
       const sm = (x, y, t, anchor) => (t ? `<text x="${x}" y="${y}" text-anchor="${anchor || 'middle'}" font-size="10" style="fill:var(--muted)">${E(t)}</text>` : '');
       const node = (cx, cy, ico, col) => `<circle cx="${cx}" cy="${cy}" r="21" fill="none" style="stroke:${col}" stroke-width="2.5"/><text x="${cx}" y="${cy + 7}" text-anchor="middle" font-size="19">${ico}</text>`;
       const lab = (cx, y, big, small) => `<text x="${cx}" y="${y}" text-anchor="middle" font-weight="700" font-size="15" style="fill:var(--text)">${E(big)}</text><text x="${cx}" y="${y + 14}" text-anchor="middle" font-size="11" style="fill:var(--muted)">${E(small)}</text>`;
