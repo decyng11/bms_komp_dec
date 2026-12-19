@@ -277,6 +277,12 @@ class BmsRuntime:
                 self._state_integrity.note(f"pola przywrócone do domyślnych: {', '.join(fixed)}", data)
                 self.log.add("system", f"Naprawiono uszkodzony zapis stanu (pola: {', '.join(fixed)}) — wartości wróciły do domyślnych", "warn")
             try:
+                cg = getattr(self.coordinator, "counter_guard", None)
+                if cg is not None:
+                    cg.restore(self.state.get("day_counters"))
+            except Exception as err:  # noqa: BLE001
+                _LOGGER.debug("EMS: przywracanie ochrony liczników: %s", err)
+            try:
                 self._sign = SignLearner(self.state.get("battery_sign_votes"))
             except Exception:  # noqa: BLE001
                 self._sign = SignLearner()
@@ -3799,6 +3805,17 @@ class BmsRuntime:
                 self._spawn(self._device_event(ev))
         except Exception as err:  # noqa: BLE001
             _LOGGER.debug("EMS urządzenia: %s", err)
+        try:
+            cg = getattr(self.coordinator, "counter_guard", None)
+            if cg is not None:
+                for msg in cg.drain_events():
+                    self.log.add("system", f"Licznik dzienny: {msg}", "warn")
+                if cg.dirty:
+                    cg.dirty = False
+                    self.state["day_counters"] = cg.export()
+                    self._save_state()
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.debug("EMS: zapis ochrony liczników: %s", err)
         try:
             self.insights.update(now, self.coordinator.data or {}, self.buy_price(), self.sell_price(),
                                  int(self.battery_sign()["sign"]), self.soc())

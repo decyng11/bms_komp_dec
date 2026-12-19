@@ -8,6 +8,7 @@ from typing import Any
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
+from homeassistant.util import dt as dt_util
 
 from .helpers import entry_settings
 from .const import (
@@ -21,6 +22,7 @@ from .const import (
     CONF_GRID_POWER_L1, CONF_GRID_POWER_L2, CONF_GRID_POWER_L3, CONF_LOAD_POWER_L1, CONF_LOAD_POWER_L2, CONF_LOAD_POWER_L3,
     CONF_BATTERY_VOLTAGE, CONF_BATTERY_CURRENT,
 )
+from .daycounters import CounterGuard
 from .load_forecast import LoadForecaster
 
 _LOGGER = logging.getLogger(__name__)
@@ -41,6 +43,8 @@ class BmsCoordinator(DataUpdateCoordinator):
         )
         # Ustawiane w async_setup_entry (BmsRuntime); encje czytają je przez coordinator.runtime.
         self.runtime = None
+        # liczniki „dziś” z falownika: spadek w ciągu doby (zerwane połączenie) nie zeruje wartości w panelu (daycounters.py)
+        self.counter_guard = CounterGuard()
 
     # ------------------------------------------------------------ helpers
     def get_str(self, key: str, default: str = "") -> str:
@@ -101,12 +105,18 @@ class BmsCoordinator(DataUpdateCoordinator):
         # SOC i liczniki energii: None gdy źródło niedostępne. Zwracanie 0 powodowało
         # fałszywe "resety" liczników total_increasing i skoki w statystykach energii.
         data["soc"] = self.get_float_opt(CONF_SOC)
-        data["energy_pv_today"] = self.get_float_opt(CONF_ENERGY_PV_TODAY)
-        data["energy_load_today"] = self.get_float_opt(CONF_ENERGY_LOAD_TODAY)
-        data["energy_grid_export_today"] = self.get_float_opt(CONF_ENERGY_GRID_EXPORT_TODAY)
-        data["energy_grid_import_today"] = self.get_float_opt(CONF_ENERGY_GRID_IMPORT_TODAY)
-        data["energy_battery_charge_today"] = self.get_float_opt(CONF_ENERGY_BATT_CHARGE_TODAY)
-        data["energy_battery_discharge_today"] = self.get_float_opt(CONF_ENERGY_BATT_DISCHARGE_TODAY)
+        now = dt_util.as_local(dt_util.now())
+        for key, conf in (("energy_pv_today", CONF_ENERGY_PV_TODAY), ("energy_load_today", CONF_ENERGY_LOAD_TODAY),
+                          ("energy_grid_export_today", CONF_ENERGY_GRID_EXPORT_TODAY),
+                          ("energy_grid_import_today", CONF_ENERGY_GRID_IMPORT_TODAY),
+                          ("energy_battery_charge_today", CONF_ENERGY_BATT_CHARGE_TODAY),
+                          ("energy_battery_discharge_today", CONF_ENERGY_BATT_DISCHARGE_TODAY)):
+            raw = self.get_float_opt(conf)
+            try:
+                data[key] = self.counter_guard.update(key, raw, now)
+            except Exception as err:  # noqa: BLE001  ochrona nie może zatrzymać koordynatora: wtedy surowy odczyt
+                _LOGGER.debug("EMS: ochrona licznika %s: %s", key, err)
+                data[key] = raw
 
         # Błąd prognozy zużycia nie może zatrzymać całego koordynatora.
         try:
