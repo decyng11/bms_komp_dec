@@ -22,6 +22,24 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   r = await badge();
   ok(r.on && !/zablokowana/.test(r.t) && !r.danger, 'poniżej tolerancji: informacja bez blokady: ' + r.t);
 
+  // jedna informacja: blokada importem + energia z sieci w baterii → jeden pasek, nie dwa
+  const setImportBlock = (on) => e.q((on) => {
+    const now = new Date().toISOString();
+    __states['binary_sensor.bms_sprzedaz_zablokowana_importem'] = { state: on ? 'on' : 'off', attributes: {}, last_updated: now, last_changed: now };
+    __el.hass = __mk();
+  }, on);
+  const bars = () => e.q(() => { const sr = __el.shadowRoot, on = (id) => sr.getElementById(id).classList.contains('on'); return { imp: on('warn-sprzedaz-zablokowana'), gb: on('warn-grid-batt'), t: sr.getElementById('badge-grid-batt').textContent }; });
+  await setRs({ grid_batt_kwh: 5.3, grid_batt_block: 'w baterii jest ~5,3 kWh' }); await setImportBlock(true); await sleep(500);
+  let bb = await bars();
+  ok(bb.gb && !bb.imp && /Sprzedaż zablokowana/.test(bb.t) && /5,3 kWh energii z sieci/.test(bb.t) && /import/.test(bb.t), 'obie przyczyny: jeden pasek z oboma powodami: ' + bb.t);
+  await setRs({ grid_batt_kwh: 0, grid_batt_block: null }); await sleep(400);
+  bb = await bars();
+  ok(bb.imp && !bb.gb, 'tylko blokada importem: pasek importu jak dawniej');
+  await setImportBlock(false); await setRs({ grid_batt_kwh: 5.3, grid_batt_block: 'w baterii jest ~5,3 kWh' }); await sleep(400);
+  bb = await bars();
+  ok(bb.gb && !bb.imp && /^🔌 W baterii/.test(bb.t), 'tylko energia z sieci w baterii: pasek jak dawniej: ' + bb.t);
+  await setRs({ grid_batt_kwh: 0, grid_batt_block: null });
+
   // 00:00 w polu godziny → ostrzeżenie zamiast „Zapisano”
   await e.q(() => { __el.shadowRoot.querySelector('[data-tab="ems"]').click(); });
   await sleep(300);

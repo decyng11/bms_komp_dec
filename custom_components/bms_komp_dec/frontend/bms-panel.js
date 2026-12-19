@@ -4985,20 +4985,25 @@
       const sellBlocked = this._isSellBlockedByImport();
       const badgeSellBlock = this._el('badge-sprzedaz-zablokowana');
       if (badgeSellBlock) badgeSellBlock.classList.toggle('on', sellBlocked);
+      let gridBattShown = false;
       {
         // energia naładowana z sieci, której dom jeszcze nie zużył — dopóki jest w baterii, sprzedaż jest zablokowana
         const ra = this._rsAttrs(), gb = Number(ra.grid_batt_kwh), wg = this._el('warn-grid-batt'), bg = this._el('badge-grid-batt');
         const show = isFinite(gb) && gb >= 0.1;
+        gridBattShown = show;
         if (wg) wg.classList.toggle('on', show);
         if (bg && show) {
-          const t = `🔌 W baterii ~${gb.toFixed(1).replace('.', ',')} kWh energii z sieci` + (ra.grid_batt_block ? ' — sprzedaż zablokowana, aż dom ją zużyje' : '');
+          // jedna informacja: gdy blokują obie przyczyny (limit importu i energia z sieci w baterii), jeden pasek zamiast dwóch
+          const gbTxt = `~${gb.toFixed(1).replace('.', ',')} kWh energii z sieci`;
+          const t = sellBlocked ? `⛔ Sprzedaż zablokowana — import z sieci ponad limit, w baterii ${gbTxt}`
+            : `🔌 W baterii ${gbTxt}` + (ra.grid_batt_block ? ' — sprzedaż zablokowana, aż dom ją zużyje' : '');
           if (bg.textContent !== t) bg.textContent = t;
-          bg.classList.toggle('danger', !!ra.grid_batt_block);
+          bg.classList.toggle('danger', !!ra.grid_batt_block || sellBlocked);
           bg.title = 'Licznik energii naładowanej z sieci: rośnie przy ładowaniu z sieci, maleje, gdy bateria zasila dom. Sprzedaż energii z sieci jest niedozwolona.';
         }
       }
       const warnSell = this._el('warn-sprzedaz-zablokowana');
-      if (warnSell) warnSell.classList.toggle('on', sellBlocked);
+      if (warnSell) warnSell.classList.toggle('on', sellBlocked && !gridBattShown);
       const btn6k = this._el('btn-script-6000');
       if (btn6k) {
         // etykieta pokazuje faktyczną moc sprzedaży z ustawień integracji (domyślnie 6000 W)
