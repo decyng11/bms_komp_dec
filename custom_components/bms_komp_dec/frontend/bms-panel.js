@@ -6670,6 +6670,10 @@
     .mini-leg { display: flex; gap: 10px; flex-wrap: wrap; font-size: 10.5px; color: var(--muted); margin-top: 4px; } .mini-leg b { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px; }
     .mini .ps { margin: 12px 0 0; }
     .mini-empty { padding: 18px 8px; text-align: center; color: var(--muted); font-size: 13px; }
+    .when-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); }
+    .when-row div { min-width: 0; } .when-row strong { display: block; font-size: 14px; } .when-row span { display: block; font-size: 12px; color: var(--muted); }
+    .when-row b { font-size: 14px; white-space: nowrap; color: var(--muted); }
+    .when-row b.go { color: var(--green); } .when-row b.later { color: var(--orange); }
   `;
   let MINI_SHEET;
   const miniSheet = () => {
@@ -6771,6 +6775,38 @@
     }
   }
 
+  // ======================= KARTA „KIEDY WŁĄCZYĆ?” (bms-when-card) =======================
+  // Dla domowników: czy teraz warto ręcznie włączyć zmywarkę, pralkę, suszarkę — i dlaczego. Tylko informuje (bez przycisków).
+  class BmsWhen extends BmsMini {
+    static getStubConfig() { return { title: 'Kiedy włączyć?' }; }
+    getCardSize() { return 4; }
+    setConfig(config) { this._config = Object.assign({ title: 'Kiedy włączyć?' }, config || {}); this._miniKey = null; if (this._hass && this.shadowRoot) this._miniDraw(); }
+    connectedCallback() { this._whenTimer = setInterval(() => { if (this._hass) this._miniDraw(); }, 60000); }   // „nieaktualne” także bez nowych stanów
+    disconnectedCallback() { clearInterval(this._whenTimer); }
+    _miniDraw() {
+      const box = this.shadowRoot && this.shadowRoot.getElementById('miniBox'); if (!box || !this._hass) return;
+      const title = String((this._config && this._config.title) || 'Kiedy włączyć?'), E = bmsEsc;
+      const st = this._hass.states[this._eid('sensor', 'home_advice')], a = st && st.attributes && st.attributes.advice;
+      const items = a && Array.isArray(a.items) ? a.items.filter(Boolean) : null;
+      const kwh = (v) => this._fx(Number(v) || 0, 1);
+      let sub = '', body = '';
+      if (!items || st.state === 'unavailable') body = '<div class="mini-empty">Brak danych EMS — sprawdź, czy integracja „EMS komp-dec” jest uruchomiona.</div>';
+      else {
+        const stale = !(Date.now() - Date.parse(a.updated) < 10 * 60000);
+        sub = stale ? 'dane nieaktualne' : `${Number(a.surplus_kw) >= 0.3 ? 'słońce +' + kwh(a.surplus_kw) + ' kW' : 'bez nadwyżki słońca'} · bateria ${kwh(a.spare_kwh)} kWh`;
+        const hm = (d) => String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+        const when = (iso) => { const d = new Date(iso); return isNaN(d) ? 'Poczekaj' : (d.toDateString() === new Date().toDateString() ? 'od ' : 'jutro ') + hm(d); };
+        body = items.map((i) => {
+          const [cls, label] = stale ? ['', '—'] : i.state === 'now' ? ['go', 'Teraz'] : i.state === 'running' ? ['', 'Pracuje'] : ['later', i.from ? when(i.from) : 'Poczekaj'];
+          return `<div class="when-row"><div><strong>${E(i.name)}</strong><span>${E(stale ? 'EMS nie odświeża podpowiedzi' : i.reason || '')}</span></div><b class="${cls}">${E(label)}</b></div>`;
+        }).join('');
+      }
+      const html = `<div class="chart-card mini" aria-label="${E(title)}"><div class="mini-h"><span class="mini-t">${E(title)}</span><span class="mini-sub">${E(sub)}</span></div>${body}</div>`;
+      const key = html + THEME.mode + this.getAttribute('data-skin');
+      if (key !== this._miniKey) { this._miniKey = key; box.innerHTML = html; }
+    }
+  }
+
   if (!customElements.get('bms-panel-card')) {
     try { customElements.define('bms-panel-card', BmsPanel); }
     catch (e) { console.error('EMS PANEL: define failed', e); }
@@ -6785,5 +6821,12 @@
   }
   if (!window.customCards.some(c => c && c.type === 'bms-mini-card')) {
     window.customCards.push({ type: 'bms-mini-card', name: 'Centrum Energii — mała karta', description: 'Bateria, moce i plan EMS na najbliższe 24 h', preview: true });
+  }
+  if (!customElements.get('bms-when-card')) {
+    try { customElements.define('bms-when-card', BmsWhen); }
+    catch (e) { console.error('EMS PANEL: define when failed', e); }
+  }
+  if (!window.customCards.some(c => c && c.type === 'bms-when-card')) {
+    window.customCards.push({ type: 'bms-when-card', name: 'Centrum Energii — kiedy włączyć', description: 'Dla domowników: czy teraz warto włączyć zmywarkę, pralkę lub suszarkę', preview: true });
   }
 })();

@@ -139,7 +139,7 @@ class BmsRuntimeSensor(BmsBaseEntity, SensorEntity):
         "price_buy_tomorrow_state", "price_buy_tomorrow_note", "prices_buy_tomorrow_est", "price_buy_tomorrow_est_note",
         "pv_forecast_source", "pv_hourly_today", "pv_hourly_tomorrow", "pv_daily", "pv_sources", "pv_fallback", "assumptions",
         "prices_today", "prices_tomorrow", "rce_today", "rce_tomorrow",
-        "devices", "power_total", "godziny", "accuracy", "table", "yesterday", "pause", "quick", "overrides", "soc_history", "why", "control_test", "issues", "reviews",
+        "devices", "power_total", "advice", "godziny", "accuracy", "table", "yesterday", "pause", "quick", "overrides", "soc_history", "why", "control_test", "issues", "reviews",
     })
 
     def __init__(self, coordinator, key, name, unit, icon):
@@ -205,6 +205,9 @@ class BmsRuntimeSensor(BmsBaseEntity, SensorEntity):
             return len(st.get("alarms_active") or {}) + (1 if st.get("low_soc_active") else 0)
         if self._key == "devices":
             return len(rt.devices.devices)
+        if self._key == "home_advice":
+            adv = rt.home_advice()
+            return None if adv is None else sum(1 for i in adv["items"] if i["state"] == "now")
         if self._key == "savings":
             return rt.insights.savings()["month"]["vs_nobat"]
         if self._key == "forecast_accuracy":
@@ -427,6 +430,8 @@ class BmsRuntimeSensor(BmsBaseEntity, SensorEntity):
                 "recent_notifications": [e for e in rt.log.last(200) if e.get("kind") == "notify"][-10:],
                 "issues": list(rt.issues),
             }
+        if self._key == "home_advice":
+            return {"advice": rt.home_advice()}
         if self._key == "devices":
             live = rt.devices.live()
             return {"devices": live, "power_total": round(sum(x["power"] or 0.0 for x in live), 1)}

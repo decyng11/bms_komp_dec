@@ -337,6 +337,7 @@ RUNTIME_SENSORS = [
     ("monthly_report", "EMS Raport miesięczny", "PLN", "mdi:file-chart"),
     ("monitor_status", "EMS Stan monitoringu", None, "mdi:shield-check"),
     ("devices", "EMS Urządzenia", None, "mdi:power-plug"),
+    ("home_advice", "EMS Kiedy włączyć", None, "mdi:washing-machine"),
     ("savings", "EMS Oszczędność (miesiąc, wobec braku baterii)", "PLN", "mdi:piggy-bank"),
     ("forecast_accuracy", "EMS Trafność prognozy PV (błąd 30 dni)", "%", "mdi:bullseye-arrow"),
     ("plan_view", "EMS Widok planu (dlaczego, tabela, nadpisania, historia SOC)", None, "mdi:table-clock"),

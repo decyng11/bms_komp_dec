@@ -20,6 +20,7 @@ from .const import (
     CONF_BATTERY_CAPACITY_KWH, CONF_GRID_POWER, CONF_PRICE_BUY_ENTITY, CONF_PRICE_SELL_ENTITY, CONF_SOC, DOMAIN,
     DEFAULT_BATTERY_CAPACITY_KWH, CONF_PV_FORECAST_TODAY, DEFAULT_PV_FORECAST_TODAY, DEFAULT_PRICE_BUY_ENTITY, DEFAULT_PRICE_SELL_ENTITY, WEEKDAY_SWITCH_KEYS,
 )
+from . import homecard
 from . import inbox
 from . import planhold
 from . import planstory
@@ -195,6 +196,8 @@ class BmsRuntime:
         self._profit_ref: tuple[float, float | None] | None = None
         self._reserve_cache: tuple[float, dict[str, Any]] | None = None
         self._plan: dict[str, Any] | None = None           # ostatni plan (krzywa SOC) z optymalizatora
+        self._home_advice: dict[str, Any] | None = None    # mini karta „Kiedy włączyć?”
+        self._pv_surplus_hist: list = []                   # próbki (czas, PV − dom) z ostatnich 10 min
         self._plan_ts = 0.0
         self._plan_hold: dict[str, Any] = {}
         self.sensor_faults: list[dict[str, str]] = []
@@ -1313,6 +1316,33 @@ class BmsRuntime:
             return any(h == now.hour for h, _v in cheapest)
         except Exception:  # noqa: BLE001
             return False
+
+    async def homecard_tick(self, now: datetime) -> None:
+        """Mini karta „Kiedy włączyć?”: przeliczenie podpowiedzi (niczego nie włącza)."""
+        data = self.coordinator.data or {}
+        surplus = homecard.stable_surplus_w(self._pv_surplus_hist, now.timestamp(), data.get("pv_power"), data.get("load_power"))
+        appliances = []
+        dm = self.devices
+        for cat in homecard.DEFAULTS:
+            for d in dm.devices:
+                if d.get("category") != cat:
+                    continue
+                kwh, kw = dm.typical(d)
+                appliances.append({"id": d["id"], "category": cat, "name": d["name"], "kwh": kwh, "kw": kw,
+                                   "running": (dm.data.get(d["id"]) or {}).get("run") is not None})
+        if not appliances:
+            appliances = [{"category": cat} for cat in homecard.DEFAULTS]
+        plan = self.plan() or {}
+        try:
+            cap = float(self.optimizer.config.get(CONF_BATTERY_CAPACITY_KWH, DEFAULT_BATTERY_CAPACITY_KWH))
+        except (TypeError, ValueError):
+            cap = None
+        self._home_advice = homecard.advise(plan.get("curve"), dt_util.as_local(now), cap, self.soc(),
+                                            number_value(self.hass, "reserve_floor_soc", 15.0), surplus,
+                                            data.get("grid_power"), appliances)
+
+    def home_advice(self) -> dict[str, Any] | None:
+        return self._home_advice
 
     async def _devices_tick(self, now: datetime) -> None:
         dm = self.devices
@@ -3550,6 +3580,7 @@ class BmsRuntime:
             ("raport", self.report_tick),
             ("plan", self._plan_tick),
             ("urządzenia", self._devices_tick),
+            ("kiedy włączyć", self.homecard_tick),
             ("prognozy", self._insights_tick),
             ("sterowanie urządzeń", self.dev_ctl.tick),
             ("naprawy", self.repairs.tick),
