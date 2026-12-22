@@ -206,6 +206,8 @@ def clean_invoice(raw: Any) -> dict[str, Any] | None:
     if not d0 or not d1 or d1 < d0 or (d1 - d0).days > 800:
         return None
     out: dict[str, Any] = {"from": d0.isoformat(), "to": d1.isoformat()}
+    if r.get("src") == "pge":
+        out["src"] = "pge"                     # faktura pobrana z konta PGE (nie przepisana ręcznie)
     for k in ("import_kwh", "export_kwh"):
         v = r.get(k)
         if v is None or str(v).strip() == "":

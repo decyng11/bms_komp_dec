@@ -37,6 +37,7 @@ CATALOG: dict[str, tuple] = {
     "high_import": ("Falownik", "Duży pobór z sieci", "Pobór z sieci powyżej progu przez 5 minut.", False, True, 60, False,
                     ("próg", "kW", 7.0, 1.0, 30.0, 0.5)),
     # --- ceny i plan
+    "pge_due": ("Podsumowania", "Rachunek PGE: zbliża się termin płatności", "Po połączeniu konta PGE: do 3 dni przed terminem, raz na rachunek.", True, True, 0, False, None),
     "rce_missing": ("Ceny i plan", "Brak cen RCE na jutro", "Po 18:00 nadal brak pełnych cen RCE na jutro.", True, True, 1200, False, None),
     "rce_negative": ("Ceny i plan", "Niskie / ujemne ceny RCE jutro", "Jutro są godziny z ceną sprzedaży ≤ progu — lepiej ładować baterię niż eksportować.", True, True, 1440, False,
                      ("próg", "zł/kWh", 0.0, -1.0, 1.0, 0.01)),
@@ -115,7 +116,7 @@ PRIORITY: dict[str, int] = {
     "low_soc": 1, "alarm": 1, "comm_loss": 1, "grid_outage": 1, "island_overload": 1, "battery_temp_high": 1, "battery_temp_low": 1,
     "command_unconfirmed": 1, "sensor_fault": 1, "drift": 1, "guard_action": 1, "grid_limit": 1, "grid_charge_stalled": 1, "plan_floor": 1, "set_off": 1,
     "morning_guard": 1, "grid_charge_target": 1,
-    "rce_missing": 2, "data_repair": 2, "buy_prices_missing": 2, "pv_forecast_missing": 2, "plan_error": 2, "auto_apply": 2, "battery_health": 2,
+    "pge_due": 2, "rce_missing": 2, "data_repair": 2, "buy_prices_missing": 2, "pv_forecast_missing": 2, "plan_error": 2, "auto_apply": 2, "battery_health": 2,
     "device_anomaly": 2, "device_shed": 2, "profile_plan": 2, "night_draw": 2, "weak_pv": 2, "rce_negative": 2, "summary_daily": 2, "summary_weekly": 2, "summary_monthly": 2,
     "bill_goal": 2, "forecast_drift": 3, "sunny_day": 3, "rce_high": 3, "plan_tomorrow": 3, "pv_caution": 3, "load_above": 3, "high_import": 3, "battery_full": 3, "proposal": 3, "schedule_skipped": 3, "sale": 3, "grid_charge": 3,
     "price_reaction": 3, "grid_voltage_high": 2, "pv_under": 2, "pv_string": 2, "pv_dead": 2, "inverter_temp_high": 2, "pv_voltage_high": 2, "device_cycle": 3, "ev_session": 3, "fleet_alert": 2, "device_hint": 3, "device_plan": 3, "devices_unknown": 3,

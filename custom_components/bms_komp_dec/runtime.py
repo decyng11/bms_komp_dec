@@ -23,6 +23,7 @@ from .const import (
 from . import homecard
 from . import inbox
 from . import planhold
+from .pgelink import PgeLink
 from . import planstory
 from . import settingsio
 from . import yoy as yoy_mod
@@ -176,6 +177,7 @@ class BmsRuntime:
         self.ledger = Ledger(hass)
         self.stats = BatteryStats(hass)
         self.diag_store = DiagStore(hass)
+        self.pge = PgeLink(self)                  # konto PGE (faktury, termin płatności)
         self.devices = devmod.DeviceManager(hass)
         self.insights = Insights(hass)
         self.insights.temps_src = lambda: getattr(getattr(coordinator, "load_forecast", None), "temperatures", None)
@@ -239,7 +241,7 @@ class BmsRuntime:
     async def async_load(self) -> None:
         # każdy plik osobno: uszkodzony jeden nie może zatrzymać startu ani pozostałych (kopia i powiadomienie — store_repair_tick)
         for label, store in (("dziennika decyzji", self.log), ("księgi zysków", self.ledger), ("statystyk baterii", self.stats),
-                             ("magazynu Diagnostyki", self.diag_store), ("urządzeń", self.devices), ("historii godzinowej", self.insights), ("godzin rachunku", self.billhours), ("rozliczenia PGE", self.pgenet)):
+                             ("magazynu Diagnostyki", self.diag_store), ("urządzeń", self.devices), ("historii godzinowej", self.insights), ("godzin rachunku", self.billhours), ("rozliczenia PGE", self.pgenet), ("konta PGE", self.pge)):
             try:
                 await store.async_load()
             except Exception as err:  # noqa: BLE001
@@ -2291,6 +2293,7 @@ class BmsRuntime:
         res["invoices"] = [energybill_mod.invoice_compare(self.billhours.hours, i, now)
                            for i in (energybill_mod.clean_invoice(x) for x in self.state.get("invoices") or []) if i]
         res["since"] = min(self.billhours.hours)[:10] if self.billhours.hours else None
+        res["pge"] = self.pge.summary()
         res["buy_now"] = self.buy_price()
         res["sell_now"] = self.sell_price()
         try:
@@ -2421,8 +2424,10 @@ class BmsRuntime:
         """Dodaje, poprawia (ten sam okres) albo usuwa fakturę do porównania z licznikami EMS."""
         data = data if isinstance(data, dict) else {}
         key = (str(data.get("from") or ""), str(data.get("to") or ""))
-        items = [x for x in (energybill_mod.clean_invoice(v) for v in self.state.get("invoices") or [])
-                 if x and (x["from"], x["to"]) != key]
+        items = [x for x in (energybill_mod.clean_invoice(v) for v in self.state.get("invoices") or []) if x]
+        if remove and any((x["from"], x["to"]) == key and x.get("src") == "pge" for x in items):
+            self.pge.dismiss(key)
+        items = [x for x in items if (x["from"], x["to"]) != key]
         if not remove:
             inv = energybill_mod.clean_invoice(data)
             if inv is None:
@@ -3704,6 +3709,7 @@ class BmsRuntime:
             ("plan", self._plan_tick),
             ("urządzenia", self._devices_tick),
             ("kiedy włączyć", self.homecard_tick),
+            ("konto PGE", self.pge.tick),
             ("prognozy", self._insights_tick),
             ("sterowanie urządzeń", self.dev_ctl.tick),
             ("naprawy", self.repairs.tick),

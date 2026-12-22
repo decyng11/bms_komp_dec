@@ -3630,7 +3630,7 @@
       else if (this._dg) this._dgDestroyChart();
       if (tab === 'ems' || tab === 'diag' || tab === 'charts' || this._tabNeeds('ems') || this._tabNeeds('charts')) this._safe(() => this._exEnsure());
       if (tab === 'dev') this._safe(() => this._devEnsure());
-      if (tab === 'models' || tab === 'bill' || tab === 'monitor') this._safe(() => this._exEnsure());
+      if (tab === 'models' || tab === 'bill' || tab === 'monitor' || tab === 'pge') this._safe(() => this._exEnsure());
       if (this._tabNeeds('charts')) this._chartsEnter();
     }
     _chartsEnter() {
@@ -3913,6 +3913,7 @@
           <button class="tab sub" data-tab="dev" id="tabDev" title="Urządzenia" aria-label="Urządzenia"><span class="ti">${TAB_SVG.dev}</span><span class="tl">Urządzenia</span><span class="tls">Urządz.</span></button>
           <button class="tab sub" data-tab="models" id="tabModels" style="display:none;" title="Modele prognozy zużycia" aria-label="Modele"><span class="ti">${TAB_SVG.charts}</span><span class="tl">Modele</span><span class="tls">Modele</span></button>
           <button class="tab sub" data-tab="bill" id="tabBill" style="display:none;" title="Rachunek za prąd" aria-label="Rachunek"><span class="ti">${TAB_SVG.charts}</span><span class="tl">Rachunek</span><span class="tls">Rachunek</span></button>
+          <button class="tab sub" data-tab="pge" id="tabPge" style="display:none;" title="Konto PGE" aria-label="Konto PGE"><span class="ti">${TAB_SVG.charts}</span><span class="tl">Konto PGE</span><span class="tls">PGE</span></button>
           <button class="tab sub" data-tab="monitor" id="tabMonitor" title="Monitor sieci i PV" aria-label="Monitor"><span class="ti">${TAB_SVG.charts}</span><span class="tl">Monitor</span><span class="tls">Monitor</span></button>
           <button class="tab sub" data-tab="diag" id="tabDiag" style="display:none;" title="Ustawienia panelu i diagnostyka" aria-label="Ustawienia"><span class="ti">${TAB_SVG.diag}</span><span class="tl">Ustawienia</span><span class="tls">Ustaw.</span></button>
         </nav>
@@ -4079,6 +4080,7 @@
             <button type="button" class="hub-item" data-hub="dev" id="hubDev" role="listitem"><span class="hub-ic">🔌</span><span class="hub-tx"><b>Urządzenia</b><small>bojler, EV, pompa ciepła, flota</small></span><span class="hub-ar">›</span></button>
             <button type="button" class="hub-item" data-hub="models" id="hubModels" role="listitem" style="display:none;"><span class="hub-ic">🧠</span><span class="hub-tx"><b>Modele zużycia</b><small>klasyczny i uczący się, porównanie, wybór</small></span><span class="hub-ar">›</span></button>
             <button type="button" class="hub-item" data-hub="bill" id="hubBill" role="listitem" style="display:none;"><span class="hub-ic">💰</span><span class="hub-tx"><b>Rachunek za prąd</b><small>prognoza, depozyt, strefy, odczyty</small></span><span class="hub-ar">›</span></button>
+            <button type="button" class="hub-item" data-hub="pge" id="hubPge" role="listitem" style="display:none;"><span class="hub-ic">🧾</span><span class="hub-tx"><b>Konto PGE</b><small>faktury, kwota i termin płatności, bank energii</small></span><span class="hub-ar">›</span></button>
             <button type="button" class="hub-item" data-hub="monitor" id="hubMonitor" role="listitem"><span class="hub-ic">📡</span><span class="hub-tx"><b>Monitor sieci i PV</b><small>napięcie sieci, stringi PV, napięcia i temperatury</small></span><span class="hub-ar">›</span></button>
             <button type="button" class="hub-item" data-hub="look" role="listitem"><span class="hub-ic">🎨</span><span class="hub-tx"><b>Wygląd panelu</b><small>styl karty, motyw, układ kafelków</small></span><span class="hub-ar">›</span></button>
             <button type="button" class="hub-item" data-hub="diag" id="hubDiag" role="listitem" style="display:none;"><span class="hub-ic">🛠</span><span class="hub-tx"><b>Serwis i diagnostyka</b><small>tylko administrator</small></span><span class="hub-ar">›</span></button>
@@ -4088,6 +4090,7 @@
         <div class="tab-content" data-tab-content="models" style="display:none;"><button type="button" class="set-back" data-hub-back>‹ Ustawienia</button><div id="modelsRoot"></div><div id="scoreRoot" style="margin-top:12px;"></div></div>
         <div class="tab-content" data-tab-content="bill" style="display:none;"><button type="button" class="set-back" data-hub-back>‹ Ustawienia</button><div id="billRoot"></div></div>
         <div class="tab-content" data-tab-content="monitor" style="display:none;"><button type="button" class="set-back" data-hub-back>‹ Ustawienia</button><div id="monitorRoot"></div></div>
+        <div class="tab-content" data-tab-content="pge" style="display:none;"><button type="button" class="set-back" data-hub-back>‹ Ustawienia</button><div id="pgeRoot"></div></div>
         <div class="tab-content" data-tab-content="dev" style="display:none;"><button type="button" class="set-back" data-hub-back>‹ Ustawienia</button><div id="devRoot"></div></div>
 
         <div class="tab-content" data-tab-content="ems" style="display:none;">
@@ -4322,7 +4325,7 @@
         btn.addEventListener('click', () => {
           const tab = btn.dataset.tab;
           this._activeTab = tab;
-          const subTab = tab === 'ems' || tab === 'dev' || tab === 'diag' || tab === 'models' || tab === 'bill';
+          const subTab = tab === 'ems' || tab === 'dev' || tab === 'diag' || tab === 'models' || tab === 'bill' || tab === 'pge';
           wrap.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b === btn || (subTab && b.dataset.tab === 'settings')));
           wrap.querySelectorAll('.tab-content').forEach(c => c.style.display = c.dataset.tabContent === tab ? '' : 'none');
           this._tabEnter(tab);
@@ -6578,6 +6581,7 @@
       if (b) {
         b.style.display = this._dgIsAdmin() ? '' : 'none';
         const hg = this._el('hubDiag'); if (hg) hg.style.display = this._dgIsAdmin() ? '' : 'none';
+        const hp = this._el('hubPge'); if (hp) hp.style.display = this._dgIsAdmin() ? '' : 'none';
         // alarm z integracji widać na zakładce, zanim załaduje się moduł Diagnostyki
         const ms = this._hass && this._hass.states[this._eid('sensor', 'monitor_status')];
         const be = ms && ms.attributes && Array.isArray(ms.attributes.alarms) ? ms.attributes.alarms.length : 0;

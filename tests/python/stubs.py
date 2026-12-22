@@ -57,7 +57,7 @@ class Entity:
 
 class Store:
     saves = []
-    def __init__(self, hass, version, key): self.key = key; self.func = None; self.delay_calls = 0
+    def __init__(self, hass, version, key, **kw): self.key = key; self.func = None; self.delay_calls = 0
     async def async_load(self): return None
     def async_delay_save(self, func, delay=0):
         self.func = func; self.delay_calls += 1

@@ -157,6 +157,8 @@
 
     const EX_CSS = `
       .ex-sum { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 10px; }
+      #pgeRoot input, #pgeRoot select { background:var(--input-bg); color:var(--text); border:1px solid var(--line); border-radius:10px; padding:8px 12px; font:inherit; min-width:0; width:min(230px,62%); box-sizing:border-box; }
+      #pgeRoot select { flex:1; }
       .ex-chip { padding:4px 10px; border-radius:999px; font-size:11px; background:var(--surface); color:var(--text2); }
       .ex-chip.warn { background:rgba(255,159,10,.16); color:var(--orange); }
       .ex-chip.bad { background:rgba(255,69,58,.16); color:var(--red); }
@@ -216,8 +218,105 @@
         this._safe(() => this._exPlus());
         this._safe(() => this._exModels());
         this._safe(() => this._exBill());
+        this._safe(() => this._exPge());
         this._safe(() => this._exMonitor());
         this._safe(() => this._exScore());
+      },
+      // ------------------------------------------------------------ Ustawienia → Konto PGE (logowanie komendą websocket: usługa trafiłaby z hasłem do historii HA)
+      _exPgeState() {
+        const ex = this._exS();
+        if (!ex.pge) ex.pge = { data: null, at: 0, loading: false, busy: false, err: '', form: {}, ask: false };   // hasło nigdy nie trafia do tego obiektu
+        return ex.pge;
+      },
+      async _exPgeCall(cmd, data) {
+        const s = this._exPgeState();
+        if (s.busy || s.loading) return;
+        const quiet = cmd === 'status';
+        if (quiet) s.loading = true; else { s.busy = true; s.err = ''; s.ask = false; }
+        this._exPge();
+        try { s.data = await this._hass.callWS(Object.assign({ type: 'bms_komp_dec/pge_' + cmd }, data || {})); s.err = ''; if (!quiet) { const b = this._exS().bill; if (b) b.at = 0; } }
+        catch (e) { s.err = exErr(e); }
+        finally { s.loading = false; s.busy = false; s.at = Date.now(); this._exPge(); }
+      },
+      _exPge() {
+        if (this._activeTab !== 'pge') return;
+        const root = this._el('pgeRoot'); if (!root) return;
+        const s = this._exPgeState(), admin = this._dgIsAdmin();
+        // sam odświeża tylko stan połączonego konta — formularza logowania nie wolno przebudować pod palcami
+        const live = !s.data || (s.data.connected && !s.data.need_login);
+        if (admin && !s.loading && !s.busy && live && Date.now() - s.at > 60000) { this._exPgeCall('status'); return; }
+        const key = JSON.stringify([s.at, s.err, s.busy, s.ask, admin, !!s.data]);
+        if (root.dataset.key === key) return;
+        root.dataset.key = key;
+        const pw = root.querySelector('[data-pgf="password"]'), typed = pw && !s.drop ? pw.value : '';   // hasło żyje tylko w polu
+        s.drop = false;
+        root.innerHTML = this._exPgeHtml(s, admin);
+        const np = root.querySelector('[data-pgf="password"]'); if (np && typed) np.value = typed;
+        this._exPgeBind(root);
+      },
+      _exPgeHtml(s, admin) {
+        if (!admin) return '<div class="px-note">Konto PGE ustawia administrator.</div>';
+        const d = s.data;
+        const day = (v) => (v ? String(v).slice(8, 10) + '.' + String(v).slice(5, 7) + '.' + String(v).slice(0, 4) : '—');
+        const when = (v) => (v ? day(v) + ' ' + String(v).slice(11, 16) : '—');
+        const dis = s.busy ? ' disabled' : '';
+        let h = '<div class="px-sec" style="font-weight:600;">Konto PGE (eBOK)</div>';
+        if (s.err) h += `<div class="ex-sum"><span class="ex-chip warn" style="white-space:normal;">⚠ ${exEsc(s.err)}</span></div>`;
+        if (!d) return h + (s.err ? `<div class="ex-sum"><button class="btn" data-pg="reload" style="padding:7px 14px;">Spróbuj ponownie</button></div>` : '<div class="chart-empty">Ładowanie…</div>');
+        if (d.error) h += `<div class="ex-sum"><span class="ex-chip warn" style="white-space:normal;">⚠ ${exEsc(d.error)}</span></div>`;
+        if (!d.connected || d.need_login) {
+          h += '<div class="px-note">EMS będzie raz na dobę pobierał faktury, kwotę do zapłaty, termin i bank energii. To <b>nieoficjalne</b> połączenie (interfejs aplikacji mobilnej PGE): PGE może je zmienić albo zablokować.</div>'
+            + '<div class="px-note">Hasło zostaje tylko w Twoim Home Assistant, zapisane bez szyfrowania — jest też w jego kopiach zapasowych. Nie trafia do diagnostyki ani eksportu ustawień EMS.</div>'
+            + `<div class="px-row"><div class="nm">E-mail</div><input data-pgf="email" type="email" autocomplete="off" autocapitalize="off" spellcheck="false" value="${exEsc(s.form.email || '')}"/></div>`
+            + '<div class="px-row"><div class="nm">Hasło</div><input data-pgf="password" type="password" autocomplete="new-password"/></div>'
+            + `<div class="ex-sum"><button class="btn" data-pg="login" style="padding:8px 18px;"${dis}>${s.busy ? 'Łączę z PGE…' : 'Zaloguj'}</button>${d.connected ? `<button class="btn ghost" data-pg="out" style="padding:8px 14px;"${dis}>Rozłącz</button>` : ''}</div>`;
+        } else {
+          const line = (l, v) => `<div class="ex-prop"><span>${l}</span><span><b>${v}</b></span></div>`;
+          h += `<div class="ex-sum"><span class="ex-chip ok">Połączono</span><span class="ex-chip">${exEsc(d.email)}</span></div>`;
+          if (!d.account) {
+            h += '<div class="px-note">Na tym koncie jest kilka rachunków. Wybierz, który dotyczy tej instalacji.</div>'
+              + `<div class="px-row"><select data-pgf="account">${d.accounts.map((a) => `<option value="${exEsc(a.id)}"${String(a.id) === String(s.form.account) ? ' selected' : ''}>${exEsc(a.label)}</option>`).join('')}</select><button class="btn" data-pg="account" style="padding:7px 14px;"${dis}>Wybierz</button></div>`;
+          } else {
+            h += `<div class="px-note">${exEsc(d.account)}</div><div class="ex-lines">`
+              + line('Do zapłaty', d.amount == null ? '—' : exFmt(d.amount, 2, ' zł'))
+              + line('Termin płatności', exEsc(day(d.due)))
+              + line('Bank energii', d.bank_kwh == null ? '—' : exFmt(d.bank_kwh, 2, ' kWh'))
+              + line('Faktury w porównaniu (Rachunek)', exEsc(d.invoices))
+              + '</div>'
+              + `<div class="px-note">Ostatnie pobranie: ${exEsc(when(d.last_ok))}${d.next ? ' · następne ok. ' + exEsc(when(d.next)) : ''}</div>`;
+          }
+          h += '<div class="ex-sum">' + (d.account ? `<button class="btn" data-pg="refresh" style="padding:7px 14px;"${dis}>${s.busy ? 'Pobieram…' : 'Pobierz teraz'}</button>` : '') + `<button class="btn ghost" data-pg="out" style="padding:7px 14px;"${dis}>Rozłącz</button></div>`;
+        }
+        if (s.ask) h += `<div class="px-note">Rozłączyć? Zapisane hasło i dane konta zostaną usunięte, pobrane faktury zostaną w porównaniu.</div><div class="ex-sum"><button class="btn" data-pg="outyes" style="padding:7px 14px;">Tak, usuń hasło</button><button class="btn ghost" data-pg="outno" style="padding:7px 14px;">Anuluj</button></div>`;
+        return h;
+      },
+      _exPgeBind(root) {
+        if (root.dataset.bound) return;
+        root.dataset.bound = '1';
+        root.addEventListener('input', (ev) => {
+          const k = ev.target && ev.target.dataset && ev.target.dataset.pgf;
+          if (k && k !== 'password') this._exPgeState().form[k] = ev.target.value;
+        });
+        const login = () => {
+          const s = this._exPgeState(), pw = root.querySelector('[data-pgf="password"]');
+          const email = String((root.querySelector('[data-pgf="email"]') || {}).value || '').trim(), password = pw ? pw.value : '';
+          s.form.email = email;
+          if (!email || !password) { s.err = 'Podaj e-mail i hasło'; s.at = Date.now(); this._exPge(); return; }
+          if (s.busy || s.loading) return;
+          pw.value = ''; s.drop = true;
+          this._exPgeCall('login', { email, password });
+        };
+        root.addEventListener('keydown', (ev) => { const k = ev.target && ev.target.dataset && ev.target.dataset.pgf; if (ev.key === 'Enter' && (k === 'email' || k === 'password')) login(); });
+        root.addEventListener('click', (ev) => {
+          const t = ev.target && ev.target.closest ? ev.target.closest('[data-pg]') : null; if (!t || !this._dgIsAdmin()) return;
+          const s = this._exPgeState(), a = t.dataset.pg;
+          if (a === 'login') login();
+          else if (a === 'refresh') this._exPgeCall('refresh');
+          else if (a === 'reload') this._exPgeCall('status');
+          else if (a === 'account') { const el = root.querySelector('[data-pgf="account"]'); if (el) this._exPgeCall('account', { account_id: Number(el.value) }); }
+          else if (a === 'out' || a === 'outno') { s.ask = a === 'out'; this._exPge(); }
+          else if (a === 'outyes') { s.form = {}; this._exPgeCall('disconnect'); }
+        });
       },
       // ------------------------------------------------------------ zakładka Monitor (Ustawienia → Monitor sieci i PV): napięcie sieci, stringi PV, napięcia i temperatury
       _exMonitor() {
@@ -515,13 +614,19 @@
         const f2 = (v) => exFmt(v, 2) + ' kWh';
         const df = (v, p) => (v == null ? '' : (v > 0 ? '+' : v < 0 ? '−' : '') + exFmt(Math.abs(v), 2) + ' kWh' + (p == null ? '' : ' (' + (p > 0 ? '+' : p < 0 ? '−' : '') + exFmt(Math.abs(p), 1) + '%)'));
         const list = Array.isArray(d.invoices) ? d.invoices : [];
-        let h = '<div class="px-sec" style="margin-top:12px;font-weight:600;">Porównanie z fakturą PGE</div>'
+        const pg = d.pge;
+        let h = pg ? '<div class="px-sec" style="margin-top:12px;font-weight:600;">Z konta PGE</div><div class="ex-lines">'
+          + `<div class="ex-prop"><span>Do zapłaty</span><span><b>${pg.amount == null ? '—' : exFmt(pg.amount, 2, ' zł')}</b></span></div>`
+          + (pg.due ? `<div class="ex-prop"><span>Termin płatności</span><span><b>${exEsc(dmy(pg.due))}</b></span></div>` : '')
+          + (pg.bank_kwh == null ? '' : `<div class="ex-prop"><span>Bank energii</span><span><b>${f2(pg.bank_kwh)}</b></span></div>`)
+          + `<div class="ex-prop"><span><small style="color:var(--muted);">stan z ${exEsc(dmy(String(pg.fetched || '').slice(0, 10)))}</small></span><span></span></div></div>` : '';
+        h += '<div class="px-sec" style="margin-top:12px;font-weight:600;">Porównanie z fakturą PGE</div>'
           + '<div class="px-note">Przepisz okres i kWh z faktury. „Po bilansowaniu” = w każdej godzinie pobór odjęty od oddania. Porównaj z tą liczbą, która odpowiada opisowi na fakturze.</div>';
         for (const r of list) {
           const side = (name, k) => (r[k + '_kwh'] == null ? '' : `<div class="ex-prop"><span>${name}: faktura <b>${f2(r[k + '_kwh'])}</b></span><span></span></div>`
             + (r.hours ? `<div class="ex-prop"><span>&nbsp;&nbsp;EMS po bilansowaniu ${f2(r['bal_' + k])}</span><b>${df(r['diff_bal_' + k], r['pct_bal_' + k])}</b></div>`
               + `<div class="ex-prop"><span>&nbsp;&nbsp;EMS bez bilansowania ${f2(r['ems_' + k])}</span><b>${df(r['diff_' + k], r['pct_' + k])}</b></div>` : ''));
-          h += `<div class="ex-lines bl-inv" style="margin-bottom:10px;"><div class="ex-prop"><span><b>${exEsc(dmy(r.from))} – ${exEsc(dmy(r.to))}</b></span>${admin ? `<button class="btn ghost" data-bl="idel" data-f="${exEsc(r.from)}" data-t="${exEsc(r.to)}" style="padding:2px 10px;">Usuń</button>` : ''}</div>`
+          h += `<div class="ex-lines bl-inv" style="margin-bottom:10px;"><div class="ex-prop"><span><b>${exEsc(dmy(r.from))} – ${exEsc(dmy(r.to))}</b>${r.src === 'pge' ? ' <small style="color:var(--muted);">pobrana z PGE</small>' : ''}</span>${admin ? `<button class="btn ghost" data-bl="idel" data-f="${exEsc(r.from)}" data-t="${exEsc(r.to)}" style="padding:2px 10px;">Usuń</button>` : ''}</div>`
             + side('Pobrane', 'import') + side('Oddane', 'export')
             + (!r.hours ? '<div class="px-note">⚠ EMS nie ma danych z tego okresu.</div>'
               : r.hours < r.expected * 0.98 ? `<div class="px-note">⚠ EMS ma dane tylko z ${exEsc(String(r.hours))} z ${exEsc(String(r.expected))} godzin — różnica wynika częściowo z braków.</div>` : '')

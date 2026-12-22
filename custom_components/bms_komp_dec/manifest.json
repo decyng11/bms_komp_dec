@@ -13,7 +13,8 @@
     "recorder",
     "http",
     "frontend",
-    "network"
+    "network",
+    "websocket_api"
   ],
   "documentation": "https://github.com/decyng11/bms_komp_dec",
   "integration_type": "hub",
