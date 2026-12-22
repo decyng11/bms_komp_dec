@@ -279,6 +279,20 @@ class Monitor:
             return False
         return v is not None and v >= 100.0
 
+    def pv_voltage_threshold(self) -> float:
+        """Próg ostrzeżenia o napięciu stringu. Domyślne 480 V zastępujemy wg typu falownika (limity PV z kart Deye:
+        trójfazowe HV 1000 V, trójfazowe LV 800 V, jednofazowe 500 V). Własna wartość użytkownika ma pierwszeństwo."""
+        thr = self._thr("pv_voltage_high") or 480.0
+        if thr != 480.0:
+            return thr
+        st = self.rt.hass.states.get(f"sensor.{ictl.prefix_of(self.rt.eid('work_mode'))}_device")
+        kind = str(getattr(st, "state", "") or "")
+        if kind.startswith("HV 3-Phase"):
+            return 950.0
+        if kind.startswith("LV 3-Phase"):
+            return 750.0
+        return 950.0 if self._is_hv() else 480.0
+
     # ----------------------------------------------------------------- alarmy
     async def _alarms(self, now: datetime) -> None:
         rt = self.rt
@@ -572,9 +586,7 @@ class Monitor:
                 "inverter_temp_high", "🌡 EMS: wysoka temperatura falownika",
                 f"{label}: {worst[1]:.0f} °C (próg {thr:.0f} °C). Przy dalszym wzroście falownik zmniejsza moc, więc PV może dawać mniej. "
                 f"Sprawdź wentylację i czy nic nie zasłania radiatora.", level="warn")
-        vthr = self._thr("pv_voltage_high") or 480.0
-        if vthr == 480.0 and self._is_hv():
-            vthr = 950.0  # falowniki HV (MPPT do 1000 V): domyślne 480 V jest dla LV i dawałoby fałszywy alarm
+        vthr = self.pv_voltage_threshold()
         pvv = [(k, read[k]) for k in ("pv1_v", "pv2_v") if isinstance(read.get(k), (int, float))]
         w2 = max(pvv, key=lambda x: x[1], default=None)
         if w2 and w2[1] >= vthr and self._once("pv_voltage_high", iso):

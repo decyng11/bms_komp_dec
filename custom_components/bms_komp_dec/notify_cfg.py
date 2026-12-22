@@ -83,7 +83,7 @@ CATALOG: dict[str, tuple] = {
     "pv_dead": ("Falownik", "PV nie produkuje mimo słońca", "Prognoza na tę godzinę to co najmniej 1 kW, a PV daje prawie zero od ponad 40 minut (bateria nie jest pełna). Śnieg, wyłączony rozłącznik DC, awaria falownika. Raz na dobę.", True, True, 1440, False, None),
     "inverter_temp_high": ("Falownik", "Wysoka temperatura falownika", "Któraś z temperatur falownika (radiator, DC, AC) przekracza próg — falownik może ograniczać moc. Raz na dobę.", True, False, 1440, False,
                            ("próg", "°C", 75.0, 50.0, 100.0, 1.0)),
-    "pv_voltage_high": ("Falownik", "Wysokie napięcie stringu PV", "Napięcie stringu PV zbliża się do limitu falownika (mrozy podnoszą napięcie paneli). Raz na dobę. Ustaw próg poniżej limitu swojego falownika.", True, False, 1440, False,
+    "pv_voltage_high": ("Falownik", "Wysokie napięcie stringu PV", "Napięcie stringu PV zbliża się do limitu falownika (mrozy podnoszą napięcie paneli). Raz na dobę. Przy wartości 480 V próg dobiera się z typu falownika (trójfazowy HV 950 V, trójfazowy LV 750 V); inna wartość zastępuje ten dobór.", True, False, 1440, False,
                         ("próg", "V", 480.0, 100.0, 1000.0, 10.0)),
     "pv_under": ("Falownik", "PV poniżej prognozy kilka dni z rzędu", "Przez 3 kolejne doby produkcja PV była poniżej 60% prognozy (śnieg, zabrudzenie, zacienienie, awaria stringu?). Najwyżej raz w tygodniu.", True, False, 10080, False, None),
     "island_overload": ("Urządzenia", "Duży pobór przy zaniku sieci", "W czasie zaniku sieci pobór domu przekracza próg — lista urządzeń, które obciążają baterię.", True, True, 15, True,
