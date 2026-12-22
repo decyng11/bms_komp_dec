@@ -27,7 +27,7 @@ def clean_rule(raw: Any) -> dict[str, Any] | None:
     r = raw if isinstance(raw, dict) else {}
     kind, a, b = r.get("kind"), _min(r.get("start")), _min(r.get("end"))
     days = r.get("days")
-    if kind not in KINDS or a is None or b is None or a == b or not isinstance(days, (list, tuple)):
+    if not isinstance(kind, str) or kind not in KINDS or a is None or b is None or a == b or not isinstance(days, (list, tuple)):
         return None
     ds = sorted({int(d) for d in days if str(d) in ("0", "1", "2", "3", "4", "5", "6")})
     if not ds:

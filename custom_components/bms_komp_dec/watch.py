@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 import re
+import math
 import uuid
 from datetime import datetime
 from typing import Any
@@ -28,10 +29,21 @@ U16_OVERFLOW_MIN = 60000          # wartości bliskie 65535 przy małej oczekiwa
 
 
 def _num(v: Any) -> float | None:
+    """Skończona liczba albo None."""
     try:
-        return float(v)
-    except (TypeError, ValueError):
+        x = float(v)
+    except (TypeError, ValueError, OverflowError):
         return None
+    return x if math.isfinite(x) else None
+
+
+def _nonfinite(v: Any) -> bool:
+    try:
+        return not math.isfinite(float(v))
+    except (TypeError, ValueError):
+        return False
+    except OverflowError:
+        return True
 
 
 class WriteWatch:
@@ -51,6 +63,8 @@ class WriteWatch:
         entity_id = str(entity_id or "").strip()[:120]
         if "." not in entity_id:
             raise ValueError("entity_id jest wymagane (np. number.inverter_zero_export_power)")
+        if _nonfinite(expected):
+            raise ValueError("Oczekiwana wartość musi być skończoną liczbą albo napisem")
         exp_num = _num(expected)
         item = {
             "id": uuid.uuid4().hex[:10],
@@ -58,7 +72,7 @@ class WriteWatch:
             "label": str(label or entity_id)[:120],
             "expected": exp_num if exp_num is not None else str(expected)[:80],
             "tolerance": float(tolerance) if _num(tolerance) is not None and float(tolerance) >= 0 else DEFAULT_TOL,
-            "previous": _num(previous) if _num(previous) is not None else (None if previous is None else str(previous)[:80]),
+            "previous": _num(previous) if _num(previous) is not None else (None if previous is None or _nonfinite(previous) else str(previous)[:80]),
             "source": str(source)[:40],
             "t0": dt_util.now().timestamp(),
             "next": 0,                  # indeks następnej kontroli w CHECK_AFTER_S

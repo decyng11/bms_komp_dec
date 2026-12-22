@@ -1028,8 +1028,8 @@
           if (scn && scn.weak && scn.good) {
             const w = scn.weak, g = scn.good;
             const wtxt = w.hits_floor && !as.base_hits_floor
-              ? `<span style="color:var(--red);">⚠ przy słabym PV (×${exFmt(w.k, 1)}) SOC spadnie do <b>${exFmt(w.min_soc, 0, '%')}</b> o ${String(w.min_hour).padStart(2, '0')}:00 — do progu falownika</span>`
-              : `przy słabym PV (×${exFmt(w.k, 1)}) najniższy SOC <b>${exFmt(w.min_soc, 0, '%')}</b> o ${String(w.min_hour).padStart(2, '0')}:00`;
+              ? `<span style="color:var(--red);">⚠ przy słabym PV (×${exFmt(w.k, 1)}) SOC spadnie do <b>${exFmt(w.min_soc, 0, '%')}</b> o ${String(Number(w.min_hour) || 0).padStart(2, '0')}:00 — do progu falownika</span>`
+              : `przy słabym PV (×${exFmt(w.k, 1)}) najniższy SOC <b>${exFmt(w.min_soc, 0, '%')}</b> o ${String(Number(w.min_hour) || 0).padStart(2, '0')}:00`;
             lines.push(`<div>🌥 Scenariusze: ${wtxt} · przy dobrym PV (×${exFmt(g.k, 1)}) na końcu <b>${exFmt(g.end_soc, 0, '%')}</b>.</div>`);
           }
           if (as.hold_reason) lines.push(`<div>⏸ ${exEsc(as.hold_reason)}</div>`);

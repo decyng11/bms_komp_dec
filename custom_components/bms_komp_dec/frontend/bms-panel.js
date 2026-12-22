@@ -1579,8 +1579,8 @@
       const days = st.attributes.days;
       const confidence = st.attributes.confidence_interval || null;
       const mape = st.attributes.mape_14d;
-      const historyDays = st.attributes.history_days || 0;
-      const profileDays = st.attributes.profiles_days || 0;
+      const historyDays = Number(st.attributes.history_days) || 0;
+      const profileDays = Number(st.attributes.profiles_days) || 0;
 
       const tuning = st.attributes.tuning || null;
       const ebt = st.attributes.error_by_type || null;
@@ -2014,7 +2014,7 @@
       const actual = actual0 && actual0.some(v => v !== null) ? actual0 : null;
       const nowHour = isToday && Number.isInteger(at.hourly_today_hour) && at.hourly_today_hour >= 0 && at.hourly_today_hour <= 23 ? at.hourly_today_hour : null;
       const profilesDays = at.profiles_days || 0;
-      const historyDays = at.history_days || 0;
+      const historyDays = Number(at.history_days) || 0;
       const tbl = this._el(isToday ? 'hourlyTodayTable' : 'hourlyFcTable');
       const leg = this._el(isToday ? 'hfcLegActual' : null);
       const tag = isToday ? 'dziś' : 'jutro';
@@ -3305,11 +3305,11 @@
       const tiles = `
         <div style="display:flex;gap:10px;flex-wrap:wrap;">
           ${pgeTiles}
-          ${moneyTile('Dziś', pToday, `eksport ${pa.export_kwh ?? 0} kWh · import ${pa.import_kwh ?? 0} kWh`)}
+          ${moneyTile('Dziś', pToday, `eksport ${this._esc(pa.export_kwh ?? 0)} kWh · import ${this._esc(pa.import_kwh ?? 0)} kWh`)}
           ${moneyTile('Ten miesiąc', pMonth, '')}
           ${moneyTile('Łącznie', pTotal, '')}
-          ${tile('Rezerwa SOC', reserve && reserve.state !== 'unknown' ? `${reserve.state}%` : '—',
-            (ra.enabled ? `aktywna · potrzeba ${ra.need_kwh ?? '?'} kWh do ${ra.until_hour ?? '?'}:00` : 'wyłączona (podgląd)'))}
+          ${tile('Rezerwa SOC', reserve && reserve.state !== 'unknown' ? `${this._esc(reserve.state)}%` : '—',
+            (ra.enabled ? `aktywna · potrzeba ${this._esc(ra.need_kwh ?? '?')} kWh do ${this._esc(ra.until_hour ?? '?')}:00` : 'wyłączona (podgląd)'))}
         </div>`;
 
       const bars = hist.length ? this._balanceSvg(hist, `Bilans dzienny (eksport × RCE − import × cena zakupu), ostatnie ${hist.length} dni`) :

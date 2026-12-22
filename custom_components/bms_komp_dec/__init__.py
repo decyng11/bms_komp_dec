@@ -466,7 +466,7 @@ def _register_services(hass: HomeAssistant) -> None:
 
     async def handle_pv_chart_get(call):
         rt = _need_runtime(hass)
-        return rt.pv_chart(str(call.data.get("mode") or "day"), call.data.get("date"), int(call.data.get("days") or 7))
+        return rt.pv_chart(str(call.data.get("mode") or "day"), call.data.get("date"), _bounded_int(call.data.get("days"), 7, 2, 90))
 
     async def handle_self_test(call):
         await _require_admin(hass, call)
