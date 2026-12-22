@@ -17,6 +17,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from . import energybill, pgeebok
+from .helpers import is_num, is_ts
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -41,6 +42,43 @@ async def async_forget(hass) -> None:
     await _store(hass).async_remove()
 
 
+def _date_ok(v: Any) -> bool:
+    try:
+        date.fromisoformat(v)
+    except (TypeError, ValueError):
+        return False
+    return True
+
+
+def clean(data: Any) -> dict[str, Any]:
+    """Zapis po uszkodzeniu: pola o złym typie odpadają, reszta (w tym hasło) zostaje."""
+    if not isinstance(data, dict):
+        return {}
+    out = dict(data)
+    for k in ("email", "password", "device_id", "error", "reminded"):
+        if k in out and not isinstance(out[k], str):
+            del out[k]
+    for k in ("last_ok", "next_ts", "last_try"):
+        if k in out and not is_ts(out[k]):
+            del out[k]
+    for k in ("amount", "bank_kwh"):
+        if out.get(k) is not None and not is_num(out[k]):
+            out[k] = None
+    if out.get("due") is not None and not _date_ok(out["due"]):
+        out["due"] = None
+    if "need_login" in out:
+        out["need_login"] = bool(out["need_login"])
+    if "account_id" in out and not isinstance(out["account_id"], (str, int, type(None))):
+        out["account_id"] = None
+    lists = {"accounts": lambda a: isinstance(a, dict) and isinstance(a.get("id"), (str, int)) and isinstance(a.get("label"), str),
+             "invoices": lambda a: isinstance(a, dict),
+             "dismissed": lambda a: isinstance(a, list) and len(a) == 2 and all(isinstance(x, str) for x in a)}
+    for k, ok in lists.items():
+        if k in out:
+            out[k] = [x for x in out[k] if ok(x)] if isinstance(out[k], list) else []
+    return out
+
+
 class PgeLink:
     def __init__(self, rt) -> None:
         self.rt = rt
@@ -53,8 +91,7 @@ class PgeLink:
         self._bad = 0                # odrzucone logowania z rzędu
 
     async def async_load(self) -> None:
-        data = await self._store.async_load()
-        self.data = data if isinstance(data, dict) else {}
+        self.data = clean(await self._store.async_load())
 
     async def _save(self) -> None:
         await self._store.async_save(dict(self.data))

@@ -22,7 +22,9 @@ def take(snaps: dict, today: date, hour: int, props: dict, groups: tuple) -> boo
     slot = max((s for s in SLOTS if hour >= s), default=None)
     if slot is None or not isinstance(props, dict):
         return False
-    day = snaps.setdefault(today.isoformat(), {})
+    day = snaps.get(today.isoformat())
+    if not isinstance(day, dict):
+        day = snaps[today.isoformat()] = {}
     if str(slot) in day:
         return False
     day[str(slot)] = {name: s for name, k1, k2 in groups if (s := _sig(props, k1, k2)) is not None}
@@ -40,7 +42,7 @@ def view(snaps: dict, today: date, days: int = 7) -> dict[str, Any]:
         rec = snaps.get(d) if isinstance(snaps, dict) else None
         if not isinstance(rec, dict) or not rec:
             continue
-        slots = {s: rec.get(str(s)) for s in SLOTS}
+        slots = {s: v if isinstance(v := rec.get(str(s)), dict) else None for s in SLOTS}
         prev = None
         for s in SLOTS:
             cur = slots[s]

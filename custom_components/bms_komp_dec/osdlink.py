@@ -16,6 +16,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from . import energybill, osd, osdenea, osdtauron
+from .helpers import is_num, is_ts
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -43,6 +44,39 @@ async def async_forget(hass) -> None:
     await _store(hass).async_remove()
 
 
+def _day_ok(row: Any) -> bool:
+    """[pobór, oddanie, po bilansowaniu pobór, oddanie] — jak z osd.day_row."""
+    if not (isinstance(row, list) and len(row) == 4 and is_num(row[0]) and all(x is None or is_num(x) for x in row[1:])):
+        return False
+    return row[1] is None or (is_num(row[2]) and is_num(row[3]))
+
+
+def clean(data: Any) -> dict[str, Any]:
+    """Zapis po uszkodzeniu: pola o złym typie odpadają, reszta (w tym hasło) zostaje."""
+    if not isinstance(data, dict):
+        return {}
+    out = dict(data)
+    for k in ("provider", "user", "password", "tariff", "error"):
+        if k in out and not isinstance(out[k], str):
+            del out[k]
+    for k in ("last_ok", "next_ts", "last_try"):
+        if k in out and not is_ts(out[k]):
+            del out[k]
+    for k in ("need_login", "backfilled"):
+        if k in out:
+            out[k] = bool(out[k])
+    if "meters" in out:
+        meters = out["meters"] if isinstance(out["meters"], list) else []
+        out["meters"] = [m for m in meters if isinstance(m, dict) and isinstance(m.get("id"), (str, int))
+                         and isinstance(m.get("label"), str)]
+    if "meter_id" in out and not isinstance(out["meter_id"], (str, int, type(None))):
+        out["meter_id"] = None
+    if "days" in out:
+        days = out["days"] if isinstance(out["days"], dict) else {}
+        out["days"] = {k: v for k, v in days.items() if isinstance(k, str) and _day_ok(v)}
+    return out
+
+
 class OsdLink:
     def __init__(self, rt) -> None:
         self.rt = rt
@@ -56,8 +90,7 @@ class OsdLink:
         self._bad = 0
 
     async def async_load(self) -> None:
-        data = await self._store.async_load()
-        self.data = data if isinstance(data, dict) else {}
+        self.data = clean(await self._store.async_load())
 
     async def _save(self) -> None:
         await self._store.async_save(dict(self.data))

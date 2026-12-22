@@ -18,6 +18,16 @@ UID_PREFIX = "bms_komp_dec_v7_"
 BAD_STATES = ("unknown", "unavailable", "none", "")
 
 
+def is_num(v: Any, limit: float = 1e12) -> bool:
+    """Liczba skończona w rozsądnym zakresie (nie bool). Porównania zamiast isfinite: ogromny int z pliku nie rzuca wyjątku."""
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and -limit < v < limit
+
+
+def is_ts(v: Any) -> bool:
+    """Znacznik czasu, który da się zamienić na datę (do ok. 2096 r.)."""
+    return is_num(v) and 0 <= v < 4e9
+
+
 def find_eid(hass: HomeAssistant, domain: str, key: str) -> str:
     """entity_id encji integracji (przez unique_id; fallback na domyślny)."""
     try:

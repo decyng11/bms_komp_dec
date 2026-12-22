@@ -11,6 +11,8 @@ from __future__ import annotations
 from datetime import date, timedelta
 from typing import Any
 
+from .helpers import is_num
+
 KEEP_DAYS = 45
 
 # klucz, etykieta, jednostka, zakres sensowny (lo, hi); dolna granica odcina zero w nocy / przy zaniku
@@ -44,6 +46,19 @@ def _valid(key: str, v: Any, extra: dict[str, tuple[float, float]]) -> float | N
         return None
     rng = extra.get(key) or next((c[3] for c in CHANNELS if c[0] == key), TEMP_RANGE)
     return float(v) if rng[0] <= float(v) <= rng[1] else None
+
+
+def clean_state(st: Any) -> dict[str, Any]:
+    """Zapis po uszkodzeniu: zostają tylko pola o dobrych typach."""
+    if not isinstance(st, dict):
+        return {}
+    out: dict[str, Any] = {}
+    if isinstance(st.get("days"), dict):
+        out["days"] = {k: {c: r for c, r in d.items() if isinstance(r, list) and len(r) == 4 and all(is_num(x) for x in r)}
+                       for k, d in st["days"].items() if isinstance(k, str) and isinstance(d, dict)}
+    if isinstance(st.get("now"), dict):
+        out["now"] = {k: v for k, v in st["now"].items() if is_num(v)}
+    return out
 
 
 def sample(st: dict, iso: str, readings: dict[str, float | None], extra: dict[str, tuple[float, float]] | None = None) -> None:

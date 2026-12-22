@@ -9,7 +9,7 @@ import math
 from datetime import date, datetime, timedelta
 from typing import Any
 
-from .helpers import ThrottledStore
+from .helpers import ThrottledStore, backup_raw, is_num
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -20,6 +20,7 @@ KEEP_DAYS = 830
 
 class BillHours:
     def __init__(self, hass) -> None:
+        self._hass = hass
         self.hours: dict[str, list[float]] = {}
         self._store = ThrottledStore(hass, STORAGE_VERSION, STORAGE_KEY, delay=600)
         self.integrity = None
@@ -27,13 +28,20 @@ class BillHours:
     async def async_load(self) -> None:
         raw = await self._store.async_load()
         src = raw.get("hours") if isinstance(raw, dict) else None
+        bad = 0 if raw is None or isinstance(src, dict) else 1
         for k, v in (src.items() if isinstance(src, dict) else ()):
             try:
-                row = [float(x) for x in v[:4]]
-                if len(row) == 4 and all(math.isfinite(x) for x in row) and row[0] >= 0 and row[1] >= 0:
-                    self.hours[str(k)] = row
-            except (TypeError, ValueError):
-                continue
+                row = [float(x) for x in v[:4]] if isinstance(v, list) else []
+            except (TypeError, ValueError, OverflowError):
+                row = []
+            if len(row) == 4 and all(is_num(x) for x in row) and row[0] >= 0 and row[1] >= 0:
+                self.hours[str(k)] = row
+            else:
+                bad += 1
+        if bad:
+            # następny zapis zawiera tylko dobre wpisy — oryginał zostaje w kopii
+            await backup_raw(self._hass, STORAGE_KEY, raw)
+            _LOGGER.warning("EMS: godziny rachunku — pominięto %d uszkodzonych wpisów (kopia: .storage/%s_backup)", bad, STORAGE_KEY)
 
     def save(self) -> None:
         self._store.request_save(lambda: {"hours": self.hours})

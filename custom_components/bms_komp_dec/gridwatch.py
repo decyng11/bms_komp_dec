@@ -11,6 +11,8 @@ from __future__ import annotations
 from datetime import date, timedelta
 from typing import Any
 
+from .helpers import is_num
+
 WARN_V = 250.0             # ostrzeżenie: średnia 10-min od tej wartości
 LIMIT_V = 253.0            # próg odłączenia falownika (norma)
 AVG_S = 600.0              # okno średniej
@@ -21,6 +23,22 @@ V_MIN, V_MAX = 50.0, 300.0 # poza zakresem to zanik sieci albo błąd odczytu
 PV_DAYS = 3                # tyle kolejnych dób poniżej progu
 PV_RATIO = 0.6             # wykonanie / prognoza poniżej tej wartości
 PV_MIN_FC_KWH = 2.5        # dni z mniejszą prognozą są za mało pewne
+
+
+_DAY = {"max10": 0.0, "max": 0.0, "min": 999.0, "m250": 0.0, "m253": 0.0}
+
+
+def clean_state(st: Any) -> dict[str, Any]:
+    """Zapis po uszkodzeniu: zostają tylko pola o dobrych typach."""
+    if not isinstance(st, dict):
+        return {}
+    out: dict[str, Any] = {"last_ts": st["last_ts"]} if is_num(st.get("last_ts")) else {}
+    if isinstance(st.get("buf"), list):
+        out["buf"] = [p for p in st["buf"] if isinstance(p, list) and len(p) == 2 and all(is_num(x) for x in p)]
+    if isinstance(st.get("days"), dict):
+        out["days"] = {k: {**_DAY, **{f: v for f, v in d.items() if is_num(v)}}
+                       for k, d in st["days"].items() if isinstance(k, str) and isinstance(d, dict)}
+    return out
 
 
 def sample(st: dict, now_ts: float, volts: list[float | None]) -> dict[str, Any] | None:
@@ -42,7 +60,7 @@ def sample(st: dict, now_ts: float, volts: list[float | None]) -> dict[str, Any]
 def record(st: dict, day: str, smp: dict[str, Any]) -> dict[str, Any]:
     """Aktualizuje statystyki doby i przycina historię."""
     days = st.setdefault("days", {})
-    d = days.setdefault(day, {"max10": 0.0, "max": 0.0, "min": 999.0, "m250": 0.0, "m253": 0.0})
+    d = days.setdefault(day, dict(_DAY))
     d["max"] = round(max(d["max"], smp["v"]), 1)
     d["min"] = round(min(d["min"], smp["v"]), 1)
     d["max10"] = round(max(d["max10"], smp["avg10"]) if len(st.get("buf", [])) >= 5 else d["max10"], 1)

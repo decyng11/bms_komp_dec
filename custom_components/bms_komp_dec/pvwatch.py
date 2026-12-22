@@ -11,6 +11,8 @@ from __future__ import annotations
 from datetime import date, timedelta
 from typing import Any
 
+from .helpers import is_num
+
 MIN_TOTAL_W = 300.0        # poniżej tej mocy nie oceniamy stringów (świt, zmierzch, pochmurno)
 OTHER_MIN_W = 800.0        # drugi string musi dawać co najmniej tyle, by brak mocy pierwszego był podejrzany
 DOWN_W = 60.0              # string poniżej tej mocy = „nie produkuje”
@@ -28,9 +30,25 @@ LOW_RATIO = 0.6            # dzień „słaby”: wykonanie < 60% prognozy
 OK_RATIO = 0.85
 
 
+_DAY = {"e1": 0.0, "e2": 0.0, "peak": 0.0, "p1": 0.0, "p2": 0.0, "v1": 0.0, "v2": 0.0}
+
+
+def clean_state(st: Any) -> dict[str, Any]:
+    """Zapis po uszkodzeniu: zostają tylko pola o dobrych typach."""
+    if not isinstance(st, dict):
+        return {}
+    out: dict[str, Any] = {k: st[k] for k in ("last_ts", "dead_ts") if is_num(st.get(k))}
+    if isinstance(st.get("days"), dict):
+        out["days"] = {k: {**_DAY, **{f: v for f, v in d.items() if is_num(v)}}
+                       for k, d in st["days"].items() if isinstance(k, str) and isinstance(d, dict)}
+    if isinstance(st.get("streak"), dict):
+        out["streak"] = {**{"p1": 0.0, "p2": 0.0, "dead": 0.0}, **{f: v for f, v in st["streak"].items() if is_num(v)}}
+    return out
+
+
 def _day(st: dict, iso: str) -> dict[str, Any]:
     days = st.setdefault("days", {})
-    d = days.setdefault(iso, {"e1": 0.0, "e2": 0.0, "peak": 0.0, "p1": 0.0, "p2": 0.0, "v1": 0.0, "v2": 0.0})
+    d = days.setdefault(iso, dict(_DAY))
     if len(days) > KEEP_DAYS:
         for k in sorted(days)[: len(days) - KEEP_DAYS]:
             days.pop(k, None)

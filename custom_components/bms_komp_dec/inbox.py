@@ -8,6 +8,7 @@ import re
 import time
 from typing import Any
 
+from .helpers import is_num
 from .notify_cfg import CATALOG
 
 INBOX_MAX = 60
@@ -55,7 +56,7 @@ def add(state: dict[str, Any], kind: str, title: str, message: str, level: str =
         if (isinstance(e, dict) and e.get("kind") == kind and e.get("title") == str(title)[:160] and e.get("level") == lvl
                 and now - float(e.get("ts") or now) <= MERGE_H * 3600.0 and _same_message(e.get("message", ""), str(message)[:1500])):
             quiet_for = now - float(e.get("ts") or now)
-            e["n"] = int(e.get("n") or 1) + 1
+            e["n"] = (int(e["n"]) if is_num(e.get("n")) and e["n"] >= 1 else 1) + 1
             e["ts"] = round(now)
             e["message"] = str(message)[:1500]
             if e.get("read") and quiet_for >= REARM_H * 3600.0:

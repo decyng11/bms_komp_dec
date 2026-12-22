@@ -1925,7 +1925,9 @@ class BmsRuntime:
 
     def _quick_items(self) -> dict[str, dict]:
         q = self.state.get("quick")
-        return q if isinstance(q, dict) else {}
+        if not isinstance(q, dict):
+            return {}
+        return {k: v for k, v in q.items() if k in self.QUICK and isinstance(v, dict)}     # uszkodzony wpis odpada
 
     def quick_until(self, kind: str, now: datetime | None = None) -> float | None:
         it = self._quick_items().get(kind)
@@ -2315,8 +2317,12 @@ class BmsRuntime:
         res["invoices"] = [energybill_mod.invoice_compare(self.billhours.hours, i, now)
                            for i in (energybill_mod.clean_invoice(x) for x in self.state.get("invoices") or []) if i]
         res["since"] = min(self.billhours.hours)[:10] if self.billhours.hours else None
-        res["pge"] = self.pge.summary()
-        res["osd"] = self.osd.summary(cfg, self.billhours.hours, now)
+        for key, read in (("pge", self.pge.summary), ("osd", lambda: self.osd.summary(cfg, self.billhours.hours, now))):
+            try:
+                res[key] = read()
+            except Exception as err:  # noqa: BLE001 — dane z konta to dodatek, Rachunek liczy się bez nich
+                _LOGGER.debug("EMS: Rachunek bez danych z konta (%s): %s", key, type(err).__name__)
+                res[key] = None
         try:
             res["pstryk"] = pstryklink.summary(self.hass)
         except Exception as err:  # noqa: BLE001 — dodatek z cudzej integracji nie może psuć Rachunku

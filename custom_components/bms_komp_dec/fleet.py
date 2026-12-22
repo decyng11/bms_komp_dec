@@ -64,11 +64,11 @@ def sanitize(raw: Any) -> dict[str, Any]:
     """Konfiguracja floty z karty → bezpieczna: limity liczby elementów, poprawne id i encje, jeden z ról, klastry istniejące."""
     raw = raw if isinstance(raw, dict) else {}
     clusters = [{"id": str(c.get("id") or "").strip().lower(), "name": _name(c.get("name"), "Klaster")}
-                for c in (raw.get("clusters") or []) if isinstance(c, dict)][:MAX_CLUSTERS]
+                for c in (raw.get("clusters") if isinstance(raw.get("clusters"), list) else []) if isinstance(c, dict)][:MAX_CLUSTERS]
     clusters = _ids(clusters, "k")
     cids = {c["id"] for c in clusters}
     invs = []
-    for x in (raw.get("inverters") or []):
+    for x in (raw.get("inverters") if isinstance(raw.get("inverters"), list) else []):
         if not isinstance(x, dict) or len(invs) >= MAX_INVERTERS:
             continue
         role = str(x.get("role") or "single")
@@ -78,7 +78,7 @@ def sanitize(raw: Any) -> dict[str, Any]:
             d[k] = _eid(x.get(k))
         invs.append(d)
     bats = []
-    for x in (raw.get("batteries") or []):
+    for x in (raw.get("batteries") if isinstance(raw.get("batteries"), list) else []):
         if not isinstance(x, dict) or len(bats) >= MAX_BATTERIES:
             continue
         cap = _num(x.get("capacity_kwh"))

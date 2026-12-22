@@ -10,6 +10,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from .helpers import is_num
+
 MARGIN_MIN, MARGIN_MAX = 1.00, 1.20
 STEP_UP, STEP_DOWN = 0.03, 0.02
 SHORT_MIN_TO_ACT = 20.0       # tyle minut niedoboru w dobie wystarczy do podniesienia marginesu
@@ -20,6 +22,20 @@ SURPLUS_DAYS = 2
 EVENING_FROM_H = 16
 MAX_STEP_S = 180.0
 KEEP_DAYS = 30
+
+
+def clean_state(st: Any) -> dict[str, Any]:
+    """Zapis po uszkodzeniu: zostają tylko pola o dobrych typach."""
+    if not isinstance(st, dict):
+        return {}
+    out: dict[str, Any] = {k: st[k] for k in ("last_ts", "margin", "streak") if is_num(st.get(k))}
+    if isinstance(st.get("closed"), str):
+        out["closed"] = st["closed"]
+    if isinstance(st.get("days"), dict):
+        out["days"] = {k: {"short_min": d["short_min"] if is_num(d.get("short_min")) else 0.0,
+                           "end_soc": d["end_soc"] if is_num(d.get("end_soc")) else None}
+                       for k, d in st["days"].items() if isinstance(k, str) and isinstance(d, dict)}
+    return out
 
 
 def margin(st: dict) -> float:

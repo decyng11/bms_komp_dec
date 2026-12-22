@@ -31,7 +31,7 @@ def _scalar(v: Any) -> bool:
 
 
 def _num(v: Any) -> bool:
-    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and -1e300 < v < 1e300
 
 
 def sanitize(state: dict[str, Any]) -> list[str]:
@@ -133,6 +133,16 @@ def sanitize(state: dict[str, Any]) -> list[str]:
         if good_pvc != pvc:
             state["pv_caution"] = good_pvc
             fixed.append("pv_caution")
+    org = state.get("gc_origin")
+    if org is not None and not (isinstance(org, dict) and _num(org.get("ts"))):
+        reset("gc_origin", None)
+    from . import daylearn, gridwatch, pvwatch, vtwatch
+    for k, mod in (("pvwatch", pvwatch), ("vtwatch", vtwatch), ("gridwatch", gridwatch), ("daylearn", daylearn)):
+        if k in state:
+            good_w = mod.clean_state(state[k])
+            if good_w != state[k]:
+                state[k] = good_w
+                fixed.append(k)
     acc = state.get("accuracy")
     if isinstance(acc, list) and any(not isinstance(x, dict) for x in acc):
         state["accuracy"] = [x for x in acc if isinstance(x, dict)]

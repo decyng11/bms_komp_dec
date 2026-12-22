@@ -79,13 +79,17 @@ def parse_hours(text: Any) -> set[int] | None:
     return out
 
 
+def _list(v: Any) -> list:
+    return v if isinstance(v, list) else []
+
+
 def _clean_zone(z: Any) -> dict[str, Any] | None:
     if not isinstance(z, dict):
         return None
     name = str(z.get("name") or "").strip()[:40]
     if not name or parse_hours(z.get("hours")) is None:
         return None
-    months = sorted({int(m) for m in (z.get("months") or []) if str(m).isdigit() and 1 <= int(m) <= 12})
+    months = sorted({int(m) for m in _list(z.get("months")) if str(m).isdigit() and 1 <= int(m) <= 12})
     days = z.get("days") if z.get("days") in DAY_KINDS else "all"
     return {"name": name, "energy": _num(z.get("energy"), 0.0, 100.0, 0.0), "dist": _num(z.get("dist"), 0.0, 100.0, 0.0),
             "months": months if len(months) < 12 else [], "days": days, "hours": str(z.get("hours") or "").replace(" ", "")}
@@ -98,7 +102,7 @@ def clean_cfg(raw: Any) -> dict[str, Any]:
     d["start_day"] = int(_num(r.get("start_day"), 1, 28, 1))
     d["months"] = int(r["months"]) if str(r.get("months")).isdigit() and int(r["months"]) in PERIOD_MONTHS else 1
     d["tariff_start"] = (_date(r.get("tariff_start")) or None) and _date(r.get("tariff_start")).isoformat()
-    rd = sorted({x.isoformat() for x in (_date(v) for v in (r.get("readings") or [])) if x})[-MAX_READINGS:]
+    rd = sorted({x.isoformat() for x in (_date(v) for v in _list(r.get("readings"))) if x})[-MAX_READINGS:]
     d["readings"] = rd
     d["mode"] = r.get("mode") if r.get("mode") in MODES else "net_billing"
     d["gross"] = bool(r.get("gross", True))
@@ -116,7 +120,7 @@ def clean_cfg(raw: Any) -> dict[str, Any]:
         v = str(r.get(k) or "").strip().lower()[:100]
         d[k] = v if v.startswith("sensor.") and " " not in v else ""
     d["backfill_sell"] = _num(r.get("backfill_sell"), 0.0, 5.0, 0.25)
-    zs = [z for z in (_clean_zone(x) for x in (r.get("zones") or [])) if z][:MAX_ZONES]
+    zs = [z for z in (_clean_zone(x) for x in _list(r.get("zones"))) if z][:MAX_ZONES]
     d["zones"] = zs
     return d
 
