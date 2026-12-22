@@ -224,8 +224,8 @@ async def websocket():
     at(2026, 12, 22, 12, 0)
     rt.pge.request = Server()
     pge_ws.register(hass, lambda h: rt)
-    names = sorted(reg)
-    admin = sorted(k for k, f in reg.items() if getattr(f, "admin", False))
+    names = sorted(k for k in reg if "/pge_" in k)
+    admin = sorted(k for k, f in reg.items() if getattr(f, "admin", False) and "/pge_" in k)
     check("pięć komend, wszystkie tylko dla administratora", names == sorted(admin) and len(names) == 5, (names, admin))
     out = []
     conn = types.SimpleNamespace(send_result=lambda i, r: out.append(("ok", i, r)), send_error=lambda i, code, m: out.append(("err", i, m)))
@@ -312,7 +312,7 @@ async def remove_entry():
     Store.async_remove = rm
     hass, c, opt, rt = build()
     await async_remove_entry(hass, types.SimpleNamespace(data={}, options={}, entry_id="x", unique_id=None))
-    check("usunięcie integracji kasuje zapisane logowanie PGE", removed == ["bms_komp_dec_pge"], removed)
+    check("usunięcie integracji kasuje zapisane logowanie PGE (i operatora)", removed == ["bms_komp_dec_pge", "bms_komp_dec_osd"], removed)
 
 
 asyncio.run(remove_entry())

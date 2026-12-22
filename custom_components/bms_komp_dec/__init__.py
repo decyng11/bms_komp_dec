@@ -26,6 +26,7 @@ from . import inbox
 from . import notify_cfg as ncfg
 from . import devices as devmod
 from . import pge_ws
+from .osdlink import async_forget as async_forget_osd
 from .pgelink import async_forget as async_forget_pge
 from .runtime import SCHEDULE_RULES, BmsRuntime
 from .scheduler import ScheduleOptimizer
@@ -863,7 +864,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     entry.async_on_unload(runtime.start_settings_log())
 
     await _async_register_frontend(hass)
-    pge_ws.register(hass, _get_runtime)      # logowanie do PGE z panelu (websocket, nie usługa)
+    pge_ws.register(hass, _get_runtime)      # logowanie do PGE i operatora z panelu (websocket, nie usługa)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
     async def tick(now: datetime) -> None:
@@ -917,6 +918,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Usunięcie integracji kasuje zapisane logowanie do PGE — hasło nie może zostać na dysku po odinstalowaniu."""
     if not is_inverter_entry(entry):
         await async_forget_pge(hass)
+        await async_forget_osd(hass)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:

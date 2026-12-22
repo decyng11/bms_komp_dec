@@ -157,6 +157,8 @@
 
     const EX_CSS = `
       .ex-sum { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 10px; }
+      #osdRoot input, #osdRoot select { background:var(--input-bg); color:var(--text); border:1px solid var(--line); border-radius:10px; padding:8px 12px; font:inherit; min-width:0; width:min(230px,62%); box-sizing:border-box; }
+      #osdRoot select[data-osf="meter"] { flex:1; }
       #pgeRoot input, #pgeRoot select { background:var(--input-bg); color:var(--text); border:1px solid var(--line); border-radius:10px; padding:8px 12px; font:inherit; min-width:0; width:min(230px,62%); box-sizing:border-box; }
       #pgeRoot select { flex:1; }
       .ex-chip { padding:4px 10px; border-radius:999px; font-size:11px; background:var(--surface); color:var(--text2); }
@@ -219,6 +221,7 @@
         this._safe(() => this._exModels());
         this._safe(() => this._exBill());
         this._safe(() => this._exPge());
+        this._safe(() => this._exOsd());
         this._safe(() => this._exMonitor());
         this._safe(() => this._exScore());
       },
@@ -316,6 +319,106 @@
           else if (a === 'account') { const el = root.querySelector('[data-pgf="account"]'); if (el) this._exPgeCall('account', { account_id: Number(el.value) }); }
           else if (a === 'out' || a === 'outno') { s.ask = a === 'out'; this._exPge(); }
           else if (a === 'outyes') { s.form = {}; this._exPgeCall('disconnect'); }
+        });
+      },
+      // ------------------------------------------------------------ Ustawienia → Licznik operatora (Tauron, Enea), jak Konto PGE: komendy websocket
+      _exOsdState() {
+        const ex = this._exS();
+        if (!ex.osd) ex.osd = { data: null, at: 0, loading: false, busy: false, err: '', form: {}, ask: false };   // hasło nigdy nie trafia do tego obiektu
+        return ex.osd;
+      },
+      async _exOsdCall(cmd, data) {
+        const s = this._exOsdState();
+        if (s.busy || s.loading) return;
+        const quiet = cmd === 'status';
+        const was = !!(s.data && s.data.busy);
+        if (quiet) s.loading = true; else { s.busy = true; s.err = ''; s.ask = false; }
+        this._exOsd();
+        try {
+          s.data = await this._hass.callWS(Object.assign({ type: 'bms_komp_dec/osd_' + cmd }, data || {})); s.err = '';
+          if (!quiet || (was && !s.data.busy)) { const b = this._exS().bill; if (b) b.at = 0; }   // nowe dane → Rachunek do odświeżenia
+        } catch (e) { s.err = exErr(e); }
+        finally { s.loading = false; s.busy = false; s.at = Date.now(); this._exOsd(); }
+      },
+      _exOsd() {
+        if (this._activeTab !== 'osd') return;
+        const root = this._el('osdRoot'); if (!root) return;
+        const s = this._exOsdState(), admin = this._dgIsAdmin();
+        const live = !s.data || (s.data.connected && !s.data.need_login);   // formularza logowania nie przebudowujemy pod palcami
+        if (admin && !s.loading && !s.busy && live && Date.now() - s.at > (s.data && s.data.busy ? 5000 : 60000)) { this._exOsdCall('status'); return; }
+        const key = JSON.stringify([s.at, s.err, s.busy, s.ask, admin, !!s.data]);
+        if (root.dataset.key === key) return;
+        root.dataset.key = key;
+        const pw = root.querySelector('[data-osf="password"]'), typed = pw && !s.drop ? pw.value : '';
+        s.drop = false;
+        root.innerHTML = this._exOsdHtml(s, admin);
+        const np = root.querySelector('[data-osf="password"]'); if (np && typed) np.value = typed;
+        this._exOsdBind(root);
+      },
+      _exOsdHtml(s, admin) {
+        if (!admin) return '<div class="px-note">Licznik operatora ustawia administrator.</div>';
+        const d = s.data;
+        const day = (v) => (v ? String(v).slice(8, 10) + '.' + String(v).slice(5, 7) + '.' + String(v).slice(0, 4) : '—');
+        const when = (v) => (v ? day(v) + ' ' + String(v).slice(11, 16) : '—');
+        const dis = s.busy ? ' disabled' : '';
+        const names = { tauron: 'Tauron Dystrybucja (eLicznik)', enea: 'Enea Operator (Portal Odbiorcy)' };
+        let h = '<div class="px-sec" style="font-weight:600;">Licznik operatora sieci</div>';
+        if (s.err) h += `<div class="ex-sum"><span class="ex-chip warn" style="white-space:normal;">⚠ ${exEsc(s.err)}</span></div>`;
+        if (!d) return h + (s.err ? `<div class="ex-sum"><button class="btn" data-os="reload" style="padding:7px 14px;">Spróbuj ponownie</button></div>` : '<div class="chart-empty">Ładowanie…</div>');
+        if (d.error) h += `<div class="ex-sum"><span class="ex-chip warn" style="white-space:normal;">⚠ ${exEsc(d.error)}</span></div>`;
+        if (!d.connected || d.need_login) {
+          const pick = s.form.provider || d.provider || 'tauron';
+          h += '<div class="px-note">EMS będzie raz na dobę pobierał godzinowy pobór i oddanie z licznika operatora i porównywał je ze swoim pomiarem (zakładka Rachunek). To <b>nieoficjalne</b> połączenie: operator może je zmienić albo zablokować. Enea: tylko liczniki zdalnego odczytu.</div>'
+            + '<div class="px-note">Hasło zostaje tylko w Twoim Home Assistant, zapisane bez szyfrowania — jest też w jego kopiach zapasowych. Nie trafia do diagnostyki ani eksportu ustawień EMS.</div>'
+            + `<div class="px-row"><div class="nm">Operator</div><select data-osf="provider">${Object.entries(names).map(([k, l]) => `<option value="${k}"${k === pick ? ' selected' : ''}>${l}</option>`).join('')}</select></div>`
+            + `<div class="px-row"><div class="nm">Login lub e-mail</div><input data-osf="user" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" value="${exEsc(s.form.user || '')}"/></div>`
+            + '<div class="px-row"><div class="nm">Hasło</div><input data-osf="password" type="password" autocomplete="new-password"/></div>'
+            + `<div class="ex-sum"><button class="btn" data-os="login" style="padding:8px 18px;"${dis}>${s.busy ? 'Łączę…' : 'Zaloguj'}</button>${d.connected ? `<button class="btn ghost" data-os="out" style="padding:8px 14px;"${dis}>Rozłącz</button>` : ''}</div>`;
+        } else {
+          const line = (l, v) => `<div class="ex-prop"><span>${l}</span><span><b>${v}</b></span></div>`;
+          h += `<div class="ex-sum"><span class="ex-chip ok">Połączono</span><span class="ex-chip">${exEsc(names[d.provider] || d.provider)}</span><span class="ex-chip">${exEsc(d.user)}</span></div>`;
+          if (d.meter_id == null) {
+            h += '<div class="px-note">Na tym koncie jest kilka liczników. Wybierz ten z tej instalacji.</div>'
+              + `<div class="px-row"><select data-osf="meter">${d.meters.map((m) => `<option value="${exEsc(m.id)}"${String(m.id) === String(s.form.meter) ? ' selected' : ''}>${exEsc(m.label)}</option>`).join('')}</select><button class="btn" data-os="meter" style="padding:7px 14px;"${dis}>Wybierz</button></div>`;
+          } else {
+            h += `<div class="px-note">${exEsc(d.meter || '')}</div>`
+              + (d.busy ? '<div class="ex-sum"><span class="ex-chip">Pobieram dane — przy pierwszym połączeniu trwa to do kilku minut…</span></div>' : '')
+              + '<div class="ex-lines">' + line('Taryfa', exEsc(d.tariff || '—')) + line('Ostatni dzień z danymi', exEsc(day(d.last_day))) + line('Pobranych dób', exEsc(d.days)) + '</div>'
+              + `<div class="px-note">Ostatnie pobranie: ${exEsc(when(d.last_ok))}${d.next && !d.busy ? ' · następne ok. ' + exEsc(when(d.next)) : ''}. Porównanie z pomiarem EMS jest w zakładce Rachunek.</div>`;
+          }
+          h += '<div class="ex-sum">' + (d.meter_id != null ? `<button class="btn" data-os="refresh" style="padding:7px 14px;"${dis || (d.busy ? ' disabled' : '')}>Pobierz teraz</button>` : '') + `<button class="btn ghost" data-os="out" style="padding:7px 14px;"${dis}>Rozłącz</button></div>`;
+        }
+        if (s.ask) h += `<div class="px-note">Rozłączyć? Zapisane hasło i pobrane dane licznika zostaną usunięte.</div><div class="ex-sum"><button class="btn" data-os="outyes" style="padding:7px 14px;">Tak, usuń hasło</button><button class="btn ghost" data-os="outno" style="padding:7px 14px;">Anuluj</button></div>`;
+        return h;
+      },
+      _exOsdBind(root) {
+        if (root.dataset.bound) return;
+        root.dataset.bound = '1';
+        const keep = (ev) => {
+          const k = ev.target && ev.target.dataset && ev.target.dataset.osf;
+          if (k && k !== 'password') this._exOsdState().form[k] = ev.target.value;
+        };
+        root.addEventListener('input', keep);
+        root.addEventListener('change', keep);
+        const login = () => {
+          const s = this._exOsdState(), get = (k) => root.querySelector('[data-osf="' + k + '"]');
+          const pw = get('password'), provider = (get('provider') || {}).value, user = String((get('user') || {}).value || '').trim(), password = pw ? pw.value : '';
+          Object.assign(s.form, { provider, user });
+          if (!user || !password) { s.err = 'Podaj login i hasło'; s.at = Date.now(); this._exOsd(); return; }
+          if (s.busy || s.loading) return;
+          pw.value = ''; s.drop = true;
+          this._exOsdCall('login', { provider, user, password });
+        };
+        root.addEventListener('keydown', (ev) => { const k = ev.target && ev.target.dataset && ev.target.dataset.osf; if (ev.key === 'Enter' && (k === 'user' || k === 'password')) login(); });
+        root.addEventListener('click', (ev) => {
+          const t = ev.target && ev.target.closest ? ev.target.closest('[data-os]') : null; if (!t || !this._dgIsAdmin()) return;
+          const s = this._exOsdState(), a = t.dataset.os;
+          if (a === 'login') login();
+          else if (a === 'refresh') this._exOsdCall('refresh');
+          else if (a === 'reload') this._exOsdCall('status');
+          else if (a === 'meter') { const el = root.querySelector('[data-osf="meter"]'); if (el) this._exOsdCall('meter', { meter_id: el.value }); }
+          else if (a === 'out' || a === 'outno') { s.ask = a === 'out'; this._exOsd(); }
+          else if (a === 'outyes') { s.form = {}; this._exOsdCall('disconnect'); }
         });
       },
       // ------------------------------------------------------------ zakładka Monitor (Ustawienia → Monitor sieci i PV): napięcie sieci, stringi PV, napięcia i temperatury
@@ -596,6 +699,7 @@
             + (cmp.export_meter != null ? `<div class="ex-prop"><span>Oddanie: licznik ${kwh(cmp.export_meter)} · EMS ${kwh(cmp.export_ems)}</span><b>${df(cmp.export_diff)}</b></div>` : '')
             + '<div class="px-note">Różnica = EMS − licznik. Duża rozbieżność oznacza, że rachunek liczony z pomiaru EMS będzie odbiegał od faktury.</div></div>';
         }
+        h += this._exBillOsd(d, dmy) + this._exBillPstryk(d);
         h += this._exBillInvoices(d, s, admin, dmy);
         // odczyty
         const reads = Array.isArray(cfg.readings) ? cfg.readings : [];
@@ -609,6 +713,44 @@
         else if (!s.edit) h += (cfg.import_entity ? `<div class="px-row"><div class="nm">Import historii z rejestratora<small>dopisuje godziny sprzed EMS (nie nadpisuje danych EMS)</small></div><input type="text" inputmode="numeric" id="blDays" value="365" style="width:70px" /><button class="btn" data-bl="backfill" style="padding:7px 14px;"${s.busy ? ' disabled' : ''}>Importuj dni</button></div>` : '') + `<button class="btn" data-bl="edit" style="padding:8px 16px;">${d.configured ? 'Edytuj ustawienia' : 'Skonfiguruj rachunek'}</button>` + (d.configured ? '' : '<div class="px-note">Na razie liczone są ceny EMS bez taryfy. Dodaj przedziały taryfy (strefy), opłaty i tryb rozliczenia.</div>');
         else h += this._exBillForm(cfg, s);
         return h;
+      },
+      _exBillOsd(d, dmy) {
+        const o = d.osd;
+        if (!o) return '';
+        const kwh = (v) => exFmt(v, 2, ' kWh');
+        const sign = (v) => (v > 0 ? '+' : v < 0 ? '−' : '');
+        const df = (v, p) => (v == null ? '—' : sign(v) + exFmt(Math.abs(v), 2, ' kWh') + (p == null ? '' : ' (' + sign(p) + exFmt(Math.abs(p), 1) + '%)'));
+        const lastOf = (iso) => { const x = new Date(iso + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() - 1); return x.toISOString().slice(0, 10); };   // koniec okresu jest wyłączny
+        let h = `<div class="px-sec" style="margin-top:12px;font-weight:600;">Licznik operatora (${exEsc(o.provider)})</div>`;
+        if (!o.periods.length) return h + `<div class="px-note">Brak danych operatora za bieżący i poprzedni okres${o.last_day ? ' (ostatni dzień: ' + exEsc(dmy(o.last_day)) + ')' : ''}.</div>`;
+        for (const p of o.periods) {
+          h += `<div class="ex-lines" style="margin-bottom:10px;"><div class="ex-prop"><span><b>${exEsc(dmy(p.start))} – ${exEsc(dmy(lastOf(p.end)))}</b></span><span><small style="color:var(--muted);">porównane doby: ${exEsc(p.days)} z ${exEsc(p.meter_days)}</small></span></div>`;
+          if (!p.days) h += '<div class="px-note">Brak dób z pełnymi danymi i operatora, i EMS — nic do porównania.</div>';
+          else {
+            for (const [name, k] of [['Pobór', 'imp'], ['Oddanie', 'exp']]) {
+              if (p[k + '_meter'] == null) continue;
+              h += `<div class="ex-prop"><span>${name}: licznik <b>${kwh(p[k + '_meter'])}</b> · EMS ${kwh(p[k + '_ems'])}</span><b>${df(p[k + '_diff'], p[k + '_pct'])}</b></div>`;
+            }
+            if (p.bal_imp != null) h += `<div class="ex-prop"><span><small style="color:var(--muted);">U operatora po bilansowaniu godzinowym: pobór ${kwh(p.bal_imp)}, oddanie ${kwh(p.bal_exp)}</small></span><span></span></div>`;
+          }
+          h += '</div>';
+        }
+        return h + `<div class="px-note">Różnica = EMS − licznik operatora. Liczone są tylko doby pełne po obu stronach${o.fetched ? ' · pobrano ' + exEsc(dmy(String(o.fetched).slice(0, 10))) : ''}.</div>`;
+      },
+      _exBillPstryk(d) {
+        const p = d.pstryk;
+        if (!p) return '';
+        const zl = (v) => (v < 0 ? '−' : '') + exFmt(Math.abs(v), 2, ' zł');
+        const part = (label, kwh, money) => {
+          const bits = [kwh == null ? null : exFmt(kwh, 2, ' kWh'), money == null ? null : zl(money)].filter(Boolean);
+          return bits.length ? `<div class="ex-prop"><span>&nbsp;&nbsp;${label}</span><span><b>${bits.join(' · ')}</b></span></div>` : '';
+        };
+        let h = `<div class="px-sec" style="margin-top:12px;font-weight:600;">Pstryk (z integracji ${exEsc(p.source)})</div><div class="ex-lines">`;
+        for (const [name, r] of [['Dziś', p.today], ['Ten miesiąc', p.month]]) {
+          if (!r) continue;
+          h += `<div class="ex-prop"><span><b>${name}</b></span><span></span></div>` + part('Kupione', r.bought_kwh, r.cost) + part('Sprzedane', r.sold_kwh, r.revenue) + part('Saldo', null, r.balance);
+        }
+        return h + '</div>';
       },
       _exBillInvoices(d, s, admin, dmy) {
         const f2 = (v) => exFmt(v, 2) + ' kWh';

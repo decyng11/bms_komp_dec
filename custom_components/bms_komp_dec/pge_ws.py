@@ -1,4 +1,4 @@
-"""Komendy websocket dla konta PGE (tylko administrator).
+"""Komendy websocket dla konta PGE i licznika operatora (tylko administrator).
 
 Celowo nie są to usługi HA: wywołanie usługi trafia z danymi do szyny zdarzeń i może zostać zapisane w historii,
 a komenda websocket — nie. Dzięki temu hasło wpisane w panelu nie ląduje w bazie rejestratora.
@@ -32,35 +32,55 @@ def register(hass, get_runtime) -> None:
                 connection.send_error(msg["id"], "not_ready", "EMS nie jest jeszcze uruchomiony")
                 return
             try:
-                result = await action(rt.pge, msg, dt_util.now())
+                result = await action(rt, msg, dt_util.now())
             except ValueError as err:
-                connection.send_error(msg["id"], "pge", str(err))
+                connection.send_error(msg["id"], "account", str(err))
                 return
             except Exception as err:  # noqa: BLE001 — bez treści: mogłaby zawierać dane logowania
-                _LOGGER.error("EMS PGE: komenda %s nieudana (%s)", name, type(err).__name__)
-                connection.send_error(msg["id"], "pge", f"Nieoczekiwany błąd ({type(err).__name__})")
+                _LOGGER.error("EMS: komenda %s nieudana (%s)", name, type(err).__name__)
+                connection.send_error(msg["id"], "account", f"Nieoczekiwany błąd ({type(err).__name__})")
                 return
             connection.send_result(msg["id"], result)
 
         websocket_api.async_register_command(hass, handler)
 
-    async def status(pge, msg, now):
-        return pge.status(now)
+    async def status(rt, msg, now):
+        return rt.pge.status(now)
 
-    async def login(pge, msg, now):
-        return await pge.login(msg["email"], msg["password"], now)
+    async def login(rt, msg, now):
+        return await rt.pge.login(msg["email"], msg["password"], now)
 
-    async def account(pge, msg, now):
-        return await pge.choose(msg["account_id"], now)
+    async def account(rt, msg, now):
+        return await rt.pge.choose(msg["account_id"], now)
 
-    async def refresh(pge, msg, now):
-        return await pge.refresh(now, manual=True)
+    async def refresh(rt, msg, now):
+        return await rt.pge.refresh(now, manual=True)
 
-    async def disconnect(pge, msg, now):
-        return await pge.disconnect()
+    async def disconnect(rt, msg, now):
+        return await rt.pge.disconnect()
+
+    async def osd_status(rt, msg, now):
+        return rt.osd.status(now)
+
+    async def osd_login(rt, msg, now):
+        return await rt.osd.login(msg["provider"], msg["user"], msg["password"], now)
+
+    async def osd_meter(rt, msg, now):
+        return await rt.osd.choose(msg["meter_id"], now)
+
+    async def osd_refresh(rt, msg, now):
+        return await rt.osd.refresh(now)
+
+    async def osd_disconnect(rt, msg, now):
+        return await rt.osd.disconnect()
 
     command("pge_status", {}, status)
     command("pge_login", {vol.Required("email"): str, vol.Required("password"): str}, login)
     command("pge_account", {vol.Required("account_id"): int}, account)
     command("pge_refresh", {}, refresh)
     command("pge_disconnect", {}, disconnect)
+    command("osd_status", {}, osd_status)
+    command("osd_login", {vol.Required("provider"): str, vol.Required("user"): str, vol.Required("password"): str}, osd_login)
+    command("osd_meter", {vol.Required("meter_id"): str}, osd_meter)
+    command("osd_refresh", {}, osd_refresh)
+    command("osd_disconnect", {}, osd_disconnect)
