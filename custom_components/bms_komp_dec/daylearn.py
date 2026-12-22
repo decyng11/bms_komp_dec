@@ -10,8 +10,6 @@ from __future__ import annotations
 
 from typing import Any
 
-from .helpers import is_num
-
 MARGIN_MIN, MARGIN_MAX = 1.00, 1.20
 STEP_UP, STEP_DOWN = 0.03, 0.02
 SHORT_MIN_TO_ACT = 20.0       # tyle minut niedoboru w dobie wystarczy do podniesienia marginesu
@@ -22,6 +20,10 @@ SURPLUS_DAYS = 2
 EVENING_FROM_H = 16
 MAX_STEP_S = 180.0
 KEEP_DAYS = 30
+
+
+def is_num(v: Any) -> bool:                  # moduł czysty (bez HA), dlatego nie z helpers
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and -1e12 < v < 1e12
 
 
 def clean_state(st: Any) -> dict[str, Any]:
