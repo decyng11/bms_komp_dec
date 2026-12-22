@@ -69,6 +69,7 @@ from .device_ctl import DeviceController
 from . import energybill as energybill_mod
 from . import fcscore as fcscore_mod
 from .billhours import BillHours
+from . import pendingstop
 from .pgenet import PgeNet
 from .insights import Insights, SOC as _INS_SOC
 from .repairs_bms import Repairs
@@ -236,8 +237,10 @@ class BmsRuntime:
             "control_test": None,              # wynik ostatniego testu sterowania falownikiem
             "deeds": {},                       # „co EMS zrobił za Ciebie”: liczniki miesięczne (deeds.py)
             "fleet": {},                       # flota: klastry, falowniki, baterie (fleet.py), tylko odczyt
+            "pending_stop": {},                # polecenia STOP niepotwierdzone przez falownik (pendingstop.py)
         }
         self._sign = SignLearner()
+        self.pending_stops = pendingstop.PendingStops(self)
         self.log.on_entry = self._count_deed
 
     # ------------------------------------------------------------ lifecycle
@@ -939,6 +942,11 @@ class BmsRuntime:
     async def run_command(self, key: str, source: str = "ręcznie", enforce_guard: bool = True) -> None:
         """Wykonuje komendę przycisku. Zgłasza HomeAssistantError przy zakazie/błędzie."""
         label = COMMAND_LABELS.get(key, key)
+        if not self.brand_test_mode():
+            try:
+                self.pending_stops.record(key, source)     # zostaje, aż falownik potwierdzi (także gdy zapis teraz się nie uda)
+            except Exception as err:  # noqa: BLE001 — samo polecenie musi pójść zawsze
+                _LOGGER.error("EMS: nie udało się zapamiętać polecenia %s: %s", key, err)
         try:
             steps = self._steps(key)
         except HomeAssistantError as err:
@@ -974,6 +982,7 @@ class BmsRuntime:
                     self.log.add("command", f"{label} ({source}): błąd {eid}={value}: {err}", "error")
                     raise HomeAssistantError(f"{label}: nie udało się ustawić {eid}: {err}") from err
         self.log.add("command", f"{label} ({source})", "ok")
+        self.pending_stops.cancel(pendingstop.STARTS.get(key, ()))
         if key == "wlacz_ladowanie_siec":
             self.state["gc_origin"] = {"src": source, "ts": dt_util.now().timestamp()}   # ktoś świadomie włączył
             self._save_state()
@@ -1513,14 +1522,16 @@ class BmsRuntime:
         """Awaryjny STOP: okno wystartowało z harmonogramu, a jego STOP nie zadziałał w swojej minucie (restart HA,
         przeładowanie integracji, chwilowo niedostępna encja) — ładowanie z sieci / sprzedaż trwa po czasie. Kończymy je.
         Nie dotyczy startów ręcznych („Wymuś ładowanie”, przyciski) — te nie zostawiają znacznika."""
-        for slot, active in (("gc_sched", self.grid_charging_on), ("sale_sched", self.is_selling)):
+        for slot, stop in (("gc_sched", "grid"), ("sale_sched", "sale")):
             mark = self.state.get(slot)
-            if not isinstance(mark, dict) or not mark.get("start_key"):
-                continue
+            if not isinstance(mark, dict) or not mark.get("start_key") or stop in self.pending_stops.items():
+                continue                           # zaległy STOP obsługuje pending_stops
             try:
-                on = bool(active())
+                known, on = self.pending_stops.probe(stop)
             except Exception:  # noqa: BLE001
                 continue
+            if not known:
+                continue                           # falownik milczy — znacznik zostaje do powrotu łączności
             age = now.timestamp() - float(mark.get("ts") or 0.0)
             if not on:
                 if age > SCHED_SETTLE_S:           # okno skończyło się inną drogą (np. zabezpieczenie SOC)
@@ -1600,11 +1611,15 @@ class BmsRuntime:
             return
         if (now - t0).total_seconds() < STARTUP_CHECK_S or self.soc() is None:
             return
-        self._startup_done = True
         try:
-            gc, sale = bool(self.grid_charging_on()), bool(self.is_selling())
+            gc_known, gc = self.pending_stops.probe("grid")
+            sale_known, sale = self.pending_stops.probe("sale")
         except Exception:  # noqa: BLE001
+            self._startup_done = True
             return
+        if not (gc_known and sale_known):
+            return                                 # bez odczytu nie ruszamy znaczników — sprawdzimy za chwilę
+        self._startup_done = True
         issues: list[str] = []
         gc_owner = self._mismatch_owner(now)
         if gc and not gc_owner:
@@ -1739,6 +1754,10 @@ class BmsRuntime:
     async def enforce_guard(self, now: datetime) -> None:
         soc = self.soc()
 
+        try:
+            await self.pending_stops.tick(now)
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.error("EMS GUARD: ponowienie STOP: %s", err)
         try:
             await self._late_stop(now)
         except Exception as err:  # noqa: BLE001

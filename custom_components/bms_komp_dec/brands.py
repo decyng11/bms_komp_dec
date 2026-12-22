@@ -326,6 +326,17 @@ def state(hass: HomeAssistant, cfg: dict[str, Any], brand: str) -> dict[str, Any
     return out
 
 
+def state_known(hass: HomeAssistant, cfg: dict[str, Any], brand: str, slot: str) -> bool:
+    """Czy encje, z których state() czyta „slot” ("grid" / "sale" / "pv"), mają teraz odczyt."""
+    if brand == GOODWE:
+        roles = ("mode",) if slot == "pv" else ("mode", "power")
+    elif brand == SOFAR_G3:
+        roles = ("mode", "bat_min", "bat_max")
+    else:
+        roles = ("charge_current",) if slot == "pv" else ("mode",)
+    return all(state_str(hass, role_eid(hass, cfg, brand, r)) is not None for r in roles)
+
+
 def powers(hass: HomeAssistant, cfg: dict[str, Any]) -> tuple[float, float, float]:
     """(moc sprzedaży, moc ładowania z sieci, moc rozładowania) w W — z ustawień EMS."""
     sell = number_value(hass, "sell_export_power_w", 6000.0) or 6000.0

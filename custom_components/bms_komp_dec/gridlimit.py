@@ -132,19 +132,29 @@ class GridLimiter:
         self._last_write = 0.0
         self._last_note = 0.0
 
-    async def _restore_base(self, gl: dict) -> None:
+    async def _restore_base(self, gl: dict, ts: float) -> bool:
+        """True, gdy nie ma już czego pilnować. False: falownik milczy albo zapis się nie udał — spróbujemy ponownie."""
         rt = self.rt
         eid = grid_charge_current_eid(rt.hass, rt.cfg)
-        cur = state_float(rt.hass, eid) if eid else None
-        if cur is None or abs(cur - float(gl["auto"])) > 1.0:
-            return                                   # ktoś zmienił ręcznie — nie nadpisujemy
+        if not eid:
+            return True
+        cur = state_float(rt.hass, eid)
+        if cur is None:
+            return False                             # falownik milczy — pamiętamy prąd sprzed redukcji
         base = float(gl["base"])
+        if abs(cur - float(gl["auto"])) > 1.0 or abs(cur - base) < 1.0:
+            return True                              # już przywrócone albo ktoś zmienił ręcznie — nie nadpisujemy
+        if ts - self._last_write < MIN_WRITE_GAP_S:
+            return False
+        self._last_write = ts
         try:
             async with rt._lock:  # noqa: SLF001
                 await rt._call("number", eid, base)  # noqa: SLF001
             rt.log.add("guard", f"Ochrona przyłącza wyłączona: przywrócono prąd ładowania z sieci {base:.0f} A", "info")
+            return True
         except Exception as err:  # noqa: BLE001
             rt.log.add("guard", f"Ochrona przyłącza: nie udało się przywrócić {eid}: {err}", "error")
+        return False
 
     async def tick(self, now) -> None:
         rt = self.rt
@@ -154,7 +164,10 @@ class GridLimiter:
         gl = rt.state.setdefault("grid_limit", {})
         if limit_kw <= 0 and cap_kw <= 0:
             if gl.get("auto") is not None and gl.get("base") and rt.brand() == brands.DEYE:
-                await self._restore_base(gl)      # wyłączono ochronę po redukcji — oddajemy prąd sprzed redukcji
+                # wyłączono ochronę po redukcji — oddajemy prąd sprzed redukcji (bez łączności pamiętamy go dalej)
+                ts = now.timestamp() if hasattr(now, "timestamp") else dt_util.now().timestamp()
+                if not await self._restore_base(gl, ts):
+                    return
             if gl:
                 gl.clear()
             return

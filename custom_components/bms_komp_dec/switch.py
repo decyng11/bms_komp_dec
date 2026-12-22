@@ -48,6 +48,13 @@ class BmsSwitch(BmsBaseEntity, RestoreEntity, SwitchEntity):
                 return v.config
         return {}
 
+    def _runtime(self):
+        for v in (self.hass.data.get("bms_komp_dec") or {}).values():
+            rt = getattr(v, "runtime", None)
+            if rt is not None and hasattr(rt, "pv_charge_blocked"):
+                return rt
+        return None
+
     async def _apply_force_charge(self, enable: bool) -> bool:
         """'Wymuś ładowanie z sieci' ustawia to samo co przyciski włącz/wyłącz ładowanie z sieci."""
         eid = ictl.resolve(self.hass, self._cfg(), "tou_select")
@@ -56,23 +63,27 @@ class BmsSwitch(BmsBaseEntity, RestoreEntity, SwitchEntity):
             _LOGGER.error("EMS switch %s: encja %s nie ma oczekiwanej opcji TOU (dostępne: %s)",
                           self._key, eid, ictl.options_of(self.hass, eid))
             return False
-        if enable:                       # prąd ładowania 0 A (blokada PV) blokuje też ładowanie z sieci
-            for v in (self.hass.data.get("bms_komp_dec") or {}).values():
-                rt = getattr(v, "runtime", None)
-                if rt is not None and hasattr(rt, "pv_charge_blocked"):
-                    try:
-                        if rt.pv_charge_blocked():
-                            await rt.run_command("odblokuj_ladowanie", source="Wymuś ładowanie z sieci", enforce_guard=False)
-                    except Exception as err:  # noqa: BLE001
-                        _LOGGER.error("EMS switch %s: nie udało się przywrócić prądu ładowania: %s", self._key, err)
-                    break
+        rt = self._runtime()
+        if enable and rt is not None:    # prąd ładowania 0 A (blokada PV) blokuje też ładowanie z sieci
+            try:
+                if rt.pv_charge_blocked():
+                    await rt.run_command("odblokuj_ladowanie", source="Wymuś ładowanie z sieci", enforce_guard=False)
+            except Exception as err:  # noqa: BLE001
+                _LOGGER.error("EMS switch %s: nie udało się przywrócić prądu ładowania: %s", self._key, err)
+        stops = getattr(rt, "pending_stops", None)
+        if stops is not None and not enable:    # wyłączenie bez łączności ma dojść, gdy falownik wróci
+            stops.record("wylacz_ladowanie_siec", "Wymuś ładowanie z sieci")
         try:
             await self.hass.services.async_call(
                 "select", "select_option", {"entity_id": eid, "option": option}, blocking=True)
-            return True
         except Exception as err:  # noqa: BLE001
             _LOGGER.error("EMS switch %s: nie udało się ustawić %s: %s", self._key, eid, err)
+            if stops is not None and not enable:    # przełącznik zostaje „włączony”, więc niczego nie ponawiamy
+                stops.cancel(("grid",))
             return False
+        if stops is not None and enable:
+            stops.cancel(("grid",))
+        return True
 
     async def async_turn_on(self, **kwargs):
         if self._key == "force_charge_battery" and not await self._apply_force_charge(True):
