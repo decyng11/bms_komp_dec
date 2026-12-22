@@ -125,7 +125,7 @@ async def _async_register_frontend(hass: HomeAssistant) -> None:
             )
         except Exception as err:  # noqa: BLE001
             _LOGGER.warning("EMS: rejestracja modułu %s nie powiodła się: %s", fname, err)
-    # opcjonalne lokalne kopie Chart.js (frontend/vendor) — panel użyje ich zamiast CDN
+    # Chart.js z kopii dostarczonej z integracją (frontend/vendor) — panel nie pobiera niczego z internetu
     for fname in _VENDOR_FILES:
         vpath = _FRONTEND_DIR / "vendor" / fname
         try:

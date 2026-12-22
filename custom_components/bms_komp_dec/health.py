@@ -24,7 +24,7 @@ from .tariff import get_profile
 
 _BAD = ("unknown", "unavailable", "none", "")
 
-# Wykres historii na karcie korzysta z Chart.js: najpierw z lokalnej kopii (frontend/vendor), a gdy jej nie ma — z CDN.
+# Wykres historii na karcie korzysta z Chart.js: tylko z lokalnej kopii (frontend/vendor).
 # Sprawdzane raz przy imporcie modułu (HA importuje integrację poza pętlą zdarzeń); po wgraniu plików — restart HA.
 _VENDOR_DIR = Path(__file__).parent / "frontend" / "vendor"
 _VENDOR_FILES = ("chart.umd.min.js", "chartjs-adapter-date-fns.bundle.min.js")
@@ -420,15 +420,14 @@ def health_check(rt) -> dict[str, Any]:
                            "Nie ustawiono usługi — powiadomienia pojawią się tylko w Home Assistant (dzwonek).",
                            "Wpisz usługę w konfiguracji integracji (pole „Usługa powiadomień na telefon”)."))
 
-    # --- karta: biblioteka wykresów z zewnętrznego serwera
+    # --- karta: biblioteka wykresów
     if _VENDOR_OK:
         checks.append(_chk("chartjs", "Biblioteka wykresów (Chart.js)", "ok", "lokalna kopia w folderze integracji"))
     else:
         checks.append(_chk("chartjs", "Biblioteka wykresów (Chart.js)", "warn",
-                           "Wykres historii pobiera Chart.js z cdn.jsdelivr.net — skrypt z zewnętrznego serwera działa w interfejsie HA "
-                           "z Twoją sesją, a przeglądarka nie sprawdza jego integralności.",
-                           "Pobierz 2 pliki wymienione w custom_components/bms_komp_dec/frontend/vendor/README.txt, wgraj je do tego folderu "
-                           "i zrestartuj HA — karta użyje kopii lokalnej i przestanie łączyć się z CDN."))
+                           "Brakuje plików biblioteki wykresów — wykres historii na karcie się nie pokaże.",
+                           "Zainstaluj integrację ponownie albo wgraj 2 pliki wymienione w "
+                           "custom_components/bms_komp_dec/frontend/vendor/README.txt i zrestartuj HA."))
 
     n_err = sum(1 for c in checks if c["status"] == "error")
     n_warn = sum(1 for c in checks if c["status"] == "warn")

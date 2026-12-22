@@ -1,7 +1,8 @@
 Lokalne kopie Chart.js
 ======================
-Wykres "Przebieg mocy, SOC i cen" korzysta z biblioteki Chart.js. Karta wczytuje ja najpierw z tego folderu,
-a gdy plikow brak - z internetu (cdn.jsdelivr.net).
+Wykres "Przebieg mocy, SOC i cen" korzysta z biblioteki Chart.js. Karta wczytuje ja tylko z tego folderu
+i niczego nie pobiera z internetu. Gdy plikow brak, wykres sie nie pokaze (zainstaluj integracje ponownie
+albo wgraj oba pliki).
 
   chart.umd.min.js                         - Chart.js 4.4.1 (licencja MIT, https://www.chartjs.org)
   chartjs-adapter-date-fns.bundle.min.js   - chartjs-adapter-date-fns 3.0.0 z date-fns (licencja MIT)

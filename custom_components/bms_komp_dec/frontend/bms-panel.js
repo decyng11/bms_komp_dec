@@ -12,13 +12,12 @@
   // (atrybut battery_charge_sign sensora reserve_soc: ręczne ustawienie albo wykryte z danych).
   let INVERT_BATTERY_SIGN = true;
 
-  // Ładowanie Chart.js (dla wykresu historii): najpierw kopia z HA (frontend/vendor), a gdy jej nie ma — CDN.
+  // Ładowanie Chart.js (dla wykresu historii): tylko kopia z HA (frontend/vendor). Skryptów z internetu panel nie pobiera —
+  // działałyby w interfejsie HA z sesją użytkownika.
   // Adapter dat ładujemy dopiero po Chart.js i w ustalonej kolejności (wcześniej oba skrypty ścigały się ze sobą).
   if (!window.__bmsChartLoading) {
     window.__bmsChartLoading = true;
     const VENDOR = '/bms_komp_dec/vendor/';
-    const CDN_CHART = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js';
-    const CDN_ADAPTER = 'https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js';
     const loadScript = (src) => new Promise((resolve) => {
       const el = document.createElement('script');
       el.src = src; el.async = false;
@@ -32,10 +31,10 @@
     (async () => {
       try {
         if (!window.Chart) {
-          if (!(await loadScript(VENDOR + 'chart.umd.min.js')) || !window.Chart) await loadScript(CDN_CHART);
+          await loadScript(VENDOR + 'chart.umd.min.js');
         }
         if (window.Chart && !adapterOk()) {
-          if (!(await loadScript(VENDOR + 'chartjs-adapter-date-fns.bundle.min.js')) || !adapterOk()) await loadScript(CDN_ADAPTER);
+          await loadScript(VENDOR + 'chartjs-adapter-date-fns.bundle.min.js');
         }
       } catch (e) { console.warn('EMS: ładowanie Chart.js nie powiodło się', e); }
     })();
@@ -2870,7 +2869,7 @@
       if (!this._chartReady()) {
         this._chartWaitTries = (this._chartWaitTries || 0) + 1;
         if (this._chartWaitTries < 40) setTimeout(() => this._fetchHistoryData(range), 500);
-        else console.warn('EMS: Chart.js / adapter dat nie załadowany (brak dostępu do CDN?)');
+        else console.warn('EMS: Chart.js / adapter dat nie załadowany (sprawdź pliki w frontend/vendor/)');
         return;
       }
 

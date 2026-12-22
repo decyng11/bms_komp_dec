@@ -1262,7 +1262,7 @@
     async _dgChartDraw() {
       const s = this._dgS(); const ch = s.ch; const canvas = this._el('dgChart'); if (!canvas) return;
       const info = (t) => { ch.info = t; const e = this._el('dgChInfo'); if (e) e.textContent = t; };
-      if (!this._chartReady()) { info('⏳ Chart.js jeszcze się ładuje… (jeśli to trwa: wgraj pliki do frontend/vendor/ lub sprawdź dostęp do CDN)'); ch.wait = (ch.wait || 0) + 1; if (ch.wait < 30) setTimeout(() => { if (this._activeTab === 'diag' && s.sec === 'charts') this._dgChartDraw(); }, 1500); return; }
+      if (!this._chartReady()) { info('⏳ Chart.js jeszcze się ładuje… (jeśli to trwa: sprawdź pliki w frontend/vendor/)'); ch.wait = (ch.wait || 0) + 1; if (ch.wait < 30) setTimeout(() => { if (this._activeTab === 'diag' && s.sec === 'charts') this._dgChartDraw(); }, 1500); return; }
       ch.wait = 0; const token = ++ch.req; const cands = this._dgSeriesCands(); const byId = Object.fromEntries(cands.map(c => [c.id, c]));
       const sel = ch.sel.filter(id => byId[id]);
       if (!sel.length) { this._dgDestroyChart(); info('Zaznacz co najmniej jedną serię poniżej.'); return; }
