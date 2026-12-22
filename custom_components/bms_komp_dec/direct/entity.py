@@ -18,6 +18,7 @@ from homeassistant.helpers.typing import UNDEFINED, StateType, UndefinedType
 from .const import *
 from .common import *
 from .coordinator import Coordinator
+from ..access import require_admin_for_entity
 from .pysolarman.umodbus.functions import FUNCTION_CODE
 
 _LOGGER = getLogger(__name__)
@@ -144,6 +145,7 @@ class SolarmanWritableEntity(SolarmanEntity):
         return self._attr_native_value
 
     async def write(self, value, state = None) -> None:
+        await require_admin_for_entity(self)
         #self.coordinator.device.check(self._write_lock)
         data = value
         register = self.register

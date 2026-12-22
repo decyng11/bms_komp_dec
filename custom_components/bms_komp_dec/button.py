@@ -7,6 +7,7 @@ from homeassistant.components.button import ButtonEntity
 from homeassistant.exceptions import HomeAssistantError
 
 from .direct import is_inverter_entry
+from .access import require_admin_for_entity
 from .const import BUTTONS
 from .entity import BmsBaseEntity
 
@@ -33,6 +34,7 @@ class BmsButton(BmsBaseEntity, ButtonEntity):
         self._attr_icon = icon
 
     async def async_press(self) -> None:
+        await require_admin_for_entity(self)
         runtime = getattr(self._coordinator, "runtime", None)
         if runtime is None:
             raise HomeAssistantError("EMS nie jest jeszcze gotowy — spróbuj za chwilę.")
@@ -48,6 +50,7 @@ class BmsClearHistoryButton(BmsBaseEntity, ButtonEntity):
         self._attr_icon = "mdi:database-remove"
 
     async def async_press(self) -> None:
+        await require_admin_for_entity(self)
         lf = getattr(self._coordinator, "load_forecast", None)
         if lf is None:
             raise HomeAssistantError("EMS nie jest jeszcze gotowy — spróbuj za chwilę.")
@@ -69,6 +72,7 @@ class BmsResetPvLearningButton(BmsBaseEntity, ButtonEntity):
         self._attr_icon = "mdi:solar-power-variant-outline"
 
     async def async_press(self) -> None:
+        await require_admin_for_entity(self)
         runtime = getattr(self._coordinator, "runtime", None)
         if runtime is None or getattr(runtime, "insights", None) is None:
             raise HomeAssistantError("EMS nie jest jeszcze gotowy — spróbuj za chwilę.")
@@ -89,6 +93,7 @@ class BmsControlTestButton(BmsBaseEntity, ButtonEntity):
         self._attr_icon = "mdi:check-network-outline"
 
     async def async_press(self) -> None:
+        await require_admin_for_entity(self)
         runtime = getattr(self._coordinator, "runtime", None)
         if runtime is None:
             raise HomeAssistantError("EMS nie jest jeszcze gotowy — spróbuj za chwilę.")

@@ -7,6 +7,7 @@ from homeassistant.components.switch import SwitchEntity
 from homeassistant.helpers.restore_state import RestoreEntity
 
 from . import inverter_ctl as ictl
+from .access import require_admin_for_entity
 from .direct import is_inverter_entry
 from .const import SWITCHES, TOU_EID  # noqa: F401  (TOU_EID: nazwa domyślna, zachowana dla zgodności)
 from .entity import BmsBaseEntity
@@ -86,12 +87,14 @@ class BmsSwitch(BmsBaseEntity, RestoreEntity, SwitchEntity):
         return True
 
     async def async_turn_on(self, **kwargs):
+        await require_admin_for_entity(self)
         if self._key == "force_charge_battery" and not await self._apply_force_charge(True):
             return
         self._is_on = True
         self.async_write_ha_state()
 
     async def async_turn_off(self, **kwargs):
+        await require_admin_for_entity(self)
         if self._key == "force_charge_battery" and not await self._apply_force_charge(False):
             return
         self._is_on = False

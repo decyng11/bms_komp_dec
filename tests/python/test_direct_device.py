@@ -91,6 +91,30 @@ async def read_profile_test():
             await dev.shutdown(); await sim.stop()
     return total_checked, problems
 
+async def write_admin_test():
+    """Zapis rejestru przez encję: domownik bez uprawnień administratora nie może; administrator i automatyzacje tak."""
+    Unauthorized = sys.modules["homeassistant.exceptions"].Unauthorized
+    sim = await LoggerSim().start()
+    dev, hass, entry = make_device(sim, lookup_file="kstar_hybrid.yaml", allow_write=True)
+    await dev.setup()
+    coord = Coord(dev, hass, entry); coord.data = await dev.get(0)
+    async def get_user(uid):
+        return types.SimpleNamespace(is_admin=(uid == "admin"))
+    hass.auth = types.SimpleNamespace(async_get_user=get_user)
+    desc = {(x["platform"], x["name"]): x for x in dev.profile.parser.get_entity_descriptions()}[("number", "Battery Discharging Power")]
+    for uid, allowed in (("domownik", False), ("admin", True), (None, True)):
+        e = pn.SolarmanNumberEntity(coord, desc).init()
+        e.hass, e._context = hass, types.SimpleNamespace(user_id=uid)
+        e.async_write_ha_state = lambda: None
+        sim.log.clear()
+        try:
+            await e.async_set_native_value({"domownik": 20, "admin": 25, None: 35}[uid]); err = None
+        except Unauthorized:
+            err = "unauthorized"
+        wr = [l for l in sim.log if l[0] in (6, 16)]
+        check(f"zapis rejestru, użytkownik {uid}", (err is None and bool(wr)) if allowed else (err == "unauthorized" and not sim.log), (err, sim.log))
+    await dev.shutdown(); await sim.stop()
+
 async def main():
     total, problems = await read_profile_test()
     check("odczyt: wartości proste ze wszystkich 30 profili zgodne z surową × skalą", not problems and total > 300, (total, problems[:6]))
@@ -230,5 +254,6 @@ async def main():
         b = pb.SolarmanButtonEntity(coord, bd[0]).init()
         check(f"przycisk {prof_file}/{name}: domyślnie {'włączony' if enabled else 'WYŁĄCZONY'}", b._attr_entity_registry_enabled_default is enabled, b._attr_entity_registry_enabled_default)
         await dev.shutdown(); await sim.stop()
+    await write_admin_test()
     print(f"DIRECT-DEVICE PASS={PASS} FAIL={FAIL}")
 asyncio.run(main())

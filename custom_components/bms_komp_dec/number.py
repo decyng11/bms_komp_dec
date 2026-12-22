@@ -5,6 +5,7 @@ from homeassistant.components.number import NumberEntity
 from homeassistant.helpers.restore_state import RestoreEntity
 
 from .direct import is_inverter_entry
+from .access import require_admin_for_entity
 from .const import NUMBERS, NUMBER_DEFAULTS
 
 
@@ -53,5 +54,6 @@ class BmsNumber(RestoreEntity, NumberEntity):
         return self._value
 
     async def async_set_native_value(self, value: float) -> None:
+        await require_admin_for_entity(self)
         self._value = value
         self.async_write_ha_state()

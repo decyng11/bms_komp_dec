@@ -4,6 +4,7 @@ from datetime import time as dt_time
 from homeassistant.components.time import TimeEntity
 from homeassistant.helpers.restore_state import RestoreEntity
 from .direct import is_inverter_entry
+from .access import require_admin_for_entity
 from .const import TIMES
 
 async def async_setup_entry(hass, entry, async_add_entities):
@@ -43,6 +44,7 @@ class BmsTime(RestoreEntity, TimeEntity):
         return self._value
 
     async def async_set_value(self, value) -> None:
+        await require_admin_for_entity(self)
         if isinstance(value, str):
             try:
                 parts = value.split(":")

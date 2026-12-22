@@ -26,6 +26,7 @@ from . import inbox
 from . import notify_cfg as ncfg
 from . import devices as devmod
 from . import pge_ws
+from .access import is_admin_context
 from .osdlink import async_forget as async_forget_osd
 from .pgelink import async_forget as async_forget_pge
 from .runtime import SCHEDULE_RULES, BmsRuntime
@@ -694,6 +695,10 @@ def _register_services(hass: HomeAssistant) -> None:
     async def handle_energybill_get(call):
         rt = _need_runtime(hass)
         res = rt.energybill_payload()
+        if not await is_admin_context(hass, call.context):
+            # dane z konta PGE i operatora (kwota, termin, licznik, pobrane faktury) tylko dla administratora
+            res["pge"] = res["osd"] = None
+            res["invoices"] = [i for i in res.get("invoices") or [] if i.get("src") != "pge"]
         try:
             res["compare"] = await rt.energybill_compare(res)
         except Exception as err:  # noqa: BLE001
