@@ -356,6 +356,10 @@
       _exBillBind(root) {
         if (root.dataset.bound) return;
         root.dataset.bound = '1';
+        root.addEventListener('input', (ev) => {   // wpisywana faktura przetrwa odświeżenie zakładki
+          const k = ev.target && ev.target.dataset && ev.target.dataset.inv; if (!k) return;
+          const s = this._exBillState(); (s.inv || (s.inv = {}))[k] = ev.target.value;
+        });
         root.addEventListener('click', async (ev) => {
           const t = ev.target && ev.target.closest ? ev.target.closest('[data-bl]') : null; if (!t) return;
           const s = this._exBillState(), a = t.dataset.bl;
@@ -371,6 +375,18 @@
             const day = a === 'radd' ? (el && el.value) : t.dataset.d;
             if (!day) { this._showToast('❌ Podaj datę odczytu', true); return; }
             try { s.busy = true; refresh(); s.data = exResp(await exCall(this, 'energybill_reading', { date: day, remove: a === 'rdel' })) || s.data; s.at = Date.now(); this._showToast('✅ Zapisano odczyt'); }
+            catch (e) { this._showToast('❌ ' + exErr(e), true); }
+            s.busy = false; refresh(); return;
+          }
+          if (a === 'iadd' || a === 'idel') {
+            const v = s.inv || {};
+            const q = a === 'idel' ? { from: t.dataset.f, to: t.dataset.t, remove: true } : { from: v.from, to: v.to };
+            if (a === 'iadd') {
+              if (String(v.imp || '').trim()) q.import_kwh = Number(String(v.imp).replace(',', '.'));
+              if (String(v.exp || '').trim()) q.export_kwh = Number(String(v.exp).replace(',', '.'));
+              if (!q.from || !q.to || (q.import_kwh === undefined && q.export_kwh === undefined) || Number.isNaN(q.import_kwh) || Number.isNaN(q.export_kwh)) { this._showToast('❌ Podaj okres od–do i kWh z faktury', true); return; }
+            }
+            try { s.busy = true; refresh(); s.data = exResp(await exCall(this, 'energybill_invoice', q)) || s.data; s.at = Date.now(); if (a === 'iadd') s.inv = {}; this._showToast('✅ Zapisano'); }
             catch (e) { this._showToast('❌ ' + exErr(e), true); }
             s.busy = false; refresh(); return;
           }
@@ -481,6 +497,7 @@
             + (cmp.export_meter != null ? `<div class="ex-prop"><span>Oddanie: licznik ${kwh(cmp.export_meter)} · EMS ${kwh(cmp.export_ems)}</span><b>${df(cmp.export_diff)}</b></div>` : '')
             + '<div class="px-note">Różnica = EMS − licznik. Duża rozbieżność oznacza, że rachunek liczony z pomiaru EMS będzie odbiegał od faktury.</div></div>';
         }
+        h += this._exBillInvoices(d, s, admin, dmy);
         // odczyty
         const reads = Array.isArray(cfg.readings) ? cfg.readings : [];
         h += '<div class="px-sec" style="margin-top:12px;font-weight:600;">Odczyty licznika / rozliczenia</div>'
@@ -492,6 +509,30 @@
         if (!admin) h += '<div class="px-note">Ustawienia rachunku zmienia administrator.</div>';
         else if (!s.edit) h += (cfg.import_entity ? `<div class="px-row"><div class="nm">Import historii z rejestratora<small>dopisuje godziny sprzed EMS (nie nadpisuje danych EMS)</small></div><input type="text" inputmode="numeric" id="blDays" value="365" style="width:70px" /><button class="btn" data-bl="backfill" style="padding:7px 14px;"${s.busy ? ' disabled' : ''}>Importuj dni</button></div>` : '') + `<button class="btn" data-bl="edit" style="padding:8px 16px;">${d.configured ? 'Edytuj ustawienia' : 'Skonfiguruj rachunek'}</button>` + (d.configured ? '' : '<div class="px-note">Na razie liczone są ceny EMS bez taryfy. Dodaj przedziały taryfy (strefy), opłaty i tryb rozliczenia.</div>');
         else h += this._exBillForm(cfg, s);
+        return h;
+      },
+      _exBillInvoices(d, s, admin, dmy) {
+        const f2 = (v) => exFmt(v, 2) + ' kWh';
+        const df = (v, p) => (v == null ? '' : (v > 0 ? '+' : v < 0 ? '−' : '') + exFmt(Math.abs(v), 2) + ' kWh' + (p == null ? '' : ' (' + (p > 0 ? '+' : p < 0 ? '−' : '') + exFmt(Math.abs(p), 1) + '%)'));
+        const list = Array.isArray(d.invoices) ? d.invoices : [];
+        let h = '<div class="px-sec" style="margin-top:12px;font-weight:600;">Porównanie z fakturą PGE</div>'
+          + '<div class="px-note">Przepisz okres i kWh z faktury. „Po bilansowaniu” = w każdej godzinie pobór odjęty od oddania. Porównaj z tą liczbą, która odpowiada opisowi na fakturze.</div>';
+        for (const r of list) {
+          const side = (name, k) => (r[k + '_kwh'] == null ? '' : `<div class="ex-prop"><span>${name}: faktura <b>${f2(r[k + '_kwh'])}</b></span><span></span></div>`
+            + (r.hours ? `<div class="ex-prop"><span>&nbsp;&nbsp;EMS po bilansowaniu ${f2(r['bal_' + k])}</span><b>${df(r['diff_bal_' + k], r['pct_bal_' + k])}</b></div>`
+              + `<div class="ex-prop"><span>&nbsp;&nbsp;EMS bez bilansowania ${f2(r['ems_' + k])}</span><b>${df(r['diff_' + k], r['pct_' + k])}</b></div>` : ''));
+          h += `<div class="ex-lines bl-inv" style="margin-bottom:10px;"><div class="ex-prop"><span><b>${exEsc(dmy(r.from))} – ${exEsc(dmy(r.to))}</b></span>${admin ? `<button class="btn ghost" data-bl="idel" data-f="${exEsc(r.from)}" data-t="${exEsc(r.to)}" style="padding:2px 10px;">Usuń</button>` : ''}</div>`
+            + side('Pobrane', 'import') + side('Oddane', 'export')
+            + (!r.hours ? '<div class="px-note">⚠ EMS nie ma danych z tego okresu.</div>'
+              : r.hours < r.expected * 0.98 ? `<div class="px-note">⚠ EMS ma dane tylko z ${exEsc(String(r.hours))} z ${exEsc(String(r.expected))} godzin — różnica wynika częściowo z braków.</div>` : '')
+            + '</div>';
+        }
+        if (admin) {
+          const v = s.inv || (s.inv = {});
+          const inp = (k, label, type) => `<div class="px-row"><div class="nm">${label}</div><input data-inv="${k}" ${type === 'date' ? 'type="date"' : 'type="text" inputmode="decimal"'} value="${exEsc(v[k] || '')}" style="width:150px"/></div>`;
+          h += inp('from', 'Okres od', 'date') + inp('to', 'Okres do', 'date') + inp('imp', 'Pobrane z faktury (kWh)') + inp('exp', 'Oddane z faktury (kWh)')
+            + `<div class="ex-sum"><button class="btn" data-bl="iadd" style="padding:7px 14px;"${s.busy ? ' disabled' : ''}>Porównaj i zapisz</button></div>`;
+        }
         return h;
       },
       _exBillForm(cfg, s) {

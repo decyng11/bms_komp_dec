@@ -2185,6 +2185,8 @@ class BmsRuntime:
         cfg = energybill_mod.clean_cfg(self.state.get("energybill_cfg"))
         res = energybill_mod.compute(cfg, self.billhours.hours, now)
         res["configured"] = bool(self.state.get("energybill_cfg"))
+        res["invoices"] = [energybill_mod.invoice_compare(self.billhours.hours, i, now)
+                           for i in (energybill_mod.clean_invoice(x) for x in self.state.get("invoices") or []) if i]
         res["since"] = min(self.billhours.hours)[:10] if self.billhours.hours else None
         res["buy_now"] = self.buy_price()
         res["sell_now"] = self.sell_price()
@@ -2309,6 +2311,21 @@ class BmsRuntime:
         (reads.discard if remove else reads.add)(d.isoformat())
         cur["readings"] = sorted(reads)
         self.state["energybill_cfg"] = energybill_mod.clean_cfg(cur)
+        self._save_state()
+        return self.energybill_payload()
+
+    def energybill_invoice(self, data: dict, remove: bool = False) -> dict[str, Any]:
+        """Dodaje, poprawia (ten sam okres) albo usuwa fakturę do porównania z licznikami EMS."""
+        data = data if isinstance(data, dict) else {}
+        key = (str(data.get("from") or ""), str(data.get("to") or ""))
+        items = [x for x in (energybill_mod.clean_invoice(v) for v in self.state.get("invoices") or [])
+                 if x and (x["from"], x["to"]) != key]
+        if not remove:
+            inv = energybill_mod.clean_invoice(data)
+            if inv is None:
+                raise ValueError("Podaj okres faktury (od–do) i kWh pobrane lub oddane (liczby od zera)")
+            items.append(inv)
+        self.state["invoices"] = sorted(items, key=lambda x: (x["from"], x["to"]), reverse=True)[:energybill_mod.MAX_INVOICES]
         self._save_state()
         return self.energybill_payload()
 

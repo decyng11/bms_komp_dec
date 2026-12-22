@@ -195,6 +195,61 @@ def zone_gaps(cfg: dict[str, Any]) -> list[str]:
     return out[:6]
 
 
+# ---------------------------------------------------------------- porównanie z fakturą
+MAX_INVOICES = 24
+
+
+def clean_invoice(raw: Any) -> dict[str, Any] | None:
+    """Okres i kWh przepisane z faktury; None, gdy okres albo liczby są błędne (choć jedna z liczb musi być)."""
+    r = raw if isinstance(raw, dict) else {}
+    d0, d1 = _date(r.get("from")), _date(r.get("to"))
+    if not d0 or not d1 or d1 < d0 or (d1 - d0).days > 800:
+        return None
+    out: dict[str, Any] = {"from": d0.isoformat(), "to": d1.isoformat()}
+    for k in ("import_kwh", "export_kwh"):
+        v = r.get(k)
+        if v is None or str(v).strip() == "":
+            out[k] = None
+            continue
+        try:
+            x = float(str(v).strip().replace(",", "."))
+        except ValueError:
+            return None
+        if not math.isfinite(x) or x < 0 or x > 1e7:
+            return None
+        out[k] = round(x, 3)
+    return None if out["import_kwh"] is None and out["export_kwh"] is None else out
+
+
+def invoice_compare(hours: dict[str, Any], inv: dict[str, Any], now: datetime) -> dict[str, Any]:
+    """Liczniki EMS za okres faktury: surowe i po bilansowaniu godzinowym; różnica = EMS − faktura. Obie daty włącznie."""
+    d0, d1 = date.fromisoformat(inv["from"]), date.fromisoformat(inv["to"])
+    cur = now.replace(minute=0, second=0, microsecond=0, tzinfo=None).isoformat()[:13]
+    imp = exp = bal_imp = bal_exp = 0.0
+    n = 0
+    for k, h in hours.items():
+        if not (inv["from"] <= k[:10] <= inv["to"]) or k >= cur:
+            continue
+        rec = _rec(h)
+        if rec is None:
+            continue
+        n += 1
+        i, e = rec[0], rec[1]
+        imp, exp = imp + i, exp + e
+        bal_imp, bal_exp = bal_imp + max(0.0, i - e), bal_exp + max(0.0, e - i)
+    today = now.date()
+    expected = max(0, (min(d1, today - timedelta(days=1)) - d0).days + 1) * 24 + (now.hour if d0 <= today <= d1 else 0)
+    out = dict(inv, hours=n, expected=expected, ems_import=round(imp, 2), ems_export=round(exp, 2),
+               bal_import=round(bal_imp, 2), bal_export=round(bal_exp, 2))
+    for side, raw, bal in (("import", imp, bal_imp), ("export", exp, bal_exp)):
+        ref = inv.get(f"{side}_kwh")
+        for tag, val in ((side, raw), (f"bal_{side}", bal)):
+            diff = None if ref is None or not n else round(val - ref, 2)
+            out[f"diff_{tag}"] = diff
+            out[f"pct_{tag}"] = None if diff is None or not ref else round(diff / ref * 100.0, 1)
+    return out
+
+
 # ---------------------------------------------------------------- agregacja godzin
 def _rec(h: Any) -> tuple[float, float, float, float] | None:
     if not isinstance(h, (list, tuple)) or len(h) < 2:

@@ -43,7 +43,7 @@ _SERVICES = (
     "notify_settings_get", "notify_settings_set", "notify_test", "inbox_action", "log_clear", "devices_get", "devices_set", "devices_discover", "insights_get", "pv_chart_get", "self_test", "diagnostic_report",
     "override_set", "override_clear", "plan_pause_set", "plan_pause_clear", "quick_set", "quick_clear", "analysis_get", "analysis_set", "control_test", "settings_log_get",
     "profiles_get", "profile_apply", "profile_revert", "profile_save", "profile_delete", "profile_schedule", "profile_schedule_clear", "pv_caution_apply", "pv_caution_revert", "pv_caution_dismiss", "advice_apply", "advice_revert", "settings_export", "settings_import",
-    "grid_outage_test", "expand_estimate", "fleet_get", "fleet_set", "energybill_get", "energybill_set", "energybill_reading", "energybill_backfill", "forecast_scorecard",
+    "grid_outage_test", "expand_estimate", "fleet_get", "fleet_set", "energybill_get", "energybill_set", "energybill_reading", "energybill_backfill", "energybill_invoice", "forecast_scorecard",
 )
 _SUGGEST_HOUR = 16   # RCE na jutro jest publikowane po południu — wcześniej propozycja bazowała na starych danych
 
@@ -711,6 +711,15 @@ def _register_services(hass: HomeAssistant) -> None:
         except ValueError as err:
             raise HomeAssistantError(str(err)) from err
 
+    async def handle_energybill_invoice(call):
+        await _require_admin(hass, call)
+        rt = _need_runtime(hass)
+        data = {k: call.data.get(k) for k in ("from", "to", "import_kwh", "export_kwh")}
+        try:
+            return rt.energybill_invoice(data, bool(call.data.get("remove", False)))
+        except ValueError as err:
+            raise HomeAssistantError(str(err)) from err
+
     async def handle_control_test(call):
         await _require_admin(hass, call)
         rt = _need_runtime(hass)
@@ -749,6 +758,7 @@ def _register_services(hass: HomeAssistant) -> None:
         ("energybill_set", handle_energybill_set, SupportsResponse.ONLY),
         ("energybill_reading", handle_energybill_reading, SupportsResponse.ONLY),
         ("energybill_backfill", handle_energybill_backfill, SupportsResponse.ONLY),
+        ("energybill_invoice", handle_energybill_invoice, SupportsResponse.ONLY),
         ("control_test", handle_control_test, SupportsResponse.OPTIONAL),
         ("settings_log_get", handle_settings_log_get, SupportsResponse.ONLY),
         ("profiles_get", handle_profiles_get, SupportsResponse.ONLY),

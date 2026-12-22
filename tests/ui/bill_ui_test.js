@@ -11,6 +11,7 @@ const DATA = () => ({
     by_zone: { Dzień: { kwh: 80, cost: 70 }, Noc: { kwh: 40.5, cost: 20 } }, sell: { avg_price: 0.31, period_avg_price: 0.28, timing_gain: 1.2, best_hours: [{ hour: '2026-12-02 12:00', price: 0.5, kwh: 2 }] } },
   forecast: { total: 400, low: 350, high: 460, est_kwh: 600, est_hours: 600, energy: 300, dist: 120, fixed: 30, covered: 50, balance: null, import_kwh: 600, export_kwh: 150 },
   compare: { import_meter: 118, export_meter: 41, import_ems: 120.5, export_ems: 40, import_diff: 2.5, export_diff: -1 },
+  invoices: [{ from: '2026-11-01', to: '2026-11-30', import_kwh: 560, export_kwh: null, hours: 600, expected: 720, ems_import: 570.5, bal_import: 561.2, ems_export: 100, bal_export: 90, diff_import: 10.5, pct_import: 1.9, diff_bal_import: 1.2, pct_bal_import: 0.2, diff_export: null, pct_export: null, diff_bal_export: null, pct_bal_export: null }],
   history: [{ start: '2026-11-01', end: '2026-11-30', total: 380, import_kwh: 560, complete: true }], lots: [{ amount: 25, expires: '2027-12-31' }],
 });
 (async () => {
@@ -44,6 +45,14 @@ const DATA = () => ({
   ok(/Sprzedaż na RCE/.test(t) && /0,310/.test(t) && /\+1,20 zł/.test(t), 'sprzedaż RCE');
   ok(/Historia okresów/.test(t) && /380,00 zł/.test(t), 'historia');
   ok(/05\.11\.2026/.test(t), 'odczyt na liście');
+  ok(/Porównanie z fakturą PGE/.test(t) && /01\.11\.2026 – 30\.11\.2026/.test(t) && /\+1,20 kWh \(\+0,2%\)/.test(t) && /\+10,50 kWh \(\+1,9%\)/.test(t), 'faktura: różnice po i bez bilansowania');
+  ok(/tylko z 600 z 720 godzin/.test(t) && !/Oddane: faktura/.test(t), 'faktura: ostrzeżenie o brakach, bez pustej strony oddania');
+  await e.q(() => { window.__svc['bms_komp_dec.energybill_invoice'] = (m) => { window.__calls2.push(['inv', m.service_data]); return { response: window.__last || { ok: false, cfg: {}, invoices: [], reason: 'x' } }; }; });
+  await e.q(() => { const r = __el.shadowRoot.getElementById('billRoot'); const set = (k, v) => { const i = r.querySelector('[data-inv="' + k + '"]'); i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })); }; set('from', '2026-12-01'); set('to', '2026-12-10'); set('imp', '123,4'); });
+  await e.q(() => { window.__last = null; __el._ex.bill.at += 1; __el._exBill(); });
+  ok(await e.q(() => __el.shadowRoot.querySelector('[data-inv="imp"]').value === '123,4'), 'faktura: wpisane pola przetrwały odświeżenie');
+  await e.q((d) => { window.__last = d; __el.shadowRoot.querySelector('[data-bl="iadd"]').click(); }, DATA()); await sleep(300);
+  ok(await e.q(() => { const c = window.__calls2.find(x => x[0] === 'inv'); return !!c && c[1].from === '2026-12-01' && c[1].to === '2026-12-10' && c[1].import_kwh === 123.4 && !('export_kwh' in c[1]); }), 'faktura: wywołanie usługi z liczbą z przecinkiem');
   ok(/Porównanie z drugim licznikiem/.test(t) && /\+2,50 kWh/.test(t), 'porównanie liczników');
   await e.q(() => { __el.shadowRoot.querySelector('[data-bl="view"][data-v="sofar"]').click(); });
   await sleep(300);

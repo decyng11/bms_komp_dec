@@ -321,6 +321,36 @@ energybill_set:
       selector:
         object: {}
 
+energybill_invoice:
+  name: "Rachunek: porównanie z fakturą"
+  description: Zapisuje okres i kWh z faktury (ten sam okres nadpisuje) albo usuwa wpis; porównanie z licznikami EMS widać w zakładce Rachunek (administrator).
+  fields:
+    from:
+      name: Od
+      required: true
+      selector:
+        date: {}
+    to:
+      name: Do
+      required: true
+      selector:
+        date: {}
+    import_kwh:
+      name: Pobrane z faktury (kWh)
+      required: false
+      selector:
+        number: {min: 0, max: 10000000, step: 0.001, mode: box}
+    export_kwh:
+      name: Oddane z faktury (kWh)
+      required: false
+      selector:
+        number: {min: 0, max: 10000000, step: 0.001, mode: box}
+    remove:
+      name: Usuń wpis
+      required: false
+      selector:
+        boolean: {}
+
 energybill_reading:
   name: "Rachunek: data odczytu licznika"
   description: Dodaje (albo usuwa) datę odczytu licznika — pierwszy dzień nowego okresu rozliczeniowego (administrator).
