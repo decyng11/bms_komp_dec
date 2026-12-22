@@ -2020,7 +2020,7 @@ class BmsRuntime:
                     return
                 if self._cooldown_ok("ovr_start", now):
                     try:
-                        await self.run_command("wlacz_ladowanie_siec", source="ręczne nadpisanie")
+                        await self.run_command("wlacz_ladowanie_siec", source="reguła tygodniowa" if o.get("rule") else "ręczne nadpisanie")
                         self.state["ovr_charge_on"] = o["id"]
                         self._save_state()
                     except Exception as err:  # noqa: BLE001
