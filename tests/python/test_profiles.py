@@ -12,7 +12,7 @@ NAN = float("nan")
 
 def pure():
     ids = [p["id"] for p in P.PROFILES]
-    check("trzy profile o unikalnych id", ids == ["winter", "summer", "vacation"] and len(set(ids)) == 3, ids)
+    check("sześć profili o unikalnych id", ids == ["winter", "summer", "vacation", "safe", "balanced", "profit"] and len(set(ids)) == 6, ids)
     check("każdy profil ma nazwę, ikonę i opis", all(p["name"] and p["icon"] and len(p["desc"]) > 20 for p in P.PROFILES))
     bad = [(p["id"], k) for p in P.PROFILES for k, v in p["set"].items() if P.check_value(k, v) is None]
     check("wszystkie ustawienia profili istnieją i mieszczą się w zakresach encji", not bad, bad)
@@ -76,7 +76,7 @@ async def runtime_part():
     hass, c, opt, rt = build()
     S = hass.states
     v = rt.profile_view()
-    check("widok: trzy profile, brak aktywnego", [p["id"] for p in v["profiles"]] == ["winter", "summer", "vacation"] and v["active"] is None, v["active"])
+    check("widok: sześć profili, brak aktywnego", [p["id"] for p in v["profiles"]] == ["winter", "summer", "vacation", "safe", "balanced", "profit"] and v["active"] is None, v["active"])
     w = next(p for p in v["profiles"] if p["id"] == "winter")
     wc = {x["key"]: x for x in w["changes"]}
     check("widok: Zima — rezerwa 15 → 30 %, dynamiczna rezerwa wyłączone → włączone",
@@ -195,7 +195,7 @@ async def runtime_part():
     check("usługi: profiles_get, profile_apply, profile_revert zarejestrowane", all(n in H for n in ("profiles_get", "profile_apply", "profile_revert")))
     def call(data, uid=None): return types.SimpleNamespace(data=data, context=types.SimpleNamespace(user_id=uid))
     r = await H["profiles_get"](call({}, "usr"))
-    check("profiles_get: odczyt dla zwykłego użytkownika", len(r["profiles"]) == 3)
+    check("profiles_get: odczyt dla zwykłego użytkownika", len(r["profiles"]) == 6)
     for name, data in (("profile_apply", {"id": "winter"}), ("profile_revert", {})):
         try:
             await H[name](call(data, "usr")); ok_ = False
@@ -204,7 +204,7 @@ async def runtime_part():
         check(f"usługi: {name} odrzuca użytkownika bez uprawnień admina", ok_)
     check("odrzucone wywołanie nic nie zmieniło", nv(hass.states, "number.bms_reserve_floor_soc") == 15 and rt.state.get("profile") is None)
     r = await H["profile_apply"](call({"id": "winter"}, "adm"))
-    check("profile_apply: admin; odpowiedź zawiera nowy widok", r["ok"] and r["active"]["id"] == "winter" and len(r["profiles"]) == 3, r.get("active"))
+    check("profile_apply: admin; odpowiedź zawiera nowy widok", r["ok"] and r["active"]["id"] == "winter" and len(r["profiles"]) == 6, r.get("active"))
     try:
         await H["profile_apply"](call({"id": "xx"}, "adm")); ok_ = False
     except HomeAssistantError:

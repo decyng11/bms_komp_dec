@@ -3197,7 +3197,7 @@ class BmsRuntime:
         for p in list(prof_mod.PROFILES) + self._custom_profiles():
             ch = prof_mod.changes(p, self._profile_read)
             profiles.append({"id": p["id"], "name": p["name"], "icon": p["icon"], "desc": p["desc"], "changes": ch,
-                             "custom": bool(p.get("custom")),
+                             "custom": bool(p.get("custom")), "group": p.get("group") or "",
                              "active": bool(cur and cur["id"] == p["id"] and not cur["ended"]),
                              "nothing_to_change": not any(c["differs"] for c in ch if c["available"])})
         plan = prof_mod.clean_plan(self.state.get("profile_plan"))

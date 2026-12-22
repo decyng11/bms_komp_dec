@@ -34,7 +34,21 @@ PROFILES: tuple[dict[str, Any], ...] = (
     {"id": "vacation", "name": "Urlop", "icon": "🏖",
      "desc": "Nikogo nie ma w domu: plan zakłada stałe, minimalne zużycie, bateria może sprzedawać, powiadomienia o usterkach zostają włączone.",
      "set": {"vacation_mode": True, "sell_enabled": True, "notifications_enabled": True}},
+) + tuple(
+    # strategie: jeden wybór zamiast kilku suwaków. Wszystkie trzy ustawiają ten sam zestaw, więc przełączanie jest jednoznaczne.
+    {"id": pid, "name": name, "icon": icon, "group": "strategy", "desc": desc,
+     "set": {"sell_enabled": sell, "grid_charge_enabled": True, "dynamic_reserve": True, "reserve_floor_soc": floor,
+             "dawn_margin_soc": dawn, "pv_plan_pessimism_pct": pess, "min_soc_for_sell": soc_sell, "min_sell_margin": margin}}
+    for pid, name, icon, desc, sell, floor, dawn, pess, soc_sell, margin in (
+        ("safe", "Bezpieczna", "🛡", "Bateria dla domu: plan nie sprzedaje energii z baterii, duża rezerwa i ostrożna prognoza PV.",
+         False, 30, 15, 50, 70, 0.30),
+        ("balanced", "Zrównoważona", "⚖️", "Umiarkowana rezerwa i sprzedaż z baterii od połowy naładowania, gdy marża jest sensowna.",
+         True, 20, 10, 20, 50, 0.15),
+        ("profit", "Maks. zysk", "💰", "Mała rezerwa i sprzedaż już przy niskiej marży. Bateria pracuje więcej, a zapas na awarię jest mniejszy.",
+         True, 10, 5, 0, 25, 0.05),
+    )
 )
+
 BY_ID = {p["id"]: p for p in PROFILES}
 
 # ---------------------------------------------------------------- własne profile

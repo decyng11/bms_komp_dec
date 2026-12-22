@@ -133,6 +133,11 @@ async function mkServer(e, opts = {}) {
   ok(/Nie udało się wczytać profili: Unknown service/.test(t) && await e4.q(() => !!__el.shadowRoot.querySelector('#exProfBox [data-pf="reload"]')), 'starsza integracja: komunikat i „Spróbuj ponownie”');
   ok(e4.errs.length === 0, 'brak błędów JS (starsza integracja) ' + JSON.stringify(e4.errs));
 
+  // strategie mają własny rząd
+  await e.q(() => { const s = __el._exS().prof; s.data.profiles = s.data.profiles.concat([{ id: 'safe', name: 'Bezpieczna', icon: '🛡', group: 'strategy', desc: 'x', changes: [] }]); s.at += 1; __el._exProf(); });
+  await sleep(200);
+  t = await sr(e, '#exProfBox');
+  ok(/Strategia.*Bezpieczna.*Sezon i tryby.*Zima/.test(t), 'strategie w osobnym rzędzie nad trybami');
   await b.close();
   console.log(fails ? 'FAILS ' + fails : 'ALL OK');
   process.exit(fails ? 1 : 0);

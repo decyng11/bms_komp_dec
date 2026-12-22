@@ -1659,8 +1659,11 @@
               <button type="button" class="btn" data-pf="revert" style="margin-top:8px;padding:8px 14px;flex-direction:row;gap:8px;" ${s.busy || !admin ? 'disabled' : ''}><span>↩️</span><span class="label">Wróć do ustawień sprzed profilu</span></button>` : ''}
           </div>`;
         }
-        const chips = `<div style="display:flex;gap:8px;flex-wrap:wrap;">${profiles.map((p) => `<button type="button" class="btn" data-pf="pick" data-id="${exEsc(p.id)}" aria-pressed="${s.sel === p.id}"
+        const chipRow = (list) => `<div style="display:flex;gap:8px;flex-wrap:wrap;">${list.map((p) => `<button type="button" class="btn" data-pf="pick" data-id="${exEsc(p.id)}" aria-pressed="${s.sel === p.id}"
             style="padding:10px 16px;flex-direction:row;gap:8px;${p.active ? 'outline:2px solid var(--green);' : (s.sel === p.id ? 'outline:2px solid var(--accent,#0a84ff);' : '')}"><span style="font-size:16px;">${exEsc(p.icon || '')}</span><span class="label">${exEsc(p.name)}${p.active ? ' ✓' : ''}</span></button>`).join('')}</div>`;
+        const strat = profiles.filter((p) => p.group === 'strategy'), rest = profiles.filter((p) => p.group !== 'strategy');
+        const head = (t) => `<div style="font-size:12px;color:var(--muted);margin:0 0 6px;">${t}</div>`;
+        const chips = strat.length ? head('Strategia') + chipRow(strat) + `<div style="height:12px;"></div>` + head('Sezon i tryby') + chipRow(rest) : chipRow(rest);
         let prev = '';
         const todayIso = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })();
         const sel = profiles.find((p) => p.id === s.sel);

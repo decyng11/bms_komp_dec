@@ -118,7 +118,7 @@ async def runtime_part():
     hass, c, opt, rt = build(); S = hass.states
     rt.state["notify_cfg"] = N.effective({"phone_level": "all"})
     v = rt.profile_view()
-    check("widok: 3 gotowe, bez własnych i planu, limit i lista kluczy", len(v["profiles"]) == 3 and all(not p["custom"] for p in v["profiles"]) and v["plan"] is None and v["custom_limit"] == 8 and len(v["custom_keys"]) == len(P.CUSTOM_KEYS))
+    check("widok: 6 gotowych, bez własnych i planu, limit i lista kluczy", len(v["profiles"]) == 6 and all(not p["custom"] for p in v["profiles"]) and v["plan"] is None and v["custom_limit"] == 8 and len(v["custom_keys"]) == len(P.CUSTOM_KEYS))
     # zapis bieżących ustawień
     S.set("number.bms_reserve_floor_soc", 25); S.set("number.bms_pv_plan_pessimism_pct", 30); S.set("switch.bms_sell_enabled", "off")
     res = rt.profile_save("Weekend", "🏠")
@@ -269,7 +269,7 @@ async def runtime_part():
     await rt.profile_plan_tick(at(2026, 11, 22, 1, 0))
     check("uszkodzony plan: czyszczony bez wyjątku", rt.state["profile_plan"] is None)
     rt.state["custom_profiles"] = "śmieć"
-    check("uszkodzone własne profile: widok działa", len(rt.profile_view()["profiles"]) == 3)
+    check("uszkodzone własne profile: widok działa", len(rt.profile_view()["profiles"]) == 6)
     st = {"custom_profiles": "x", "profile_plan": "y"}
     fixed = state_guard.sanitize(st)
     check("state_guard: śmieci → [] i None", st["custom_profiles"] == [] and st["profile_plan"] is None and "custom_profiles" in fixed and "profile_plan" in fixed, (st, fixed))
