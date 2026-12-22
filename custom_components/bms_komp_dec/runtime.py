@@ -78,6 +78,7 @@ from .reserve import compute_reserve
 from .inverter_floor import floor_profile
 from .watch import WriteWatch
 from . import overrides as ovr_mod
+from . import weekly as weekly_mod
 from . import planview
 from . import analysis as analysis_mod
 
@@ -224,6 +225,7 @@ class BmsRuntime:
             "vacation_since": None,
             "report_sent": None,               # „RRRR-MM” ostatnio wysłanego raportu miesięcznego
             "overrides": [],                   # ręczne nadpisania planu (overrides.py)
+            "week_rules": [],                  # reguły tygodniowe (weekly.py)
             "energybill_cfg": {},              # ustawienia rachunku w okresie rozliczeniowym (energybill.py)
             "analysis_cfg": {},                # ceny alternatyw i nakłady do analiz (analysis.py)
             "control_test": None,              # wynik ostatniego testu sterowania falownikiem
@@ -1812,9 +1814,17 @@ class BmsRuntime:
     def _hm(ts: float) -> str:
         return dt_util.as_local(datetime.fromtimestamp(float(ts), tz=timezone.utc)).strftime("%H:%M")
 
-    def override_list(self, now: datetime | None = None) -> list[dict]:
+    def manual_overrides(self, now: datetime | None = None) -> list[dict]:
         ts = (now or dt_util.now()).timestamp()
         return ovr_mod.prune(list(self.state.get("overrides") or []), ts)
+
+    def override_list(self, now: datetime | None = None) -> list[dict]:
+        """Ręczne nadpisania i bieżące/najbliższe okna reguł tygodniowych (ręczne wygrywa)."""
+        now = dt_util.as_local(now or dt_util.now())
+        rules = weekly_mod.windows(self.state.get("week_rules") or [], now)
+        if rules and not switch_on(self.hass, "grid_charge_enabled", True):
+            rules = [w for w in rules if w["kind"] != "charge"]        # przełącznik „nigdy” ważniejszy niż reguła
+        return weekly_mod.merge(self.manual_overrides(now), rules)
 
     def override_active(self, now: datetime, kind: str | None = None) -> list[dict]:
         return ovr_mod.active(self.override_list(now), now.timestamp(), kind)
@@ -1822,11 +1832,12 @@ class BmsRuntime:
     def override_text(self, o: dict) -> str:
         what = {"charge": "ładuję z sieci", "no_sell": "nie sprzedaję", "no_grid": "nie ładuję z sieci"}.get(o.get("kind"), "?")
         tgt = f" (do {o['target']:.0f}%)" if o.get("target") else ""
-        return f"Ręczne nadpisanie: {what}{tgt} do {self._hm(o['end'])}."
+        head = "Reguła tygodniowa" if o.get("rule") else "Ręczne nadpisanie"
+        return f"{head}: {what}{tgt} do {self._hm(o['end'])}."
 
     def override_add(self, kind: str, start_ts: float, end_ts: float, target: float | None = None) -> list[dict]:
         now = dt_util.now()
-        items = ovr_mod.add(self.override_list(now), kind, start_ts, end_ts, now.timestamp(), target)
+        items = ovr_mod.add(self.manual_overrides(now), kind, start_ts, end_ts, now.timestamp(), target)
         self.state["overrides"] = items
         self.state.pop("ovr_charge_done", None)
         self._save_state()
@@ -1836,7 +1847,7 @@ class BmsRuntime:
         return items
 
     def override_remove(self, oid: str | None) -> list[dict]:
-        self.state["overrides"] = ovr_mod.remove(self.override_list(), oid)
+        self.state["overrides"] = ovr_mod.remove(self.manual_overrides(), oid)
         self._save_state()
         self.log.add("command", "Usunięto nadpisanie planu" + (" (wszystkie)" if oid is None else "") + " (ręcznie)", "ok")
         self._plan_ts = 0.0
@@ -1963,24 +1974,29 @@ class BmsRuntime:
         """Co plan ma teraz pomijać: {"sell"|"grid": powód} — z przełączników trybu prostego albo z ręcznych nadpisań."""
         out: dict[str, str] = {}
         now = dt_util.now()
-        kinds = {o.get("kind"): o for o in self.override_list(now)}
+        ts = now.timestamp()                                  # okno reguły blokuje cały plan tylko, gdy właśnie trwa
+        kinds = {o.get("kind"): o for o in self.override_list(now) if not o.get("rule") or o["start"] <= ts}
         if not switch_on(self.hass, "sell_enabled", True):
             out["sell"] = "sprzedaż z baterii wyłączona w ustawieniach"
         elif "no_sell" in kinds:
-            out["sell"] = f"ręczne nadpisanie „nie sprzedawaj” do {self._hm(kinds['no_sell']['end'])}"
+            how = "reguła tygodniowa" if kinds["no_sell"].get("rule") else "ręczne nadpisanie"
+            out["sell"] = f"{how} „nie sprzedawaj” do {self._hm(kinds['no_sell']['end'])}"
         if not switch_on(self.hass, "grid_charge_enabled", True):
             out["grid"] = "ładowanie z sieci wyłączone w ustawieniach"
         elif "no_grid" in kinds:
-            out["grid"] = f"ręczne nadpisanie „nie ładuj z sieci” do {self._hm(kinds['no_grid']['end'])}"
+            how = "reguła tygodniowa" if kinds["no_grid"].get("rule") else "ręczne nadpisanie"
+            out["grid"] = f"{how} „nie ładuj z sieci” do {self._hm(kinds['no_grid']['end'])}"
         return out
 
     async def override_tick(self, now: datetime) -> None:
         """Wykonuje nadpisania: „ładuj z sieci” (z opcjonalnym celem SOC) i „nie ładuj z sieci”; po wygaśnięciu sprząta."""
-        items = self.override_list(now)
-        if len(items) != len(self.state.get("overrides") or []):
-            self.state["overrides"] = items
+        manual = self.manual_overrides(now)
+        if len(manual) != len(self.state.get("overrides") or []):
+            self.state["overrides"] = manual
             self._save_state()
+        items = self.override_list(now)
         ts = now.timestamp()
+        self._week_results(items, ts)
         flag = self.state.get("ovr_charge_on")
         ch = ovr_mod.active(items, ts, "charge")
         try:
@@ -2025,6 +2041,93 @@ class BmsRuntime:
                 await self.run_command("wylacz_ladowanie_siec", source="nadpisanie (nie ładuj z sieci)")
             except Exception as err:  # noqa: BLE001
                 _LOGGER.error("EMS nadpisanie: stop ładowania nieudany: %s", err)
+
+    # ------------------------------------------ reguły tygodniowe (weekly.py)
+    def week_rules_view(self) -> list[dict[str, Any]]:
+        results = self.state.get("week_results") or {}
+        return [dict(r, text=weekly_mod.describe(r), last=results.get(r["id"]))
+                for r in weekly_mod.clean_rules(self.state.get("week_rules"))]
+
+    def week_rule_set(self, raw: dict) -> dict[str, Any]:
+        now = dt_util.now()
+        self.state["week_rules"] = weekly_mod.save(self.state.get("week_rules") or [], raw, now.timestamp())
+        self._week_changed("Zapisano regułę tygodniową: " + weekly_mod.describe(weekly_mod.clean_rule(raw)))
+        return {"week_rules": self.week_rules_view()}
+
+    def week_rule_delete(self, rid: str) -> dict[str, Any]:
+        rules = weekly_mod.clean_rules(self.state.get("week_rules"))
+        self.state["week_rules"] = [r for r in rules if r["id"] != rid]
+        for key in ("week_results", "week_run"):
+            self.state[key] = {k: v for k, v in (self.state.get(key) or {}).items() if k.split("-")[0] != rid}
+        self._week_changed("Usunięto regułę tygodniową")
+        return {"week_rules": self.week_rules_view()}
+
+    def _week_changed(self, text: str) -> None:
+        self._save_state()
+        self.log.add("command", text + " (ręcznie)", "ok")
+        self._plan_ts = 0.0
+
+    def _week_results(self, items: list[dict], ts: float) -> None:
+        """Zapamiętuje stan na początku okna reguły, a po jego końcu zapisuje wynik (SOC i energia z sieci)."""
+        def num(key: str) -> float | None:
+            v = (self.coordinator.data or {}).get(key)
+            return float(v) if isinstance(v, (int, float)) and math.isfinite(v) else None
+        run = dict(self.state.get("week_run") or {})
+        changed = False
+        for o in ovr_mod.active(items, ts):
+            if o.get("rule") and o["id"] not in run:
+                run[o["id"]] = {"rule": o["rule"], "start": o["start"], "end": o["end"], "soc": self.soc(),
+                                "imp": num("energy_grid_import_today"), "exp": num("energy_grid_export_today")}
+                changed = True
+        for oid, r in list(run.items()):
+            if not isinstance(r, dict) or ts < float(r.get("end") or 0):
+                continue
+            del run[oid]
+            changed = True
+            soc0, soc1 = r.get("soc"), self.soc()
+            parts = [f"{self._hm(r['start'])}–{self._hm(r['end'])}"]
+            if soc0 is not None and soc1 is not None:
+                parts.append(f"bateria {soc0:.0f}% → {soc1:.0f}%")
+            for key, label, start in (("energy_grid_import_today", "pobrano", r.get("imp")), ("energy_grid_export_today", "oddano", r.get("exp"))):
+                end = num(key)
+                if start is not None and end is not None and end >= start:      # po północy liczniki „dziś” się zerują
+                    parts.append(f"{label} {end - start:.1f} kWh".replace(".", ","))
+            day = dt_util.as_local(datetime.fromtimestamp(float(r["start"]), tz=timezone.utc)).strftime("%d.%m")
+            text = f"{day} " + " · ".join(parts)
+            self.state["week_results"] = dict(self.state.get("week_results") or {}, **{r.get("rule", ""): text})
+            rule = next((x for x in weekly_mod.clean_rules(self.state.get("week_rules")) if x["id"] == r.get("rule")), None)
+            if rule:
+                self.log.add("command", f"Reguła tygodniowa zakończona ({weekly_mod.describe(rule)}): {' · '.join(parts)}", "ok")
+        if changed:
+            self.state["week_run"] = run
+            self._save_state()
+
+    def skip_rule_proposals(self, proposals: dict, now: datetime) -> None:
+        """Propozycja, której start wypada w oknie reguły „nie sprzedawaj” / „nie ładuj”, i tak nie zostałaby wykonana."""
+        now = dt_util.as_local(now)
+        rules = [w for w in self.override_list(now) if w.get("rule")]
+        if not rules:
+            return
+        pairs = (("no_sell", "bateria_sprzedaz_start", "bateria_sprzedaz_stop"), ("no_sell", "bateria_sprzedaz_start_2", "bateria_sprzedaz_stop_2"),
+                 ("no_grid", "start_grid_charge", "stop_grid_charge"), ("no_grid", "start_grid_charge_2", "stop_grid_charge_2"))
+        for kind, k1, k2 in pairs:
+            p1, p2 = proposals.get(k1), proposals.get(k2)
+            if not isinstance(p1, dict) or p1.get("skip") or not p1.get("proposed"):
+                continue
+            try:
+                h, m = (int(x) for x in str(p1["proposed"]).split(":")[:2])
+                at_ = now.replace(hour=h, minute=m, second=0, microsecond=0)
+            except ValueError:
+                continue
+            if at_ < now - timedelta(minutes=1):
+                at_ += timedelta(days=1)
+            hit = next((w for w in rules if w["kind"] == kind and w["start"] <= at_.timestamp() < w["end"]), None)
+            if hit:
+                why = f"Pomiń — reguła tygodniowa „{ovr_mod.KINDS[kind]}” do {self._hm(hit['end'])}. "
+                for p in (p1, p2):
+                    if isinstance(p, dict):
+                        p["skip"] = True
+                        p["reason"] = why + str(p.get("reason") or "")
 
     # ------------------------------------------ koniec ładowania z sieci po osiągnięciu celu z planu (6)
     TARGET_MAX_AGE_S = 6 * 3600
@@ -2685,6 +2788,7 @@ class BmsRuntime:
                     if k.startswith(pref) and p.get("proposed") and not p.get("skip"):
                         p["skip"] = True
                         p["reason"] = f"Pomiń — {why}. " + p["reason"]
+            self.skip_rule_proposals(self._plan["proposals"], loc_now)
             blk = self.daily_import_block()
             if blk:       # dziś pobrano z sieci za dużo — plan nie obiecuje sprzedaży, której zabezpieczenie i tak nie wykona
                 for k, p in self._plan["proposals"].items():
@@ -3248,6 +3352,8 @@ class BmsRuntime:
                 failed.append(c["key"])
         if pl["profiles"]:
             self.state["custom_profiles"] = pl["profiles"]
+        if pl["week_rules"]:
+            self.state["week_rules"] = pl["week_rules"]
         if pl["notify_cfg"]:
             self.state["notify_cfg"] = pl["notify_cfg"]
         if pl["analysis_cfg"]:

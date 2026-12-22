@@ -321,6 +321,58 @@ energybill_set:
       selector:
         object: {}
 
+week_rule_set:
+  name: "Reguła tygodniowa: dodaj lub zmień"
+  description: Powtarzana co tydzień akcja (ładuj z sieci / nie sprzedawaj / nie ładuj z sieci) w wybrane dni i godziny (administrator). Ręczne nadpisanie ma pierwszeństwo.
+  fields:
+    id:
+      name: Id reguły (tylko przy zmianie)
+      required: false
+      selector:
+        text: {}
+    kind:
+      name: Akcja
+      required: true
+      selector:
+        select:
+          options: [charge, no_sell, no_grid]
+    days:
+      name: Dni (0 = poniedziałek … 6 = niedziela)
+      required: true
+      example: "[0, 1, 2, 3, 4]"
+      selector:
+        object: {}
+    start:
+      name: Od
+      required: true
+      selector:
+        time: {}
+    end:
+      name: Do (wcześniej niż „od” = przez północ)
+      required: true
+      selector:
+        time: {}
+    target:
+      name: Docelowy SOC (tylko „ładuj”)
+      required: false
+      selector:
+        number: {min: 5, max: 100, unit_of_measurement: "%"}
+    enabled:
+      name: Włączona
+      required: false
+      selector:
+        boolean: {}
+
+week_rule_delete:
+  name: "Reguła tygodniowa: usuń"
+  description: Usuwa regułę tygodniową (administrator).
+  fields:
+    id:
+      name: Id reguły
+      required: true
+      selector:
+        text: {}
+
 energybill_invoice:
   name: "Rachunek: porównanie z fakturą"
   description: Zapisuje okres i kWh z faktury (ten sam okres nadpisuje) albo usuwa wpis; porównanie z licznikami EMS widać w zakładce Rachunek (administrator).

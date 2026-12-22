@@ -10,6 +10,7 @@ from typing import Any, Callable
 
 from . import analysis as analysis_mod
 from . import profiles as prof_mod
+from . import weekly as weekly_mod
 
 FORMAT = "bms_komp_dec_settings"
 SKIP_KEYS = frozenset({"brand_test_mode"})
@@ -29,6 +30,7 @@ def build(read: Callable[[str], Any], state: dict[str, Any], app_version: str, s
     nc = state.get("notify_cfg")
     return {"format": FORMAT, "schema": 1, "app_version": app_version, "exported_at": stamp, "values": vals,
             "custom_profiles": prof_mod.clean_custom(state.get("custom_profiles")),
+            "week_rules": weekly_mod.clean_rules(state.get("week_rules")),
             "notify_cfg": nc if isinstance(nc, dict) else {},
             "analysis_cfg": analysis_mod.clean_cfg(state.get("analysis_cfg"))}
 
@@ -71,11 +73,14 @@ def plan(data: dict[str, Any], read: Callable[[str], Any], state: dict[str, Any]
     prof = prof_mod.clean_custom(data.get("custom_profiles"))
     nc = data.get("notify_cfg") if isinstance(data.get("notify_cfg"), dict) else None
     an = analysis_mod.clean_cfg(data.get("analysis_cfg")) if isinstance(data.get("analysis_cfg"), dict) else None
+    week = weekly_mod.clean_rules(data.get("week_rules"))
     extras = []
+    if week and week != weekly_mod.clean_rules(state.get("week_rules")):
+        extras.append(f"reguły tygodniowe: {len(week)}")
     if prof and prof != prof_mod.clean_custom(state.get("custom_profiles")):
         extras.append(f"własne profile: {len(prof)}")
     if nc and nc != (state.get("notify_cfg") or {}):
         extras.append("ustawienia powiadomień")
     if an and an != analysis_mod.clean_cfg(state.get("analysis_cfg")):
         extras.append("ustawienia analiz")
-    return {"changes": changes, "skipped": skipped, "extras": extras, "profiles": prof, "notify_cfg": nc, "analysis_cfg": an}
+    return {"changes": changes, "skipped": skipped, "extras": extras, "profiles": prof, "week_rules": week, "notify_cfg": nc, "analysis_cfg": an}

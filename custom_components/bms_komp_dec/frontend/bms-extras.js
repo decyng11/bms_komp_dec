@@ -1944,7 +1944,7 @@
             + (sv && exNum(sv.without_cost) !== null ? tile('Bez PV i baterii byłoby', zl(sv.without_cost)) : (net !== null ? tile('Saldo dziś', zl(net), net >= 0 ? 'pos' : 'neg') : ''))
             + '</div>';
         }
-        const chips = ovr.length ? '<div class="mp-chips">' + ovr.map(o => `<span class="mp-chip">🧭 ${exEsc(o.text || pxKind[o.kind] || o.kind)}<button type="button" data-mp-del="${exEsc(o.id)}" aria-label="Usuń nadpisanie" title="Usuń">✕</button></span>`).join('') + '</div>' : '';
+        const chips = ovr.length ? '<div class="mp-chips">' + ovr.map(o => `<span class="mp-chip">🧭 ${exEsc(o.text || pxKind[o.kind] || o.kind)}<button type="button" data-mp-del="${exEsc(o.id)}" aria-label="Usuń nadpisanie" title="Usuń"${o.rule ? ' hidden' : ''}>✕</button></span>`).join('') + '</div>' : '';
         const sentence = todayText ? `<div class="mp-today" data-role="plan-today">🗓️ ${exEsc(todayText)}</div>` : '';
         const wnHtml = wn ? `<div class="mp-whatsnew" data-role="whatsnew"><b>Nowości w wersji ${exEsc(BMS_INFO.card)}</b><ul>${wn.items.map(([t, d]) => `<li><b>${exEsc(t)}.</b> ${exEsc(d)}</li>`).join('')}</ul><div>${exEsc(wn.check || '')}</div><button type="button" class="btn" data-mp-wn="1" style="margin-top:8px;padding:7px 14px;">Rozumiem</button></div>` : '';
         box.innerHTML = wnHtml + sentence + bill + chips;
@@ -1969,7 +1969,7 @@
         const a = this._pvAttrs ? this._pvAttrs() : {};
         const qk = (a.quick && typeof a.quick === 'object') ? a.quick : {};
         return (a.pause && a.pause.active ? 1 : 0) + (qk.sell && qk.sell.active ? 1 : 0) + (qk.pv && qk.pv.active ? 1 : 0)
-          + ((Array.isArray(a.overrides) ? a.overrides : []).some(o => o && o.kind === 'charge') ? 1 : 0);
+          + ((Array.isArray(a.overrides) ? a.overrides : []).some(o => o && o.kind === 'charge' && !o.rule) ? 1 : 0);
       },
       _quickBadge() {
         const n = this._quickActiveCount(), b = this._el('quickN'), btn = this._el('quickBtn');
@@ -1986,7 +1986,7 @@
         const a = this._pvAttrs ? this._pvAttrs() : {};
         const pz = (a.pause && typeof a.pause === 'object') ? a.pause : {};
         const qk = (a.quick && typeof a.quick === 'object') ? a.quick : {};
-        const chg = (Array.isArray(a.overrides) ? a.overrides : []).find(o => o && o.kind === 'charge');
+        const chg = (Array.isArray(a.overrides) ? a.overrides : []).find(o => o && o.kind === 'charge' && !o.rule);
         const hmOf = (ts) => { const d = new Date(Number(ts) * 1000); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
         const lbl = (h) => (Number(h) < 1 ? Math.round(Number(h) * 60) + ' min' : Number(h) + ' h');
         const opt = (arr, d) => (Array.isArray(arr) && arr.length ? arr : d);
@@ -2032,7 +2032,7 @@
               if (end) {
                 const k = end.dataset.qEnd;
                 if (k === 'plan') await exCall(this, 'plan_pause_clear', {});
-                else if (k === 'charge') { const cur = this._pvAttrs ? this._pvAttrs() : {}; const o = (Array.isArray(cur.overrides) ? cur.overrides : []).find(x => x && x.kind === 'charge'); await exCall(this, 'override_clear', o ? { id: o.id } : {}); }
+                else if (k === 'charge') { const cur = this._pvAttrs ? this._pvAttrs() : {}; const o = (Array.isArray(cur.overrides) ? cur.overrides : []).find(x => x && x.kind === 'charge' && !x.rule); await exCall(this, 'override_clear', o ? { id: o.id } : {}); }
                 else await exCall(this, 'quick_clear', { kind: k });
                 done('✅ Zakończono');
               } else if (doit) {
@@ -2059,29 +2059,61 @@
         const px = this._exPx();
         const a = this._pvAttrs ? this._pvAttrs() : {};
         const list = Array.isArray(a.overrides) ? a.overrides : [];
-        const key = JSON.stringify([list.map(o => o.id), TC('text')]);
+        const manual = list.filter(o => o && !o.rule);
+        const rules = Array.isArray(a.week_rules) ? a.week_rules.filter(Boolean) : [];
+        const admin = this._dgIsAdmin();
+        if (!px.week) px.week = { kind: 'no_sell', days: [0, 1, 2, 3, 4], start: '17:00', end: '21:00', target: 80 };
+        const key = JSON.stringify([list.map(o => o.id), rules, admin, px.week.kind, TC('text')]);
         if (box.dataset.exKey === key) return;
         box.dataset.exKey = key;
         const sel = (k, opts, cur) => `<select data-px-h="${k}">${opts.map(h => `<option value="${h}" ${Number(cur) === h ? 'selected' : ''}>${h} h</option>`).join('')}</select>`;
         const row = (k, name, hint, opts, extra) => `<div class="px-row"><div class="nm">${exEsc(name)}<small>${exEsc(hint)}</small></div>${sel(k, opts, px.ovr[k].h)}${extra || ''}<button class="btn" data-px-set="${k}" style="padding:7px 14px;">Ustaw</button></div>`;
-        box.innerHTML = (list.length ? list.map(o => `<div class="px-ovr"><span>🧭 ${exEsc(o.text || pxKind[o.kind] || o.kind)}</span><button class="btn" data-px-del="${exEsc(o.id)}" style="padding:5px 12px;">Usuń</button></div>`).join('')
-            + (list.length > 1 ? '<div style="text-align:right;margin-bottom:6px;"><button class="btn" data-px-del="*" style="padding:5px 12px;">Usuń wszystkie</button></div>' : '') : '')
+        const wk = px.week, dayNames = ['pn', 'wt', 'śr', 'cz', 'pt', 'so', 'nd'];
+        const weekly = '<div class="px-sec" style="margin-top:14px;font-weight:600;">Reguły tygodniowe</div>'
+          + '<div class="px-note">Powtarzają się co tydzień. Ręczne nadpisanie ma pierwszeństwo. Godzina „do” wcześniejsza niż „od” = przez północ.</div>'
+          + (rules.length ? rules.map(r => `<div class="px-ovr px-rule" style="${r.on ? '' : 'opacity:.55;'}"><span>🔁 ${exEsc(r.text)}${r.last ? `<small style="display:block;color:var(--muted);">Ostatnio: ${exEsc(r.last)}</small>` : ''}</span>`
+              + (admin ? `<span style="display:flex;gap:6px;white-space:nowrap;"><button class="btn" data-wk-on="${exEsc(r.id)}" style="padding:5px 10px;">${r.on ? 'Wyłącz' : 'Włącz'}</button><button class="btn" data-wk-del="${exEsc(r.id)}" style="padding:5px 10px;">Usuń</button></span>` : '') + '</div>').join('')
+            : '<div class="px-note">Brak reguł.</div>')
+          + (!admin ? '' : `<div class="px-row"><div class="nm">Akcja</div><select data-wk="kind">${[['charge', 'Ładuj z sieci'], ['no_sell', 'Nie sprzedawaj'], ['no_grid', 'Nie ładuj z sieci']].map(([k, l]) => `<option value="${k}"${wk.kind === k ? ' selected' : ''}>${l}</option>`).join('')}</select>`
+              + (wk.kind === 'charge' ? `<span style="font-size:12px;color:var(--muted);">do</span><input type="number" min="5" max="100" step="5" data-wk="target" value="${exEsc(wk.target)}" /><span style="font-size:12px;color:var(--muted);">%</span>` : '') + '</div>'
+            + `<div class="px-row" style="flex-wrap:wrap;">${dayNames.map((d, i) => `<label style="display:inline-flex;gap:4px;align-items:center;font-size:13px;"><input type="checkbox" data-wk-day="${i}"${wk.days.includes(i) ? ' checked' : ''}/>${d}</label>`).join('')}</div>`
+            + `<div class="px-row"><div class="nm">Godziny</div><input type="time" data-wk="start" value="${exEsc(wk.start)}" /><span style="color:var(--muted);">–</span><input type="time" data-wk="end" value="${exEsc(wk.end)}" /><button class="btn" data-wk-add="1" style="padding:7px 14px;">Dodaj regułę</button></div>`);
+        box.innerHTML = (list.length ? list.map(o => `<div class="px-ovr"><span>🧭 ${exEsc(o.text || pxKind[o.kind] || o.kind)}</span>${o.rule ? '' : `<button class="btn" data-px-del="${exEsc(o.id)}" style="padding:5px 12px;">Usuń</button>`}</div>`).join('')
+            + (manual.length > 1 ? '<div style="text-align:right;margin-bottom:6px;"><button class="btn" data-px-del="*" style="padding:5px 12px;">Usuń wszystkie</button></div>' : '') : '')
           + row('charge', 'Ładuj z sieci teraz', 'Do wybranego poziomu SOC, potem ładowanie samo się kończy.', [1, 2, 3, 4, 6, 8],
             `<span style="font-size:12px;color:var(--muted);">do</span><input type="number" min="5" max="100" step="5" value="${exEsc(px.ovr.charge.t)}" data-px-t="charge" /><span style="font-size:12px;color:var(--muted);">%</span>`)
           + row('no_sell', 'Nie sprzedawaj z baterii', 'Plan nie sprzeda energii z baterii przez ten czas.', [2, 4, 8, 12, 24, 48])
           + row('no_grid', 'Nie ładuj z sieci', 'Plan i harmonogram nie włączą ładowania z sieci przez ten czas.', [4, 8, 12, 24, 48])
-          + '<div class="px-note">Nadpisanie wygasa samo, a „nie sprzedawaj” i „nie ładuj z sieci” obowiązują w całym czasie ich trwania (plan nie proponuje wtedy sprzedaży / ładowania z sieci). Zabezpieczenia (zakaz sprzedaży energii z sieci, minimalny SOC) działają nadal.</div>';
+          + '<div class="px-note">Nadpisanie wygasa samo, a „nie sprzedawaj” i „nie ładuj z sieci” obowiązują w całym czasie ich trwania (plan nie proponuje wtedy sprzedaży / ładowania z sieci). Zabezpieczenia (zakaz sprzedaży energii z sieci, minimalny SOC) działają nadal.</div>'
+          + weekly;
         if (!box.dataset.exBound) {
           box.dataset.exBound = '1';
           box.addEventListener('change', (ev) => {
             const h = ev.target && ev.target.dataset && ev.target.dataset.pxH, t = ev.target && ev.target.dataset && ev.target.dataset.pxT;
             if (h) px.ovr[h].h = Number(ev.target.value);
             if (t) px.ovr[t].t = Number(ev.target.value);
+            const k = ev.target && ev.target.dataset && ev.target.dataset.wk, d = ev.target && ev.target.dataset && ev.target.dataset.wkDay;
+            if (k) { px.week[k] = k === 'target' ? Number(ev.target.value) : ev.target.value; if (k === 'kind') { box.dataset.exKey = ''; this._exOvr(); } }
+            if (d !== undefined && d !== null) { const n = Number(d); px.week.days = px.week.days.filter(x => x !== n).concat(ev.target.checked ? [n] : []).sort(); }
           });
           box.addEventListener('click', async (ev) => {
             const set = ev.target.closest && ev.target.closest('[data-px-set]'), del = ev.target.closest && ev.target.closest('[data-px-del]');
+            const wAdd = ev.target.closest && ev.target.closest('[data-wk-add]'), wDel = ev.target.closest && ev.target.closest('[data-wk-del]'), wOn = ev.target.closest && ev.target.closest('[data-wk-on]');
             try {
-              if (set) {
+              if (wAdd) {
+                const w = px.week, q = { kind: w.kind, days: w.days, start: w.start, end: w.end };
+                if (w.kind === 'charge') q.target = w.target;
+                if (!q.days.length || !q.start || !q.end || q.start === q.end) { this._showToast('❌ Wybierz dni i różne godziny od–do', true); return; }
+                await exCall(this, 'week_rule_set', q); this._showToast('✅ Dodano regułę');
+              } else if (wDel) {
+                await exCall(this, 'week_rule_delete', { id: wDel.dataset.wkDel }); this._showToast('✅ Usunięto regułę');
+              } else if (wOn) {
+                const cur = this._pvAttrs ? this._pvAttrs() : {}, r = (cur.week_rules || []).find(x => x && x.id === wOn.dataset.wkOn);
+                if (!r) return;
+                const q = { id: r.id, kind: r.kind, days: r.days, start: r.start, end: r.end, enabled: !r.on };
+                if (r.target) q.target = r.target;
+                await exCall(this, 'week_rule_set', q); this._showToast('✅ Zapisano regułę');
+              } else if (set) {
                 const k = set.dataset.pxSet, d = { kind: k, hours: px.ovr[k].h };
                 if (k === 'charge') d.target = px.ovr.charge.t;
                 set.disabled = true;

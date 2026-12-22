@@ -15,7 +15,7 @@ FLAT_DICTS = ("price_reaction", "notified", "alarms_active", "soc_day", "soc_pre
 # słowniki o dowolnej zawartości
 DICTS = ("accuracy_fc", "last_applied", "notify_cfg", "grid_target_plan", "auto_skip", "sale_plan", "sale_actual", "sale_power_plan", "dev_ctl",
          "plan_sig", "dev_done", "rejected_props", "analysis_cfg", "zeroed", "day_reviews", "arb_proof", "pv_caution", "deeds", "fleet", "pricefeed", "fullcharge", "plan_snaps", "advice_applied")
-LISTS = ("accuracy", "watches", "overrides", "auto_enabled", "auto_disabled", "auto_hist", "inbox", "settings_log")
+LISTS = ("accuracy", "watches", "overrides", "week_rules", "auto_enabled", "auto_disabled", "auto_hist", "inbox", "settings_log")
 FLOATS = ("today_charge", "today_pv", "yesterday_charge", "yesterday_pv")
 INTS = ("inbox_seq", "settings_log_seq")
 STRS = ("accuracy_done", "today_date", "yesterday_date", "report_sent", "sale_report_done", "pv_streak_day", "review_done")
@@ -70,7 +70,7 @@ def sanitize(state: dict[str, Any]) -> list[str]:
         if k in state and state[k] is not None and not isinstance(state[k], dict):
             reset(k, None)
     # wpisy list muszą być słownikami (watch.py, overrides.py, inbox.py, historia auto-stosowania czytają je przez .get)
-    for k in ("watches", "overrides", "auto_hist", "inbox", "settings_log"):
+    for k in ("watches", "overrides", "week_rules", "auto_hist", "inbox", "settings_log"):
         lst = state.get(k)
         if isinstance(lst, list) and any(not isinstance(x, dict) for x in lst):
             state[k] = [x for x in lst if isinstance(x, dict)]

@@ -41,7 +41,7 @@ _SERVICES = (
     "watch_write", "watch_status", "watch_clear", "health_check", "monthly_report", "get_plan",
     "diag_store_get_all", "diag_store_set", "diag_store_delete",
     "notify_settings_get", "notify_settings_set", "notify_test", "inbox_action", "log_clear", "devices_get", "devices_set", "devices_discover", "insights_get", "pv_chart_get", "self_test", "diagnostic_report",
-    "override_set", "override_clear", "plan_pause_set", "plan_pause_clear", "quick_set", "quick_clear", "analysis_get", "analysis_set", "control_test", "settings_log_get",
+    "override_set", "override_clear", "week_rule_set", "week_rule_delete", "plan_pause_set", "plan_pause_clear", "quick_set", "quick_clear", "analysis_get", "analysis_set", "control_test", "settings_log_get",
     "profiles_get", "profile_apply", "profile_revert", "profile_save", "profile_delete", "profile_schedule", "profile_schedule_clear", "pv_caution_apply", "pv_caution_revert", "pv_caution_dismiss", "advice_apply", "advice_revert", "settings_export", "settings_import",
     "grid_outage_test", "expand_estimate", "fleet_get", "fleet_set", "energybill_get", "energybill_set", "energybill_reading", "energybill_backfill", "energybill_invoice", "forecast_scorecard",
 )
@@ -500,6 +500,25 @@ def _register_services(hass: HomeAssistant) -> None:
         await rt.override_tick(now)
         return {"overrides": [dict(o, text=rt.override_text(o)) for o in items]}
 
+    async def handle_week_rule_set(call):
+        await _require_admin(hass, call)
+        rt = _need_runtime(hass)
+        raw = {k: call.data.get(k) for k in ("id", "kind", "days", "start", "end", "target") if call.data.get(k) is not None}
+        raw["on"] = bool(call.data.get("enabled", True))
+        try:
+            res = rt.week_rule_set(raw)
+        except ValueError as err:
+            raise HomeAssistantError(f"Reguła: {err}") from err
+        await rt.override_tick(dt_util.now())
+        return res
+
+    async def handle_week_rule_delete(call):
+        await _require_admin(hass, call)
+        rt = _need_runtime(hass)
+        res = rt.week_rule_delete(str(call.data.get("id") or ""))
+        await rt.override_tick(dt_util.now())
+        return res
+
     # --- profile pracy: podgląd dla każdego, zastosowanie i cofnięcie tylko administrator
     async def handle_profiles_get(call):
         return _need_runtime(hass).profile_view()
@@ -747,6 +766,8 @@ def _register_services(hass: HomeAssistant) -> None:
         ("diagnostic_report", handle_diagnostic_report, SupportsResponse.ONLY),
         ("override_set", handle_override_set, SupportsResponse.OPTIONAL),
         ("override_clear", handle_override_clear, SupportsResponse.OPTIONAL),
+        ("week_rule_set", handle_week_rule_set, SupportsResponse.OPTIONAL),
+        ("week_rule_delete", handle_week_rule_delete, SupportsResponse.OPTIONAL),
         ("plan_pause_set", handle_plan_pause_set, SupportsResponse.OPTIONAL),
         ("plan_pause_clear", handle_plan_pause_clear, SupportsResponse.OPTIONAL),
         ("quick_set", handle_quick_set, SupportsResponse.OPTIONAL),

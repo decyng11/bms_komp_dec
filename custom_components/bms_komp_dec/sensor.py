@@ -139,7 +139,7 @@ class BmsRuntimeSensor(BmsBaseEntity, SensorEntity):
         "price_buy_tomorrow_state", "price_buy_tomorrow_note", "prices_buy_tomorrow_est", "price_buy_tomorrow_est_note",
         "pv_forecast_source", "pv_hourly_today", "pv_hourly_tomorrow", "pv_daily", "pv_sources", "pv_fallback", "assumptions",
         "prices_today", "prices_tomorrow", "rce_today", "rce_tomorrow",
-        "devices", "power_total", "advice", "godziny", "accuracy", "table", "yesterday", "pause", "quick", "overrides", "soc_history", "why", "control_test", "issues", "reviews",
+        "devices", "power_total", "advice", "godziny", "accuracy", "table", "yesterday", "pause", "quick", "overrides", "week_rules", "soc_history", "why", "control_test", "issues", "reviews",
     })
 
     def __init__(self, coordinator, key, name, unit, icon):
@@ -447,7 +447,9 @@ class BmsRuntimeSensor(BmsBaseEntity, SensorEntity):
             return {"why": rt.why_now(now), "table": pt["rows"], "table_totals": pt["totals"],
                     "yesterday": rt.yesterday_table(), "pause": rt.plan_pause_view(now), "quick": rt.quick_view(now),
                     "today_text": planview.day_sentence(pt["rows"], now.date().isoformat(), now.hour),
-                    "overrides": [dict(o, text=rt.override_text(o)) for o in rt.override_list(now)],
+                    # okna reguł tygodniowych pokazujemy dopiero, gdy trwają (same reguły są w "week_rules")
+                    "overrides": [dict(o, text=rt.override_text(o)) for o in rt.override_list(now) if not o.get("rule") or o["start"] <= now.timestamp()],
+                    "week_rules": rt.week_rules_view(),
                     "soc_history": rt.soc_history(7), "control_test": rt.state.get("control_test"),
                     "generated_at": (rt.plan() or {}).get("generated_at")}
         if self._key == "forecast_accuracy":
