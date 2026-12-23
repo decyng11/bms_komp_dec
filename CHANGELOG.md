@@ -1,3 +1,16 @@
+# EMS komp-dec 0.9.6.15
+
+- **Prostsza zakładka Zysk:** dzisiejszy bilans z wykresem 14 dni, jedna kwota oszczędności z 30 dni, „Co EMS zrobił dziś” i dwa odnośniki. Funkcje automatyczne, rezerwa SOC i porady są w Ustawienia → EMS; cel, prognoza rachunku, raport miesięczny i godziny wg PGE w Ustawienia → Rachunek za prąd; oszczędności, trafność prognoz, symulacja, zanik sieci, rozbudowa, zdrowie baterii i dziennik w nowej pozycji Ustawienia → Analizy i narzędzia. Z panelu usunięte: mapa cieplna i kalendarz cen, tabela arbitrażu, oś decyzji planu, zużycie baterii w zł, warianty „sama bateria” i „zasługa EMS”, drugi wykres dzienny i „co EMS zrobił za Ciebie”; „rok do roku” pojawia się dopiero przy danych sprzed roku.
+- **Konto PGE (nieoficjalne API aplikacji mobilnej):** logowanie w Ustawieniach, faktury, kwota i termin płatności, bank energii. Nie sprawdzone na prawdziwym koncie.
+- **Licznik operatora (Tauron, Enea) i Pstryk:** godzinowy pobór i oddanie obok pomiaru EMS; zużycie i koszty Pstryka z encji zainstalowanej integracji. Sprawdzone tylko na symulowanych odpowiedziach.
+- **Rachunek:** porównanie z fakturą PGE (okres i kWh z faktury wobec liczników EMS).
+- **Reguły tygodniowe i strategie:** ładowanie / bez sprzedaży / bez ładowania w wybrane dni i godziny; trzy strategie w profilach pracy.
+- **Mini karta „Kiedy włączyć?”** (`bms-when-card`): podpowiedź ręcznego włączenia zmywarki, pralki i suszarki z powodem.
+- **Próg napięcia stringu PV** dobierany z typu falownika (HV 3F 950 V, LV 3F 750 V).
+- **Domownik bez praw administratora tylko ogląda:** zmiany liczb, przełączników, godzin, przycisków i rejestrów falownika są odrzucane; nie widzi też danych z kont PGE i operatora. Automatyzacje działają bez zmian.
+- **STOP sprzedaży i ładowania** jest ponawiany, aż falownik potwierdzi.
+- **Odporność:** uszkodzony zapis w `.storage` nie wyłącza funkcji; złe wartości w usługach są odrzucane lub zastępowane domyślnymi; Chart.js tylko z kopii dostarczonej z integracją.
+
 # EMS komp-dec 0.9.6.14
 
 - **Liczniki „dziś” nie zerują się po zerwaniu połączenia:** nowy moduł `daycounters.py` pilnuje sześciu dziennych liczników (PV, zużycie, sieć import/eksport, bateria ładowanie/rozładowanie). Gdy odczyt z falownika spadnie w ciągu doby o więcej niż 0,3 kWh, EMS dolicza wartość sprzed spadku i „dziś” rośnie dalej (też w sensorach `bms_energy_*_today`, panelu i statystykach). Chwilowy błąd (odczyt wraca w 10 minut) jest cofany, zerowanie falownika po północy nie jest uznawane za reset, a korekta przeżywa restart HA. Każda korekta trafia do dziennika decyzji. Test `test_daycounters.py` (16 sprawdzeń, mutacja).

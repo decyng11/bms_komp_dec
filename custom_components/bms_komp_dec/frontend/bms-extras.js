@@ -9,6 +9,15 @@
     const BMS_INFO = { card: shared.version || '', url: shared.urlVersion || '' };
     // Co nowego po aktualizacji: pokazywane raz na przeglądarkę, po zmianie wersji karty. Dopisuj nową wersję na górze.
     const WHATS_NEW = {
+      '0.9.6.15': {
+        items: [
+          ['Prostsza zakładka Zysk', 'Zysk pokazuje tylko dzisiejszy bilans, oszczędność z 30 dni, to, co EMS zrobił dziś, i dwa odnośniki. Funkcje automatyczne i porady są w Ustawienia → EMS, cel i raport miesięczny w Ustawienia → Rachunek za prąd, a oszczędności, trafność prognoz, symulacja, bateria i pełny dziennik w Ustawienia → Analizy i narzędzia.'],
+          ['Konto PGE i licznik operatora', 'W Ustawieniach można zalogować się do PGE (faktury, kwota, termin, bank energii) oraz do licznika Tauron i Enea; Rachunek pokazuje też dane z integracji Pstryk. Połączenia nie były jeszcze sprawdzone na prawdziwych kontach.'],
+          ['Reguły tygodniowe, strategie i mini karta', 'Reguły na wybrane dni i godziny (ładowanie, bez sprzedaży, bez ładowania), trzy strategie w profilach pracy oraz mini karta „Kiedy włączyć?” dla domowników.'],
+          ['Domownicy tylko oglądają', 'Użytkownik Home Assistant bez praw administratora nie zmieni już ustawień EMS ani falownika i nie zobaczy danych z kont PGE i operatora.'],
+          ['Pewniejszy STOP i zapis danych', 'STOP sprzedaży i ładowania jest ponawiany po przerwie w łączności, aż falownik potwierdzi. Uszkodzony zapis nie wyłącza funkcji, a wykresy nie pobierają nic z internetu.'],
+        ]
+      },
       '0.9.6.14': {
         items: [
           ['Ranking taryf na Twoim poborze', 'W Ustawienia → Analizy i narzędzia jest tabela: koszt Twojego poboru z sieci (ostatnie 30 dób, godzina po godzinie) w każdej z 27 gotowych taryf, w tym dynamicznych, z różnicą do Twojej taryfy.'],
@@ -2525,6 +2534,6 @@
 
   };
   install.contract = 1;
-  install.version = '0.9.6.14';
+  install.version = '0.9.6.15';
   window.__bmsExtrasInstall = install;
 })();
