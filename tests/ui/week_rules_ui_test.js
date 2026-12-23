@@ -39,6 +39,6 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   await sleep(1500);
   ok(/pobrano 0,5 kWh/.test(await box()), 'lista odświeża się po nowym wyniku');
   await e.q(() => __el.shadowRoot.querySelector('[data-tile="ch-override"]').scrollIntoView());
-  await e.page.locator('[data-tile="ch-override"]').screenshot({ path: '/mnt/user-data/outputs/reguly-tygodniowe.png' });
+  await e.page.locator('[data-tile="ch-override"]').screenshot({ path: 'week_rules.png' });
   await b.close(); console.log('WEEKUI fails=' + fails); process.exit(fails ? 1 : 0);
 })();
