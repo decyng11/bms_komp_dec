@@ -16,15 +16,15 @@ async function mk(b, bill) {
     window.__svc['bms_komp_dec.insights_get'] = () => ({ response: Object.assign(JSON.parse(JSON.stringify(base)), bill === undefined ? {} : { bill: JSON.parse(JSON.stringify(bill)) }) });
     window.__el.hass = window.__mk();
   }, [BASE(), bill]);
-  await tab(e, 'log'); await sleep(1200);
+  await tab(e, 'bill'); await sleep(1200);
   return e;
 }
-const q = (e, sel) => e.q((sel) => { const x = __el.shadowRoot.querySelector('#exAccBox ' + sel); return x ? { t: x.textContent.replace(/\s+/g, ' ').trim(), s: x.getAttribute('data-status'), w: (x.querySelector('[data-role="bar"]') || {}).style ? x.querySelector('[data-role="bar"]').style.width : null } : null; }, sel);
+const q = (e, sel) => e.q((sel) => { const x = __el.shadowRoot.querySelector('#exGoalBox ' + sel); return x ? { t: x.textContent.replace(/\s+/g, ' ').trim(), s: x.getAttribute('data-status'), w: (x.querySelector('[data-role="bar"]') || {}).style ? x.querySelector('[data-role="bar"]').style.width : null } : null; }, sel);
 
 (async () => {
   const b = await chromium.launch();
   const e = await mk(b, BILL());
-  const lm = await e.q(() => { const x = __el.shadowRoot.querySelector('#exAccBox [data-role="load-month"]'); if (!x) return null; return { sum: x.querySelector('[data-role="lm-sum"]').textContent.replace(/\s+/g, ' '), rows: [...x.querySelectorAll('[data-role="lm-row"]')].map(r => [...r.children].map(c => c.textContent.trim())) }; });
+  const lm = await e.q(() => { const x = __el.shadowRoot.querySelector('#exGoalBox [data-role="load-month"]'); if (!x) return null; return { sum: x.querySelector('[data-role="lm-sum"]').textContent.replace(/\s+/g, ' '), rows: [...x.querySelectorAll('[data-role="lm-row"]')].map(r => [...r.children].map(c => c.textContent.trim())) }; });
   ok(lm && /Dotąd 94,0 kWh/.test(lm.sum) && /~227,0 kWh/.test(lm.sum) && /~321,0 kWh/.test(lm.sum) && /śr. 9,4/.test(lm.sum) && /poprzedni miesiąc 279,0/.test(lm.sum), 'sumy miesiąca: ' + JSON.stringify(lm && lm.sum));
   ok(lm && lm.rows.length === 3 && lm.rows[0].join('|') === '09.11|12,0|10,0|−2,0', 'dzień miniony: prognoza obok realnego i różnica: ' + JSON.stringify(lm && lm.rows[0]));
   ok(lm && /dziś/.test(lm.rows[1][0]) && lm.rows[1][1] === '~11,0' && lm.rows[2][2] === '—', 'dziś i przyszłość: prognoza z tyldą, brak realnego: ' + JSON.stringify(lm && lm.rows));

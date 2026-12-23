@@ -1,4 +1,4 @@
-// Zakładka „Zysk i log”: wartości ze stanów i atrybutów encji są pokazywane jako tekst, nie wykonywane jako HTML.
+// Zakładka Zysk i bloki z niej przeniesione (EMS): wartości ze stanów i atrybutów encji są pokazywane jako tekst, nie wykonywane jako HTML.
 const { openCard, chromium } = require('./ui_env');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let PASS = 0, FAIL = 0;
@@ -15,13 +15,19 @@ const check = (n, c, x) => { if (c) PASS++; else { FAIL++; console.log('FAIL:', 
   }, P);
   await e.q(() => __el.shadowRoot.querySelector('[data-tab="log"]').click());
   await sleep(900);
-  const r = await e.q(() => {
-    const c = __el.shadowRoot.querySelector('[data-tab-content="log"]');
-    return { img: c.querySelectorAll('img[src="x"]').length, xss: window.__xss || 0, text: c.textContent.includes('Rezerwa SOC'), shown: c.textContent.includes('<img src=x') };
-  });
-  check('zakładka Zysk narysowana', r.text, r);
-  check('wartości widoczne jako tekst', r.shown, r);
-  check('nic z wartości nie stało się elementem HTML ani się nie wykonało', r.img === 0 && r.xss === 0, r);
+  const read = (tab, word) => e.q(([tab, word]) => {
+    const c = __el.shadowRoot.querySelector(`[data-tab-content="${tab}"]`);
+    return { img: c.querySelectorAll('img[src="x"]').length, xss: window.__xss || 0, text: c.textContent.includes(word), shown: c.textContent.includes('<img src=x') };
+  }, [tab, word]);
+  const r = await read('log', 'Dzisiaj');
+  await e.q(() => __el.shadowRoot.querySelector('.tab[data-tab="ems"]').click());
+  await sleep(900);
+  const m = await read('ems', 'Rezerwa SOC');
+  for (const [n, x] of [['Zysk', r], ['EMS', m]]) {
+    check(n + ' narysowane', x.text, x);
+    check(n + ': wartości widoczne jako tekst', x.shown, x);
+    check(n + ': nic z wartości nie stało się elementem HTML ani się nie wykonało', x.img === 0 && x.xss === 0, x);
+  }
   await b.close();
   console.log(`XSS_ZYSK PASS=${PASS} FAIL=${FAIL}`);
   process.exit(FAIL ? 1 : 0);

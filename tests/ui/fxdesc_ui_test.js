@@ -9,7 +9,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     const e = await openCard(b, { admin: true, mobile: true });
     await e.page.setViewportSize({ width: w, height: 800 });
     await e.q((w) => { document.getElementById('h').style.width = w + 'px'; }, w);
-    await tab(e, 'log'); await sleep(600);
+    await tab(e, 'ems'); await sleep(600);
     const r = await e.q(() => { const R = __el.shadowRoot; const d = [...R.querySelectorAll('.fx-desc')], n = [...R.querySelectorAll('.fx-ndesc')];
       return { d: d.length, empty: d.filter(x => x.textContent.trim().length < 40).length, n: n.length, nEmpty: n.filter(x => x.textContent.trim().length < 20).length,
         toggles: R.querySelectorAll('.fx-help').length, doc: document.documentElement.scrollWidth,

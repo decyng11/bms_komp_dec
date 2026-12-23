@@ -19,9 +19,12 @@ const js = (body) => (r) => r.fulfill({ contentType: 'application/javascript', b
   await openModes(e);
   ok(await e.q(() => __el.shadowRoot.querySelectorAll('#dgBody [data-act="mode-sw"]').length === 14), 'awaria 404 dodatków: Diagnostyka → Tryby działa (osobny moduł)');
   await tab(e, 'charts'); await sleep(300);
-  await tab(e, 'log'); await sleep(600);
+  await tab(e, 'tools'); await sleep(600);
   ok(/Nie udało się wczytać modułu dodatków/.test(await sr(e, '#exReportBox')) && /Nie udało się wczytać modułu dodatków/.test(await sr(e, '#exHealthBox')), 'awaria 404: panele raportu i zdrowia pokazują błąd');
-  ok(/Bilans w PLN/.test(await sr(e, '#logTabBody')) && /Dziennik decyzji/.test(await sr(e, '#logTabBody')), 'awaria 404: reszta zakładki „Zysk i log” działa');
+  ok(await e.q(() => !!__el.shadowRoot.querySelector('#journalBox').children.length), 'awaria 404: dziennik działa bez modułu dodatków');
+  await tab(e, 'log'); await sleep(300);
+  ok(/Dzisiaj/.test(await sr(e, '#logTabBody')) && /Co EMS zrobił dziś/.test(await sr(e, '#logTabBody')), 'awaria 404: zakładka Zysk działa');
+  await tab(e, 'tools'); await sleep(300);
   ok(reqCount(e) <= 2, 'awaria 404: brak pętli pobierania (żądań: ' + reqCount(e) + ')');
   await sleep(11000);
   ok(reqCount(e) <= 2, 'awaria 404: po 11 s nadal brak pętli (żądań: ' + reqCount(e) + ')');
@@ -31,7 +34,7 @@ const js = (body) => (r) => r.fulfill({ contentType: 'application/javascript', b
   await e.page.waitForFunction(() => !!__el.shadowRoot.querySelector('#exPlanCv'), null, { timeout: 8000 });
   await openSec(e, 'wizard'); await sleep(600);
   ok(await e.q(() => !!__el.shadowRoot.querySelector('#exWizBox [data-ex="wiz-run"]')), 'ponowienie po naprawie: plan i kreator (Diagnostyka) działają');
-  await tab(e, 'log'); await sleep(500);
+  await tab(e, 'tools'); await sleep(500);
   ok(/Bilans z siecią/.test(await sr(e, '#exReportBox')) && /Sprawność cyklu/.test(await sr(e, '#exHealthBox')), 'ponowienie po naprawie: raport i zdrowie działają');
   ok(e.errs.filter((x) => !/404|Failed to load resource/.test(x)).length === 0, '1: brak błędów JS ' + JSON.stringify(e.errs));
   await e.ctx.close();

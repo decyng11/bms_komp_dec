@@ -192,7 +192,7 @@ async def runtime_part():
     check("przed 9:00 cisza", not pcn(hass))
     await rt.monitor._pv_caution(at(2026, 11, 20, 9, 30))
     m = pcn(hass)
-    check("rano: powiadomienie z propozycją i wskazówką gdzie zatwierdzić", len(m) == 1 and "z 0% do 20%" in m[0][2]["message"] and "Trafność prognoz" in m[0][2]["message"], m)
+    check("rano: powiadomienie z propozycją i wskazówką gdzie zatwierdzić", len(m) == 1 and "z 0% do 20%" in m[0][2]["message"] and "Porady do ustawień" in m[0][2]["message"], m)
     await rt.monitor._pv_caution(at(2026, 11, 20, 15, 0)); await rt.monitor._pv_caution(at(2026, 11, 21, 10, 0))
     check("ta sama propozycja w tym samym tygodniu: bez powtórki", len(pcn(hass)) == 1, len(pcn(hass)))
     check("wpis w skrzynce panelu", any(i.get("kind") == "pv_caution" for i in rt.state.get("inbox", [])))

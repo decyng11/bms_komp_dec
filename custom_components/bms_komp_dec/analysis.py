@@ -1,4 +1,4 @@
-"""Analizy dla zakładki „Zysk i log”: porównanie taryf na własnym poborze (11) i symulacja roczna / zwrot z inwestycji (12).
+"""Analizy dla strony „Analizy i narzędzia”: porównanie taryf na własnym poborze (11) i symulacja roczna / zwrot z inwestycji (12).
 
 Wszystko to SZACUNKI z godzinowych koszyków i dziennych kosztów Insights (a nie z faktur): bez opłat stałych,
 bez zmiany zachowania EMS przy innej taryfie."""

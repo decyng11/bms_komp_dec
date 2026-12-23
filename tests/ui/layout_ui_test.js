@@ -71,12 +71,12 @@ let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m);
   ok((await ids('charts')).indexOf('ch-prices') === 11 && await e.q(() => localStorage.getItem('bms_panel_layout') === null), 'reset całości: wszystko domyślne, zapis usunięty');
 
   // zakładka Zysk i log: kafelki powstają od nowa przy rysowaniu — układ musi przetrwać
-  await e.q(() => { __el._layoutMove('log', 'log-journal', -1); __el._layoutToggle('log-bilans'); });
+  await e.q(() => { __el._layoutMove('log', 'log-links', -1); __el._layoutToggle('log-bilans'); });
   await e.q(() => __el.shadowRoot.querySelector('[data-tab="main"]').click());
   await e.q(() => { __el._lastLogKey = null; __el.shadowRoot.querySelector('[data-tab="log"]').click(); });
   await e.page.waitForTimeout(500);
   const lg = await ids('log');
-  ok(lg.indexOf('log-journal') === lg.indexOf('log-auto') - 1 && (await off()).includes('log-bilans'), 'log: kolejność i ukrycie przetrwały ponowne rysowanie: ' + JSON.stringify(lg));
+  ok(lg.indexOf('log-links') === lg.indexOf('log-today') - 1 && (await off()).includes('log-bilans'), 'log: kolejność i ukrycie przetrwały ponowne rysowanie: ' + JSON.stringify(lg));
   await e.q(() => { __el._lastLogKey = null; __el._renderLogTab(); });
   ok((await off()).includes('log-bilans'), 'log: ukrycie po kolejnym odświeżeniu');
   await e.q(() => __el._layoutReset());
@@ -87,7 +87,7 @@ let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m);
   const e2 = await openCard(b, { admin: true });
   await e2.q((v) => { localStorage.setItem('bms_panel_layout', v); __el._applyLayout(); }, saved);
   const emsIds = await e2.q(() => [...__el.shadowRoot.querySelector('[data-tab-content="ems"]').children].filter(n => n.dataset.tile).map(n => n.dataset.tile));
-  ok(emsIds.indexOf('ems-gridcharge') === emsIds.length - 2 && await e2.q(() => __el.shadowRoot.querySelector('[data-tile="ch-hourly"]').hasAttribute('data-tile-off')), 'nowa instancja karty odtwarza zapisany układ');
+  ok(emsIds.indexOf('ems-gridcharge') === emsIds.length - 4 && await e2.q(() => __el.shadowRoot.querySelector('[data-tile="ch-hourly"]').hasAttribute('data-tile-off')), 'nowa instancja karty odtwarza zapisany układ');
   for (const bad of ['{', '[]', 'null', '{"order":"x","hidden":"y"}', '{"order":{"main":["zly","main-plan",5]},"hidden":["nie-ma",1]}', '{"order":{"main":["main-plan","main-plan"]},"hidden":[]}']) {
     const r = await e2.q((v) => { localStorage.setItem('bms_panel_layout', v); __el._applyLayout(); const c = __el.shadowRoot.querySelector('[data-tab-content="main"]'); return [...c.children].filter(n => n.dataset.tile).map(n => n.dataset.tile + (n.hasAttribute('data-tile-off') ? '!' : '')); }, bad);
     ok(r.length === 3 && new Set(r.map(x => x.replace('!', ''))).size === 3, 'uszkodzony zapis ' + bad.slice(0, 40) + ' → brak błędu, 3 kafelki: ' + JSON.stringify(r));

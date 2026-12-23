@@ -62,11 +62,13 @@ const fs = require('fs');
     const body = el.shadowRoot.getElementById('logTabBody');
     res.logText = body.innerText;
     res.escaped = !body.innerHTML.includes('<b>x</b>');
-    // przełącznik + usługa
-    const sw = body.querySelector('[data-switch="switch.bms_profit_check"]');
-    sw.click();
-    body.querySelector('[data-service="undo_auto_apply"]').click();
-    const inp = body.querySelector('input[data-number="number.bms_low_price_threshold"]');
+    // przełącznik + usługa (Ustawienia → EMS → Funkcje automatyczne)
+    el.shadowRoot.querySelector('.tab[data-tab="ems"]').click();
+    const auto = el.shadowRoot.getElementById('autoBox');
+    res.autoText = auto.innerText;
+    auto.querySelector('[data-switch="switch.bms_profit_check"]').click();
+    auto.querySelector('[data-service="undo_auto_apply"]').click();
+    const inp = auto.querySelector('input[data-number="number.bms_low_price_threshold"]');
     inp.value = '0.05'; inp.dispatchEvent(new Event('change', { bubbles: true }));
     await new Promise(r => setTimeout(r, 50));
     res.calls = calls;

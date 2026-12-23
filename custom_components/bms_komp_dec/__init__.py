@@ -452,7 +452,7 @@ def _register_services(hass: HomeAssistant) -> None:
         dropped = len([x for x in items if isinstance(x, dict)]) - len(saved)
         return {"devices": saved, "dropped": max(0, dropped)}
 
-    # --- oszczędności i trafność prognoz (zakładka „Zysk i log”): odczyt dla każdego
+    # --- oszczędności i trafność prognoz (Zysk, Analizy i narzędzia): odczyt dla każdego
     async def handle_insights_get(call):
         rt = _need_runtime(hass)
         lf = getattr(rt.coordinator, "load_forecast", None)

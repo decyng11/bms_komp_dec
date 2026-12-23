@@ -11,7 +11,7 @@
     const WHATS_NEW = {
       '0.9.6.14': {
         items: [
-          ['Ranking taryf na Twoim poborze', 'W Zysk i log nowa tabela: koszt Twojego poboru z sieci (ostatnie 30 dób, godzina po godzinie) w każdej z 27 gotowych taryf, w tym dynamicznych, z różnicą do Twojej taryfy.'],
+          ['Ranking taryf na Twoim poborze', 'W Ustawienia → Analizy i narzędzia jest tabela: koszt Twojego poboru z sieci (ostatnie 30 dób, godzina po godzinie) w każdej z 27 gotowych taryf, w tym dynamicznych, z różnicą do Twojej taryfy.'],
           ['Kalkulator oszczędności bez dziwnych liczb', 'Ceny orientacyjne G11 i strefowej są aktualne (około 1,10 i 1,25/0,61 zł brutto), a po wybraniu gotowej taryfy porównania używają jej cen. Roczny zysk z PV uwzględnia porę roku, więc kilka zimowych dni nie zawyża ani nie zaniża wyniku liniowym ×365.'],
           ['Koniec fałszywego alarmu na falownikach HV', 'Na Deye HV flagi „battery_1_alarm” i „battery_1_fault” są włączone także przy zdrowym systemie, więc nie pokazują już czerwonego alarmu. Kody błędów Fxx działają jak dotąd.'],
         ]
@@ -477,10 +477,10 @@
       },
 
       _exLog() {
-        if (!this._tabNeeds('log')) return;
+        const t = this._activeTab;
         this._exInsights();
-        this._exReport();
-        this._exHealth();
+        if (t === 'bill' || t === 'tools') this._exReport();   // raport: Rachunek za prąd (albo Analizy, gdy Rachunek wyłączony)
+        if (t === 'tools') this._exHealth();
       },
 
       // ------------------------------------------------------------ ocena prognoz na historii (Ustawienia → Modele → dół)
@@ -1219,7 +1219,7 @@
     });
 
     // =====================================================================
-    //  RAPORT MIESIĘCZNY i ZDROWIE BATERII (zakładka „Zysk i log”)
+    //  RAPORT MIESIĘCZNY (Rachunek za prąd) i ZDROWIE BATERII (Analizy i narzędzia)
     // =====================================================================
     const exPct = (v, d) => { const n = exNum(v); return n === null ? '—' : n.toFixed(d == null ? 0 : d).replace('.', ',') + '%'; };
     const exTile = (l, v, s) => `<div class="ex-tile"><div class="l">${l}</div><div class="v">${v}</div>${s ? `<div class="s">${s}</div>` : ''}</div>`;
@@ -1277,7 +1277,7 @@
         const neg = Number(rep.neg_export_kwh) > 0.05 ? `<div>⚠ Energia oddana przy ujemnej cenie RCE: <b>${exFmt(rep.neg_export_kwh, 1)} kWh</b></div>` : '';
         box.innerHTML = nav + `<div class="ex-tiles">${tiles.join('')}</div>${bars}
           <div class="ex-lines">${best}${worst}${neg}</div>
-          <div class="ex-note">Bilans liczony jest z mocy sieci i cen chwilowych (jak „Bilans w PLN” wyżej), więc może się różnić od rachunku. „Oszczędność” to szacunek: koszt zużytej energii po średniej cenie zakupu z tego miesiąca minus faktyczny bilans — bez opłat stałych.</div>`;
+          <div class="ex-note">Bilans liczony jest z mocy sieci i cen chwilowych (jak bilans w zakładce Zysk), więc może się różnić od rachunku. „Oszczędność” to szacunek: koszt zużytej energii po średniej cenie zakupu z tego miesiąca minus faktyczny bilans — bez opłat stałych.</div>`;
       },
 
       async _exRepGo(action) {
@@ -1359,11 +1359,15 @@
         this._exMonitor();
       },
       _exInsights() {
-        const sb = this._el('exSavBox'), ab = this._el('exAccBox');
-        if (!sb && !ab) return;
+        const t0 = this._activeTab, tools = t0 === 'tools';
+        const mini = this._tileOn('log-savings') ? this._el('exSavMini') : null;
+        const sb = tools ? this._el('exSavBox') : null, ab = tools ? this._el('exAccBox') : null, tb = tools ? this._el('exToolsBox') : null;
+        const gb = tools || t0 === 'bill' ? this._el('exGoalBox') : null;
+        const av = this._tileOn('ems-advice') ? this._el('exAdviceBox') : null;
+        if (!mini && !sb && !ab && !tb && !gb && !av) return;
         const s = this._exS().ins;
         if (!s.loading && Date.now() - s.at > 300000) this._exInsLoad();
-        [sb, ab].forEach((box) => {
+        [sb, tb, av].forEach((box) => {
           if (!box || box.dataset.exBound) return;
           box.dataset.exBound = '1';
           box.addEventListener('input', (ev) => {
@@ -1385,8 +1389,13 @@
           });
         });
         const key = JSON.stringify([s.at, s.err, s.period, !!s.data, TC('text'), s.cbusy, s.cmsg, this._dgIsAdmin(), JSON.stringify((s.data && s.data.pv_caution) || null), JSON.stringify((s.data && s.data.bill) || null), JSON.stringify(s.tools ? [s.tools.out, s.tools.exp, s.tools.busy, s.tools.err] : null), JSON.stringify((s.data && [s.data.deeds, s.data.advice, s.data.advice_done, s.data.price_views]) || null)]);
-        if (sb && sb.dataset.exKey !== key) { sb.dataset.exKey = key; sb.innerHTML = this._exSavHtml(); }
-        if (ab && ab.dataset.exKey !== key) { ab.dataset.exKey = key; ab.innerHTML = this._exAccHtml(); }
+        const put = (box, html) => { if (box && box.dataset.exKey !== key) { box.dataset.exKey = key; box.innerHTML = html(); } };
+        put(mini, () => this._exSavMiniHtml());
+        put(sb, () => this._exSavHtml());
+        put(ab, () => this._exAccHtml());
+        put(tb, () => this._exToolsHtml(s));
+        put(gb, () => this._exBillHtml(s) + this._exCostHtml(s));
+        put(av, () => this._exAdviceHtml(s));
       },
       async _exAdviceAct(service, id) {
         const s = this._exS().ins;
@@ -1418,7 +1427,7 @@
       // „💰 Rachunek i cel”: prognoza bilansu do końca miesiąca, cel miesięczny, rozbicie miesiąca, skarbonka (dane z insights_get.bill)
       _exBillHtml(s) {
         const b = s.data && s.data.bill && typeof s.data.bill === 'object' ? s.data.bill : null;
-        if (!b) return '';
+        if (!b) return s.data ? '' : (s.err ? `<div class="chart-empty" style="color:var(--red);">Nie udało się wczytać: ${exEsc(s.err)}</div>` : '<div class="chart-empty">Ładowanie…</div>');
         const n = (v) => (typeof v === 'number' && isFinite(v)) ? v : null;
         const zl = (v, sign) => { const x = n(v); return x === null ? '—' : `${sign && x >= 0 ? '+' : ''}${exFmt(x, 2)} zł`; };
         const bar = (pct, col) => { const w = Math.max(0, Math.min(100, n(pct) === null ? 0 : n(pct))); return `<div style="height:8px;border-radius:4px;background:var(--border,rgba(128,128,128,.25));overflow:hidden;margin:4px 0;"><div data-role="bar" style="height:100%;width:${w}%;background:${col};"></div></div>`; };
@@ -1468,43 +1477,37 @@
           if (pg.payback_date === 'zwrócone') when = 'Instalacja już się zwróciła.';
           else if (typeof pg.payback_date === 'string' && n(pg.years_left) !== null) when = `Przy obecnym tempie zwrot ok. ${exEsc(pg.payback_date)} (za ${exFmt(pg.years_left, 1)} lat).`;
           else if (pct !== null) when = 'Data zwrotu pojawi się po 14 dobach z dodatnią oszczędnością.';
-          const inv = n(pg.invest) !== null ? ` z nakładu ${zl(pg.invest)}` : ' (podaj nakład w „Symulacja roczna i zwrot z inwestycji”, żeby zobaczyć procent zwrotu)';
+          const inv = n(pg.invest) !== null ? ` z nakładu ${zl(pg.invest)}` : ' (podaj nakład w „Analizy i narzędzia → Symulacja roczna”, żeby zobaczyć procent zwrotu)';
           parts.push(`<div data-role="bill-piggy" style="margin-bottom:12px;"><div style="font-size:12px;">🐷 <b>Skarbonka:</b> zaoszczędzono ${zl(pg.saved)}${inv} (${exFmt(pg.per_day, 2)} zł na dobę, ${exFmt(pg.days, 0)} dób)</div>${pct !== null ? bar(pct, 'var(--accent,#0a84ff)') : ''}${when ? `<div style="font-size:11px;color:var(--muted);">${when}</div>` : ''}</div>`);
         }
         return `<div data-role="bill" style="margin-bottom:14px;"><div style="font-size:12px;font-weight:600;margin-bottom:6px;">💰 Rachunek i cel</div>${parts.join('')}</div>`;
       },
-      // „🧰 Narzędzia”: porady, „co EMS zrobił”, test zaniku sieci, ocena rozbudowy, kalendarz drogich dni, mapa cieplna cen
-      _exToolsHtml(s) {
+      // „🧭 Porady do ustawień” (Ustawienia → EMS): porady z danych i autokorekta ostrożności prognozy PV
+      _exAdviceHtml(s) {
         const d = s.data && typeof s.data === 'object' ? s.data : null;
-        if (!d) return '';
+        if (!d) return s.err ? `<div class="chart-empty" style="color:var(--red);">Nie udało się wczytać: ${exEsc(s.err)}</div>` : '<div class="chart-empty">Ładowanie…</div>';
         const n = (v) => (typeof v === 'number' && isFinite(v)) ? v : null;
-        const t = s.tools || (s.tools = { out: null, exp: null, busy: '', err: '', form: {} });
         const parts = [];
-        const de = d.deeds && typeof d.deeds === 'object' ? d.deeds : null;
-        if (de && typeof de.text === 'string' && de.text) parts.push(`<div data-role="deeds" style="font-size:12px;margin-bottom:8px;">🤖 <b>Co EMS zrobił za Ciebie:</b> ${exEsc(de.text)}</div>`);
         const ad = (Array.isArray(d.advice) ? d.advice : []).filter((a) => a && typeof a === 'object' && typeof a.title === 'string');
         const adDone = (Array.isArray(d.advice_done) ? d.advice_done : []).filter((a) => a && typeof a === 'object' && typeof a.id === 'string');
         if (ad.length || adDone.length) {
           const adm = this._dgIsAdmin(), bdis = s.cbusy ? 'disabled' : '';
           const abtn = (act, id, label, primary) => `<button class="btn" data-exi="${act}" data-aid="${exEsc(id)}" ${bdis} style="padding:5px 12px;font-size:12px;margin-top:4px;${primary ? 'background:var(--accent,#0a84ff);color:#fff;' : ''}">${label}</button>`;
-          parts.push(`<div data-role="advice" style="margin-bottom:8px;"><div style="font-size:12px;font-weight:600;margin-bottom:2px;">🧭 Porady do ustawień</div>${ad.map((a) => {
+          parts.push(`<div data-role="advice" style="margin-bottom:8px;">${ad.map((a) => {
             const ap = a.apply && typeof a.apply === 'object' && typeof a.apply.to === 'number' ? a.apply : null;
             return `<div data-role="advice-item" style="font-size:12px;border-top:1px solid var(--border,rgba(128,128,128,.25));padding:4px 0;"><b>${exEsc(a.title)}</b><div style="color:var(--muted);">${exEsc(a.text || '')}</div>${ap ? (adm ? abtn('adv-apply', a.id, `Zastosuj: ${exEsc(ap.label || '')} ${exFmt(ap.to, 0)}%`, true) : '<div style="color:var(--muted);">Zmienić może administrator.</div>') : ''}</div>`;
           }).join('')}${adDone.map((a) => `<div data-role="advice-done" style="font-size:12px;border-top:1px solid var(--border,rgba(128,128,128,.25));padding:4px 0;">✅ ${exEsc(a.label || '')}: ${exFmt(a.from, 0)} → ${exFmt(a.to, 0)} (zastosowano z porady)${adm ? '<br>' + abtn('adv-revert', a.id, `Cofnij do ${exFmt(a.from, 0)}`, false) : ''}</div>`).join('')}</div>`);
         }
-        const pv = d.price_views && typeof d.price_views === 'object' ? d.price_views : null;
-        const cal = pv && Array.isArray(pv.calendar) ? pv.calendar.filter((r) => r && typeof r.date === 'string' && n(r.avg) !== null) : [];
-        if (cal.length >= 5) {
-          const colr = (l) => l === 'high' ? 'var(--red)' : (l === 'low' ? 'var(--green)' : 'var(--border,rgba(128,128,128,.35))');
-          parts.push(`<div data-role="price-calendar" style="margin-bottom:8px;"><div style="font-size:12px;font-weight:600;margin-bottom:4px;">📅 Kalendarz drogich dni (średnia cena zakupu)</div><div style="display:flex;flex-wrap:wrap;gap:3px;">${cal.map((r) => `<div data-level="${exEsc(r.level || '')}" title="${exEsc(r.date)}: ${exFmt(r.avg, 2)} zł/kWh" style="width:34px;padding:3px 0;border-radius:6px;text-align:center;font-size:10px;color:${r.level === 'mid' ? 'inherit' : '#fff'};background:${colr(r.level)};">${exEsc(r.date.slice(8, 10))}<br>${exFmt(r.avg, 2)}</div>`).join('')}</div><div style="font-size:11px;color:var(--muted);margin-top:2px;">Czerwone: ≥ 125% mediany (${n(pv.median) !== null ? exFmt(pv.median, 2) : '—'} zł/kWh), zielone: ≤ 80%.</div></div>`);
-        }
-        const heat = pv && Array.isArray(pv.heat) ? pv.heat.filter((r) => r && typeof r.date === 'string' && Array.isArray(r.h) && r.h.length === 24) : [];
-        const hv = heat.flatMap((r) => r.h.filter((v) => n(v) !== null));
-        if (heat.length >= 3 && hv.length) {
-          const lo = Math.min(...hv), hi = Math.max(...hv);
-          const cell = (v) => { if (n(v) === null) return '<td></td>'; const k = hi > lo ? (v - lo) / (hi - lo) : 0; return `<td title="${exFmt(v, 2)} zł/kWh" style="background:rgba(${Math.round(60 + 195 * k)},${Math.round(180 - 120 * k)},80,.85);width:12px;height:12px;"></td>`; };
-          parts.push(`<div data-role="price-heat" style="margin-bottom:8px;overflow-x:auto;"><div style="font-size:12px;font-weight:600;margin-bottom:4px;">🌡️ Mapa cieplna cen (doby × godziny)</div><table style="border-collapse:separate;border-spacing:1px;font-size:9px;">${heat.map((r) => `<tr><td style="padding-right:4px;color:var(--muted);">${exEsc(r.date.slice(5))}</td>${r.h.map(cell).join('')}</tr>`).join('')}</table><div style="font-size:11px;color:var(--muted);">Od lewej godzina 0 do 23; zielone — tanio, czerwone — drogo (od ${exFmt(lo, 2)} do ${exFmt(hi, 2)} zł/kWh).</div></div>`);
-        }
+        const html = parts.join('') + this._exCautionHtml(s);
+        return html || '<div class="ex-note">Na razie brak porad.</div>';
+      },
+      // „🧰 Narzędzia” (Analizy i narzędzia): test zaniku sieci, ocena rozbudowy
+      _exToolsHtml(s) {
+        const d = s.data && typeof s.data === 'object' ? s.data : null;
+        if (!d) return s.err ? `<div class="chart-empty" style="color:var(--red);">Nie udało się wczytać: ${exEsc(s.err)}</div>` : '<div class="chart-empty">Ładowanie…</div>';
+        const n = (v) => (typeof v === 'number' && isFinite(v)) ? v : null;
+        const t = s.tools || (s.tools = { out: null, exp: null, busy: '', err: '', form: {} });
+        const parts = [];
         const dis = t.busy ? 'disabled' : '';
         const o = t.out && typeof t.out === 'object' ? t.out : null;
         let outHtml = '';
@@ -1562,6 +1565,34 @@
         }
         return body || msg ? `<div style="margin-bottom:14px;">${msg}${body}</div>` : '';
       },
+      // Zakładka Zysk: jedna kwota za 30 dni. Porównanie jest z domem z tym samym PV, ale bez baterii.
+      _exSavMiniHtml() {
+        const s = this._exS().ins;
+        if (!s.data) return s.err ? `<div class="chart-empty" style="color:var(--red);">Nie udało się wczytać: ${exEsc(s.err)}</div>` : '<div class="chart-empty">Ładowanie…</div>';
+        const p = ((s.data.savings || {}).last30) || {};
+        const v = exNum(p.vs_nobat), act = exNum(p.actual), no = exNum(p.nobat);
+        if (!p.days || v === null || act === null || no === null) return '<div class="chart-empty">Pierwszy wynik pojawi się po pełnym dniu pracy.</div>';
+        const zl = (x) => exFmt(Math.abs(x), 2) + ' zł';
+        const paid = (x, yes, neg) => `${x < 0 ? neg : yes} ${zl(x)}`;
+        const label = v >= 0 ? 'Dzięki baterii i EMS oszczędzasz (30 dni)' : 'Przez 30 dni wyszło drożej niż bez baterii o';
+        const extra = [p.days < 30 ? `na razie z ${p.days} ${p.days === 1 ? 'dnia' : 'dni'}` : '', Math.abs(Number(p.stock || 0)) >= 0.5 ? 'z poprawką na energię w baterii' : ''].filter(Boolean).join(' · ');
+        return `<div style="font-size:12px;color:var(--muted);">${label}</div>
+          <div style="font-size:30px;font-weight:700;margin:2px 0 4px;color:${v >= 0 ? 'var(--green)' : 'var(--red)'};">${zl(v)}</div>
+          <div style="font-size:12px;">${paid(act, 'zapłacone', 'zarobione')}, ${paid(no, 'bez baterii byłoby', 'bez baterii zarobiłbyś')}</div>
+          ${extra ? `<div style="font-size:11px;color:var(--muted);margin-top:2px;">${extra}</div>` : ''}`;
+      },
+      // prognoza kosztu dziś i jutro (Rachunek za prąd)
+      _exCostHtml(s) {
+        const cf = s.data && s.data.cost_forecast;
+        if (!cf || !cf.today) return '';
+        const z = (v) => { const n = exNum(v); return n === null ? '—' : (n < 0 ? '−' : '') + exFmt(Math.abs(n), 2) + ' zł'; };
+        const t = cf.today, tm = cf.tomorrow || {};
+        return '<div class="ex-sum" id="exCostFc" style="margin-bottom:6px;">'
+          + `<span class="ex-chip" style="white-space:normal;">📅 Dziś: dotąd ${z(t.so_far)}${t.total !== null && t.total !== undefined ? `, do końca doby wg planu ${z(t.rest_plan)}, razem ≈ <b>${z(t.total)}</b>` : ''}</span>`
+          + (tm.plan !== null && tm.plan !== undefined ? `<span class="ex-chip" style="white-space:normal;">🗓 Jutro wg planu: ≈ <b>${z(tm.plan)}</b></span>` : '')
+          + '</div>'
+          + `<div class="ex-note">${exEsc(cf.note || '')}</div>`;
+      },
       _exSavHtml() {
         const s = this._exS().ins;
         if (!s.data) {
@@ -1573,46 +1604,11 @@
         const pills = EX_PERIODS.map(([k, l]) => `<button class="btn" data-exi="period" data-p="${k}" style="padding:5px 12px;font-size:12px;${s.period === k ? 'background:var(--accent,#0a84ff);color:#fff;' : ''}">${l}</button>`).join('');
         const col = (v) => (exNum(v) === null ? 'inherit' : (Number(v) >= 0 ? 'var(--green)' : 'var(--red)'));
         const cost = (v) => { const n = exNum(v); return n === null ? '—' : (n < 0 ? '−' : '') + Math.abs(n).toFixed(2).replace('.', ',') + ' zł'; };
-        const cf = s.data.cost_forecast || null;
-        let cfHtml = '';
-        if (cf && cf.today) {
-          const z = (v) => { const n = exNum(v); return n === null ? '—' : (n < 0 ? '−' : '') + exFmt(Math.abs(n), 2) + ' zł'; };
-          const t = cf.today, tm = cf.tomorrow || {};
-          cfHtml = '<div class="ex-sum" id="exCostFc" style="margin-bottom:6px;">'
-            + `<span class="ex-chip" style="white-space:normal;">📅 Dziś: dotąd ${z(t.so_far)}${t.total !== null && t.total !== undefined ? `, do końca doby wg planu ${z(t.rest_plan)}, razem ≈ <b>${z(t.total)}</b>` : ''}</span>`
-            + (tm.plan !== null && tm.plan !== undefined ? `<span class="ex-chip" style="white-space:normal;">🗓 Jutro wg planu: ≈ <b>${z(tm.plan)}</b></span>` : '')
-            + '</div>'
-            + `<div class="ex-note" style="margin-bottom:8px;">${exEsc(cf.note || '')} Prognoza do końca miesiąca jest w „Rachunek i cel”.</div>`;
-        }
-        const wv = s.data.wear_view && typeof s.data.wear_view === 'object' ? s.data.wear_view : null;
-        const ps = s.data.plan_story && typeof s.data.plan_story === 'object' ? s.data.plan_story : null;
         const zl = (v) => { const n = exNum(v); return n === null ? '—' : (n < 0 ? '−' : '') + exFmt(Math.abs(n), 2) + ' zł'; };
-        let wearHtml = '';
-        if (wv && Array.isArray(wv.days) && wv.days.length) {
-          wearHtml = `<div data-role="wear" style="margin:8px 0;"><div style="font-size:12px;font-weight:600;margin-bottom:2px;">🔋 Zużycie baterii w złotówkach (ostatnie dni)</div>`
-            + (exNum(wv.wear_per_kwh) > 0
-              ? `<div class="ex-note">Koszt zużycia ${exFmt(wv.wear_per_kwh, 2)} zł na każdą rozładowaną kWh. Zysk dnia „po zużyciu” to bilans z sieci minus ten koszt: pokazuje, czy ładowanie i sprzedaż naprawdę się opłaciły.</div>`
-                + `<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:12px;margin-top:4px;"><thead><tr style="color:var(--muted);text-align:right;"><th style="text-align:left;font-weight:600;">Dzień</th><th style="font-weight:600;">Rozładowano</th><th style="font-weight:600;">Zużycie</th><th style="font-weight:600;">Bilans</th><th style="font-weight:600;">Po zużyciu</th></tr></thead><tbody>${wv.days.map((r) => `<tr><td>${exEsc(String(r.date).slice(5))}</td><td style="text-align:right;">${exFmt(r.dis_kwh, 1)} kWh</td><td style="text-align:right;">${zl(r.wear_pln)}</td><td style="text-align:right;">${zl(r.net)}</td><td style="text-align:right;color:${exNum(r.net_after) === null ? 'inherit' : (r.net_after >= 0 ? 'var(--green)' : 'var(--red)')}">${zl(r.net_after)}</td></tr>`).join('')}</tbody></table></div>`
-              : '<div class="ex-note">Cena baterii jest ustawiona na 0, więc koszt zużycia się nie liczy. Wpisz cenę baterii w Ustawieniach, żeby zobaczyć, ile kosztuje każdy cykl.</div>')
-            + '</div>';
-        }
-        let storyHtml = '';
-        if (ps && typeof ps.text === 'string') {
-          const rowsS = (Array.isArray(ps.rows) ? ps.rows : []).slice(-5).map((r) => {
-            const names = [...new Set(['6', '12', '18'].flatMap((h) => Object.keys((r.slots && r.slots[h]) || {})))];
-            return names.map((nm, i) => `<tr><td>${i === 0 ? exEsc(String(r.date).slice(5)) : ''}</td><td>${exEsc(nm)}</td>${['6', '12', '18'].map((h) => `<td style="text-align:right;">${exEsc(((r.slots && r.slots[h]) || {})[nm] || '—')}</td>`).join('')}</tr>`).join('');
-          }).join('');
-          storyHtml = `<div data-role="plan-story" style="margin:8px 0;"><div style="font-size:12px;font-weight:600;margin-bottom:2px;">🕑 Decyzje planu w ciągu doby</div><div class="ex-note">${exEsc(ps.text)}</div>`
-            + (rowsS ? `<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:11px;margin-top:4px;"><thead><tr style="color:var(--muted);text-align:right;"><th style="text-align:left;font-weight:600;">Dzień</th><th style="text-align:left;font-weight:600;">Okno</th><th style="font-weight:600;">6:00</th><th style="font-weight:600;">12:00</th><th style="font-weight:600;">18:00</th></tr></thead><tbody>${rowsS}</tbody></table></div>` : '')
-            + '</div>';
-        }
         const yo = s.data.yoy && typeof s.data.yoy === 'object' ? s.data.yoy : null;
         let yoyHtml = '';
-        if (yo) {
+        if (yo && yo.available) {
           const head = '<div style="font-size:12px;font-weight:600;margin-bottom:2px;">📆 Rok do roku</div>';
-          if (!yo.available) {
-            yoyHtml = `<div data-role="yoy" style="margin:8px 0;">${head}<div class="ex-note">${exEsc(yo.note || '')}</div></div>`;
-          } else {
             const rowY = (label, k, money, goodUp) => {
               const a = yo.cur && yo.cur[k], b = yo.prev && yo.prev[k], d = yo.diff && yo.diff[k], pc = yo.pct && yo.pct[k];
               const fmt = (v) => money ? zl(v) : exFmt(v, 1) + ' kWh';
@@ -1626,39 +1622,20 @@
               + rowY('Sprzedałeś za', 'revenue', true, true) + rowY('Kupiłeś za', 'cost', true, false) + rowY('Saldo', 'net', true, true)
               + rowY('Pobór z sieci', 'import_kwh', false, false) + rowY('Oddano do sieci', 'export_kwh', false, true)
               + '</tbody></table></div></div>';
-          }
         }
-        cfHtml += wearHtml + storyHtml + yoyHtml;
         if (!p.days) {
-          return `<div class="ex-nav" style="justify-content:flex-start;flex-wrap:wrap;gap:6px;">${pills}</div>${cfHtml}
+          return `<div class="ex-nav" style="justify-content:flex-start;flex-wrap:wrap;gap:6px;">${pills}</div>${yoyHtml}
             <div class="chart-empty">Brak danych za ten okres. Oszczędności liczą się od dnia instalacji wersji 0.8.5 — pierwszy pełny dzień pojawi się jutro.</div>`;
         }
         const tiles = [
           exTile('Zapłaciłeś', cost(p.actual), 'zakup z sieci minus to, co sprzedałeś' + (Math.abs(Number(p.stock || 0)) >= 0.5 ? ` · w baterii ${Number(p.stock) > 0 ? 'przybyło' : 'ubyło'} energii za ${exMoney(Math.abs(Number(p.stock))).replace(/^[+−]/, '')}, uwzględniam to w oszczędności` : '')),
           exTile('Bez baterii zapłaciłbyś', cost(p.nobat), 'ten sam dom i PV, ale bez magazynu'),
-          exTile('Z samą baterią (bez EMS)', cost(p.simple), 'bateria ładuje się tylko z nadwyżki PV'),
           exTile('Oszczędność', `<span style="color:${col(p.vs_nobat)}">${exMoney(p.vs_nobat)}</span>`, 'dzięki baterii i EMS, wobec domu bez baterii'),
-          exTile('Z tego zasługa EMS', `<span style="color:${col(p.vs_simple)}">${exMoney(p.vs_simple)}</span>`, 'różnica wobec baterii działającej „samej” (minus = EMS wypadł gorzej)'),
         ];
-        const daily = (sv.daily || []).filter((d) => d.complete || d.partial).slice(-30);
-        let bars = '';
-        if (daily.length > 1) {
-          const vals = daily.map((d) => Number(d.nobat) - Number(d.actual) + Number(d.stock || 0));
-          const mx = Math.max(...vals.map((v) => Math.abs(v)), 0.01);
-          bars = `<div style="font-size:11px;color:var(--muted);margin-top:12px;">Oszczędność dzień po dniu (względem braku baterii)</div>
-            <div style="display:flex;align-items:center;gap:2px;height:80px;margin-top:4px;">${daily.map((d, i) => {
-              const v = vals[i]; const h = Math.max(2, Math.round(Math.abs(v) / mx * 48));
-              const tip = `${exDay(d.date)}${d.partial ? ' (dziś, do teraz)' : ''}: ${exMoney(v)} · koszt ${cost(d.actual)}, bez baterii ${cost(d.nobat)}, bateria bez planera ${cost(d.simple)}`;
-              return `<div title="${exEsc(tip)}" style="flex:1;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:center;">
-                <div style="height:${v >= 0 ? h : 0}px;background:var(--green);opacity:${d.partial ? 0.5 : 1};border-radius:2px 2px 0 0;align-self:stretch;margin-top:auto;"></div>
-                <div style="height:${v < 0 ? h : 0}px;background:var(--red);opacity:${d.partial ? 0.5 : 1};border-radius:0 0 2px 2px;margin-bottom:auto;"></div></div>`;
-            }).join('')}</div>`;
-        }
         const pr = sv.params || {};
         return `<div class="ex-nav" style="justify-content:flex-start;flex-wrap:wrap;gap:6px;">${pills}</div>
-          ${cfHtml}<div class="ex-tiles">${tiles.join('')}</div>${bars}
+          <div class="ex-tiles">${tiles.join('')}</div>${yoyHtml}
           <div class="ex-note">Z ${p.days} ${p.days === 1 ? 'dnia' : 'dni'}${sv.since ? `, dane od ${exEsc(exDay(sv.since))}` : ''}. Dzisiejszy dzień liczony do bieżącej godziny. Ceny godzinowe, bez opłat stałych.
-            Porównuję 3 sytuacje: dom bez baterii · bateria bez sterowania · bateria z EMS (Twoja).
             Bateria ${exFmt(pr.cap, 1)} kWh, sprawność ${exPct((exNum(pr.eff) || 0) * 100)}, próg ${exPct(pr.floor)}.</div>`;
       },
       _exAccHtml() {
@@ -1724,16 +1701,7 @@
           ? `<div data-role="plan-review" style="margin-bottom:14px;"><div style="font-size:12px;font-weight:600;margin-bottom:4px;">📋 Ocena planu po dobie</div>
               <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">${tallyTxt}</div>${rv.map(revRow).join('')}</div>`
           : `<div class="ex-note" data-role="plan-review">📋 Ocena planu po dobie: pierwsza pojawi się po północy — EMS porówna wtedy plan z rana (prognoza PV, zużycie, poziom baterii, sprzedaż) z tym, co się faktycznie stało, i wskaże, co zawiodło.</div>`;
-        const ap = (Array.isArray(s.data.arb_proof) ? s.data.arb_proof : []).filter((r) => r && typeof r === 'object' && typeof r.date === 'string').slice(0, 7);
-        const apCol = (l) => l === 'ok' ? 'var(--green)' : (l === 'bad' ? 'var(--red)' : (l === 'warn' ? 'var(--orange)' : 'var(--muted)'));
-        const apIco = (l) => l === 'ok' ? '✔' : (l === 'bad' ? '⚠' : (l === 'warn' ? '!' : '–'));
-        const apRows = ap.map((r) => `<tr data-level="${exEsc(r.level || '')}"><td>${dDay(r.date)}</td><td style="text-align:right;">${exFmt(r.in, 1)} kWh</td><td style="text-align:right;">${exFmt(r.out, 1)} kWh</td><td style="text-align:right;font-weight:600;">${exFmt(r.leak, 1)} kWh</td><td style="color:${apCol(r.level)};">${apIco(r.level)} ${exEsc(r.text || '')}</td></tr>`).join('');
-        const arbHtml = ap.length
-          ? `<div data-role="arb-proof" style="margin-bottom:14px;"><div style="font-size:12px;font-weight:600;margin-bottom:4px;">🔒 Dowód: nie sprzedajemy prądu z sieci</div>
-              <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">Zakaz „ładuj z sieci → sprzedaj”: kolumna „z sieci sprzedane” ma być 0. To górna granica — liczymy, że do sieci schodzi najpierw energia, którą bateria wcześniej pobrała z sieci.</div>
-              <div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:12px;"><thead><tr style="text-align:left;color:var(--muted);"><th>Dzień</th><th style="text-align:right;">Z sieci do baterii</th><th style="text-align:right;">Z baterii do sieci</th><th style="text-align:right;">Z sieci sprzedane</th><th>Wynik</th></tr></thead><tbody>${apRows}</tbody></table></div></div>`
-          : `<div class="ex-note" data-role="arb-proof">🔒 Dowód braku arbitrażu: od teraz EMS liczy każdej doby, ile energii poszło z sieci do baterii, ile z baterii do sieci i ile z tego mogło pochodzić z sieci (ma być 0). Pierwszy wiersz pojawi się, gdy bateria zacznie się ładować z sieci albo oddawać energię do sieci.</div>`;
-        return `${this._exCautionHtml(s)}${this._exBillHtml(s)}${this._exToolsHtml(s)}${reviewHtml}${arbHtml}<div class="ex-tiles">${tiles.join('')}</div>${hzTable}${hzTune}${charts}
+        return `${reviewHtml}<div class="ex-tiles">${tiles.join('')}</div>${hzTable}${hzTune}${charts}
           <div class="ex-note">Błąd to średnia różnica prognozy i wykonania w procentach (dni z co najmniej 0,5 kWh), z ostatnich 30 dni. Prognoza PV jest zapisywana rano (od 6:00) dla każdego z 7 dni do przodu, prognoza zużycia — dzień wcześniej.
             Korekta PV jest liczona osobno dla każdego dnia do przodu (mediana wykonania do prognozy z 30 dni, w granicach 0,5–1,4), uwzględnia stały wzorzec godzinowy i poprawia dzisiejszy dzień na podstawie godzin, które już minęły.
             Dni, w których bateria była pełna i falownik ucinał produkcję, nie uczą modelu. „Błąd po korekcie” liczony jest z prognoz faktycznie wydanych po korekcie, więc pokazuje, czy korekta pomaga. Zakres to typowy błąd tego dnia.</div>`;
@@ -2039,7 +2007,7 @@
 
     // =====================================================================
     //  NOWOŚCI: nadpisanie planu, tabela planu godzina po godzinie, historia SOC (zakładka EMS)
-    //           porównanie taryf i symulacja roczna (zakładka Zysk i log)
+    //           porównanie taryf i symulacja roczna (Analizy i narzędzia)
     //  Dane liczy integracja (sensor „Widok planu”, usługi analysis_get/analysis_set, override_set/override_clear).
     // =====================================================================
     const PLUS_CSS = `
@@ -2157,7 +2125,7 @@
           this._safe(() => this._exTable());
           this._safe(() => this._exHist());
         }
-        if (this._tabNeeds('log')) this._safe(() => this._exAnalysis());
+        if (this._activeTab === 'tools') this._safe(() => this._exAnalysis());
         this._safe(() => this._exMain());
         this._safe(() => this._quickBadge());
         if (this._quickOpen) this._safe(() => this._exQuick());

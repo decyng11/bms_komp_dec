@@ -23,7 +23,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   ok(r && !/WCZORAJSZA/.test(r.t), 'wczorajsze zdarzenia pominięte');
   ok(r && !/zwykły wpis informacyjny/.test(r.t), 'zwykły wpis informacyjny (plan) pominięty');
   ok(r && /blokad/.test(r.t) && /komend/.test(r.t) && /zmian automatu/.test(r.t), 'liczniki komend / blokad / zmian automatu: ' + (r && r.t.slice(0, 160)));
-  ok(r && r.rows === 12 && /więcej/.test(r.t), 'limit 12 wierszy + „…i N więcej”: ' + (r && r.rows));
+  ok(r && r.rows === 5 && /więcej/.test(r.t), 'limit 5 wierszy + „…i N więcej”: ' + (r && r.rows));
   await b.close();
   console.log(fails ? `FAILS ${fails}` : 'ALL OK'); process.exit(fails ? 1 : 0);
 })();

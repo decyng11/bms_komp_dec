@@ -1,4 +1,4 @@
-// Zysk i log → „Zwykły dom bez PV i baterii” (G11 / G12 / G12w / Twoja taryfa) obok kosztu z EMS + ostrzeżenie o cenach orientacyjnych.
+// Analizy i narzędzia → „Zwykły dom bez PV i baterii” (G11 / G12 / G12w / Twoja taryfa) obok kosztu z EMS + ostrzeżenie o cenach orientacyjnych.
 const { openCard, chromium } = require('./ui_env');
 let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m); } else console.log('ok  ', m); };
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
@@ -22,7 +22,7 @@ const TARIFF = { days: 30, import_kwh: 400, note: 'Szacunek.', best: null, rows:
     await e.q((t) => { document.getElementById('h').style.width = t.w + 'px'; window.__svc = window.__svc || {};
       window.__svc['bms_komp_dec.analysis_get'] = () => ({ response: { tariff: t.tariff, plain: t.plain, rank: t.rank, assumed: ['g11', 'zone'], defaults: { g11: 0.65 }, cfg: {}, auto: {}, sim: null } });
       window.__svc['bms_komp_dec.analysis_set'] = () => ({ response: {} }); }, { w, tariff: TARIFF, plain: PLAIN, rank: RANK });
-    await e.q(() => __el.shadowRoot.querySelector('.tab[data-tab="log"]').click());
+    await e.q(() => __el.shadowRoot.querySelector('.tab[data-tab="tools"]').click());
     await e.page.waitForFunction(() => !!__el.shadowRoot.querySelector('#exPlainTbl'), null, { timeout: 10000 }); await sleep(300);
     const r = await e.q(() => { const box = __el.shadowRoot.querySelector('#exSimBox'), t = box.querySelector('#exPlainTbl'), wrap = t.parentElement;
       return { rows: t.querySelectorAll('tbody tr').length, txt: t.textContent, fit: wrap.scrollWidth <= wrap.clientWidth + 1, doc: document.documentElement.scrollWidth,

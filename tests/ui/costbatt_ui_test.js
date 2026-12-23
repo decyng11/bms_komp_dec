@@ -1,4 +1,4 @@
-// Zysk i log: prognoza kosztu dziś/jutro (Oszczędności) i tabela „Czy większa bateria się opłaca?” (symulacja) + zapis ceny za kWh
+// Rachunek: prognoza kosztu dziś/jutro; Analizy: tabela „Czy większa bateria się opłaca?” (symulacja) + zapis ceny za kWh
 const { openCard, chromium } = require('./ui_env');
 const { seed, curve, tab } = require('./extras_helpers');
 let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m); } else console.log('ok  ', m); };
@@ -20,12 +20,13 @@ const SAV = { today: { actual: 1, nobat: 3, simple: 2, vs_nobat: 2, vs_simple: 1
     window.__svc['bms_komp_dec.analysis_set'] = (m) => { window.__sent = m.service_data || m; return { response: {} }; };
     window.__el.hass = window.__mk();
   }, [BASE(), SAV]);
-  await tab(e, 'log'); await sleep(1500);
+  await tab(e, 'bill'); await sleep(1200);
+  await tab(e, 'tools'); await sleep(1500);
   const r = await e.q(() => { const sh = __el.shadowRoot, c = sh.querySelector('#exCostFc'), t = sh.querySelector('#exBattTbl');
     return { cost: c ? c.parentElement.textContent.replace(/\s+/g, ' ').trim() : null, batt: t ? t.textContent.replace(/\s+/g, ' ').trim() : null, doc: document.documentElement.scrollWidth,
       fit: t ? t.parentElement.scrollWidth <= t.parentElement.clientWidth + 1 : null, ik: (sh.querySelector('#pxIk') || {}).value }; });
   ok(r.cost && /Dziś: dotąd 2,10 zł/.test(r.cost) && /razem ≈ 5,50 zł/.test(r.cost), 'koszt dziś: dotąd, plan, razem: ' + JSON.stringify(r.cost));
-  ok(r.cost && /Jutro wg planu: ≈ −1,25 zł/.test(r.cost) && /Rachunek i cel/.test(r.cost), 'koszt jutro (zarobek ze znakiem minus) i odesłanie do „Rachunek i cel”');
+  ok(r.cost && /Jutro wg planu: ≈ −1,25 zł/.test(r.cost), 'koszt jutro (zarobek ze znakiem minus)');
   ok(r.batt && /teraz 10,0 kWh/.test(r.batt) && /\+5 kWh \(razem 15,0 kWh\)/.test(r.batt) && /\+110 zł/.test(r.batt) && /68,2 lat/.test(r.batt) && /\+164 zł/.test(r.batt), 'większa bateria: wiersze, zysk i zwrot: ' + JSON.stringify(r.batt));
   ok(r.fit && r.doc <= 390, 'tabela baterii mieści się na 390 px');
   ok(r.ik === '1500', 'pole ceny za kWh wypełnione z ustawień');

@@ -937,7 +937,7 @@ class Monitor:
         if not self._once("pv_caution", f"{iso[0]}-W{iso[1]:02d}:{prop['dir']}:{prop['to']:.0f}"):
             return
         await self.notifier.send("pv_caution", "☀️ EMS: propozycja zmiany ostrożności prognozy PV",
-                                 prop["text"] + " Zatwierdzisz to w panelu: Zysk i log → Trafność prognoz.", level="info")
+                                 prop["text"] + " Zatwierdzisz to w panelu: Ustawienia → EMS → Porady do ustawień.", level="info")
 
     async def _bill_goal(self, now: datetime) -> None:
         """Rano: gdy ustawiono cel miesięczny i prognoza go przekracza (albo jest blisko), jedno ostrzeżenie na miesiąc i stan celu."""
@@ -1003,7 +1003,7 @@ class Monitor:
         iso = loc.isocalendar()
         if not self._once("forecast_drift", f"{iso[0]}-W{iso[1]:02d}"):
             return
-        await self.notifier.send("forecast_drift", "📉 EMS: prognozy stale się rozjeżdżają", txt + " Plan na to się dostosowuje, ale sprawdź w panelu: Zysk i log → Trafność prognoz.", level="info")
+        await self.notifier.send("forecast_drift", "📉 EMS: prognozy stale się rozjeżdżają", txt + " Plan na to się dostosowuje, ale sprawdź w panelu: Ustawienia → Analizy i narzędzia → Trafność prognoz.", level="info")
 
     async def _sunny_day(self, now: datetime) -> None:
         """Wieczorem, po kilku pochmurnych dobach: jutro ma być słonecznie (sunny.py). Raz na dobę."""

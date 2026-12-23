@@ -7,10 +7,10 @@ const { seed, curve, REPORT, HEALTH, tab, sr, openModes, openSec } = T;
 (async () => {
   const b = await chromium.launch();
 
-  // ===== 1. raport + zdrowie baterii (zakładka Zysk i log)
+  // ===== 1. raport + zdrowie baterii (Rachunek za prąd i Analizy i narzędzia)
   let e = await openCard(b, {});
   await seed(e, { curve: curve(), report: REPORT(), health: HEALTH });
-  await tab(e, 'log');
+  await tab(e, 'bill');
   await e.page.waitForFunction(() => { const x = __el.shadowRoot.querySelector('#exReportBox'); return x && /Bilans z siecią/.test(x.textContent); }, null, { timeout: 8000 });
   const rt = await sr(e, '#exReportBox');
   ok(/Listopad 2026/.test(rt) && /dane z 3 z 30 dni/.test(rt) && /bieżący/.test(rt), 'raport: tytuł i zakres danych');
@@ -21,7 +21,10 @@ const { seed, curve, REPORT, HEALTH, tab, sr, openModes, openSec } = T;
   ok(/Oszczędność \(szacunek\)/i.test(rt) && /orientacyjnie/.test(rt) && /35,70 zł/.test(rt), 'raport: oszczędność oznaczona jako szacunek');
   ok(/Najlepszy dzień: 2026-11-02/.test(rt) && /Najsłabszy dzień: 2026-11-01/.test(rt) && /ujemnej cenie RCE: 0,6 kWh/.test(rt), 'raport: najlepszy/najsłabszy dzień, ujemne ceny');
   ok(await e.q(() => __el.shadowRoot.querySelector('#exReportBox [data-ex="rep-next"]').disabled), 'raport: „następny” wyłączony dla bieżącego miesiąca');
+  await tab(e, 'tools');
+  await e.page.waitForFunction(() => /Sprawność cyklu/.test(__el.shadowRoot.querySelector('#exHealthBox').textContent), null, { timeout: 8000 });
   const ht = await sr(e, '#exHealthBox');
+  await tab(e, 'bill');
   ok(/89,2%/.test(ht) && /88,1%/.test(ht) && /87,0%/.test(ht) && /z 6 dób/.test(ht), 'zdrowie: sprawność 7/30/90 dni z liczbą dób');
   ok(/\+1,1 pp/.test(ht) && /9,6 kWh/.test(ht) && /ustawiona 10,0 kWh · 11 pomiarów/.test(ht) && /96%/.test(ht) && /nie jest pomiarem SOH/.test(ht), 'zdrowie: trend, pojemność, stosunek do ustawionej');
   ok(!/odbiega od ustawionej/.test(ht), 'zdrowie: brak ostrzeżenia przy 96%');
@@ -50,7 +53,7 @@ const { seed, curve, REPORT, HEALTH, tab, sr, openModes, openSec } = T;
   // puste dane i skrajne wartości
   e = await openCard(b, {});
   await seed(e, { curve: curve(), report: REPORT({ days_with_data: 0, days: [], best_day: null, worst_day: null }), health: { eff_7d: null, days_7d: 0, eff_30d: null, days_30d: 0, eff_90d: null, days_90d: 0, eff_trend_pp: null, capacity_est_kwh: null, capacity_samples: 2, capacity_configured_kwh: 10, soh_est_pct: null } });
-  await tab(e, 'log');
+  await tab(e, 'tools');
   await e.page.waitForFunction(() => { const x = __el.shadowRoot.querySelector('#exReportBox'); return x && !/Ładowanie…/.test(x.textContent); }, null, { timeout: 8000 });
   ok(/Brak danych za ten miesiąc/.test(await sr(e, '#exReportBox')), 'raport: brak danych w miesiącu');
   const h2 = await sr(e, '#exHealthBox');

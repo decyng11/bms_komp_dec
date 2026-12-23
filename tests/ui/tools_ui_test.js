@@ -1,4 +1,4 @@
-// „Narzędzia” (Zysk i log): co EMS zrobił, porady, kalendarz i mapa cieplna cen, test zaniku sieci, ocena rozbudowy, XSS
+// „Narzędzia” (Analizy i narzędzia): test zaniku sieci, ocena rozbudowy; porady w EMS; XSS; usunięte: „co EMS zrobił”, kalendarz i mapa cen
 const { openCard, chromium } = require('./ui_env');
 const { seed, curve, tab } = require('./extras_helpers');
 let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m); } else console.log('ok  ', m); };
@@ -23,45 +23,41 @@ async function mk(b, extra) {
     window.__svc['bms_komp_dec.expand_estimate'] = (d) => { window.__lastExp = d.service_data || d; return { response: { ok: true, days: 60, avg_buy: 0.67, avg_sell: 0.33, battery: { cost: 10000, annual: 900, payback_years: 11.1, note: null }, pv: null, note: 'Orientacyjnie.' } }; };
     window.__el.hass = window.__mk();
   }, [BASE(), extra]);
-  await tab(e, 'log'); await sleep(1200);
+  await tab(e, 'ems'); await sleep(1200);
+  await tab(e, 'tools'); await sleep(600);
   return e;
 }
-const txt = (e, sel) => e.q((sel) => { const x = __el.shadowRoot.querySelector('#exAccBox ' + sel); return x ? x.textContent.replace(/\s+/g, ' ').trim() : null; }, sel);
+const txt = (e, sel) => e.q((sel) => { const x = __el.shadowRoot.querySelector('#exToolsBox ' + sel + ', #exAdviceBox ' + sel); return x ? x.textContent.replace(/\s+/g, ' ').trim() : null; }, sel);
 
 (async () => {
   const b = await chromium.launch();
   let e = await mk(b, TOOLS());
-  ok(/Co EMS zrobił za Ciebie: W tym miesiącu EMS: 3× zablokował/.test(await txt(e, '[data-role="deeds"]') || ''), 'deeds: linia');
+  ok(await txt(e, '[data-role="deeds"]') === null && await txt(e, '[data-role="price-calendar"]') === null && await txt(e, '[data-role="price-heat"]') === null, 'usunięte: „co EMS zrobił”, kalendarz i mapa cieplna');
   const ai = await txt(e, '[data-role="advice-item"]');
   ok(ai && /Rezerwa <b>x<\/b>/.test(ai) && /Możesz obniżyć/.test(ai), 'porady: tekst, HTML zescapowany: ' + ai);
-  const nb = await e.q(() => __el.shadowRoot.querySelectorAll('#exAccBox [data-role="advice-item"] b b').length);
+  const nb = await e.q(() => __el.shadowRoot.querySelectorAll('#exAdviceBox [data-role="advice-item"] b b').length);
   ok(nb === 0, 'porady: brak wstrzykniętego znacznika');
-  const nc = await e.q(() => __el.shadowRoot.querySelectorAll('#exAccBox [data-role="price-calendar"] [data-level]').length);
-  const hi = await e.q(() => __el.shadowRoot.querySelectorAll('#exAccBox [data-role="price-calendar"] [data-level="high"]').length);
-  ok(nc === 10 && hi === 1, `kalendarz: 10 dni, 1 drogi (${nc}/${hi})`);
-  const hr = await e.q(() => __el.shadowRoot.querySelectorAll('#exAccBox [data-role="price-heat"] tr').length);
-  ok(hr === 4, 'mapa cieplna: 4 wiersze ' + hr);
   // test zaniku sieci
-  await e.q(() => __el.shadowRoot.querySelector('#exAccBox [data-exi="outage"]').click()); await sleep(600);
+  await e.q(() => __el.shadowRoot.querySelector('#exToolsBox [data-exi="outage"]').click()); await sleep(600);
   const o = await txt(e, '[data-role="outage-result"]');
   ok(o && /Start: 60% \(próg 15%\)/.test(o) && /Teraz <i>/.test(o) && /7 h/.test(o), 'zanik sieci: wynik i escape: ' + o);
   // rozbudowa: formularz → parametry usługi
-  await e.q(() => { const i = __el.shadowRoot.querySelector('#exAccBox [data-exf="batt_kwh"]'); i.value = '5'; i.dispatchEvent(new Event('input', { bubbles: true })); const j = __el.shadowRoot.querySelector('#exAccBox [data-exf="batt_cost_per_kwh"]'); j.value = '2000.5'; j.dispatchEvent(new Event('input', { bubbles: true })); });
-  await e.q(() => __el.shadowRoot.querySelector('#exAccBox [data-exi="expand"]').click()); await sleep(600);
+  await e.q(() => { const i = __el.shadowRoot.querySelector('#exToolsBox [data-exf="batt_kwh"]'); i.value = '5'; i.dispatchEvent(new Event('input', { bubbles: true })); const j = __el.shadowRoot.querySelector('#exToolsBox [data-exf="batt_cost_per_kwh"]'); j.value = '2000.5'; j.dispatchEvent(new Event('input', { bubbles: true })); });
+  await e.q(() => __el.shadowRoot.querySelector('#exToolsBox [data-exi="expand"]').click()); await sleep(600);
   const sent = await e.q(() => window.__lastExp);
   ok(sent && sent.batt_kwh === 5 && sent.batt_cost_per_kwh === 2000.5 && sent.pv_kwp === undefined, 'rozbudowa: parametry usługi ' + JSON.stringify(sent));
   const x = await txt(e, '[data-role="expand-result"]');
   ok(x && /zwrot 11,1 lat/.test(x) && /0,67 zł\/kWh/.test(x) && /koszt 10000 zł/.test(x), 'rozbudowa: wynik ' + x);
-  const kept = await e.q(() => __el.shadowRoot.querySelector('#exAccBox [data-exf="batt_kwh"]').value);
+  const kept = await e.q(() => __el.shadowRoot.querySelector('#exToolsBox [data-exf="batt_kwh"]').value);
   ok(kept === '5', 'formularz zachowuje wpisane wartości po odświeżeniu');
   ok(e.errs.length === 0, 'brak błędów JS ' + JSON.stringify(e.errs));
   // brak danych: tylko test i formularz
   e = await mk(b, {});
-  ok(await txt(e, '[data-role="deeds"]') === null && await txt(e, '[data-role="advice"]') === null && await txt(e, '[data-role="price-calendar"]') === null && await txt(e, '[data-role="price-heat"]') === null, 'brak danych: bez linii, porad, kalendarza i mapy');
+  ok(await txt(e, '[data-role="advice"]') === null, 'brak danych: bez porad');
   ok(await txt(e, '[data-role="outage"]') !== null && await txt(e, '[data-role="expand"]') !== null, 'brak danych: test i formularz nadal są');
   // błąd usługi
   await e.q(() => { window.__svc['bms_komp_dec.grid_outage_test'] = () => { throw new Error('boom'); }; });
-  await e.q(() => __el.shadowRoot.querySelector('#exAccBox [data-exi="outage"]').click()); await sleep(600);
+  await e.q(() => __el.shadowRoot.querySelector('#exToolsBox [data-exi="outage"]').click()); await sleep(600);
   ok(/Nie udało się/.test(await txt(e, '[data-role="tools-err"]') || ''), 'błąd usługi: komunikat');
   await b.close();
   console.log(fails ? 'FAILS ' + fails : 'ALL OK');

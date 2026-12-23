@@ -1,6 +1,6 @@
 /**
  * EMS Centrum Energii - Integracja
- * Numer wersji: stała CARD_VERSION (niżej) — Układ: Pogoda -> Funkcje -> Sankey -> Bilans · zakładka Zysk i log
+ * Numer wersji: stała CARD_VERSION (niżej) — Układ: Pogoda -> Funkcje -> Sankey -> Bilans · zakładka Zysk
  */
 (function () {
   'use strict';
@@ -118,9 +118,8 @@
       ['ch-energy', 'Historia energii i cen'], ['ch-loadcons', 'Zużycie domu — wczoraj / dziś / jutro'], ['ch-fc7d', 'Prognoza 7-dniowa zużycia domu'], ['ch-hourly-today', 'Profil godzinowy dziś'],
       ['ch-hourly-tomorrow', 'Profil godzinowy jutra'], ['ch-pvprod', 'Produkcja PV dziś — rzeczywista vs prognoza'], ['ch-prices', 'Ceny sprzedaży prądu — dziś vs jutro']] },
     { tab: 'ems', label: 'EMS', tiles: [['ems-profiles', 'Profile pracy'], ['ems-backup', 'Kopia ustawień'], ['ems-schedule', 'Inteligentny harmonogram'], ['ems-sell', 'Przełączniki sprzedaży'], ['ems-pvblock', 'Blokada ładowania PV'], ['ems-export', 'Eksport z PV i blokada ładowania'],
-      ['ems-gridpower', 'Moc ładowania z sieci i ochrona przyłącza'], ['ems-gridcharge', 'Ładowanie z sieci']] },
-    { tab: 'log', label: 'Zysk i log', tiles: [['log-bilans', 'Bilans w PLN'], ['log-today', 'Co EMS zrobił dziś'], ['log-savings', 'Oszczędności'], ['log-sim', 'Symulacja roczna i zwrot z inwestycji'],
-      ['log-accuracy', 'Trafność prognoz'], ['log-report', 'Raport miesięczny'], ['log-health', 'Zdrowie i sprawność baterii'], ['log-auto', 'Funkcje automatyczne'], ['log-journal', 'Dziennik decyzji']] },
+      ['ems-gridpower', 'Moc ładowania z sieci i ochrona przyłącza'], ['ems-gridcharge', 'Ładowanie z sieci'], ['ems-auto', 'Funkcje automatyczne'], ['ems-advice', 'Porady do ustawień']] },
+    { tab: 'log', label: 'Zysk', tiles: [['log-bilans', 'Dzisiaj'], ['log-savings', 'Oszczędność'], ['log-today', 'Co EMS zrobił dziś'], ['log-links', 'Rachunek i analizy']] },
     { tab: '*', label: 'Wszystkie zakładki', fixed: true, tiles: [['weather', 'Pogoda i prognoza PV (7 dni)']] },
   ];
   const LAYOUT_HOME = {}, LAYOUT_LABEL = {};
@@ -703,7 +702,7 @@
     .set-found .hub-item { padding: 10px 8px; } .set-found .hub-item small { display: block; }
     .set-flash { outline: 2px solid var(--accent, #0a84ff); outline-offset: 2px; border-radius: 6px; transition: outline-color .6s; }
     .set-back { background: none; border: none; color: var(--accent, #0a84ff); font: inherit; font-size: 14px; padding: 6px 2px; cursor: pointer; }
-    .app.simple .tab[data-tab="charts"], .app.simple .tab[data-tab="log"], .app.simple .tab[data-tab="dev"] { display: none !important; }
+    .app.simple .tab[data-tab="charts"], .app.simple .tab[data-tab="log"], .app.simple .tab[data-tab="dev"], .app.simple #hubTools { display: none !important; }
     .app.simple .weather-global { display: none; }
     .app.simple [data-tab-content="ems"] > :not(#simpleWrap) { display: none !important; }
     .section[data-tile^="ems-"] .section-title.collapsible { cursor: pointer; user-select: none; }
@@ -3151,14 +3150,15 @@
 
     // Wykres bilansu dziennego (wersja A): słupki z kwotą, daty pod spodem, linia „narastająco”.
     // Układ w HTML (stały rozmiar tekstu na telefonie i monitorze), linia w SVG rozciąganym na cały obszar.
-    _balanceSvg(days, note) {
+    _balanceSvg(days, note, opts) {
+      const bare = !!(opts && opts.bare), H = bare ? 110 : 150;           // bare: same słupki (zakładka Zysk)
       const pts = (Array.isArray(days) ? days : []).map(d => ({ date: String((d && d.date) || ''), v: parseFloat(d && d.net) }))
         .filter(d => d.date && isFinite(d.v));
       if (!pts.length) return '';
       let run = 0;
       pts.forEach(p => { run += p.v; p.cum = run; });
       const n = pts.length;
-      const lo = Math.min(0, ...pts.map(p => Math.min(p.v, p.cum))), hi = Math.max(0, ...pts.map(p => Math.max(p.v, p.cum)));
+      const lo = Math.min(0, ...pts.map(p => bare ? p.v : Math.min(p.v, p.cum))), hi = Math.max(0, ...pts.map(p => bare ? p.v : Math.max(p.v, p.cum)));
       const span = (hi - lo) || 1, pad = span * 0.14, y0 = lo - (lo < 0 ? pad : 0), y1 = hi + (hi > 0 ? pad : 0);
       const Y = v => (y1 - v) / ((y1 - y0) || 1) * 100;                  // % od góry obszaru wykresu
       const X = i => (i + 0.5) / n * 100;                                  // % od lewej
@@ -3174,39 +3174,50 @@
       const bars = pts.map((p, i) => {
         const yv = Y(p.v), yz = Y(0), top = Math.min(yv, yz), h = Math.max(0.8, Math.abs(yz - yv));
         const col = p.v >= 0 ? '#34d399' : '#f87171';
-        const tip = `${this._esc(p.date)}: ${this._money(p.v)} · narastająco ${this._money(p.cum)}`;
+        const tip = `${this._esc(p.date)}: ${this._money(p.v)}${bare ? '' : ` · narastająco ${this._money(p.cum)}`}`;
         const val = showVal(i) ? (p.v >= 0
           ? `<div style="${lab}left:${X(i)}%;top:calc(${top}% - 15px);">${zl(p.v)}</div>`
           : `<div style="${lab}left:${X(i)}%;top:calc(${top + h}% + 4px);">${zl(p.v)}</div>`) : '';
         return `<div title="${tip}" style="position:absolute;left:${X(i)}%;width:min(${bwPct}%, 28px);transform:translateX(-50%);top:${top}%;height:${h}%;background:${col};border-radius:${p.v >= 0 ? '3px 3px 0 0' : '0 0 3px 3px'};"></div>${val}`;
       }).join('');
-      const line = n > 1 ? `<svg viewBox="0 0 100 100" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;">
+      const line = n > 1 && !bare ? `<svg viewBox="0 0 100 100" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;">
           <polyline points="${pts.map((p, i) => `${X(i).toFixed(2)},${Y(p.cum).toFixed(2)}`).join(' ')}" fill="none" stroke="#60a5fa" stroke-width="2" stroke-dasharray="5 4" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>` : '';
       const dates = pts.map((p, i) => {
-        if (!(i % every === 0 || i === n - 1)) return '';
+        if (!(i === n - 1 || (i % every === 0 && n - 1 - i >= every))) return '';   // bez nachodzenia na ostatnią datę
         const dt = p.date.length >= 10 ? `${p.date.slice(8, 10)}.${p.date.slice(5, 7)}` : p.date;
         return `<div style="${lab}left:${X(i)}%;top:4px;">${this._esc(dt)}</div>`;
       }).join('');
       const sq = c => `<span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${c};margin-right:4px;vertical-align:-1px;"></span>`;
-      return `<div style="display:flex;gap:14px;flex-wrap:wrap;font-size:11px;color:var(--muted);margin-top:12px;">
+      const legend = bare ? '' : `<div style="display:flex;gap:14px;flex-wrap:wrap;font-size:11px;color:var(--muted);margin-top:12px;">
           <span>${sq('#34d399')}dzień na plus</span><span>${sq('#f87171')}dzień na minus</span>
-          <span><span style="display:inline-block;width:14px;border-top:2px dashed #60a5fa;margin-right:4px;vertical-align:3px;"></span>narastająco: <b>${this._money(run)}</b></span></div>
-        <div class="bms-bal" role="img" aria-label="Bilans dzienny w zł, ${n} dni, narastająco ${this._money(run)}" style="display:flex;margin-top:8px;">
-          <div style="position:relative;width:52px;flex:none;height:150px;margin-top:16px;">${yl}</div>
+          <span><span style="display:inline-block;width:14px;border-top:2px dashed #60a5fa;margin-right:4px;vertical-align:3px;"></span>narastająco: <b>${this._money(run)}</b></span></div>`;
+      return `${legend}
+        <div class="bms-bal" role="img" aria-label="Bilans dzienny w zł, ${n} dni${bare ? '' : `, narastająco ${this._money(run)}`}" style="display:flex;margin-top:8px;">
+          <div style="position:relative;width:52px;flex:none;height:${H}px;margin-top:16px;">${yl}</div>
           <div style="flex:1;min-width:0;">
-            <div style="position:relative;height:150px;margin-top:16px;">${grid}${bars}${line}</div>
+            <div style="position:relative;height:${H}px;margin-top:16px;">${grid}${bars}${line}</div>
             <div style="position:relative;height:20px;margin-top:4px;">${dates}</div>
           </div>
         </div>
         ${note ? `<div style="font-size:11px;color:var(--muted);margin-top:2px;">${note}</div>` : ''}`;
     }
 
+    // ---------- Zakładka Zysk: krótki przegląd (dziś, oszczędność, co EMS zrobił, odnośniki) ----------
+    _logLevelColor(level) { return { ok: '#34d399', warn: '#fbbf24', error: '#f87171' }[level] || TC('muted'); }
+    _billTabOn() { return this._st(this._eid('switch', 'bill_tab')) !== 'off'; }
+    _miniTile(label, value, sub) {
+      return `<div style="flex:1 1 130px;background:var(--surface);border-radius:14px;padding:12px 14px;min-width:120px;">
+          <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;">${label}</div>
+          <div style="font-size:20px;font-weight:700;margin-top:4px;">${value}</div>
+          ${sub ? `<div style="font-size:11px;color:var(--muted);margin-top:2px;">${sub}</div>` : ''}
+        </div>`;
+    }
+    _moneyColor(v) { const n = parseFloat(v); return isNaN(n) ? '#e5e5ea' : (n >= 0 ? '#34d399' : '#f87171'); }
+
     _renderLogTab() {
       const body = this._el('logTabBody');
       if (!body || !this._hass) return;
       const root = this.shadowRoot;
-      const act = root && root.activeElement;
-      if (act && act.tagName === 'INPUT' && act.closest && act.closest('[data-tile^="log-"]')) return;
       if (this._layEdit && root.querySelector('[data-tile^="log-"]')) return;   // w trakcie edycji układu nie przebudowujemy kafelków pod rękami
 
       const st = (domain, key) => this._hass.states[this._eid(domain, key)];
@@ -3214,12 +3225,89 @@
       const pToday = st('sensor', 'profit_today');
       const pMonth = st('sensor', 'profit_month');
       const pTotal = st('sensor', 'profit_total');
-      const pgeZ = st('sensor', 'pge_profit_today');
-      const pgeK = st('sensor', 'pge_sent_net_today');
-      const reserve = st('sensor', 'reserve_soc');
       const entries = (logSt && logSt.attributes && logSt.attributes.entries) || [];
-      const hist = (pToday && pToday.attributes && pToday.attributes.history) || [];
+      const pa = (pToday && pToday.attributes) || {};
+      const hist = Array.isArray(pa.history) ? pa.history.slice(-14) : [];
+      const billOn = this._billTabOn();
+      const todayKey = new Date().toLocaleDateString('sv-SE');
+      const key = JSON.stringify([todayKey, logSt && logSt.last_updated, entries.length, pToday && pToday.state, pToday && pToday.last_updated,
+        pMonth && pMonth.state, pTotal && pTotal.state, billOn, TC('text')]);
+      if (key === this._lastLogKey) return;
+      this._lastLogKey = key;
 
+      // ---- dziś: kwota, energia, miesiąc i od początku, wykres 14 dni
+      const money = (s) => `<span style="color:${this._moneyColor(s && s.state)}">${this._money(s && s.state)}</span>`;
+      const bars = hist.length ? this._balanceSvg(hist, `ostatnie ${hist.length} dni`, { bare: true })
+        : `<div class="chart-empty">Bilans zacznie się liczyć od teraz — dane pojawią się po kilku minutach.</div>`;
+      const todayCard = `
+        <div style="font-size:34px;font-weight:700;line-height:1.1;">${money(pToday)}</div>
+        <div style="font-size:12px;color:var(--muted);margin:4px 0 12px;">wysłane ${this._esc(pa.export_kwh ?? 0)} kWh, pobrane ${this._esc(pa.import_kwh ?? 0)} kWh</div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">${this._miniTile('Ten miesiąc', money(pMonth), '')}${this._miniTile('Łącznie', money(pTotal), '')}</div>
+        ${bars}`;
+
+      // ---- co EMS zrobił dziś: ważne zdarzenia z dzisiejszej doby (komendy, zabezpieczenia, zmiany automatu, rozliczenie sprzedaży)
+      const IMPORTANT = new Set(['command', 'guard', 'auto', 'profit']);
+      const todays = entries.filter(e => {
+        const d = new Date(e.ts); if (isNaN(d) || d.toLocaleDateString('sv-SE') !== todayKey) return false;
+        return IMPORTANT.has(e.kind) || e.level === 'warn' || e.level === 'error';
+      }).sort((a, b) => String(b.ts).localeCompare(String(a.ts)));
+      const cnt = (f) => todays.filter(f).length;
+      const chip = (n, label, color) => n ? `<span style="font-size:11px;padding:3px 9px;border-radius:999px;background:${color}22;color:${color};font-weight:700;">${n} ${label}</span>` : '';
+      const todayRows = todays.slice(0, 5).map(e => {
+        const d = new Date(e.ts);
+        return `<div data-role="today-row" style="display:flex;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:12px;">
+          <span style="width:6px;border-radius:3px;background:${this._logLevelColor(e.level)};flex:none;"></span>
+          <span style="color:var(--muted);white-space:nowrap;flex:none;">${d.toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' })}</span>
+          <span style="word-break:break-word;">${this._esc(e.msg)}</span></div>`;
+      }).join('');
+      const link = (go, label) => `<button type="button" data-zl="${go}" style="display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;background:none;border:none;border-top:1px solid var(--line);color:var(--text);font:inherit;font-size:13px;text-align:left;padding:12px 2px;cursor:pointer;"><span>${label}</span><span style="color:var(--muted);">›</span></button>`;
+      const todayBox = (todays.length
+        ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;">${chip(cnt(e => e.kind === 'command'), 'komend', '#10b981')}${chip(cnt(e => e.kind === 'guard'), 'blokad / zabezpieczeń', '#f59e0b')}${chip(cnt(e => e.kind === 'auto'), 'zmian automatu', '#60a5fa')}${chip(cnt(e => e.level === 'warn' || e.level === 'error'), 'ostrzeżeń', '#f87171')}</div>${todayRows}${todays.length > 5 ? `<div style="font-size:11px;color:var(--muted);padding:6px 0;">…i ${todays.length - 5} więcej</div>` : ''}`
+        : `<div class="chart-empty">Dziś EMS nie wykonał jeszcze żadnych komend ani zmian.</div>`) + link('journal', 'Cały dziennik');
+
+      // kafelki Zysku powstają od nowa — usuń stare kopie, także te przeniesione na inne zakładki (nowe trafią tam w _applyLayout)
+      root.querySelectorAll('[data-tile^="log-"]').forEach((n) => { if (!body.contains(n)) n.remove(); });
+      body.innerHTML = `
+        <div class="section" data-tile="log-bilans" style="margin-top:6px;">
+          <div class="section-title">💰 Dzisiaj</div>
+          <div class="chart-card full" style="padding:14px 16px;">${todayCard}</div>
+        </div>
+        <div class="section" data-tile="log-savings">
+          <div class="section-title">💡 Oszczędność</div>
+          <div class="chart-card full" style="padding:14px 16px;"><div id="exSavMini"><div class="chart-empty">Ładowanie…</div></div></div>
+        </div>
+        <div class="section" data-tile="log-today" id="logToday">
+          <div class="section-title">🗓️ Co EMS zrobił dziś</div>
+          <div class="chart-card full" style="padding:10px 16px 0;">${todayBox}</div>
+        </div>
+        <div class="section" data-tile="log-links">
+          <div class="chart-card full" style="padding:0 16px;">${billOn ? link('bill', '💰 Rachunek za prąd') : ''}${link('tools', '📊 Analizy i narzędzia')}</div>
+        </div>`;
+      this._applyLayout();   // kafelki Zysku powstają od nowa przy każdym rysowaniu — przywróć kolejność i ukrycia
+      this._safe(() => this._exEnsure());
+    }
+
+    // ---------- bloki przeniesione z dawnej zakładki „Zysk i log” ----------
+    // funkcje automatyczne → Ustawienia › EMS, godziny wg PGE → Rachunek za prąd, dziennik → Analizy i narzędzia
+    _renderMoved() {
+      if (!this._hass) return;
+      this._safe(() => this._billExtraPlace());
+      if (this._tileOn('ems-auto')) this._safe(() => this._renderAutoBox());
+      if (this._activeTab === 'bill' || this._activeTab === 'tools') this._safe(() => this._renderPgeDay());
+      if (this._activeTab === 'tools') this._safe(() => this._renderJournal());
+    }
+    // cel, raport i PGE leżą na stronie „Rachunek za prąd”; gdy jest wyłączona — w „Analizach i narzędziach”
+    _billExtraPlace() {
+      const box = this._el('billExtra'), slot = this._el(this._billTabOn() ? 'billExtraHome' : 'billExtraAlt');
+      if (box && slot && box.parentElement !== slot) slot.appendChild(box);
+    }
+    _renderAutoBox() {
+      const box = this._el('autoBox'); if (!box) return;
+      const act = this.shadowRoot.activeElement;
+      if (act && act.tagName === 'INPUT' && box.contains(act)) return;
+      const st = (domain, key) => this._hass.states[this._eid(domain, key)];
+      const reserve = st('sensor', 'reserve_soc');
+      const ra = (reserve && reserve.attributes) || {};
       const FEATURES = [
         ['negative_price_reaction', 'Reakcja na niskie/ujemne ceny RCE'],
         ['price_feed', 'Własne ceny z PSE (RCE) → cena zakupu dopasowana do taryfy'],
@@ -3263,26 +3351,54 @@
       };
       const swState = (k) => { const s = st('switch', k); return s ? s.state : 'unavailable'; };
       const numState = (k) => { const s = st('number', k); return s ? s.state : ''; };
-      const key = JSON.stringify([
-        logSt && logSt.last_updated, entries.length, pToday && pToday.state, pMonth && pMonth.state,
-        pTotal && pTotal.state, reserve && reserve.state, pgeZ && pgeZ.state, pgeK && pgeK.state, pgeZ && pgeZ.last_updated,
-        FEATURES.map(f => swState(f[0])), DAYS.map(d => swState(d[0])), NUMS.map(n => numState(n[0])),
-        (st('sensor', 'monthly_report') || {}).last_updated, (st('sensor', 'battery_health') || {}).last_updated,
-      ]);
-      if (key === this._lastLogKey) return;
-      this._lastLogKey = key;
+      const key = JSON.stringify([reserve && reserve.state, ra.need_kwh, ra.until_hour, ra.enabled,
+        FEATURES.map(f => swState(f[0])), DAYS.map(d => swState(d[0])), NUMS.map(n => numState(n[0]))]);
+      if (box.dataset.k === key) return;
+      box.dataset.k = key;
+      const toggle = (eid, label, state, desc) => {
+        const on = state === 'on';
+        const dis = state === 'unavailable' || state === 'unknown';
+        return `<button class="btn${on ? ' active' : ''}" data-switch="${this._esc(eid)}" ${dis ? 'disabled' : ''}
+          style="padding:10px 12px;flex-direction:row;gap:8px;justify-content:flex-start;text-align:left;">
+          <span>${on ? '✅' : '⬜'}</span><span class="label" style="font-size:12px;">${this._esc(label)}</span></button>`;
+      };
+      const featureBtns = FEATURES.map(f => toggle(this._eid('switch', f[0]), f[1], swState(f[0]))).join('')
+        + `<details class="fx-help" style="grid-column:1/-1;flex-basis:100%;margin-top:4px;"><summary style="cursor:pointer;font-size:12px;color:var(--muted);">ℹ️ Co robi każda funkcja</summary>`
+        + FEATURES.map(f => `<div class="fx-desc" data-fx="${this._esc(f[0])}" style="font-size:11.5px;color:var(--muted);line-height:1.45;padding:5px 0;border-bottom:1px solid var(--line);"><b style="color:var(--text);">${this._esc(f[1])}</b><br>${this._esc(DESC[f[0]] || '')}</div>`).join('')
+        + `</details>`;
+      const dayBtns = DAYS.map(d => {
+        const on = swState(d[0]) === 'on';
+        return `<button class="btn${on ? ' active' : ''}" data-switch="${this._esc(this._eid('switch', d[0]))}"
+          style="padding:8px 0;min-width:44px;flex:1;"><span class="label">${d[1]}</span></button>`;
+      }).join('');
+      const numInputs = NUMS.map(n => `
+        <label style="display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:12px;color:var(--text);padding:4px 0;">
+          <span><b class="fx-name" style="font-weight:400;">${this._esc(n[1])}</b><small class="fx-ndesc" style="display:block;font-size:11px;color:var(--muted);line-height:1.4;margin-top:2px;max-width:420px;">${this._esc(NDESC[n[0]] || '')}</small></span>
+          <input type="number" step="${n[2]}" data-number="${this._esc(this._eid('number', n[0]))}" value="${this._esc(numState(n[0]))}"
+            style="width:90px;background:var(--input-bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 8px;">
+        </label>`).join('');
 
-      const tile = (label, value, sub) => `
-        <div style="flex:1 1 130px;background:var(--surface);border-radius:14px;padding:12px 14px;min-width:120px;">
-          <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;">${label}</div>
-          <div style="font-size:20px;font-weight:700;margin-top:4px;">${value}</div>
-          ${sub ? `<div style="font-size:11px;color:var(--muted);margin-top:2px;">${sub}</div>` : ''}
-        </div>`;
-      const colorOf = (v) => { const n = parseFloat(v); return isNaN(n) ? '#e5e5ea' : (n >= 0 ? '#34d399' : '#f87171'); };
-      const moneyTile = (label, s, sub) => tile(label, `<span style="color:${colorOf(s && s.state)}">${this._money(s && s.state)}</span>`, sub);
-
-      const ra = (reserve && reserve.attributes) || {};
-      const pa = (pToday && pToday.attributes) || {};
+      const rez = reserve && reserve.state !== 'unknown' && reserve.state !== 'unavailable' ? `${this._esc(reserve.state)}%` : '—';
+      const toast = box.querySelector('[data-role="toast"]');
+      const msg = toast ? toast.textContent : '';
+      box.innerHTML = `
+        <div style="font-size:12px;margin-bottom:10px;">Rezerwa SOC: <b>${rez}</b> <span style="color:var(--muted);">${ra.enabled ? `aktywna · potrzeba ${this._esc(ra.need_kwh ?? '?')} kWh do ${this._esc(ra.until_hour ?? '?')}:00` : 'wyłączona (podgląd)'}</span></div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px;">${featureBtns}</div>
+        <div style="font-size:11px;color:var(--muted);margin:12px 0 6px;">Dni, w których działają starty harmonogramu:</div>
+        <div style="display:flex;gap:6px;">${dayBtns}</div>
+        <div style="margin-top:12px;">${numInputs}</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
+          <button class="btn" data-service="auto_apply_now" style="padding:10px 14px;flex-direction:row;gap:8px;"><span>🤖</span><span class="label">Zastosuj propozycję teraz</span></button>
+          <button class="btn" data-service="undo_auto_apply" style="padding:10px 14px;flex-direction:row;gap:8px;"><span>↩️</span><span class="label">Cofnij ostatnie auto-zmiany</span></button>
+        </div>
+        <div data-role="toast" style="font-size:12px;color:var(--muted);margin-top:8px;min-height:16px;">${this._esc(msg)}</div>`;
+    }
+    _renderPgeDay() {
+      const box = this._el('pgeDayBox'); if (!box) return;
+      const st = (domain, key) => this._hass.states[this._eid(domain, key)];
+      const pgeZ = st('sensor', 'pge_profit_today');
+      const pgeK = st('sensor', 'pge_sent_net_today');
+      const tile = (l, v, sub) => this._miniTile(l, v, sub);
       // Rozliczenie wg PGE: bilans godzinowy (net-billing) — do rozliczenia tylko nadwyżka max(0, oddanie − pobór) w każdej godzinie
       const fz = (n) => (Number(n) || 0).toFixed(2).replace('.', ',');
       const fk = (n, d = 3) => (Number(n) || 0).toFixed(d).replace('.', ',');
@@ -3302,127 +3418,38 @@
           </table></div>
           <div style="font-size:11px;color:var(--muted);margin-top:4px;">PGE odejmuje pobór od oddania w każdej pełnej godzinie; do rozliczenia trafia tylko nadwyżka, wyceniona ceną rynkową tej godziny.${pgA.luki ? ` Do uzupełnienia z rejestratora: ${pgA.luki} godz.` : ''}</div>
         </details>` : '';
-      const tiles = `
-        <div style="display:flex;gap:10px;flex-wrap:wrap;">
-          ${pgeTiles}
-          ${moneyTile('Dziś', pToday, `eksport ${this._esc(pa.export_kwh ?? 0)} kWh · import ${this._esc(pa.import_kwh ?? 0)} kWh`)}
-          ${moneyTile('Ten miesiąc', pMonth, '')}
-          ${moneyTile('Łącznie', pTotal, '')}
-          ${tile('Rezerwa SOC', reserve && reserve.state !== 'unknown' ? `${this._esc(reserve.state)}%` : '—',
-            (ra.enabled ? `aktywna · potrzeba ${this._esc(ra.need_kwh ?? '?')} kWh do ${this._esc(ra.until_hour ?? '?')}:00` : 'wyłączona (podgląd)'))}
-        </div>`;
-
-      const bars = hist.length ? this._balanceSvg(hist, `Bilans dzienny (eksport × RCE − import × cena zakupu), ostatnie ${hist.length} dni`) :
-        `<div class="chart-empty">Bilans zacznie się liczyć od teraz — dane pojawią się po kilku minutach.</div>`;
-
-      const toggle = (eid, label, state, desc) => {
-        const on = state === 'on';
-        const dis = state === 'unavailable' || state === 'unknown';
-        return `<button class="btn${on ? ' active' : ''}" data-switch="${this._esc(eid)}" ${dis ? 'disabled' : ''}
-          style="padding:10px 12px;flex-direction:row;gap:8px;justify-content:flex-start;text-align:left;">
-          <span>${on ? '✅' : '⬜'}</span><span class="label" style="font-size:12px;">${this._esc(label)}</span></button>`;
-      };
-      const featureBtns = FEATURES.map(f => toggle(this._eid('switch', f[0]), f[1], swState(f[0]))).join('')
-        + `<details class="fx-help" style="grid-column:1/-1;flex-basis:100%;margin-top:4px;"><summary style="cursor:pointer;font-size:12px;color:var(--muted);">ℹ️ Co robi każda funkcja</summary>`
-        + FEATURES.map(f => `<div class="fx-desc" data-fx="${this._esc(f[0])}" style="font-size:11.5px;color:var(--muted);line-height:1.45;padding:5px 0;border-bottom:1px solid var(--line);"><b style="color:var(--text);">${this._esc(f[1])}</b><br>${this._esc(DESC[f[0]] || '')}</div>`).join('')
-        + `</details>`;
-      const dayBtns = DAYS.map(d => {
-        const on = swState(d[0]) === 'on';
-        return `<button class="btn${on ? ' active' : ''}" data-switch="${this._esc(this._eid('switch', d[0]))}"
-          style="padding:8px 0;min-width:44px;flex:1;"><span class="label">${d[1]}</span></button>`;
-      }).join('');
-      const numInputs = NUMS.map(n => `
-        <label style="display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:12px;color:#c7c7cc;padding:4px 0;">
-          <span>${this._esc(n[1])}<small class="fx-ndesc" style="display:block;font-size:11px;color:var(--muted);line-height:1.4;margin-top:2px;max-width:420px;">${this._esc(NDESC[n[0]] || '')}</small></span>
-          <input type="number" step="${n[2]}" data-number="${this._esc(this._eid('number', n[0]))}" value="${this._esc(numState(n[0]))}"
-            style="width:90px;background:var(--input-bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 8px;">
-        </label>`).join('');
-
-      const LEVEL = { ok: '#34d399', warn: '#fbbf24', error: '#f87171', info: TC('muted') };
+      const wrap = box.closest('.section');
+      if (wrap) wrap.style.display = pgeOk ? '' : 'none';
+      const key = JSON.stringify([pgeZ && pgeZ.state, pgeK && pgeK.state, pgeZ && pgeZ.last_updated, TC('text')]);
+      if (box.dataset.k === key) return;
+      box.dataset.k = key;
+      box.innerHTML = pgeOk ? `<div style="display:flex;gap:10px;flex-wrap:wrap;">${pgeTiles}</div>${pgeTable}` : '';
+    }
+    _renderJournal() {
+      const box = this._el('journalBox'); if (!box) return;
+      const logSt = this._hass.states[this._eid('sensor', 'decision_log')];
+      const entries = (logSt && logSt.attributes && logSt.attributes.entries) || [];
+      const key = JSON.stringify([logSt && logSt.last_updated, entries.length, TC('text')]);
+      if (box.dataset.k === key) return;
+      box.dataset.k = key;
       const KIND = { schedule: 'harmonogram', guard: 'zabezpieczenie', price: 'cena', profit: 'opłacalność',
         reserve: 'rezerwa', command: 'komenda', verify: 'weryfikacja', auto: 'auto', system: 'system', plan: 'plan', notify: 'powiadomienie' };
       const rows = entries.length ? entries.map(e => {
         const d = new Date(e.ts);
         const when = isNaN(d) ? this._esc(e.ts) : d.toLocaleString('pl-PL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
-        return `<div style="display:flex;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:12px;">
-          <span style="width:6px;border-radius:3px;background:${LEVEL[e.level] || LEVEL.info};flex:none;"></span>
+        return `<div data-role="journal-row" style="display:flex;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:12px;">
+          <span style="width:6px;border-radius:3px;background:${this._logLevelColor(e.level)};flex:none;"></span>
           <span style="color:var(--muted);white-space:nowrap;flex:none;">${when}</span>
           <span style="color:#a1a1aa;flex:none;min-width:78px;">${this._esc(KIND[e.kind] || e.kind)}</span>
           <span style="word-break:break-word;">${this._esc(e.msg)}</span></div>`;
       }).join('') : `<div class="chart-empty">Dziennik jest pusty.</div>`;
 
-      // ---- co EMS zrobił dziś: ważne zdarzenia z dzisiejszej doby (komendy, zabezpieczenia, zmiany automatu, rozliczenie sprzedaży)
-      const todayKey = new Date().toLocaleDateString('sv-SE');
-      const IMPORTANT = new Set(['command', 'guard', 'auto', 'profit']);
-      const todays = entries.filter(e => {
-        const d = new Date(e.ts); if (isNaN(d) || d.toLocaleDateString('sv-SE') !== todayKey) return false;
-        return IMPORTANT.has(e.kind) || e.level === 'warn' || e.level === 'error';
-      }).sort((a, b) => String(b.ts).localeCompare(String(a.ts)));
-      const cnt = (f) => todays.filter(f).length;
-      const chip = (n, label, color) => n ? `<span style="font-size:11px;padding:3px 9px;border-radius:999px;background:${color}22;color:${color};font-weight:700;">${n} ${label}</span>` : '';
-      const todayRows = todays.slice(0, 12).map(e => {
-        const d = new Date(e.ts);
-        return `<div style="display:flex;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:12px;">
-          <span style="width:6px;border-radius:3px;background:${LEVEL[e.level] || LEVEL.info};flex:none;"></span>
-          <span style="color:var(--muted);white-space:nowrap;flex:none;">${d.toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' })}</span>
-          <span style="word-break:break-word;">${this._esc(e.msg)}</span></div>`;
-      }).join('');
-      const todayBox = todays.length
-        ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;">${chip(cnt(e => e.kind === 'command'), 'komend', '#10b981')}${chip(cnt(e => e.kind === 'guard'), 'blokad / zabezpieczeń', '#f59e0b')}${chip(cnt(e => e.kind === 'auto'), 'zmian automatu', '#60a5fa')}${chip(cnt(e => e.level === 'warn' || e.level === 'error'), 'ostrzeżeń', '#f87171')}</div>${todayRows}${todays.length > 12 ? `<div style="font-size:11px;color:var(--muted);padding-top:6px;">…i ${todays.length - 12} więcej — pełna lista w dzienniku niżej.</div>` : ''}`
-        : `<div class="chart-empty">Dziś EMS nie wykonał jeszcze żadnych komend ani zmian.</div>`;
-
-      // kafelki Zysku i logu powstają od nowa — usuń stare kopie, także te przeniesione na inne zakładki (nowe trafią tam w _applyLayout)
-      root.querySelectorAll('[data-tile^="log-"]').forEach((n) => { if (!body.contains(n)) n.remove(); });
-      body.innerHTML = `
-        <div class="section" data-tile="log-bilans" style="margin-top:6px;">
-          <div class="section-title">💰 Bilans w PLN</div>
-          <div class="chart-card full" style="padding:14px 16px;">${tiles}${pgeTable}${bars}</div>
-        </div>
-        <div class="section" data-tile="log-today" id="logToday">
-          <div class="section-title">🗓️ Co EMS zrobił dziś</div>
-          <div class="chart-card full" style="padding:10px 16px;">${todayBox}</div>
-        </div>
-        <div class="section" data-tile="log-savings">
-          <div class="section-title">💡 Oszczędności</div>
-          <div class="chart-card full" style="padding:14px 16px;"><div id="exSavBox"><div class="chart-empty">Ładowanie…</div></div></div>
-        </div>
-        <div class="section" data-tile="log-sim">
-          <div class="section-title">📆 Symulacja roczna i zwrot z inwestycji</div>
-          <div class="chart-card full" style="padding:14px 16px;"><div id="exSimBox"><div class="chart-empty">Ładowanie…</div></div></div>
-        </div>
-        <div class="section" data-tile="log-accuracy">
-          <div class="section-title">🎯 Trafność prognoz</div>
-          <div class="chart-card full" style="padding:14px 16px;"><div id="exAccBox"><div class="chart-empty">Ładowanie…</div></div></div>
-        </div>
-        <div class="section" data-tile="log-report">
-          <div class="section-title">📅 Raport miesięczny</div>
-          <div class="chart-card full" style="padding:14px 16px;"><div id="exReportBox"><div class="chart-empty">Ładowanie…</div></div></div>
-        </div>
-        <div class="section" data-tile="log-health">
-          <div class="section-title">🔋 Zdrowie i sprawność baterii</div>
-          <div class="chart-card full" style="padding:14px 16px;"><div id="exHealthBox"><div class="chart-empty">Ładowanie…</div></div></div>
-        </div>
-        <div class="section" data-tile="log-auto">
-          <div class="section-title">⚙️ Funkcje automatyczne</div>
-          <div class="chart-card full" style="padding:14px 16px;">
-            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px;">${featureBtns}</div>
-            <div style="font-size:11px;color:var(--muted);margin:12px 0 6px;">Dni, w których działają starty harmonogramu:</div>
-            <div style="display:flex;gap:6px;">${dayBtns}</div>
-            <div style="margin-top:12px;">${numInputs}</div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
-              <button class="btn" data-service="auto_apply_now" style="padding:10px 14px;flex-direction:row;gap:8px;"><span>🤖</span><span class="label">Zastosuj propozycję teraz</span></button>
-              <button class="btn" data-service="undo_auto_apply" style="padding:10px 14px;flex-direction:row;gap:8px;"><span>↩️</span><span class="label">Cofnij ostatnie auto-zmiany</span></button>
-            </div>
-            <div id="logToast" style="font-size:12px;color:var(--muted);margin-top:8px;min-height:16px;"></div>
-          </div>
-        </div>
-        <div class="section" data-tile="log-journal">
-          <div class="section-title">📋 Dziennik decyzji (ostatnie ${entries.length})</div>
-          <div class="chart-card full" style="padding:8px 16px;max-height:520px;overflow-y:auto;">${rows}</div>
-          ${entries.length ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;"><button type="button" class="btn" data-logclear="problems" style="padding:8px 12px;flex-direction:row;gap:6px;"><span>🧹</span><span class="label">Usuń ostrzeżenia i błędy</span></button><button type="button" class="btn" data-logclear="all" style="padding:8px 12px;flex-direction:row;gap:6px;"><span>🗑</span><span class="label">Wyczyść cały dziennik</span></button></div>` : ''}
-        </div>`;
-      this._applyLayout();   // kafelki Zysku i logu powstają od nowa przy każdym rysowaniu — przywróć kolejność i ukrycia
-      this._safe(() => this._exEnsure());
+      const toast = box.querySelector('[data-role="toast"]');
+      const msg = toast ? toast.textContent : '';
+      box.innerHTML = `
+        <div style="max-height:420px;overflow-y:auto;">${rows}</div>
+        ${entries.length ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;"><button type="button" class="btn" data-logclear="problems" style="padding:8px 12px;flex-direction:row;gap:6px;"><span>🧹</span><span class="label">Usuń ostrzeżenia i błędy</span></button><button type="button" class="btn" data-logclear="all" style="padding:8px 12px;flex-direction:row;gap:6px;"><span>🗑</span><span class="label">Wyczyść cały dziennik</span></button></div>` : ''}
+        <div data-role="toast" style="font-size:12px;color:var(--muted);margin-top:8px;min-height:16px;">${this._esc(msg)}</div>`;
     }
 
     // ===== SHELL =====
@@ -3623,13 +3650,14 @@
     _tabEnter(tab) {
       if (this._layEdit) this._layEditBar();
       if (this._tabNeeds('log')) { this._lastLogKey = null; this._safe(() => this._renderLogTab()); }
+      this._safe(() => this._renderMoved());
       if (this._tileOn('main-flow')) this._startFlowLoop(); else this._stopFlowLoop();
       this._safe(() => this._dgSyncTab());          // widoczność Serwisu i diagnostyki przy każdym wejściu w zakładkę
       if (tab === 'diag') this._safe(() => this._dgOpen());
       else if (this._dg) this._dgDestroyChart();
       if (tab === 'ems' || tab === 'diag' || tab === 'charts' || this._tabNeeds('ems') || this._tabNeeds('charts')) this._safe(() => this._exEnsure());
       if (tab === 'dev') this._safe(() => this._devEnsure());
-      if (tab === 'models' || tab === 'bill' || tab === 'monitor' || tab === 'pge' || tab === 'osd') this._safe(() => this._exEnsure());
+      if (tab === 'models' || tab === 'bill' || tab === 'tools' || tab === 'monitor' || tab === 'pge' || tab === 'osd') this._safe(() => this._exEnsure());
       if (this._tabNeeds('charts')) this._chartsEnter();
     }
     _chartsEnter() {
@@ -3876,6 +3904,7 @@
           if (this._historyData) this._renderHistoryChart();
         }
         if (this._tabNeeds('log')) this._renderLogTab();
+        this._renderMoved();
       });
     }
 
@@ -3906,12 +3935,13 @@
         <nav class="tabs bottom" id="tabsNav">
           <button class="tab active" data-tab="main" title="Główny" aria-label="Główny"><span class="ti">${TAB_SVG.main}</span><span class="tl">Główny</span><span class="tls">Główny</span></button>
           <button class="tab" data-tab="charts" title="Plan i wykresy" aria-label="Plan i wykresy"><span class="ti">${TAB_SVG.charts}</span><span class="tl">Plan</span><span class="tls">Plan</span></button>
-          <button class="tab" data-tab="log" title="Zysk i log" aria-label="Zysk i log"><span class="ti">${TAB_SVG.log}</span><span class="tl">Zysk i log</span><span class="tls">Zysk</span></button>
+          <button class="tab" data-tab="log" title="Zysk" aria-label="Zysk"><span class="ti">${TAB_SVG.log}</span><span class="tl">Zysk</span><span class="tls">Zysk</span></button>
           <button class="tab" data-tab="settings" id="tabSettings" title="Ustawienia" aria-label="Ustawienia"><span class="ti">${TAB_SVG.diag}</span><span class="tl">Ustawienia</span><span class="tls">Ustaw.</span></button>
           <button class="tab sub" data-tab="ems" title="Ustawienia EMS (sprzedaż, ładowanie, harmonogram)" aria-label="EMS"><span class="ti">${TAB_SVG.ems}</span><span class="tl">EMS</span><span class="tls">EMS</span></button>
           <button class="tab sub" data-tab="dev" id="tabDev" title="Urządzenia" aria-label="Urządzenia"><span class="ti">${TAB_SVG.dev}</span><span class="tl">Urządzenia</span><span class="tls">Urządz.</span></button>
           <button class="tab sub" data-tab="models" id="tabModels" style="display:none;" title="Modele prognozy zużycia" aria-label="Modele"><span class="ti">${TAB_SVG.charts}</span><span class="tl">Modele</span><span class="tls">Modele</span></button>
           <button class="tab sub" data-tab="bill" id="tabBill" style="display:none;" title="Rachunek za prąd" aria-label="Rachunek"><span class="ti">${TAB_SVG.charts}</span><span class="tl">Rachunek</span><span class="tls">Rachunek</span></button>
+          <button class="tab sub" data-tab="tools" id="tabTools" style="display:none;" title="Analizy i narzędzia" aria-label="Analizy i narzędzia"><span class="ti">${TAB_SVG.charts}</span><span class="tl">Analizy</span><span class="tls">Analizy</span></button>
           <button class="tab sub" data-tab="pge" id="tabPge" style="display:none;" title="Konto PGE" aria-label="Konto PGE"><span class="ti">${TAB_SVG.charts}</span><span class="tl">Konto PGE</span><span class="tls">PGE</span></button>
           <button class="tab sub" data-tab="osd" id="tabOsd" style="display:none;" title="Licznik operatora" aria-label="Licznik operatora"><span class="ti">${TAB_SVG.charts}</span><span class="tl">Licznik operatora</span><span class="tls">Licznik</span></button>
           <button class="tab sub" data-tab="monitor" id="tabMonitor" title="Monitor sieci i PV" aria-label="Monitor"><span class="ti">${TAB_SVG.charts}</span><span class="tl">Monitor</span><span class="tls">Monitor</span></button>
@@ -4080,6 +4110,7 @@
             <button type="button" class="hub-item" data-hub="dev" id="hubDev" role="listitem"><span class="hub-ic">🔌</span><span class="hub-tx"><b>Urządzenia</b><small>bojler, EV, pompa ciepła, flota</small></span><span class="hub-ar">›</span></button>
             <button type="button" class="hub-item" data-hub="models" id="hubModels" role="listitem" style="display:none;"><span class="hub-ic">🧠</span><span class="hub-tx"><b>Modele zużycia</b><small>klasyczny i uczący się, porównanie, wybór</small></span><span class="hub-ar">›</span></button>
             <button type="button" class="hub-item" data-hub="bill" id="hubBill" role="listitem" style="display:none;"><span class="hub-ic">💰</span><span class="hub-tx"><b>Rachunek za prąd</b><small>prognoza, depozyt, strefy, odczyty</small></span><span class="hub-ar">›</span></button>
+            <button type="button" class="hub-item" data-hub="tools" id="hubTools" role="listitem"><span class="hub-ic">📊</span><span class="hub-tx"><b>Analizy i narzędzia</b><small>oszczędności, trafność prognoz, symulacja, bateria, dziennik</small></span><span class="hub-ar">›</span></button>
             <button type="button" class="hub-item" data-hub="pge" id="hubPge" role="listitem" style="display:none;"><span class="hub-ic">🧾</span><span class="hub-tx"><b>Konto PGE</b><small>faktury, kwota i termin płatności, bank energii</small></span><span class="hub-ar">›</span></button>
             <button type="button" class="hub-item" data-hub="osd" id="hubOsd" role="listitem" style="display:none;"><span class="hub-ic">🔌</span><span class="hub-tx"><b>Licznik operatora</b><small>Tauron, Enea: pobór i oddanie z licznika sieciowego</small></span><span class="hub-ar">›</span></button>
             <button type="button" class="hub-item" data-hub="monitor" id="hubMonitor" role="listitem"><span class="hub-ic">📡</span><span class="hub-tx"><b>Monitor sieci i PV</b><small>napięcie sieci, stringi PV, napięcia i temperatury</small></span><span class="hub-ar">›</span></button>
@@ -4089,7 +4120,49 @@
         </div>
         <div class="tab-content" data-tab-content="diag" style="display:none;"><button type="button" class="set-back" data-hub-back>‹ Ustawienia</button><div id="diagRoot"></div></div>
         <div class="tab-content" data-tab-content="models" style="display:none;"><button type="button" class="set-back" data-hub-back>‹ Ustawienia</button><div id="modelsRoot"></div><div id="scoreRoot" style="margin-top:12px;"></div></div>
-        <div class="tab-content" data-tab-content="bill" style="display:none;"><button type="button" class="set-back" data-hub-back>‹ Ustawienia</button><div id="billRoot"></div></div>
+        <div class="tab-content" data-tab-content="bill" style="display:none;"><button type="button" class="set-back" data-hub-back>‹ Ustawienia</button><div id="billRoot"></div>
+          <div id="billExtraHome">
+          <div id="billExtra" style="margin-top:12px;">
+          <div class="section" style="display:none;">
+            <div class="section-title">🧾 Dziś wg PGE</div>
+            <div class="chart-card full" style="padding:14px 16px;"><div id="pgeDayBox"></div></div>
+          </div>
+          <div class="section">
+            <div class="chart-card full" style="padding:14px 16px;"><div id="exGoalBox"><div class="chart-empty">Ładowanie…</div></div></div>
+          </div>
+          <div class="section">
+            <div class="section-title">📅 Raport miesięczny</div>
+            <div class="chart-card full" style="padding:14px 16px;"><div id="exReportBox"><div class="chart-empty">Ładowanie…</div></div></div>
+          </div>
+          </div>
+          </div>
+        </div>
+        <div class="tab-content" data-tab-content="tools" style="display:none;"><button type="button" class="set-back" data-hub-back>‹ Ustawienia</button>
+          <div id="billExtraAlt"></div>
+          <div class="section">
+            <div class="section-title">💡 Oszczędności</div>
+            <div class="chart-card full" style="padding:14px 16px;"><div id="exSavBox"><div class="chart-empty">Ładowanie…</div></div></div>
+          </div>
+          <div class="section">
+            <div class="section-title">📆 Symulacja roczna i zwrot z inwestycji</div>
+            <div class="chart-card full" style="padding:14px 16px;"><div id="exSimBox"><div class="chart-empty">Ładowanie…</div></div></div>
+          </div>
+          <div class="section">
+            <div class="section-title">🎯 Trafność prognoz</div>
+            <div class="chart-card full" style="padding:14px 16px;"><div id="exAccBox"><div class="chart-empty">Ładowanie…</div></div></div>
+          </div>
+          <div class="section">
+            <div class="chart-card full" style="padding:14px 16px;"><div id="exToolsBox"><div class="chart-empty">Ładowanie…</div></div></div>
+          </div>
+          <div class="section">
+            <div class="section-title">🔋 Zdrowie i sprawność baterii</div>
+            <div class="chart-card full" style="padding:14px 16px;"><div id="exHealthBox"><div class="chart-empty">Ładowanie…</div></div></div>
+          </div>
+          <div class="section">
+            <div class="section-title">📋 Dziennik decyzji</div>
+            <div class="chart-card full" style="padding:14px 16px;"><div id="journalBox"><div class="chart-empty">Ładowanie…</div></div></div>
+          </div>
+        </div>
         <div class="tab-content" data-tab-content="monitor" style="display:none;"><button type="button" class="set-back" data-hub-back>‹ Ustawienia</button><div id="monitorRoot"></div></div>
         <div class="tab-content" data-tab-content="pge" style="display:none;"><button type="button" class="set-back" data-hub-back>‹ Ustawienia</button><div id="pgeRoot"></div></div>
         <div class="tab-content" data-tab-content="osd" style="display:none;"><button type="button" class="set-back" data-hub-back>‹ Ustawienia</button><div id="osdRoot"></div></div>
@@ -4257,6 +4330,14 @@
             <div class="row"><div class="field-info"><div class="name">Stop 2</div><div class="eid-hint" id="eid-stop_grid_charge_2"></div></div>
               <div class="field-controls"><input type="time" data-time-key="stop_grid_charge_2"></div></div>
           </div>
+          <div class="section" data-tile="ems-auto">
+            <div class="section-title">⚙️ Funkcje automatyczne</div>
+            <div class="chart-card full" style="padding:14px 16px;"><div id="autoBox"><div class="chart-empty">Ładowanie…</div></div></div>
+          </div>
+          <div class="section" data-tile="ems-advice">
+            <div class="section-title">🧭 Porady do ustawień</div>
+            <div class="chart-card full" style="padding:14px 16px;"><div id="exAdviceBox"><div class="chart-empty">Ładowanie…</div></div></div>
+          </div>
         </div>
       `;
       this.shadowRoot.appendChild(wrap);
@@ -4272,15 +4353,23 @@
         });
       });
 
-      const logBody = wrap.querySelector('#logTabBody');
-      if (logBody) {
-        logBody.addEventListener('click', (ev) => {
+      // odnośniki z zakładki Zysk (także po przeniesieniu kafelka gdzie indziej)
+      wrap.addEventListener('click', (ev) => {
+        const g = ev.target && ev.target.closest ? ev.target.closest('[data-zl]') : null; if (!g) return;
+        const go = g.dataset.zl, t = wrap.querySelector(`.tab[data-tab="${go === 'bill' ? 'bill' : 'tools'}"]`); if (!t) return;
+        t.click();
+        if (go === 'journal') setTimeout(() => { const j = this._el('journalBox'); if (j) try { j.closest('.section').scrollIntoView({ block: 'start' }); } catch (e) { /* bez przewijania */ } }, 150);
+      });
+      // funkcje automatyczne (EMS) i dziennik (Analizy): przełączniki, liczby, przyciski
+      ['autoBox', 'journalBox'].forEach((id) => {
+        const box = wrap.querySelector('#' + id); if (!box) return;
+        const toast = (msg) => { const el = box.querySelector('[data-role="toast"]'); if (el) { el.textContent = msg; setTimeout(() => { el.textContent = ''; }, 6000); } };
+        box.addEventListener('click', (ev) => {
           const lc = ev.target.closest('[data-logclear]');
           if (lc && this._hass) {
             const only = lc.dataset.logclear === 'problems' ? 'problems' : 'all';
-            const toast = (msg) => { const el = this._el('logToast'); if (el) { el.textContent = msg; setTimeout(() => { el.textContent = ''; }, 6000); } };
             this._hass.callService('bms_komp_dec', 'log_clear', { only })
-              .then(() => { toast(only === 'problems' ? 'Usunięto ostrzeżenia i błędy z dziennika.' : 'Dziennik wyczyszczony.'); setTimeout(() => { try { this._renderLogTab(); } catch (e) { /* ignore */ } }, 600); })
+              .then(() => { toast(only === 'problems' ? 'Usunięto ostrzeżenia i błędy z dziennika.' : 'Dziennik wyczyszczony.'); setTimeout(() => { try { this._renderJournal(); } catch (e) { /* ignore */ } }, 600); })
               .catch((e) => toast('Błąd: ' + (e && e.message ? e.message : e)));
             return;
           }
@@ -4289,20 +4378,19 @@
           if (t.dataset.switch) {
             this._hass.callService('switch', 'toggle', { entity_id: t.dataset.switch });
           } else if (t.dataset.service) {
-            const toast = (msg) => { const el = this._el('logToast'); if (el) { el.textContent = msg; setTimeout(() => { el.textContent = ''; }, 6000); } };
             this._hass.callService('bms_komp_dec', t.dataset.service, {})
               .then(() => toast('Wykonano — wynik w dzienniku decyzji.'))
               .catch((e) => toast('Błąd: ' + (e && e.message ? e.message : e)));
           }
         });
-        logBody.addEventListener('change', (ev) => {
+        box.addEventListener('change', (ev) => {
           const t = ev.target.closest('input[data-number]');
           if (!t || !this._hass) return;
           const v = parseFloat(String(t.value).replace(',', '.'));
           if (isNaN(v)) return;
           this._hass.callService('number', 'set_value', { entity_id: t.dataset.number, value: v });
         });
-      }
+      });
 
       wrap.querySelectorAll('[data-theme-set]').forEach(b => {
         b.addEventListener('click', () => this._setTheme(b.dataset.themeSet, true));
@@ -4327,7 +4415,7 @@
         btn.addEventListener('click', () => {
           const tab = btn.dataset.tab;
           this._activeTab = tab;
-          const subTab = tab === 'ems' || tab === 'dev' || tab === 'diag' || tab === 'models' || tab === 'bill' || tab === 'pge' || tab === 'osd';
+          const subTab = tab === 'ems' || tab === 'dev' || tab === 'diag' || tab === 'models' || tab === 'bill' || tab === 'tools' || tab === 'pge' || tab === 'osd';
           wrap.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b === btn || (subTab && b.dataset.tab === 'settings')));
           wrap.querySelectorAll('.tab-content').forEach(c => c.style.display = c.dataset.tabContent === tab ? '' : 'none');
           this._tabEnter(tab);
@@ -4354,7 +4442,7 @@
             if (q.length < 2) { out.hidden = true; out.innerHTML = ''; hub.hidden = false; found = []; return; }
             const pane = wrap.querySelector('[data-tab-content="ems"]');
             const seen = new Set(); found = [];
-            if (pane) pane.querySelectorAll('.section-title, .name, .label, summary').forEach((el) => {
+            if (pane) pane.querySelectorAll('.section-title, .name, .label, .fx-name, summary').forEach((el) => {
               const txt = (el.textContent || '').trim().replace(/\s+/g, ' ');
               if (txt.length < 3 || txt.length > 90 || !norm(txt).includes(q) || seen.has(txt)) return;
               seen.add(txt); found.push({ el, txt, sec: (el.closest('.section') && el.closest('.section').querySelector(':scope > .section-title') || { textContent: '' }).textContent.trim() });
@@ -4954,6 +5042,7 @@
       if (this._activeTab === 'diag') this._safe(() => this._dgTick());
       if (this._activeTab === 'dev') this._safe(() => this._devTick());
       if (this._tabNeeds('log')) this._safe(() => this._renderLogTab());
+      this._safe(() => this._renderMoved());
 
       const d = new Date();
       if (this._el('date')) {
@@ -5111,7 +5200,7 @@
       if (box.style.display === 'none') box.style.display = '';
     }
 
-    // Tryb prosty (przełącznik w Ustawieniach → Tryby): zakładki Wykresy / Zysk i log / Urządzenia znikają,
+    // Tryb prosty (przełącznik w Ustawieniach → Tryby): zakładki Wykresy / Zysk / Urządzenia (i „Analizy i narzędzia”) znikają,
     // zakładka EMS zamienia się w trzy pytania
     _simpleOn() { return this._st(this._eid('switch', 'simple_mode')) === 'on'; }
     _applySimple() {
@@ -5121,7 +5210,7 @@
         app.classList.toggle('simple', on);
         root.querySelectorAll('.tab[data-tab="ems"] .tl, .tab[data-tab="ems"] .tls').forEach((e) => { e.textContent = 'EMS'; });
         const sw = this._el('simpleWrap'); if (sw) sw.style.display = on ? '' : 'none';
-        if (on && ['charts', 'log', 'dev'].includes(this._activeTab)) { const m = root.querySelector('.tab[data-tab="main"]'); if (m) m.click(); }
+        if (on && ['charts', 'log', 'dev', 'tools'].includes(this._activeTab)) { const m = root.querySelector('.tab[data-tab="main"]'); if (m) m.click(); }
         if (!on && sw) { sw.innerHTML = ''; sw.dataset.k = ''; }
         this._applyLayout(); this._layRefreshTab();   // przeniesienia obowiązują tylko poza trybem prostym
       }
@@ -6615,8 +6704,8 @@
   Object.assign(BmsPanel.prototype, DG_STUBS);
 
   // Dodatki (bms-extras.js): plan 24 h, raport miesięczny, zdrowie baterii, kreator instalacji.
-  // Placeholdery w karcie: #exPlanBox, #exWizBox (zakładka EMS) oraz #exReportBox, #exHealthBox (Zysk i log).
-  const EX_BOXES = ['exPlanBox', 'exWizBox', 'exProfBox', 'exReportBox', 'exHealthBox', 'exSavBox', 'exAccBox', 'exTblBox', 'exOvrBox', 'exHistBox', 'exSimBox'];  // exMainBox (ekran główny) celowo poza listą: ma własny pusty stan
+  // Placeholdery w karcie: #exPlanBox, #exWizBox (EMS), #exSavMini (Zysk), #exReportBox (Rachunek), #exHealthBox (Analizy i narzędzia).
+  const EX_BOXES = ['exPlanBox', 'exWizBox', 'exProfBox', 'exReportBox', 'exHealthBox', 'exSavBox', 'exAccBox', 'exTblBox', 'exOvrBox', 'exHistBox', 'exSimBox', 'exSavMini', 'exGoalBox', 'exAdviceBox', 'exToolsBox'];  // exMainBox (ekran główny) celowo poza listą: ma własny pusty stan
   const EX_STUBS = {
     _exRender() { /* bez modułu nic do rysowania */ },
     _exFail() {

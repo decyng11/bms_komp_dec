@@ -1,4 +1,4 @@
-// Porady do ustawień z „Zastosuj/Cofnij”, zużycie baterii w zł i oś decyzji planu (Zysk i log)
+// Porady do ustawień z „Zastosuj/Cofnij”, zużycie baterii w zł i rok do roku (EMS i Analizy)
 const { openCard, chromium } = require('./ui_env');
 const { seed, curve, tab, sr } = require('./extras_helpers');
 let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m); } else console.log('ok  ', m); };
@@ -29,26 +29,28 @@ const BASE = () => ({ savings: { last30: { days: 0 } }, accuracy: { pv: {}, load
       if (!admin) window.__admin = false;
       window.__el.hass = window.__mk();
     }, [BASE(), admin]);
-    await tab(e, 'log'); await sleep(1200);
-    const t = await sr(e, '#exAccBox'); const t2 = await sr(e, '#exSavBox');
-    ok(/Sprawność cyklu/.test(t) && await e.q(() => !__el.shadowRoot.querySelector('#exAccBox [data-role="advice-item"] i')), `${admin ? 'admin' : 'zwykły'}: porada widoczna, HTML zescape-owany`);
-    const has = await e.q(() => !!__el.shadowRoot.querySelector('#exAccBox [data-exi="adv-apply"]'));
+    await tab(e, 'ems'); await sleep(1200);
+    const t = await sr(e, '#exAdviceBox');
+    await tab(e, 'tools'); await sleep(900);
+    const t2 = await sr(e, '#exSavBox');
+    ok(/Sprawność cyklu/.test(t) && await e.q(() => !__el.shadowRoot.querySelector('#exAdviceBox [data-role="advice-item"] i')), `${admin ? 'admin' : 'zwykły'}: porada widoczna, HTML zescape-owany`);
+    const has = await e.q(() => !!__el.shadowRoot.querySelector('#exAdviceBox [data-exi="adv-apply"]'));
     ok(has === admin, `${admin ? 'admin ma' : 'zwykły nie ma'} przycisk Zastosuj`);
     ok(/Rok do roku/.test(t2) && /Rok temu/.test(t2) && /−37%|−38%/.test(t2) && /\+40,00 zł/.test(t2), 'rok do roku: tabela i różnice');
-    ok(/Zużycie baterii w złotówkach/.test(t2) && /Po zużyciu/.test(t2), 'tabela zużycia baterii');
-    ok(!/Monitor PV|Napięcie sieci|Napięcia i temperatury/.test(t2), 'Zysk i log: monitory przeniesione do Ustawienia → Monitor');
+    ok(!/Zużycie baterii w złotówkach|Po zużyciu/.test(t2), 'tabela zużycia baterii usunięta');
+    ok(!/Monitor PV|Napięcie sieci|Napięcia i temperatury/.test(t2), 'oszczędności: monitory są w Ustawienia → Monitor');
     await tab(e, 'monitor'); await sleep(1200);
     const t3 = await sr(e, '#monitorRoot');
     ok(/Napięcie sieci/.test(t3) && /252 V/.test(t3) && /41 min/.test(t3), 'monitor: napięcie sieci, tabela');
     ok(/Monitor PV/.test(t3) && /PV1 2,0 kWh/.test(t3) && /PV2 0,0 kWh/.test(t3) && /możliwy śnieg/.test(t3) && /56\/44/.test(t3) && /4,8 kW/.test(t3) && /PV poniżej prognozy 3 doby z rzędu/.test(t3) && /42%/.test(t3), 'monitor PV: stringi, tabela dni, ocena, seria poniżej prognozy');
     ok(/Napięcia i temperatury/.test(t3) && /Sieć L1/.test(t3) && /243 V/.test(t3) && /236–252 V/.test(t3) && /Falownik: DC/.test(t3) && /52,5 °C/.test(t3) && /30,1–61,2 °C/.test(t3) && /70,9 °C/.test(t3), 'napięcia i temperatury: tabela');
-    await tab(e, 'log'); await sleep(600);
-    ok(/Decyzje planu w ciągu doby/.test(t2) && /Plan jest stabilny/.test(t2) && /pomijam/.test(t2), 'oś decyzji planu');
+    await tab(e, 'ems'); await sleep(600);
+    ok(!/Decyzje planu w ciągu doby|Plan jest stabilny/.test(t2), 'oś decyzji planu usunięta');
     if (admin) {
-      await e.q(() => __el.shadowRoot.querySelector('#exAccBox [data-exi="adv-apply"]').click()); await sleep(500);
+      await e.q(() => __el.shadowRoot.querySelector('#exAdviceBox [data-exi="adv-apply"]').click()); await sleep(500);
       ok(await e.q(() => JSON.stringify(window.__calls2) === '["apply:cycle_eff_100"]'), 'zastosowanie: wywołana usługa z id');
-      ok(await e.q(() => !!__el.shadowRoot.querySelector('#exAccBox [data-exi="adv-revert"]') && !__el.shadowRoot.querySelector('#exAccBox [data-exi="adv-apply"]')), 'po zastosowaniu: jest Cofnij, nie ma Zastosuj');
-      await e.q(() => __el.shadowRoot.querySelector('#exAccBox [data-exi="adv-revert"]').click()); await sleep(500);
+      ok(await e.q(() => !!__el.shadowRoot.querySelector('#exAdviceBox [data-exi="adv-revert"]') && !__el.shadowRoot.querySelector('#exAdviceBox [data-exi="adv-apply"]')), 'po zastosowaniu: jest Cofnij, nie ma Zastosuj');
+      await e.q(() => __el.shadowRoot.querySelector('#exAdviceBox [data-exi="adv-revert"]').click()); await sleep(500);
       ok(await e.q(() => JSON.stringify(window.__calls2) === '["apply:cycle_eff_100","revert:cycle_eff_100"]'), 'cofnięcie: wywołana usługa');
     }
     ok(e.errs.length === 0, 'brak błędów JS ' + JSON.stringify(e.errs));

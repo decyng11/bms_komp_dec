@@ -1,4 +1,4 @@
-// Zakładka Zysk → „Symulacja roczna i zwrot z inwestycji”: tabela scenariuszy mieści się w karcie na wąskich telefonach
+// Analizy i narzędzia → „Symulacja roczna i zwrot z inwestycji”: tabela scenariuszy mieści się w karcie na wąskich telefonach
 // (wcześniej miała min. 380 px i kolumna „Rocznie” była ucięta), chipy nie pokazują „~−”, a gdy „Samo PV” wychodzi drożej niż
 // „Bez PV” (ujemne ceny / błędne dane) panel to mówi zamiast pisać zielone „PV oszczędza −2513 zł”.
 // Liczby pochodzą z prawdziwego zrzutu ekranu (10 dób).
@@ -19,7 +19,7 @@ const GOOD = { days: 40, extrapolated: false, note: 'Szacunek.', savings_year: {
     await e.page.setViewportSize({ width: w, height: 800 });
     await e.q(([w, sk, sim]) => { document.getElementById('h').style.width = w + 'px'; window.__svc = window.__svc || {};
       window.__svc['bms_komp_dec.analysis_get'] = () => ({ response: { tariff: null, cfg: {}, sim } }); __el._setSkin(sk); }, [w, sk, sim]);
-    await e.q(() => __el.shadowRoot.querySelector('.tab[data-tab="log"]').click());
+    await e.q(() => __el.shadowRoot.querySelector('.tab[data-tab="tools"]').click());
     await e.page.waitForFunction(() => !!__el.shadowRoot.querySelector('#exSimBox table'), null, { timeout: 10000 }); await sleep(350);
     const r = await e.q(() => { const sh = __el.shadowRoot, box = sh.querySelector('#exSimBox'), wrap = box.querySelector('.px-tbl-wrap'), t = wrap.querySelector('table'), wr = wrap.getBoundingClientRect();
       const cells = [...t.querySelectorAll('th, td')].map(c => c.getBoundingClientRect()), chips = [...box.querySelectorAll('.ex-chip')];

@@ -56,7 +56,7 @@ Plan sprawdza też sprzedaż w oknach 3, 2 i 1 godziny, planuje mniejszą moc, g
 
 Źródłem jest Solcast albo Forecast.Solar. EMS rano zapisuje prognozę na 7 dni i po fakcie porównuje ją z wykonaniem, więc uczy się osobnej poprawki dla każdego dnia do przodu: dziś, jutro, za 2 dni i dalej. Do tego dochodzi stały wzorzec godzinowy (np. cień rano) i poprawka „na żywo” dla dzisiejszego dnia. Dni, w których falownik ucinał produkcję, bo bateria była pełna, nie uczą modelu.
 
-Karta pokazuje prognozę po korekcie z zakresem i podpowiedzią z wartością surową. W „Zysk i log” → „Trafność prognoz” jest błąd osobno dla każdego dnia do przodu, także po korekcie, więc widać, czy korekta pomaga. Ustawienie „Ostrożność prognozy PV w planie” pozwala liczyć plan z wartością bliższą wersji pesymistycznej. Prognoza nigdy nie będzie idealna, bo błąd pogody rośnie z odległością dnia, a zakres na karcie to pokazuje. Pełna korekta pojawia się po kilkunastu dniach zbierania danych.
+Karta pokazuje prognozę po korekcie z zakresem i podpowiedzią z wartością surową. W „Ustawienia” → „Analizy i narzędzia” → „Trafność prognoz” jest błąd osobno dla każdego dnia do przodu, także po korekcie, więc widać, czy korekta pomaga. Ustawienie „Ostrożność prognozy PV w planie” pozwala liczyć plan z wartością bliższą wersji pesymistycznej. Prognoza nigdy nie będzie idealna, bo błąd pogody rośnie z odległością dnia, a zakres na karcie to pokazuje. Pełna korekta pojawia się po kilkunastu dniach zbierania danych.
 
 ## Prognoza zużycia
 
@@ -82,7 +82,7 @@ Powiadomień jest ponad trzydzieści rodzajów (bateria, falownik, ceny i plan, 
 
 ## Rozliczenia, oszczędności i zdrowie baterii
 
-Zakładka „Zysk i log” zawiera bilans w złotych (dziś, miesiąc, razem), porównanie kosztów: tak jak jest, bez baterii i z baterią bez planera, raport miesięczny z wykresem dni na plus i na minus, sprawność cyklu baterii, szacunek pojemności i trend sprawności z 7, 30 i 90 dni. Jest też dziennik decyzji planu i funkcje automatyczne (reakcja na niskie i ujemne ceny, dynamiczna rezerwa SOC, auto-stosowanie propozycji z możliwością cofnięcia). W symulacji rocznej widać licznik godzin z ujemną ceną sprzedaży i zakupu oraz ich koszt; jeśli „Samo PV” wychodzi drożej niż „Bez PV”, panel mówi, czy to wina ujemnych cen, czy błędnych cen w danych.
+Zakładka „Zysk” to krótki przegląd: bilans dziś, w tym miesiącu i łącznie z wykresem z 14 dni, jedna kwota oszczędności za 30 dni (wobec domu z tym samym PV, ale bez baterii) i lista „Co EMS zrobił dziś”. „Rachunek za prąd” (Ustawienia) ma bieżący rachunek, cel miesięczny, godziny wg PGE i raport miesięczny z wykresem dni na plus i na minus. „Analizy i narzędzia” (Ustawienia) mają oszczędności za wybrany okres, symulację roczną i porównanie taryf, trafność prognoz, test zaniku sieci, ocenę rozbudowy, sprawność cyklu baterii z trendem z 7, 30 i 90 dni oraz dziennik decyzji. Funkcje automatyczne (reakcja na niskie i ujemne ceny, dynamiczna rezerwa SOC, auto-stosowanie propozycji z możliwością cofnięcia) i porady do ustawień są w „Ustawienia” → „EMS”. W symulacji rocznej widać licznik godzin z ujemną ceną sprzedaży i zakupu oraz ich koszt; jeśli „Samo PV” wychodzi drożej niż „Bez PV”, panel mówi, czy to wina ujemnych cen, czy błędnych cen w danych.
 
 <p align="center"><img src="assets/screens/zysk_raport.png" width="680" alt="Raport miesięczny i zdrowie baterii"></p>
 

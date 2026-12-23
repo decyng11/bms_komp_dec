@@ -1,4 +1,4 @@
-// 0.8.5: oszczędności i trafność prognoz (Zysk i log), „Plan zakłada” z korektą PV i kosztem zużycia,
+// 0.8.5: oszczędności i trafność prognoz (Analizy i narzędzia), „Plan zakłada” z korektą PV i kosztem zużycia,
 // sterowanie urządzeniami (edytor, kafelek, główny przełącznik), Autotest w Diagnostyce.
 const { openCard, chromium } = require('./ui_env');
 const { seed, curve, REPORT, HEALTH, tab, sr, openSec } = require('./extras_helpers');
@@ -71,18 +71,17 @@ const ST = {
     window.__el.hass = window.__mk();
   }, [INS, ST, DEV]);
 
-  // ---------- Zysk i log: oszczędności i trafność
-  await tab(e, 'log'); await sleep(1200);
+  // ---------- Analizy i narzędzia: oszczędności i trafność
+  await tab(e, 'tools'); await sleep(1200);
   const sv = await sr(e, '#exSavBox');
-  ok(sv && /Zapłaciłeś/.test(sv) && /40,00 zł/.test(sv) && /95,50 zł/.test(sv) && /70,20 zł/.test(sv) && /\+55,50 zł/.test(sv) && /\+30,20 zł/.test(sv), 'oszczędności: 30 dni, trzy warianty i różnice');
+  ok(sv && /Zapłaciłeś/.test(sv) && /40,00 zł/.test(sv) && /95,50 zł/.test(sv) && /\+55,50 zł/.test(sv) && !/70,20 zł|30,20 zł|Z samą baterią|zasługa EMS/.test(sv), 'oszczędności: 30 dni, z baterią i bez');
   ok(await e.q(() => window.__insN === 1), 'jedno wywołanie insights_get');
   await e.q(() => __el.shadowRoot.querySelector('#exSavBox [data-exi="period"][data-p="month"]').click()); await sleep(200);
   ok(/\+25,00 zł/.test(await sr(e, '#exSavBox')), 'zmiana okresu: ten miesiąc');
   await e.q(() => __el.shadowRoot.querySelector('#exSavBox [data-exi="period"][data-p="total"]').click()); await sleep(200);
   ok(/Brak danych za ten okres/.test(await sr(e, '#exSavBox')), 'okres bez danych → komunikat');
   await e.q(() => __el.shadowRoot.querySelector('#exSavBox [data-exi="period"][data-p="last30"]').click()); await sleep(200);
-  ok(await e.q(() => __el.shadowRoot.querySelectorAll('#exSavBox div[title*="bez baterii"]').length === 12), 'wykres dzienny: 12 dni');
-  ok(await e.q(() => Array.from(__el.shadowRoot.querySelectorAll('#exSavBox div[title]')).some((x) => /−1,00 zł|-1,00 zł|−1,00/.test(x.title))), 'dzień ze stratą widoczny na wykresie');
+  ok(await e.q(() => __el.shadowRoot.querySelectorAll('#exSavBox div[title]').length === 0), 'drugi wykres dzienny usunięty');
   const acc = await sr(e, '#exAccBox');
   ok(acc && /18,5%/.test(acc) && /zawyżona o 12%/.test(acc) && /20,0%/.test(acc) && /4,5 pp/.test(acc) && /× 0,88/.test(acc), 'trafność: błąd PV, zużycia, SOC i korekta');
   ok(await e.q(() => __el.shadowRoot.querySelectorAll('#exAccBox div[title*="prognoza"]').length === 20), 'wykresy prognoza/wykonanie: PV i zużycie po 10 dni');
@@ -93,31 +92,23 @@ const ST = {
   ok(/prognoza PV zawyżona o 100%/.test(acc) && /Co zawiodło: Słońca było o 10,0 kWh mniej/.test(acc) && /Bilans dnia: \+4,20 zł/.test(acc) && /Zabezpieczenia zadziałały 2×/.test(acc), 'ocena planu: co zawiodło, pozycje i fakty dnia');
   ok(/Nic istotnego nie zawiodło/.test(acc) && /sprzedaż 0% planu/.test(acc) && /(67|100|25)\/100/.test(acc), 'ocena planu: dzień trafny i chybiony, wynik /100');
   ok(await e.q(() => !__el.shadowRoot.querySelector('#exAccBox img') && !window.__pwn2), 'ocena planu: treść zescape-owana');
-  // dowód braku arbitrażu
-  ok(/Dowód: nie sprzedajemy prądu z sieci/.test(acc) && await e.q(() => __el.shadowRoot.querySelectorAll('#exAccBox [data-role="arb-proof"] tbody tr').length === 3), 'arbitraż: tabela z 3 poprawnymi dobami (uszkodzone pominięte)');
-  ok(/3,4 kWh4,1 kWh0,0 kWh✔ z sieci nic nie sprzedano/.test(acc), 'arbitraż: liczby i werdykt „zakaz dotrzymany”');
-  ok(await e.q(() => __el.shadowRoot.querySelector('#exAccBox [data-role="arb-proof"] tr[data-level="bad"]').textContent.includes('1,8 kWh')) && await e.q(() => !__el.shadowRoot.querySelector('#exAccBox [data-role="arb-proof"] img') && !window.__pwn3), 'arbitraż: naruszenie widoczne, treść zescape-owana');
+  // tabela „nie sprzedajemy prądu z sieci” usunięta z panelu
+  ok(!/nie sprzedajemy prądu z sieci/.test(acc) && !(await e.q(() => __el.shadowRoot.querySelector('#exAccBox [data-role="arb-proof"]'))), 'arbitraż: tabeli w panelu nie ma');
   const dd = (i) => day(i).slice(8) + '.' + day(i).slice(5, 7);
   ok(await e.q((exp) => Array.from(__el.shadowRoot.querySelectorAll('#exAccBox [data-role="review-day"] > summary > b')).map((b) => b.textContent).join(',') === exp, [dd(1), dd(2), dd(3)].join(',')), 'ocena planu: daty dd.mm');
   // brak ocen → komunikat zamiast pustego bloku
   const e3 = await openCard(b, {});
   await seed(e3, { curve: c, report: REPORT(), health: HEALTH });
   await e3.q((ins) => { const x = JSON.parse(JSON.stringify(ins)); delete x.reviews; delete x.reviews_tally; window.__svc = { 'bms_komp_dec.insights_get': () => ({ response: x }) }; window.__el.hass = window.__mk(); }, INS);
-  await tab(e3, 'log'); await sleep(1200);
+  await tab(e3, 'tools'); await sleep(1200);
   ok(/pierwsza pojawi się po północy/.test(await sr(e3, '#exAccBox')) && !(await e3.q(() => __el.shadowRoot.querySelector('#exAccBox [data-role="review-day"]'))), 'brak ocen: komunikat o pierwszej ocenie po północy');
   ok(/18,5%/.test(await sr(e3, '#exAccBox')), 'brak ocen: reszta trafności nadal widoczna');
-  ok(/Dowód: nie sprzedajemy prądu z sieci/.test(await sr(e3, '#exAccBox')), 'arbitraż: tabela nie zależy od ocen planu');
-  const e4 = await openCard(b, {});
-  await seed(e4, { curve: c, report: REPORT(), health: HEALTH });
-  await e4.q((ins) => { const x = JSON.parse(JSON.stringify(ins)); delete x.arb_proof; window.__svc = { 'bms_komp_dec.insights_get': () => ({ response: x }) }; window.__el.hass = window.__mk(); }, INS);
-  await tab(e4, 'log'); await sleep(1200);
-  ok(/Dowód braku arbitrażu: od teraz EMS liczy/.test(await sr(e4, '#exAccBox')) && e4.errs.length === 0, 'arbitraż: brak danych → komunikat zamiast pustego bloku ' + JSON.stringify(e4.errs));
   ok(e3.errs.length === 0, 'brak błędów JS (brak ocen) ' + JSON.stringify(e3.errs));
   // błąd usługi
   const e2 = await openCard(b, {});
   await seed(e2, { curve: c, report: REPORT(), health: HEALTH });
   await e2.q(() => { window.__svc = { 'bms_komp_dec.insights_get': () => { throw new Error('Unknown service'); } }; window.__el.hass = window.__mk(); });
-  await tab(e2, 'log'); await sleep(900);
+  await tab(e2, 'tools'); await sleep(900);
   ok(/Nie udało się wczytać/.test(await sr(e2, '#exSavBox')) && /0\.8\.5/.test(await sr(e2, '#exSavBox')), 'starsza integracja → czytelny komunikat');
   ok(e2.errs.length === 0, 'brak błędów JS (błąd usługi) ' + JSON.stringify(e2.errs));
 
@@ -186,7 +177,7 @@ const ST = {
   await e.q(() => __el.shadowRoot.querySelector('[data-act="st-run"]').click()); await sleep(400);
   ok(await e.q(() => window.__stN === 2), 'ponowne uruchomienie');
   ok(e.errs.length === 0, 'brak błędów JS ' + JSON.stringify(e.errs));
-  await e.page.setViewportSize({ width: 420, height: 1600 }); await tab(e, 'log'); await sleep(500);
+  await e.page.setViewportSize({ width: 420, height: 1600 }); await tab(e, 'tools'); await sleep(500);
   const el = await e.page.evaluateHandle(() => __el.shadowRoot.querySelector('#exSavBox').closest('.section'));
   await el.screenshot({ path: 'v085_savings.png' });
   const el2 = await e.page.evaluateHandle(() => __el.shadowRoot.querySelector('#exAccBox').closest('.section'));

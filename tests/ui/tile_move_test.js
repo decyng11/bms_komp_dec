@@ -86,15 +86,15 @@ const stored = (e) => e.q(() => { try { return JSON.parse(localStorage.getItem('
   ok(await mv(e, 'log-bilans', 'main'), 'przeniesienie „Bilans w PLN” (Zysk i log) na Główny');
   await e.q(() => __el._layEditOff()); await goto(e, 'main'); await sleep(500);
   ok(await count(e, 'log-bilans') === 1 && (await ids(e, 'main')).slice(-1)[0] === 'log-bilans', 'Główny: bilans jest raz i na końcu: ' + (await ids(e, 'main')));
-  ok(await visible(e, 'log-bilans') && await e.q(() => /Dziś/.test(__el.shadowRoot.querySelector('[data-tile="log-bilans"]').textContent)), 'Główny: bilans narysowany z danymi');
-  ok(await e.q(() => __el.shadowRoot.querySelector('#logTabBody').querySelectorAll('[data-tile]').length === 8), 'w zakładce Zysk i log zostało 8 kafelków');
+  ok(await visible(e, 'log-bilans') && await e.q(() => /Dzisiaj/.test(__el.shadowRoot.querySelector('[data-tile="log-bilans"]').textContent)), 'Główny: bilans narysowany z danymi');
+  ok(await e.q(() => __el.shadowRoot.querySelector('#logTabBody').querySelectorAll('[data-tile]').length === 3), 'w zakładce Zysk zostały 3 kafelki');
   // zmiana danych → dziennik przebudowany → kafelek nadal jest raz, nadal na Głównym, ze świeżą wartością
   await e.q(() => { window.__states['sensor.bms_profit_today'] = { state: '7.77', attributes: {}, last_updated: new Date().toISOString(), last_changed: new Date().toISOString() }; __el.hass = __mk(); });
   await sleep(700);
   ok(await count(e, 'log-bilans') === 1 && await e.q(() => __el.shadowRoot.querySelector('[data-tile="log-bilans"]').parentElement.dataset.tabContent === 'main'), 'po odświeżeniu danych: bilans nadal jeden i na Głównym');
   ok(await e.q(() => /7[,.]77/.test(__el.shadowRoot.querySelector('[data-tile="log-bilans"]').textContent)), 'po odświeżeniu danych: bilans ma nową wartość');
   await goto(e, 'log');
-  ok(await count(e, 'log-bilans') === 1 && (await ids(e, 'log')).length === 8 && (await ids(e, 'log'))[0] === 'log-today', 'zakładka Zysk i log: 8 kafelków bez bilansu, bez duplikatów');
+  ok(await count(e, 'log-bilans') === 1 && (await ids(e, 'log')).length === 3 && (await ids(e, 'log'))[0] === 'log-savings', 'zakładka Zysk: 3 kafelki bez bilansu, bez duplikatów');
   await goto(e, 'main');
 
   // ---- odświeżenie strony: układ odtworzony; reset zakładki cofa przeniesienia
@@ -111,7 +111,7 @@ const stored = (e) => e.q(() => { try { return JSON.parse(localStorage.getItem('
   await e.q(() => __el.shadowRoot.querySelector('#editBar [data-lay="reset-tab"]').click());
   ok(JSON.stringify(await ids(e, 'main')) === JSON.stringify(MAIN), 'reset zakładki Główny: obce kafelki wróciły do siebie, własne wróciły: ' + (await ids(e, 'main')));
   const emsIds = await ids(e, 'ems'), chIds = await ids(e, 'charts');
-  ok(emsIds.includes('ems-sell') === false ? false : (emsIds.length === 8 && !emsIds.includes('main-flow')), 'reset zakładki Główny: EMS ma znów 8 własnych sekcji: ' + emsIds);
+  ok(emsIds.includes('ems-sell') === false ? false : (emsIds.length === 10 && !emsIds.includes('main-flow')), 'reset zakładki Główny: EMS ma znów 10 własnych sekcji: ' + emsIds);
   ok(chIds.length === 12 && chIds.includes('ch-pvprod') && !chIds.includes('main-active'), 'reset zakładki Główny: Plan ma znów 12 własnych kafelków: ' + chIds.length);
   ok(await e.q(() => localStorage.getItem('bms_panel_layout') === null || JSON.parse(localStorage.getItem('bms_panel_layout')).order === undefined || !Object.keys(JSON.parse(localStorage.getItem('bms_panel_layout')).order).length), 'po resecie nie zostaje zapis przeniesień');
   await e.q(() => __el._layEditOff());

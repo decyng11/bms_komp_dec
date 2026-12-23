@@ -1,4 +1,4 @@
-// Zakładka Zysk → symulacja: licznik godzin z ujemną ceną sprzedaży/zakupu, ich koszt, konkretne ostrzeżenie „Samo PV drożej niż Bez PV”
+// Analizy i narzędzia → symulacja: licznik godzin z ujemną ceną sprzedaży/zakupu, ich koszt, konkretne ostrzeżenie „Samo PV drożej niż Bez PV”
 // oraz podpowiedź o istniejącej opcji „Reakcja na niskie/ujemne ceny RCE”. Wszystko ma mieścić się w karcie na telefonie (320 px).
 const { openCard, chromium } = require('./ui_env');
 let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m); } else console.log('ok  ', m); };
@@ -24,7 +24,7 @@ const CASES = [
     await e.page.setViewportSize({ width: w, height: 800 });
     await e.q(([w, sk, sim, neg, react, thr]) => { document.getElementById('h').style.width = w + 'px'; window.__svc = window.__svc || {};
       window.__svc['bms_komp_dec.analysis_get'] = () => ({ response: { tariff: null, cfg: {}, sim, neg, neg_reaction: react, neg_threshold: thr } }); __el._setSkin(sk); }, [w, sk, sim, neg, react, thr]);
-    await e.q(() => __el.shadowRoot.querySelector('.tab[data-tab="log"]').click());
+    await e.q(() => __el.shadowRoot.querySelector('.tab[data-tab="tools"]').click());
     await e.page.waitForFunction(() => !!__el.shadowRoot.querySelector('#exSimBox table'), null, { timeout: 10000 }); await sleep(300);
     const r = await e.q(() => { const sh = __el.shadowRoot, box = sh.querySelector('#exSimBox'), wr = box.querySelector('.px-tbl-wrap').getBoundingClientRect();
       const chips = [...box.querySelectorAll('.ex-chip')], notes = [...box.querySelectorAll('.px-note')];
