@@ -230,8 +230,8 @@ def _summary_checks(rt) -> list[dict[str, str]]:
         probs = []
         if not switch_on(rt.hass, "notifications_enabled", True):
             probs.append("przełącznik „Powiadomienia EMS” jest wyłączony — nic nie zostanie wysłane")
-        if not str(rt.cfg.get("notify_service") or "").strip():
-            probs.append("nie wskazano usługi notify — podsumowanie trafi tylko do powiadomień w HA, nie na telefon")
+        if not ncfg.service(rt):
+            probs.append("nie wybrano telefonu — podsumowanie trafi tylko do powiadomień w HA, nie na telefon")
         qh, qm = (int(x) for x in t.split(":"))
         kc = ncfg.kind(cfg, "summary_daily")
         if not kc.get("phone", True):

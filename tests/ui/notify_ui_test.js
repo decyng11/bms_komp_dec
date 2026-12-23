@@ -46,6 +46,34 @@ const PAY = JSON.parse(fs.readFileSync('notify_payload.json', 'utf8'));
   await e.q(() => __el.shadowRoot.querySelector('#dgNt [data-act="nt-test"]').click()); await sleep(300);
   ok(await e.q(() => window.__ntTest === 1), 'przycisk testowy wywołuje usługę');
   ok(/Wysłano na notify\.mobile_app_tel/.test(await sr(e, '#dgToast')), 'komunikat po teście');
+  // telefon wybierany z listy
+  await e.q((pay) => {
+    const p = JSON.parse(JSON.stringify(pay)); p.notify_service = 'notify.mobile_app_tel'; p.option_service = 'notify.mobile_app_tel';
+    p.services = ['notify.mobile_app_iphone_jana', 'notify.mobile_app_tel', 'notify.<img src=x onerror=window.__pwn=1>']; p.settings.notify_service = '';
+    window.__svc['bms_komp_dec.notify_settings_get'] = () => ({ response: JSON.parse(JSON.stringify(p)) });
+    window.confirm = () => true; __el.shadowRoot.querySelector('#dgNt [data-act="nt-reload"]').click();
+  }, PAY); await sleep(500);
+  const opts = await e.q(() => Array.from((__el.shadowRoot.querySelector('#dgNtPhone') || { options: [] }).options).map((o) => [o.value, o.textContent, o.selected]));
+  ok(opts.length === 4 && opts[0][0] === '' && /z konfiguracji integracji \(notify\.mobile_app_tel\)/.test(opts[0][1]) && opts[0][2] && opts[1][0] === 'notify.mobile_app_iphone_jana', 'lista telefonów ' + JSON.stringify(opts));
+  ok(await e.q(() => !__el.shadowRoot.querySelector('#dgNt img') && !window.__pwn), 'lista: brak wstrzyknięcia HTML');
+  const pick = (v) => e.q((val) => { const el = __el.shadowRoot.querySelector('#dgNtPhone'); if (el) { el.value = val; el.dispatchEvent(new Event('change', { bubbles: true })); } }, v);
+  await pick('notify.mobile_app_iphone_jana'); await sleep(200);
+  ok(await e.q(() => !__el.shadowRoot.querySelector('#dgNt [data-act="nt-save"]').disabled), 'wybór telefonu: trzeba zapisać');
+  await e.q(() => { window.__ntTest = 0; __el.shadowRoot.querySelector('#dgNt [data-act="nt-test"]').click(); }); await sleep(300);
+  ok(await e.q(() => window.__ntTest === 0) && /Najpierw zapisz/.test(await sr(e, '#dgToast')), 'test przed zapisem: prośba o zapis, nic nie idzie na stary telefon');
+  await e.q(() => __el.shadowRoot.querySelector('#dgNt [data-act="nt-defaults"]').click()); await sleep(200);
+  ok(await e.q(() => __el.shadowRoot.querySelector('#dgNtPhone').value === 'notify.mobile_app_iphone_jana'), '„Domyślne” nie kasuje wybranego telefonu');
+  await e.q(() => { window.__ntSet = []; __el.shadowRoot.querySelector('#dgNt [data-act="nt-save"]').click(); }); await sleep(400);
+  ok(await e.q(() => window.__ntSet[0] && window.__ntSet[0].notify_service === 'notify.mobile_app_iphone_jana'), 'zapis wysyła wybrany telefon');
+  await e.q(() => __el.shadowRoot.querySelector('#dgNt [data-act="nt-test"]').click()); await sleep(300);
+  ok(await e.q(() => window.__ntTest === 1), 'po zapisie test idzie');
+  // zapisany telefon, którego już nie ma w HA
+  await e.q((pay) => { const p = JSON.parse(JSON.stringify(pay)); p.option_service = null; p.services = []; p.settings.notify_service = 'notify.mobile_app_stary';
+    window.__svc['bms_komp_dec.notify_settings_get'] = () => ({ response: p }); __el.shadowRoot.querySelector('#dgNt [data-act="nt-reload"]').click(); }, PAY); await sleep(500);
+  ok(/notify\.mobile_app_stary \(nie istnieje\)/.test(await sr(e, '#dgNtPhone')), 'zniknięty telefon jest widoczny jako nieistniejący');
+  await pick(''); await sleep(200);
+  ok(/tylko do HA/.test(await sr(e, '#dgNt')), 'brak telefonu: ostrzeżenie');
+
   // wstrzyknięcie HTML przez nazwę usługi
   await e.q((pay) => { const p = JSON.parse(JSON.stringify(pay)); p.notify_service = '<img src=x onerror=window.__pwn=1>'; p.catalog[0].name = '<img src=x onerror=window.__pwn=1>'; window.__svc['bms_komp_dec.notify_settings_get'] = () => ({ response: p }); }, PAY);
   await e.q(() => { window.confirm = () => true; __el.shadowRoot.querySelector('#dgNt [data-act="nt-reload"]').click(); }); await sleep(500);

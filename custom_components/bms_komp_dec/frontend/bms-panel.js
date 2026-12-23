@@ -114,12 +114,12 @@
   const LAYOUT_KEY = 'bms_panel_layout';
   const LAYOUT_TABS = [
     { tab: 'main', label: 'Główny', tiles: [['main-active', 'Aktywne funkcje'], ['main-flow', 'Schemat przepływu mocy (dom)'], ['main-plan', 'Plan dnia']] },
-    { tab: 'charts', label: 'Plan', tiles: [['ch-quick', 'Szybkie akcje'], ['ch-plan24', 'Plan na najbliższe 24 h'], ['ch-hourly', 'Plan godzina po godzinie'], ['ch-override', 'Ręczne nadpisanie planu'], ['ch-history7', 'Historia poziomu baterii (7 dni)'],
+    { tab: 'charts', label: 'Plan', tiles: [['ch-words', 'Plan słowami'], ['ch-quick', 'Szybkie akcje'], ['ch-plan24', 'Plan na najbliższe 24 h'], ['ch-hourly', 'Plan godzina po godzinie'], ['ch-override', 'Ręczne nadpisanie planu'], ['ch-history7', 'Historia poziomu baterii (7 dni)'], ['ch-day', 'Dzień wstecz'],
       ['ch-energy', 'Historia energii i cen'], ['ch-loadcons', 'Zużycie domu — wczoraj / dziś / jutro'], ['ch-fc7d', 'Prognoza 7-dniowa zużycia domu'], ['ch-hourly-today', 'Profil godzinowy dziś'],
       ['ch-hourly-tomorrow', 'Profil godzinowy jutra'], ['ch-pvprod', 'Produkcja PV dziś — rzeczywista vs prognoza'], ['ch-prices', 'Ceny sprzedaży prądu — dziś vs jutro']] },
     { tab: 'ems', label: 'EMS', tiles: [['ems-profiles', 'Profile pracy'], ['ems-backup', 'Kopia ustawień'], ['ems-schedule', 'Inteligentny harmonogram'], ['ems-sell', 'Przełączniki sprzedaży'], ['ems-pvblock', 'Blokada ładowania PV'], ['ems-export', 'Eksport z PV i blokada ładowania'],
       ['ems-gridpower', 'Moc ładowania z sieci i ochrona przyłącza'], ['ems-gridcharge', 'Ładowanie z sieci'], ['ems-auto', 'Funkcje automatyczne'], ['ems-advice', 'Porady do ustawień']] },
-    { tab: 'log', label: 'Zysk', tiles: [['log-bilans', 'Dzisiaj'], ['log-savings', 'Oszczędność'], ['log-today', 'Co EMS zrobił dziś'], ['log-links', 'Rachunek i analizy']] },
+    { tab: 'log', label: 'Zysk', tiles: [['log-bilans', 'Bilans miesięcy'], ['log-sums', 'Dzisiaj i od początku'], ['log-links', 'Rachunek i analizy']] },
     { tab: '*', label: 'Wszystkie zakładki', fixed: true, tiles: [['weather', 'Pogoda i prognoza PV (7 dni)']] },
   ];
   const LAYOUT_HOME = {}, LAYOUT_LABEL = {};
@@ -567,6 +567,8 @@
     .sb-item.warn { background:rgba(255,159,10,.14); color:var(--orange); }
     .sb-item.bad { background:rgba(255,69,58,.14); color:var(--red); }
     .sb-item b { font-weight:700; }
+    .sb-act { display:inline-flex; flex-wrap:wrap; gap:6px; margin-left:4px; }
+    .sb-act button { border:1px solid currentColor; background:transparent; color:inherit; border-radius:999px; padding:6px 12px; font:inherit; font-weight:600; cursor:pointer; min-height:34px; }
     .price-pill { background: var(--card); border-radius: 20px; padding: 6px 12px; font-size: 13px; box-shadow: var(--shadow, none); white-space:nowrap; }
     .price-pill b { font-size: 15px; }
     .price-pill.buy b { color: #ff6b6b; } .price-pill.sell b { color: #30d158; } .price-pill.sell.neg b { color:#ff453a; }
@@ -702,6 +704,12 @@
     .set-found .hub-item { padding: 10px 8px; } .set-found .hub-item small { display: block; }
     .set-flash { outline: 2px solid var(--accent, #0a84ff); outline-offset: 2px; border-radius: 6px; transition: outline-color .6s; }
     .set-back { background: none; border: none; color: var(--accent, #0a84ff); font: inherit; font-size: 14px; padding: 6px 2px; cursor: pointer; }
+    /* Plan: najpierw słowami; szybkie akcje i nadpisanie pod „Steruj ręcznie”, reszta pod „Pokaż wykresy” */
+    [data-tab-content="charts"][data-view="words"] [data-tile^="ch-"]:not([data-tile="ch-words"]) { display: none !important; }
+    [data-tab-content="charts"][data-view="manual"] [data-tile^="ch-"]:not([data-tile="ch-quick"]):not([data-tile="ch-override"]) { display: none !important; }
+    [data-tab-content="charts"][data-view="charts"] [data-tile="ch-words"], [data-tab-content="charts"][data-view="charts"] [data-tile="ch-quick"], [data-tab-content="charts"][data-view="charts"] [data-tile="ch-override"] { display: none !important; }
+    [data-tab-content="charts"]:not([data-view="manual"]):not([data-view="charts"]) #planBack { display: none; }
+    [data-tab-content="bill"][data-sub="main"] #billExtraHome, [data-tab-content="bill"][data-sub="edit"] #billExtraHome { display: none; }
     .app.simple .tab[data-tab="charts"], .app.simple .tab[data-tab="log"], .app.simple .tab[data-tab="dev"], .app.simple #hubTools { display: none !important; }
     .app.simple .weather-global { display: none; }
     .app.simple [data-tab-content="ems"] > :not(#simpleWrap) { display: none !important; }
@@ -1616,6 +1624,8 @@
           parts.push(f(ebt.work, 'Dni robocze') + f(ebt.off, 'Dni wolne'));
         }
         if (historyDays > 0) parts.push(`<span class="stat">Historia: <b>${historyDays} dni</b></span>`);
+        const needDays = Number(st.attributes.history_needed) || 5;
+        if (historyDays < needDays) parts.push(`<span class="stat" style="color:#fbbf24">Prognoza po ${needDays} pełnych dniach (masz ${historyDays})</span>`);
         if (profileDays >= 3) parts.push(`<span class="stat">Profil godzinowy: <b>${profileDays} dni</b></span>`);
         else if (profileDays > 0) parts.push(`<span class="stat" style="color:#fbbf24">Profil: ${profileDays}/3 dni</span>`);
         footer.innerHTML = parts.join('') || '<span class="stat">Zbieram historię...</span>';
@@ -3150,15 +3160,15 @@
 
     // Wykres bilansu dziennego (wersja A): słupki z kwotą, daty pod spodem, linia „narastająco”.
     // Układ w HTML (stały rozmiar tekstu na telefonie i monitorze), linia w SVG rozciąganym na cały obszar.
-    _balanceSvg(days, note, opts) {
-      const bare = !!(opts && opts.bare), H = bare ? 110 : 150;           // bare: same słupki (zakładka Zysk)
+    _balanceSvg(days, note) {
+      const H = 150;
       const pts = (Array.isArray(days) ? days : []).map(d => ({ date: String((d && d.date) || ''), v: parseFloat(d && d.net) }))
         .filter(d => d.date && isFinite(d.v));
       if (!pts.length) return '';
       let run = 0;
       pts.forEach(p => { run += p.v; p.cum = run; });
       const n = pts.length;
-      const lo = Math.min(0, ...pts.map(p => bare ? p.v : Math.min(p.v, p.cum))), hi = Math.max(0, ...pts.map(p => bare ? p.v : Math.max(p.v, p.cum)));
+      const lo = Math.min(0, ...pts.map(p => Math.min(p.v, p.cum))), hi = Math.max(0, ...pts.map(p => Math.max(p.v, p.cum)));
       const span = (hi - lo) || 1, pad = span * 0.14, y0 = lo - (lo < 0 ? pad : 0), y1 = hi + (hi > 0 ? pad : 0);
       const Y = v => (y1 - v) / ((y1 - y0) || 1) * 100;                  // % od góry obszaru wykresu
       const X = i => (i + 0.5) / n * 100;                                  // % od lewej
@@ -3174,13 +3184,13 @@
       const bars = pts.map((p, i) => {
         const yv = Y(p.v), yz = Y(0), top = Math.min(yv, yz), h = Math.max(0.8, Math.abs(yz - yv));
         const col = p.v >= 0 ? '#34d399' : '#f87171';
-        const tip = `${this._esc(p.date)}: ${this._money(p.v)}${bare ? '' : ` · narastająco ${this._money(p.cum)}`}`;
+        const tip = `${this._esc(p.date)}: ${this._money(p.v)} · narastająco ${this._money(p.cum)}`;
         const val = showVal(i) ? (p.v >= 0
           ? `<div style="${lab}left:${X(i)}%;top:calc(${top}% - 15px);">${zl(p.v)}</div>`
           : `<div style="${lab}left:${X(i)}%;top:calc(${top + h}% + 4px);">${zl(p.v)}</div>`) : '';
         return `<div title="${tip}" style="position:absolute;left:${X(i)}%;width:min(${bwPct}%, 28px);transform:translateX(-50%);top:${top}%;height:${h}%;background:${col};border-radius:${p.v >= 0 ? '3px 3px 0 0' : '0 0 3px 3px'};"></div>${val}`;
       }).join('');
-      const line = n > 1 && !bare ? `<svg viewBox="0 0 100 100" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;">
+      const line = n > 1 ? `<svg viewBox="0 0 100 100" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;">
           <polyline points="${pts.map((p, i) => `${X(i).toFixed(2)},${Y(p.cum).toFixed(2)}`).join(' ')}" fill="none" stroke="#60a5fa" stroke-width="2" stroke-dasharray="5 4" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>` : '';
       const dates = pts.map((p, i) => {
         if (!(i === n - 1 || (i % every === 0 && n - 1 - i >= every))) return '';   // bez nachodzenia na ostatnią datę
@@ -3188,11 +3198,11 @@
         return `<div style="${lab}left:${X(i)}%;top:4px;">${this._esc(dt)}</div>`;
       }).join('');
       const sq = c => `<span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${c};margin-right:4px;vertical-align:-1px;"></span>`;
-      const legend = bare ? '' : `<div style="display:flex;gap:14px;flex-wrap:wrap;font-size:11px;color:var(--muted);margin-top:12px;">
+      const legend = `<div style="display:flex;gap:14px;flex-wrap:wrap;font-size:11px;color:var(--muted);margin-top:12px;">
           <span>${sq('#34d399')}dzień na plus</span><span>${sq('#f87171')}dzień na minus</span>
           <span><span style="display:inline-block;width:14px;border-top:2px dashed #60a5fa;margin-right:4px;vertical-align:3px;"></span>narastająco: <b>${this._money(run)}</b></span></div>`;
       return `${legend}
-        <div class="bms-bal" role="img" aria-label="Bilans dzienny w zł, ${n} dni${bare ? '' : `, narastająco ${this._money(run)}`}" style="display:flex;margin-top:8px;">
+        <div class="bms-bal" role="img" aria-label="Bilans dzienny w zł, ${n} dni, narastająco ${this._money(run)}" style="display:flex;margin-top:8px;">
           <div style="position:relative;width:52px;flex:none;height:${H}px;margin-top:16px;">${yl}</div>
           <div style="flex:1;min-width:0;">
             <div style="position:relative;height:${H}px;margin-top:16px;">${grid}${bars}${line}</div>
@@ -3202,7 +3212,7 @@
         ${note ? `<div style="font-size:11px;color:var(--muted);margin-top:2px;">${note}</div>` : ''}`;
     }
 
-    // ---------- Zakładka Zysk: krótki przegląd (dziś, oszczędność, co EMS zrobił, odnośniki) ----------
+    // ---------- Zakładka Zysk: słupki miesięcy, dziś i od początku, odnośniki ----------
     _logLevelColor(level) { return { ok: '#34d399', warn: '#fbbf24', error: '#f87171' }[level] || TC('muted'); }
     _billTabOn() { return this._st(this._eid('switch', 'bill_tab')) !== 'off'; }
     _miniTile(label, value, sub) {
@@ -3221,68 +3231,60 @@
       if (this._layEdit && root.querySelector('[data-tile^="log-"]')) return;   // w trakcie edycji układu nie przebudowujemy kafelków pod rękami
 
       const st = (domain, key) => this._hass.states[this._eid(domain, key)];
-      const logSt = st('sensor', 'decision_log');
       const pToday = st('sensor', 'profit_today');
       const pMonth = st('sensor', 'profit_month');
       const pTotal = st('sensor', 'profit_total');
-      const entries = (logSt && logSt.attributes && logSt.attributes.entries) || [];
       const pa = (pToday && pToday.attributes) || {};
-      const hist = Array.isArray(pa.history) ? pa.history.slice(-14) : [];
       const billOn = this._billTabOn();
-      const todayKey = new Date().toLocaleDateString('sv-SE');
-      const key = JSON.stringify([todayKey, logSt && logSt.last_updated, entries.length, pToday && pToday.state, pToday && pToday.last_updated,
-        pMonth && pMonth.state, pTotal && pTotal.state, billOn, TC('text')]);
+      const nowMonth = new Date().toLocaleDateString('sv-SE').slice(0, 7);
+      // bilans miesięcy liczy integracja; starsza wersja go nie podaje — wtedy sam bieżący miesiąc
+      let months = (Array.isArray(pa.months) ? pa.months : [])
+        .filter((m) => m && /^\d{4}-(0[1-9]|1[0-2])$/.test(m.month) && Number.isFinite(Number(m.net))).slice(-6);
+      if (!months.length && pMonth && Number.isFinite(Number(pMonth.state))) months = [{ month: nowMonth, net: Number(pMonth.state) }];
+      const sel = months.find((m) => m.month === this._zyskSel) || months[months.length - 1] || null;
+      const key = JSON.stringify([pToday && pToday.state, pTotal && pTotal.state, months, sel && sel.month, billOn, TC('text')]);
       if (key === this._lastLogKey) return;
       this._lastLogKey = key;
 
-      // ---- dziś: kwota, energia, miesiąc i od początku, wykres 14 dni
-      const money = (s) => `<span style="color:${this._moneyColor(s && s.state)}">${this._money(s && s.state)}</span>`;
-      const bars = hist.length ? this._balanceSvg(hist, `ostatnie ${hist.length} dni`, { bare: true })
+      const GOOD = '#05a374', BAD = '#e0453a';
+      const NAMES = ['Styczeń', 'Luty', 'Marzec', 'Kwiecień', 'Maj', 'Czerwiec', 'Lipiec', 'Sierpień', 'Wrzesień', 'Październik', 'Listopad', 'Grudzień'];
+      const SHORT = ['sty', 'lut', 'mar', 'kwi', 'maj', 'cze', 'lip', 'sie', 'wrz', 'paź', 'lis', 'gru'];
+      const name = (m) => NAMES[Number(m.slice(5, 7)) - 1] + (m.slice(0, 4) === nowMonth.slice(0, 4) ? '' : ' ' + m.slice(0, 4));
+      const money = (v) => `<span style="color:${this._moneyColor(v)}">${this._money(v)}</span>`;
+      const max = Math.max(1e-9, ...months.map((m) => Math.abs(m.net)));
+      const col = (m) => {
+        const on = m === sel, neg = m.net < 0;
+        const h = Math.max(8, Math.round(Math.abs(m.net) / max * 96));
+        return `<button type="button" data-month="${m.month}" aria-pressed="${on}" aria-label="${name(m.month)} ${this._money(m.net)}" style="display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px;min-width:0;background:none;border:none;padding:0;cursor:pointer;font:inherit;color:${on ? 'var(--text)' : 'var(--muted)'};">
+          <span data-bar style="display:block;width:100%;height:${h}px;border-radius:6px;background:${neg ? BAD : GOOD};opacity:${on ? 1 : 0.38};"></span>
+          <span style="font-size:11px;font-weight:${on ? 700 : 500};">${SHORT[Number(m.month.slice(5, 7)) - 1]}</span></button>`;
+      };
+      const monthsCard = sel
+        ? `<div style="font-size:13px;color:var(--muted);">${name(sel.month)}: ${sel.net < 0 ? 'dopłacasz' : 'na plusie'}</div>
+          <div style="font-size:46px;font-weight:700;line-height:1.15;margin:2px 0 14px;">${money(sel.net)}</div>
+          <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:8px;align-items:end;height:120px;">${months.map(col).join('')}</div>
+          <div style="font-size:11px;color:var(--muted);margin-top:10px;">Dotknij miesiąca. Zielony: na plusie, czerwony: dopłata.</div>`
         : `<div class="chart-empty">Bilans zacznie się liczyć od teraz — dane pojawią się po kilku minutach.</div>`;
-      const todayCard = `
-        <div style="font-size:34px;font-weight:700;line-height:1.1;">${money(pToday)}</div>
-        <div style="font-size:12px;color:var(--muted);margin:4px 0 12px;">wysłane ${this._esc(pa.export_kwh ?? 0)} kWh, pobrane ${this._esc(pa.import_kwh ?? 0)} kWh</div>
-        <div style="display:flex;gap:10px;flex-wrap:wrap;">${this._miniTile('Ten miesiąc', money(pMonth), '')}${this._miniTile('Łącznie', money(pTotal), '')}</div>
-        ${bars}`;
-
-      // ---- co EMS zrobił dziś: ważne zdarzenia z dzisiejszej doby (komendy, zabezpieczenia, zmiany automatu, rozliczenie sprzedaży)
-      const IMPORTANT = new Set(['command', 'guard', 'auto', 'profit']);
-      const todays = entries.filter(e => {
-        const d = new Date(e.ts); if (isNaN(d) || d.toLocaleDateString('sv-SE') !== todayKey) return false;
-        return IMPORTANT.has(e.kind) || e.level === 'warn' || e.level === 'error';
-      }).sort((a, b) => String(b.ts).localeCompare(String(a.ts)));
-      const cnt = (f) => todays.filter(f).length;
-      const chip = (n, label, color) => n ? `<span style="font-size:11px;padding:3px 9px;border-radius:999px;background:${color}22;color:${color};font-weight:700;">${n} ${label}</span>` : '';
-      const todayRows = todays.slice(0, 5).map(e => {
-        const d = new Date(e.ts);
-        return `<div data-role="today-row" style="display:flex;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:12px;">
-          <span style="width:6px;border-radius:3px;background:${this._logLevelColor(e.level)};flex:none;"></span>
-          <span style="color:var(--muted);white-space:nowrap;flex:none;">${d.toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' })}</span>
-          <span style="word-break:break-word;">${this._esc(e.msg)}</span></div>`;
-      }).join('');
+      const sum = (label, s) => `<div class="chart-card" style="padding:12px 14px;min-width:0;">
+          <div style="font-size:12px;color:var(--muted);">${label}</div>
+          <div style="font-size:22px;font-weight:700;margin-top:2px;">${money(s && s.state)}</div></div>`;
       const link = (go, label) => `<button type="button" data-zl="${go}" style="display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;background:none;border:none;border-top:1px solid var(--line);color:var(--text);font:inherit;font-size:13px;text-align:left;padding:12px 2px;cursor:pointer;"><span>${label}</span><span style="color:var(--muted);">›</span></button>`;
-      const todayBox = (todays.length
-        ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;">${chip(cnt(e => e.kind === 'command'), 'komend', '#10b981')}${chip(cnt(e => e.kind === 'guard'), 'blokad / zabezpieczeń', '#f59e0b')}${chip(cnt(e => e.kind === 'auto'), 'zmian automatu', '#60a5fa')}${chip(cnt(e => e.level === 'warn' || e.level === 'error'), 'ostrzeżeń', '#f87171')}</div>${todayRows}${todays.length > 5 ? `<div style="font-size:11px;color:var(--muted);padding:6px 0;">…i ${todays.length - 5} więcej</div>` : ''}`
-        : `<div class="chart-empty">Dziś EMS nie wykonał jeszcze żadnych komend ani zmian.</div>`) + link('journal', 'Cały dziennik');
 
       // kafelki Zysku powstają od nowa — usuń stare kopie, także te przeniesione na inne zakładki (nowe trafią tam w _applyLayout)
       root.querySelectorAll('[data-tile^="log-"]').forEach((n) => { if (!body.contains(n)) n.remove(); });
       body.innerHTML = `
         <div class="section" data-tile="log-bilans" style="margin-top:6px;">
-          <div class="section-title">💰 Dzisiaj</div>
-          <div class="chart-card full" style="padding:14px 16px;">${todayCard}</div>
+          <div class="chart-card full" style="padding:16px;">${monthsCard}</div>
         </div>
-        <div class="section" data-tile="log-savings">
-          <div class="section-title">💡 Oszczędność</div>
-          <div class="chart-card full" style="padding:14px 16px;"><div id="exSavMini"><div class="chart-empty">Ładowanie…</div></div></div>
-        </div>
-        <div class="section" data-tile="log-today" id="logToday">
-          <div class="section-title">🗓️ Co EMS zrobił dziś</div>
-          <div class="chart-card full" style="padding:10px 16px 0;">${todayBox}</div>
+        <div class="section" data-tile="log-sums">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">${sum('Dzisiaj', pToday)}${sum('Od początku', pTotal)}</div>
         </div>
         <div class="section" data-tile="log-links">
-          <div class="chart-card full" style="padding:0 16px;">${billOn ? link('bill', '💰 Rachunek za prąd') : ''}${link('tools', '📊 Analizy i narzędzia')}</div>
+          <div class="chart-card full" style="padding:0 16px;">${billOn ? link('bill', '💰 Rachunek za prąd') : ''}${link('tools', '📊 Szczegóły i dziennik')}</div>
         </div>`;
+      body.querySelectorAll('[data-month]').forEach((btn) => btn.addEventListener('click', () => {
+        this._zyskSel = btn.dataset.month; this._lastLogKey = null; this._safe(() => this._renderLogTab());
+      }));
       this._applyLayout();   // kafelki Zysku powstają od nowa przy każdym rysowaniu — przywróć kolejność i ukrycia
       this._safe(() => this._exEnsure());
     }
@@ -3634,6 +3636,7 @@
         tc.toggleAttribute('data-empty', ord.length === 0);
       });
       if (this._layEdit) this._layEditInject();
+      this._planViewApply();
       // pokazany ponownie lub przeniesiony kafelek mógł być rysowany, gdy był niewidoczny (szerokość 0) — wymuś ponowne rysowanie
       if (unhid || moved) { this._lastFlowKey = this._lastM3Key = this._lastLogKey = null; this._lastLoadConsKey = this._lastForecast7dKey = this._lastHourlyFcKey = this._lastPvProdKey = this._lastPriceTableKey = this._lastWeatherKey = null; }
       return moved;
@@ -3649,6 +3652,9 @@
     // wejście na zakładkę (kliknięcie w pasek): rysujemy to, czego potrzebują kafelki, które na niej leżą (własne i przeniesione)
     _tabEnter(tab) {
       if (this._layEdit) this._layEditBar();
+      if (tab === 'bill' && this._ex && this._ex.bill) this._ex.bill.sub = 'main';   // Rachunek zawsze zaczyna od paragonu
+      if (tab === 'charts') this._planSub = 'words';                                 // Plan — od planu słowami
+      this._safe(() => this._renderPlanWords());
       if (this._tabNeeds('log')) { this._lastLogKey = null; this._safe(() => this._renderLogTab()); }
       this._safe(() => this._renderMoved());
       if (this._tileOn('main-flow')) this._startFlowLoop(); else this._stopFlowLoop();
@@ -3657,7 +3663,8 @@
       else if (this._dg) this._dgDestroyChart();
       if (tab === 'ems' || tab === 'diag' || tab === 'charts' || this._tabNeeds('ems') || this._tabNeeds('charts')) this._safe(() => this._exEnsure());
       if (tab === 'dev') this._safe(() => this._devEnsure());
-      if (tab === 'models' || tab === 'bill' || tab === 'tools' || tab === 'monitor' || tab === 'pge' || tab === 'osd') this._safe(() => this._exEnsure());
+      if (tab === 'fleet') this._safe(() => this._fleetEnsure());
+      if (tab === 'models' || tab === 'bill' || tab === 'tools' || tab === 'monitor' || tab === 'pge' || tab === 'osd' || tab === 'outage' || tab === 'voice') this._safe(() => this._exEnsure());
       if (this._tabNeeds('charts')) this._chartsEnter();
     }
     _chartsEnter() {
@@ -3942,8 +3949,11 @@
           <button class="tab sub" data-tab="models" id="tabModels" style="display:none;" title="Modele prognozy zużycia" aria-label="Modele"><span class="ti">${TAB_SVG.charts}</span><span class="tl">Modele</span><span class="tls">Modele</span></button>
           <button class="tab sub" data-tab="bill" id="tabBill" style="display:none;" title="Rachunek za prąd" aria-label="Rachunek"><span class="ti">${TAB_SVG.charts}</span><span class="tl">Rachunek</span><span class="tls">Rachunek</span></button>
           <button class="tab sub" data-tab="tools" id="tabTools" style="display:none;" title="Analizy i narzędzia" aria-label="Analizy i narzędzia"><span class="ti">${TAB_SVG.charts}</span><span class="tl">Analizy</span><span class="tls">Analizy</span></button>
+          <button class="tab sub" data-tab="fleet" id="tabFleet" style="display:none;" title="Flota falowników" aria-label="Flota falowników"><span class="ti">${TAB_SVG.dev}</span><span class="tl">Flota falowników</span><span class="tls">Flota</span></button>
           <button class="tab sub" data-tab="pge" id="tabPge" style="display:none;" title="Konto PGE" aria-label="Konto PGE"><span class="ti">${TAB_SVG.charts}</span><span class="tl">Konto PGE</span><span class="tls">PGE</span></button>
           <button class="tab sub" data-tab="osd" id="tabOsd" style="display:none;" title="Licznik operatora" aria-label="Licznik operatora"><span class="ti">${TAB_SVG.charts}</span><span class="tl">Licznik operatora</span><span class="tls">Licznik</span></button>
+          <button class="tab sub" data-tab="outage" id="tabOutage" title="Wyłączenia prądu" aria-label="Wyłączenia prądu"><span class="ti">${TAB_SVG.charts}</span><span class="tl">Wyłączenia prądu</span><span class="tls">Wyłącz.</span></button>
+          <button class="tab sub" data-tab="voice" id="tabVoice" title="Pytania głosowe" aria-label="Pytania głosowe"><span class="ti">${TAB_SVG.charts}</span><span class="tl">Pytania głosowe</span><span class="tls">Głos</span></button>
           <button class="tab sub" data-tab="monitor" id="tabMonitor" title="Monitor sieci i PV" aria-label="Monitor"><span class="ti">${TAB_SVG.charts}</span><span class="tl">Monitor</span><span class="tls">Monitor</span></button>
           <button class="tab sub" data-tab="diag" id="tabDiag" style="display:none;" title="Ustawienia panelu i diagnostyka" aria-label="Ustawienia"><span class="ti">${TAB_SVG.diag}</span><span class="tl">Ustawienia</span><span class="tls">Ustaw.</span></button>
         </nav>
@@ -3990,6 +4000,8 @@
         </div>
 
         <div class="tab-content" data-tab-content="charts" style="display:none;">
+          <button type="button" class="set-back" id="planBack">‹ Plan</button>
+          <div class="section" data-tile="ch-words" style="margin-top:6px;"><div id="planWords"><div class="chart-empty">Ładowanie planu…</div></div></div>
           <div class="section" data-tile="ch-quick" style="margin-top:6px;">
             <div class="section-title">⚡ Szybkie akcje</div>
             <div class="chart-card full" style="padding:4px 12px;"><div id="exQuickBox"><div class="chart-empty">Ładowanie…</div></div></div>
@@ -4009,6 +4021,10 @@
           <div class="section" data-tile="ch-history7">
             <div class="section-title">🔋 Historia poziomu baterii (7 dni)</div>
             <div class="chart-card full" style="padding:14px 16px;"><div id="exHistBox"><div class="chart-empty">Ładowanie…</div></div></div>
+          </div>
+          <div class="section" data-tile="ch-day">
+            <div class="section-title">📅 Dzień wstecz</div>
+            <div class="chart-card full" style="padding:14px 16px;"><div id="exDayBox"><div class="chart-empty">Ładowanie…</div></div></div>
           </div>
 
           
@@ -4107,12 +4123,15 @@
           <div class="set-found" id="setFound" hidden></div>
           <div class="set-hub" id="setHub" role="list">
             <button type="button" class="hub-item" data-hub="ems" role="listitem"><span class="hub-ic">⚡</span><span class="hub-tx"><b>EMS: sprzedaż i ładowanie</b><small>profile, harmonogram, sprzedaż, ładowanie z sieci, ochrona przyłącza</small></span><span class="hub-ar">›</span></button>
-            <button type="button" class="hub-item" data-hub="dev" id="hubDev" role="listitem"><span class="hub-ic">🔌</span><span class="hub-tx"><b>Urządzenia</b><small>bojler, EV, pompa ciepła, flota</small></span><span class="hub-ar">›</span></button>
+            <button type="button" class="hub-item" data-hub="dev" id="hubDev" role="listitem"><span class="hub-ic">🔌</span><span class="hub-tx"><b>Urządzenia</b><small>bojler, EV, pompa ciepła</small></span><span class="hub-ar">›</span></button>
+            <button type="button" class="hub-item" data-hub="fleet" id="hubFleet" role="listitem"><span class="hub-ic">🏭</span><span class="hub-tx"><b>Flota falowników</b><small>kilka falowników i baterii: sumy, klastry, alarmy</small></span><span class="hub-ar">›</span></button>
             <button type="button" class="hub-item" data-hub="models" id="hubModels" role="listitem" style="display:none;"><span class="hub-ic">🧠</span><span class="hub-tx"><b>Modele zużycia</b><small>klasyczny i uczący się, porównanie, wybór</small></span><span class="hub-ar">›</span></button>
             <button type="button" class="hub-item" data-hub="bill" id="hubBill" role="listitem" style="display:none;"><span class="hub-ic">💰</span><span class="hub-tx"><b>Rachunek za prąd</b><small>prognoza, depozyt, strefy, odczyty</small></span><span class="hub-ar">›</span></button>
             <button type="button" class="hub-item" data-hub="tools" id="hubTools" role="listitem"><span class="hub-ic">📊</span><span class="hub-tx"><b>Analizy i narzędzia</b><small>oszczędności, trafność prognoz, symulacja, bateria, dziennik</small></span><span class="hub-ar">›</span></button>
             <button type="button" class="hub-item" data-hub="pge" id="hubPge" role="listitem" style="display:none;"><span class="hub-ic">🧾</span><span class="hub-tx"><b>Konto PGE</b><small>faktury, kwota i termin płatności, bank energii</small></span><span class="hub-ar">›</span></button>
             <button type="button" class="hub-item" data-hub="osd" id="hubOsd" role="listitem" style="display:none;"><span class="hub-ic">🔌</span><span class="hub-tx"><b>Licznik operatora</b><small>Tauron, Enea: pobór i oddanie z licznika sieciowego</small></span><span class="hub-ar">›</span></button>
+            <button type="button" class="hub-item" data-hub="outage" id="hubOutage" role="listitem"><span class="hub-ic">⚡</span><span class="hub-tx"><b>Wyłączenia prądu</b><small>zapowiedzi operatora pod Twoim adresem i przygotowanie baterii</small></span><span class="hub-ar">›</span></button>
+            <button type="button" class="hub-item" data-hub="voice" id="hubVoice" role="listitem"><span class="hub-ic">🗣</span><span class="hub-tx"><b>Pytania głosowe</b><small>zapytaj Assist o baterię, ceny i kiedy włączyć pralkę</small></span><span class="hub-ar">›</span></button>
             <button type="button" class="hub-item" data-hub="monitor" id="hubMonitor" role="listitem"><span class="hub-ic">📡</span><span class="hub-tx"><b>Monitor sieci i PV</b><small>napięcie sieci, stringi PV, napięcia i temperatury</small></span><span class="hub-ar">›</span></button>
             <button type="button" class="hub-item" data-hub="look" role="listitem"><span class="hub-ic">🎨</span><span class="hub-tx"><b>Wygląd panelu</b><small>styl karty, motyw, układ kafelków</small></span><span class="hub-ar">›</span></button>
             <button type="button" class="hub-item" data-hub="diag" id="hubDiag" role="listitem" style="display:none;"><span class="hub-ic">🛠</span><span class="hub-tx"><b>Serwis i diagnostyka</b><small>tylko administrator</small></span><span class="hub-ar">›</span></button>
@@ -4156,7 +4175,7 @@
           </div>
           <div class="section">
             <div class="section-title">🔋 Zdrowie i sprawność baterii</div>
-            <div class="chart-card full" style="padding:14px 16px;"><div id="exHealthBox"><div class="chart-empty">Ładowanie…</div></div></div>
+            <div class="chart-card full" style="padding:14px 16px;"><div id="exHealthBox"><div class="chart-empty">Ładowanie…</div></div><div id="exWarrBox"></div></div>
           </div>
           <div class="section">
             <div class="section-title">📋 Dziennik decyzji</div>
@@ -4166,7 +4185,10 @@
         <div class="tab-content" data-tab-content="monitor" style="display:none;"><button type="button" class="set-back" data-hub-back>‹ Ustawienia</button><div id="monitorRoot"></div></div>
         <div class="tab-content" data-tab-content="pge" style="display:none;"><button type="button" class="set-back" data-hub-back>‹ Ustawienia</button><div id="pgeRoot"></div></div>
         <div class="tab-content" data-tab-content="osd" style="display:none;"><button type="button" class="set-back" data-hub-back>‹ Ustawienia</button><div id="osdRoot"></div></div>
+        <div class="tab-content" data-tab-content="outage" style="display:none;"><button type="button" class="set-back" data-hub-back>‹ Ustawienia</button><div id="outageRoot"></div></div>
+        <div class="tab-content" data-tab-content="voice" style="display:none;"><button type="button" class="set-back" data-hub-back>‹ Ustawienia</button><div id="voiceRoot"></div></div>
         <div class="tab-content" data-tab-content="dev" style="display:none;"><button type="button" class="set-back" data-hub-back>‹ Ustawienia</button><div id="devRoot"></div></div>
+        <div class="tab-content" data-tab-content="fleet" style="display:none;"><button type="button" class="set-back" data-hub-back>‹ Ustawienia</button><div id="fleetRoot"></div></div>
 
         <div class="tab-content" data-tab-content="ems" style="display:none;">
           <button type="button" class="set-back" data-hub-back>‹ Ustawienia</button>
@@ -4353,6 +4375,14 @@
         });
       });
 
+      // Plan: „Steruj ręcznie”, „Pokaż wykresy” i powrót (także gdy kafelek słów leży na innej zakładce)
+      wrap.addEventListener('click', (ev) => {
+        const g = ev.target && ev.target.closest ? ev.target.closest('[data-pl],#planBack') : null; if (!g) return;
+        if (g.id === 'planBack') { this._planGo('words'); return; }
+        this._planSub = g.dataset.pl;
+        if (this._activeTab !== 'charts') { const t = wrap.querySelector('.tab[data-tab="charts"]'); if (t) t.click(); }
+        this._planGo(g.dataset.pl);
+      });
       // odnośniki z zakładki Zysk (także po przeniesieniu kafelka gdzie indziej)
       wrap.addEventListener('click', (ev) => {
         const g = ev.target && ev.target.closest ? ev.target.closest('[data-zl]') : null; if (!g) return;
@@ -4407,7 +4437,10 @@
         const n = t.dataset.modRetry; if (!MODULES[n]) return;
         MODULES[n].err = ''; MODULES[n].p = null;
         if (n === 'diag') this._safe(() => this._dgOpen());
-        else if (n === 'devices') { const r = this._el('devRoot'); if (r) r.innerHTML = ''; this._safe(() => this._devEnsure()); }
+        else if (n === 'devices') {
+          const fleet = this._activeTab === 'fleet'; const r = this._el(fleet ? 'fleetRoot' : 'devRoot'); if (r) r.innerHTML = '';
+          this._safe(() => (fleet ? this._fleetEnsure() : this._devEnsure()));
+        }
         else this._safe(() => this._exRetry && this._exRetry());
       });
 
@@ -4415,11 +4448,17 @@
         btn.addEventListener('click', () => {
           const tab = btn.dataset.tab;
           this._activeTab = tab;
-          const subTab = tab === 'ems' || tab === 'dev' || tab === 'diag' || tab === 'models' || tab === 'bill' || tab === 'tools' || tab === 'pge' || tab === 'osd';
+          const subTab = tab === 'ems' || tab === 'dev' || tab === 'fleet' || tab === 'diag' || tab === 'models' || tab === 'bill' || tab === 'tools' || tab === 'pge' || tab === 'osd' || tab === 'outage' || tab === 'voice';
           wrap.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b === btn || (subTab && b.dataset.tab === 'settings')));
           wrap.querySelectorAll('.tab-content').forEach(c => c.style.display = c.dataset.tabContent === tab ? '' : 'none');
           this._tabEnter(tab);
         });
+      });
+
+      // Baner: zgoda albo odmowa przygotowania baterii przed wyłączeniem prądu
+      wrap.addEventListener('click', (ev) => {
+        const b = ev.target && ev.target.closest ? ev.target.closest('#statusBanner [data-outage]') : null; if (!b) return;
+        this._outageDecide(b.dataset.key, b.dataset.outage === 'yes');
       });
 
       // Ustawienia: lista podstron (EMS, Urządzenia, Wygląd, Serwis) i powrót
@@ -5008,6 +5047,21 @@
       if (!this._findEntity(ENTITY_FALLBACKS.soc)) items.push(['bad', '⚠ <b>Brak danych z falownika</b> — sprawdź połączenie (Ustawienia → Łączność).']);
       const gen = Date.parse(String(this._pvAttrs().generated_at || '')) / 1000;
       if (isFinite(gen) && gen > 0 && nowS - gen > 3600) items.push(['warn', `⚠ <b>Plan nieaktualny od ${Math.floor((nowS - gen) / 3600)} h</b> — EMS nie odświeżył planu; sprawdź zakładkę Ustawienia.`]);
+      // planowane wyłączenia prądu: pytanie o zgodę (tylko administrator ma przyciski)
+      const said = this._outageSaid || (this._outageSaid = {});
+      (Array.isArray(a.outage) ? a.outage : []).slice(0, 3).forEach((x) => {
+        if (!x || !x.key) return;
+        if (said[x.key] === x.status) delete said[x.key];
+        const status = said[x.key] || x.status, when = this._esc(x.when || '');
+        const maybe = x.uncertain ? ' <small>(nie wiadomo na pewno, czy obejmuje Twój numer)</small>' : '';
+        if (status === 'ask') {
+          const acts = this._dgIsAdmin() ? ` Przygotować baterię? <span class="sb-act"><button type="button" data-outage="yes" data-key="${this._esc(x.key)}">Przygotuj baterię</button><button type="button" data-outage="no" data-key="${this._esc(x.key)}">Nie teraz</button></span>` : '';
+          items.push(['warn', `⚡ <b>Planowane wyłączenie prądu: ${when}</b>${maybe}.${acts}`]);
+        } else if (status === 'yes') {
+          items.push(['', `⚡ <b>Planowane wyłączenie ${when}:</b> ${x.ready ? 'przygotowuję — bateria do 100%, bez sprzedaży' : 'bateria zostanie przygotowana'}.${x.note ? ' ' + this._esc(x.note) + '.' : ''}`]);
+        }
+      });
+      if (this._outageErr) items.push(['bad', `⚠ Wyłączenia prądu: ${this._esc(this._outageErr)}`]);
       // Lista „Co dziś nie działa” (sensor monitor_status → issues) jest w Ustawienia → Diagnostyka → Przegląd.
       const key = JSON.stringify(items);
       if (key === this._sbKey) return;
@@ -5015,6 +5069,15 @@
       if (!items.length) { el.style.display = 'none'; el.innerHTML = ''; return; }
       el.style.display = '';
       el.innerHTML = items.map((i) => `<div class="sb-item${i[0] ? ' ' + i[0] : ''}">${i[1]}</div>`).join('');
+    }
+
+    async _outageDecide(key, approve) {
+      const said = this._outageSaid || (this._outageSaid = {});
+      said[key] = approve ? 'yes' : 'no'; this._outageErr = '';
+      this._renderStatusBanner();
+      try { await this._hass.callWS({ type: 'call_service', domain: 'bms_komp_dec', service: 'outage_decision', service_data: { key, approve }, return_response: true }); }
+      catch (e) { delete said[key]; this._outageErr = String((e && e.message) || e).slice(0, 160); this._renderStatusBanner(); }
+      if (this._ex && this._ex.outage) this._ex.outage.at = 0;       // podstrona pobierze świeży stan
     }
 
     _renderInner() {
@@ -5041,6 +5104,7 @@
       this._safe(() => this._setWarnSync());
       if (this._activeTab === 'diag') this._safe(() => this._dgTick());
       if (this._activeTab === 'dev') this._safe(() => this._devTick());
+      if (this._activeTab === 'fleet') this._safe(() => this._fleetTick());
       if (this._tabNeeds('log')) this._safe(() => this._renderLogTab());
       this._safe(() => this._renderMoved());
 
@@ -5174,7 +5238,7 @@
         if (val && inp.value !== val) inp.value = val;
       });
 
-      this._safe(() => { this._renderWhy(); this._applySimple(); });
+      this._safe(() => { this._renderWhy(); this._applySimple(); this._renderPlanWords(); });
       this._drawPowerflow();
     }
 
@@ -5182,6 +5246,89 @@
     _pvAttrs() {
       const s = this._hass && this._hass.states[this._eid('sensor', 'plan_view')];
       return (s && s.attributes) || {};
+    }
+
+    // ---------- Zakładka Plan słowami: co bateria robi teraz i co dalej ----------
+    _planViewApply() {
+      const tc = this.shadowRoot && this.shadowRoot.querySelector('[data-tab-content="charts"]'); if (!tc) return;
+      const words = tc.querySelector('[data-tile="ch-words"]');
+      // przy edycji układu (i gdy ktoś ukrył kafelek słów) pokazujemy wszystko
+      const view = this._layEdit || !words || words.hasAttribute('data-tile-off') ? 'all' : (this._planSub || 'words');
+      if (tc.dataset.view !== view) tc.dataset.view = view;
+    }
+    _planGo(view) {
+      this._planSub = view; this._planViewApply();
+      if (view === 'words') { this._renderPlanWords(); return; }
+      if (this._ex && this._ex.keys) this._ex.keys.plan = null;   // wykres rysowany w ukryciu miał zerową szerokość
+      this._chartsEnter(); this._safe(() => this._exEnsure());
+    }
+    _renderPlanWords() {
+      this._planViewApply();
+      const box = this._el('planWords'); if (!box || !this._hass || !this._tileOn('ch-words')) return;
+      const st = this._hass.states[this._eid('sensor', 'plan_view')];
+      const a = this._pvAttrs();
+      const curveSt = this._hass.states[this._eid('sensor', 'plan_curve')];
+      const ca = (curveSt && curveSt.attributes) || {};
+      const now = Date.now();
+      const rows = (Array.isArray(a.table) ? a.table : []).filter((r) => r && r.action && Date.parse(r.t) + 3600000 > now);
+      const soc = this._num('soc', NaN);
+      const pause = a.pause && a.pause.active ? String(a.pause.until_hm || '') : null;
+      const ovr = (Array.isArray(a.overrides) ? a.overrides : []).map((o) => String((o && o.text) || '')).filter(Boolean);
+      const props = Object.values(ca.proposals || {}).filter((x) => x && !x.skip && x.proposed != null && String(x.proposed) !== String(x.current)).length;
+      const key = JSON.stringify([new Date().getHours(), !!st, st && st.last_updated, rows.length, isFinite(soc) ? Math.round(soc) : null, pause, ovr, props, ca.error, TC('text')]);
+      if (box.dataset.k === key) return;
+      box.dataset.k = key;
+
+      const COLOR = { grid: '#0a84ff', sell: '#f59e0b', pv: '#eab308', home: '#05a374' };
+      const zl = (v) => Number(v).toFixed(2).replace('.', ',') + ' zł';
+      const hm = (ms) => { const d = new Date(ms); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+      const today = new Date().toDateString();
+      const segs = [];
+      rows.forEach((r) => { const last = segs[segs.length - 1]; if (last && last.action === r.action) last.rows.push(r); else segs.push({ action: r.action, label: r.label, rows: [r] }); });
+      const note = (g, big) => {   // big: karta „Teraz” — poziom baterii stoi już obok, nie powtarzamy słowa
+        const end = g.rows[g.rows.length - 1], till = 'do ' + hm(Date.parse(end.t) + 3600000);
+        const nums = (k) => g.rows.map((r) => r[k]).filter((v) => v !== null && v !== undefined && isFinite(Number(v))).map(Number);
+        const pct = isFinite(Number(end.soc)) && end.soc !== null ? Math.round(Number(end.soc)) : null;
+        if (g.action === 'grid') { const p = nums('buy'); return till + (pct === null ? '' : `, do ${pct}%`) + (p.length ? ` · od ${zl(Math.min(...p))}` : ''); }
+        if (g.action === 'sell') { const p = nums('sell'); return till + (p.length ? ` · najlepsza cena ${zl(Math.max(...p))}` : ''); }
+        if (g.action === 'pv') return till + (pct === null ? '' : ` · ${big ? 'naładuje' : 'bateria'} do ${pct}%`);
+        if (g.action === 'home') return till + (pct === null ? '' : ` · ${big && isFinite(soc) ? '' : 'bateria '}spadnie do ${pct}%`);
+        return till;
+      };
+      const bar = (act) => `<span style="width:6px;border-radius:3px;background:${COLOR[act] || 'var(--muted)'};flex:none;"></span>`;
+      const card = (inner, pad) => `<div class="chart-card full" style="padding:${pad || '14px 16px'};margin-bottom:10px;">${inner}</div>`;
+      const link = (go, label) => `<button type="button" data-pl="${go}" style="display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;background:none;border:none;border-top:1px solid var(--line);color:var(--text);font:inherit;font-size:13px;text-align:left;padding:12px 2px;cursor:pointer;"><span>${label}</span><span style="color:var(--muted);">›</span></button>`;
+      const batt = isFinite(soc) ? `bateria ${Math.round(soc)}%` : '';
+
+      let h = '';
+      if (pause !== null) h += card(`<div style="font-size:13px;color:var(--orange);font-weight:700;">⏸ Plan wstrzymany${pause ? ' do ' + bmsEsc(pause) : ''}</div>`, '10px 16px');
+      if (ovr.length) h += card(ovr.map((t) => `<div style="font-size:13px;">🧭 ${bmsEsc(t)}</div>`).join(''), '10px 16px');
+      if (segs.length) {
+        const first = segs[0];
+        h += card(`<div style="display:flex;gap:12px;">${bar(first.action)}<div style="min-width:0;">
+            <div style="font-size:12px;color:var(--muted);">Teraz według planu</div>
+            <div style="font-size:24px;font-weight:700;line-height:1.2;margin:2px 0 4px;">${bmsEsc(first.label)}</div>
+            <div style="font-size:13px;">${[batt, note(first, true)].filter(Boolean).join(' · ')}</div></div></div>`);
+        const next = segs.slice(1, 6);
+        if (next.length) {
+          h += card('<div style="font-size:12px;color:var(--muted);margin-bottom:2px;">Dalej</div>' + next.map((g) => {
+            const t = Date.parse(g.rows[0].t);
+            return `<div style="display:flex;gap:10px;padding:8px 0;">${bar(g.action)}
+              <span style="flex:none;width:46px;font-weight:700;font-size:13px;">${new Date(t).toDateString() === today ? '' : '<small style="display:block;font-weight:500;color:var(--muted);">jutro</small>'}${hm(t)}</span>
+              <span style="min-width:0;"><span style="display:block;font-size:14px;">${bmsEsc(g.label)}</span><span style="display:block;font-size:12px;color:var(--muted);">${note(g)}</span></span></div>`;
+          }).join(''), '12px 16px');
+        }
+      } else {
+        const msg = !st ? 'Brak sensora planu — zaktualizuj integrację i zrestartuj Home Assistant.'
+          : ca.error ? 'Plan niedostępny: ' + bmsEsc(ca.error) : 'Plan jeszcze nie jest policzony — pojawi się w ciągu kilku minut po starcie integracji.';
+        h += card(`<div class="chart-empty">${msg}${batt ? '<br>' + batt : ''}</div>`);
+      }
+      if (props) {
+        const txt = props === 1 ? '1 zmianę w harmonogramie — jeszcze niezastosowaną' : props < 5 ? `${props} zmiany w harmonogramie — jeszcze niezastosowane` : `${props} zmian w harmonogramie — jeszcze niezastosowanych`;
+        h += `<div style="font-size:12px;color:var(--muted);margin:0 2px 10px;">Plan zakłada ${txt}.</div>`;
+      }
+      h += card(link('manual', 'Steruj ręcznie') + link('charts', 'Pokaż wykresy'), '0 16px');
+      box.innerHTML = h;
     }
 
     // „Dlaczego?”: jedno zdanie o tym, co EMS teraz robi i z jakiego powodu (+ powody poboczne)
@@ -6498,7 +6645,7 @@
   // =====================================================================
   // Wersja tego pliku (ustawiana skryptem pakującym z manifest.json). Każdy moduł niesie tę samą w install.version:
   // gdy się różnią, przeglądarka podała starą kopię modułu z pamięci podręcznej.
-  const CARD_VERSION = '0.9.6.15';
+  const CARD_VERSION = '0.9.6.16';
   const MOD_TIMEOUT_MS = 20000;
   const MODULES = {
     diag:   { file: 'bms-diag.js',   global: '__bmsDiagInstall',   contract: 1, label: 'Diagnostyki', p: null, ready: false, err: '', got: '' },
@@ -6704,8 +6851,8 @@
   Object.assign(BmsPanel.prototype, DG_STUBS);
 
   // Dodatki (bms-extras.js): plan 24 h, raport miesięczny, zdrowie baterii, kreator instalacji.
-  // Placeholdery w karcie: #exPlanBox, #exWizBox (EMS), #exSavMini (Zysk), #exReportBox (Rachunek), #exHealthBox (Analizy i narzędzia).
-  const EX_BOXES = ['exPlanBox', 'exWizBox', 'exProfBox', 'exReportBox', 'exHealthBox', 'exSavBox', 'exAccBox', 'exTblBox', 'exOvrBox', 'exHistBox', 'exSimBox', 'exSavMini', 'exGoalBox', 'exAdviceBox', 'exToolsBox'];  // exMainBox (ekran główny) celowo poza listą: ma własny pusty stan
+  // Placeholdery w karcie: #exPlanBox, #exWizBox (EMS), #exReportBox (Rachunek), #exHealthBox (Analizy i narzędzia).
+  const EX_BOXES = ['exPlanBox', 'exWizBox', 'exProfBox', 'exReportBox', 'exHealthBox', 'exWarrBox', 'exSavBox', 'exAccBox', 'exTblBox', 'exOvrBox', 'exHistBox', 'exSimBox', 'exGoalBox', 'exAdviceBox', 'exToolsBox'];  // exMainBox (ekran główny) celowo poza listą: ma własny pusty stan
   const EX_STUBS = {
     _exRender() { /* bez modułu nic do rysowania */ },
     _exFail() {
@@ -6729,6 +6876,19 @@
   const DEV_STUBS = {
     _devOpen() { /* bez modułu nic do rysowania */ },
     _devTick() { /* bez modułu nic do odświeżania */ },
+    _fleetOpen() { /* bez modułu nic do rysowania */ },
+    _fleetTick() { /* bez modułu nic do odświeżania */ },
+    _fleetEnsure() {
+      const root = this._el('fleetRoot');
+      if (MODULES.devices.ready) { this._fleetOpen(); return; }
+      if (root && !root.innerHTML) root.innerHTML = '<div class="chart-empty">Ładowanie modułu floty…</div>';
+      bmsLoadModule('devices').then((ok) => {
+        if (ok && this._fleetOpen === DEV_STUBS._fleetOpen) { MODULES.devices.err = 'moduł załadowany, ale nie zainstalował floty'; ok = false; }
+        const r = this._el('fleetRoot');
+        if (!ok) { if (r) r.innerHTML = bmsModuleError('devices'); return; }
+        if (this._activeTab === 'fleet') this._safe(() => this._fleetOpen());
+      });
+    },
     _devEnsure() {
       const root = this._el('devRoot');
       if (MODULES.devices.ready) { this._devOpen(); return; }
@@ -6769,7 +6929,32 @@
     .when-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); }
     .when-row div { min-width: 0; } .when-row strong { display: block; font-size: 14px; } .when-row span { display: block; font-size: 12px; color: var(--muted); }
     .when-row b { font-size: 14px; white-space: nowrap; color: var(--muted); }
+    .when-outage { padding: 9px 12px; margin-bottom: 4px; border-radius: 12px; font-size: 13px; line-height: 1.4; background: rgba(255,159,10,.14); color: var(--orange); }
     .when-row b.go { color: var(--green); } .when-row b.later { color: var(--orange); }
+    :host(:fullscreen) { display: block; overflow: auto; background: var(--bg); }
+    .tb { display: flex; flex-direction: column; gap: 14px; padding: 16px; color: var(--text); box-sizing: border-box; min-height: calc(100vh - var(--header-height, 56px)); }
+    .tb .chart-card { margin: 0; box-sizing: border-box; min-width: 0; }
+    .tb-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+    .tb-title { font-size: clamp(16px, 2vw, 26px); font-weight: 700; } .tb-date { color: var(--muted); font-size: clamp(13px, 1.5vw, 20px); }
+    .tb-clock { margin-left: auto; font-size: clamp(28px, 4.5vw, 60px); font-weight: 700; line-height: 1; }
+    .tb-full { border: 1px solid var(--line); background: var(--card); color: var(--muted); border-radius: 12px; font: inherit; font-size: 20px; padding: 8px 12px; cursor: pointer; }
+    .tb-main { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 14px; flex: 1; }
+    .tb-soc { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 18px; text-align: center; }
+    .tb-soc svg { width: 100%; max-width: min(340px, 42vh); height: auto; }
+    .tb-soc b { font-size: clamp(16px, 2vw, 28px); } .tb-soc span { color: var(--muted); font-size: clamp(13px, 1.5vw, 20px); }
+    .tb-side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+    .tb-say { padding: 14px 18px; flex: 1; } .tb-say p { margin: 6px 0 0; font-size: clamp(17px, 2.1vw, 30px); line-height: 1.3; }
+    .tb-cap { font-size: clamp(12px, 1.2vw, 17px); color: var(--muted); font-weight: 600; } .tb-cap em { font-style: normal; color: var(--orange); margin-left: 8px; }
+    .tb-pow, .tb-when { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    .tb-p { padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; } .tb-p span, .tb-p i { color: var(--muted); font-size: clamp(12px, 1.3vw, 18px); font-style: normal; }
+    .tb-p b { font-size: clamp(20px, 2.8vw, 40px); white-space: nowrap; }
+    .tb-item { padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; border-width: 2px; }
+    .tb-item strong { font-size: clamp(15px, 1.7vw, 24px); } .tb-item b { font-size: clamp(22px, 3vw, 44px); color: var(--muted); line-height: 1.1; } .tb-item span { font-size: clamp(12px, 1.2vw, 17px); color: var(--muted); }
+    .tb .tb-item.go { border-color: var(--green); } .tb-item.go b { color: var(--green); } .tb-item.later b { color: var(--orange); }
+    @media (max-width: 760px) {
+      .tb { padding: 10px; gap: 10px; min-height: 0; } .tb-main, .tb-when { grid-template-columns: minmax(0, 1fr); } .tb-pow { gap: 8px; } .tb-date { width: 100%; order: 5; }
+      .tb-p { padding: 10px 8px; } .tb-soc svg { max-width: 220px; }
+    }
   `;
   let MINI_SHEET;
   const miniSheet = () => {
@@ -6879,25 +7064,83 @@
     setConfig(config) { this._config = Object.assign({ title: 'Kiedy włączyć?' }, config || {}); this._miniKey = null; if (this._hass && this.shadowRoot) this._miniDraw(); }
     connectedCallback() { this._whenTimer = setInterval(() => { if (this._hass) this._miniDraw(); }, 60000); }   // „nieaktualne” także bez nowych stanów
     disconnectedCallback() { clearInterval(this._whenTimer); }
+    // wiersze podpowiedzi (też dla widoku na tablet); null = brak danych z EMS
+    _whenData() {
+      const st = this._hass.states[this._eid('sensor', 'home_advice')], a = st && st.attributes && st.attributes.advice;
+      const items = a && Array.isArray(a.items) ? a.items.filter(Boolean) : null;
+      if (!items || st.state === 'unavailable') return null;
+      const stale = !(Date.now() - Date.parse(a.updated) < 10 * 60000);
+      const hm = (d) => String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+      const when = (iso) => { const d = new Date(iso); return isNaN(d) ? 'Poczekaj' : (d.toDateString() === new Date().toDateString() ? 'od ' : 'jutro ') + hm(d); };
+      return { a, stale, rows: items.map((i) => {
+        const [cls, label] = stale ? ['', '—'] : i.state === 'now' ? ['go', 'Teraz'] : i.state === 'running' ? ['', 'Pracuje'] : ['later', i.from ? when(i.from) : 'Poczekaj'];
+        return { name: i.name, cls, label, reason: stale ? 'EMS nie odświeża podpowiedzi' : i.reason || '' };
+      }) };
+    }
     _miniDraw() {
       const box = this.shadowRoot && this.shadowRoot.getElementById('miniBox'); if (!box || !this._hass) return;
       const title = String((this._config && this._config.title) || 'Kiedy włączyć?'), E = bmsEsc;
-      const st = this._hass.states[this._eid('sensor', 'home_advice')], a = st && st.attributes && st.attributes.advice;
-      const items = a && Array.isArray(a.items) ? a.items.filter(Boolean) : null;
+      const d = this._whenData();
       const kwh = (v) => this._fx(Number(v) || 0, 1);
       let sub = '', body = '';
-      if (!items || st.state === 'unavailable') body = '<div class="mini-empty">Brak danych EMS — sprawdź, czy integracja „EMS komp-dec” jest uruchomiona.</div>';
+      if (!d) body = '<div class="mini-empty">Brak danych EMS — sprawdź, czy integracja „EMS komp-dec” jest uruchomiona.</div>';
       else {
-        const stale = !(Date.now() - Date.parse(a.updated) < 10 * 60000);
-        sub = stale ? 'dane nieaktualne' : `${Number(a.surplus_kw) >= 0.3 ? 'słońce +' + kwh(a.surplus_kw) + ' kW' : 'bez nadwyżki słońca'} · bateria ${kwh(a.spare_kwh)} kWh`;
-        const hm = (d) => String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
-        const when = (iso) => { const d = new Date(iso); return isNaN(d) ? 'Poczekaj' : (d.toDateString() === new Date().toDateString() ? 'od ' : 'jutro ') + hm(d); };
-        body = items.map((i) => {
-          const [cls, label] = stale ? ['', '—'] : i.state === 'now' ? ['go', 'Teraz'] : i.state === 'running' ? ['', 'Pracuje'] : ['later', i.from ? when(i.from) : 'Poczekaj'];
-          return `<div class="when-row"><div><strong>${E(i.name)}</strong><span>${E(stale ? 'EMS nie odświeża podpowiedzi' : i.reason || '')}</span></div><b class="${cls}">${E(label)}</b></div>`;
-        }).join('');
+        const a = d.a;
+        sub = d.stale ? 'dane nieaktualne' : `${Number(a.surplus_kw) >= 0.3 ? 'słońce +' + kwh(a.surplus_kw) + ' kW' : 'bez nadwyżki słońca'} · bateria ${kwh(a.spare_kwh)} kWh`;
+        body = d.rows.map((i) => `<div class="when-row"><div><strong>${E(i.name)}</strong><span>${E(i.reason)}</span></div><b class="${i.cls}">${E(i.label)}</b></div>`).join('');
+        if (a.outage) body = `<div class="when-outage">⚡ ${E(a.outage)}</div>` + body;
       }
       const html = `<div class="chart-card mini" aria-label="${E(title)}"><div class="mini-h"><span class="mini-t">${E(title)}</span><span class="mini-sub">${E(sub)}</span></div>${body}</div>`;
+      const key = html + THEME.mode + this.getAttribute('data-skin');
+      if (key !== this._miniKey) { this._miniKey = key; box.innerHTML = html; }
+    }
+  }
+
+  // ======================= WIDOK NA TABLET NA ŚCIANIE (bms-tablet-card) =======================
+  // Na widok typu „panel”: duży poziom baterii, co EMS robi teraz i dziś (po jednym zdaniu), moce i co można włączyć.
+  class BmsTablet extends BmsWhen {
+    static getStubConfig() { return { title: 'Centrum Energii' }; }
+    getCardSize() { return 12; }
+    getGridOptions() { return { columns: 'full', rows: 'auto' }; }
+    setConfig(config) { this._config = Object.assign({ title: 'Centrum Energii' }, config || {}); this._miniKey = null; if (this._hass && this.shadowRoot) this._miniDraw(); }
+    connectedCallback() { this._whenTimer = setInterval(() => { if (this._hass) this._miniDraw(); }, 10000); }   // zegar
+    _tbFull() {
+      try {
+        const p = document.fullscreenElement ? document.exitFullscreen() : this.requestFullscreen();
+        if (p && p.catch) p.catch(() => {});
+      } catch (e) { /* aplikacja bez trybu pełnoekranowego — zostaje zwykły widok */ }
+    }
+    _miniDraw() {
+      const box = this.shadowRoot && this.shadowRoot.getElementById('miniBox'); if (!box || !this._hass) return;
+      if (!this._tbInit) {
+        this._tbInit = true;
+        box.addEventListener('click', (ev) => { if (ev.target.closest && ev.target.closest('.tb-full')) { ev.stopPropagation(); this._tbFull(); } });
+      }
+      const E = bmsEsc, title = String((this._config && this._config.title) || 'Centrum Energii');
+      const pv = this._hass.states[this._eid('sensor', 'plan_view')], pa = (pv && pv.attributes) || {}, d = this._whenData();
+      const socRaw = this._num('soc', NaN), now = new Date(), two = (n) => String(n).padStart(2, '0');
+      const kw = (w) => (Math.abs(w) < 1000 ? Math.round(Math.abs(w)) + ' W' : (Math.abs(w) / 1000).toFixed(1).replace('.', ',') + ' kW');
+      let body;
+      if (!pv && !d && !isFinite(socRaw)) body = '<div class="chart-card mini"><div class="mini-empty">Brak danych EMS — sprawdź, czy integracja „EMS komp-dec” jest uruchomiona.</div></div>';
+      else {
+        const o = this._flowNow(), m = this._homeModel(o), soc = isFinite(socRaw) ? Math.max(0, Math.min(100, socRaw)) : null;
+        const c = 2 * Math.PI * 88, col = o.batt > m.TH ? 'var(--green)' : (o.batt < -m.TH ? 'var(--orange)' : 'var(--accent)');
+        const ring = `<svg viewBox="0 0 200 200" role="img" aria-label="Poziom baterii ${soc === null ? 'nieznany' : Math.round(soc) + '%'}"><circle cx="100" cy="100" r="88" fill="none" style="stroke:var(--seg-bg)" stroke-width="18"/><circle cx="100" cy="100" r="88" fill="none" style="stroke:${col}" stroke-width="18" stroke-linecap="round" stroke-dasharray="${(c * (soc || 0) / 100).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 100 100)"/><text x="100" y="118" text-anchor="middle" font-weight="700" font-size="54" style="fill:var(--text)">${soc === null ? '—' : Math.round(soc)}<tspan font-size="24" dy="-20">%</tspan></text></svg>`;
+        const why = pa.why && pa.why.text ? String(pa.why.text) : '', today = pa.today_text ? String(pa.today_text) : '';
+        const pow = (ico, name, val, hint) => `<div class="chart-card tb-p"><span>${ico} ${name}</span><b>${E(val)}</b><i>${E(hint)}</i></div>`;
+        const items = d ? `<div class="tb-cap">Czy można teraz włączyć?${d.stale ? ' <em>dane nieaktualne</em>' : ''}</div>
+          <div class="tb-when">${d.rows.map((i) => `<div class="chart-card tb-item ${i.cls}"><strong>${E(i.name)}</strong><b>${E(i.label)}</b><span>${E(i.reason)}</span></div>`).join('')}</div>` : '';
+        body = `${d && d.a.outage ? `<div class="when-outage">⚡ ${E(d.a.outage)}</div>` : ''}
+          <div class="tb-main">
+            <div class="chart-card tb-soc">${ring}<b>${E(m.battTxt)}</b><span>${E(m.pace)}</span></div>
+            <div class="tb-side">
+              ${why ? `<div class="chart-card tb-say"><span class="tb-cap">Teraz</span><p>${E(why)}</p></div>` : ''}
+              ${today ? `<div class="chart-card tb-say"><span class="tb-cap">Dziś</span><p>${E(today)}</p></div>` : ''}
+              <div class="tb-pow">${pow('☀️', 'PV', kw(o.pv), 'produkcja')}${pow('🏠', 'Dom', kw(o.load), 'zużycie')}${pow('⚡', 'Sieć', kw(o.grid), o.grid > m.TH ? 'pobór' : (o.grid < -m.TH ? 'oddawanie' : 'spoczynek'))}</div>
+            </div>
+          </div>${items}`;
+      }
+      const html = `<div class="tb" aria-label="${E(title)}"><div class="tb-head"><span class="tb-title">${E(title)}</span><span class="tb-date">${E(now.toLocaleDateString('pl-PL', { weekday: 'long', day: 'numeric', month: 'long' }))}</span><span class="tb-clock">${two(now.getHours())}:${two(now.getMinutes())}</span><button type="button" class="tb-full" aria-label="Pełny ekran">⛶</button></div>${body}</div>`;
       const key = html + THEME.mode + this.getAttribute('data-skin');
       if (key !== this._miniKey) { this._miniKey = key; box.innerHTML = html; }
     }
@@ -6917,6 +7160,13 @@
   }
   if (!window.customCards.some(c => c && c.type === 'bms-mini-card')) {
     window.customCards.push({ type: 'bms-mini-card', name: 'Centrum Energii — mała karta', description: 'Bateria, moce i plan EMS na najbliższe 24 h', preview: true });
+  }
+  if (!customElements.get('bms-tablet-card')) {
+    try { customElements.define('bms-tablet-card', BmsTablet); }
+    catch (e) { console.error('EMS PANEL: define tablet failed', e); }
+  }
+  if (!window.customCards.some(c => c && c.type === 'bms-tablet-card')) {
+    window.customCards.push({ type: 'bms-tablet-card', name: 'Centrum Energii — tablet na ścianę', description: 'Duży widok: bateria, plan jednym zdaniem i co można teraz włączyć (na widok typu „panel”)', preview: false });
   }
   if (!customElements.get('bms-when-card')) {
     try { customElements.define('bms-when-card', BmsWhen); }

@@ -35,6 +35,20 @@ def _state(hass, reg, platform: str, uid: str, fallback: str | None = None):
     return None if st is None or st.state in ("unknown", "unavailable") else st
 
 
+def remember(memory: dict[str, Any], data: dict[str, Any] | None, now) -> bool:
+    """Zapisuje sumy bieżącego miesiąca (integracja Pstryka nie trzyma poprzednich). True, gdy coś się zmieniło."""
+    month = (data or {}).get("month")
+    if not month or (now.day == 1 and now.hour == 0):       # tuż po północy encje mogą jeszcze pokazywać stary miesiąc
+        return False
+    key = f"{now.year:04d}-{now.month:02d}"
+    if memory.get(key) == month:
+        return False
+    memory[key] = month
+    for old in sorted(memory)[:-24]:
+        del memory[old]
+    return True
+
+
 def summary(hass) -> dict[str, Any] | None:
     reg = er.async_get(hass)
     out: dict[str, Any] = {}

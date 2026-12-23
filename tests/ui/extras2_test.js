@@ -10,7 +10,7 @@ const { seed, curve, REPORT, HEALTH, tab, sr, openModes, openSec } = T;
   // ===== 1. raport + zdrowie baterii (Rachunek za prąd i Analizy i narzędzia)
   let e = await openCard(b, {});
   await seed(e, { curve: curve(), report: REPORT(), health: HEALTH });
-  await tab(e, 'bill');
+  await tab(e, 'bill'); await T.billHist(e);
   await e.page.waitForFunction(() => { const x = __el.shadowRoot.querySelector('#exReportBox'); return x && /Bilans z siecią/.test(x.textContent); }, null, { timeout: 8000 });
   const rt = await sr(e, '#exReportBox');
   ok(/Listopad 2026/.test(rt) && /dane z 3 z 30 dni/.test(rt) && /bieżący/.test(rt), 'raport: tytuł i zakres danych');
@@ -24,10 +24,16 @@ const { seed, curve, REPORT, HEALTH, tab, sr, openModes, openSec } = T;
   await tab(e, 'tools');
   await e.page.waitForFunction(() => /Sprawność cyklu/.test(__el.shadowRoot.querySelector('#exHealthBox').textContent), null, { timeout: 8000 });
   const ht = await sr(e, '#exHealthBox');
-  await tab(e, 'bill');
+  await tab(e, 'bill'); await T.billHist(e);
   ok(/89,2%/.test(ht) && /88,1%/.test(ht) && /87,0%/.test(ht) && /z 6 dób/.test(ht), 'zdrowie: sprawność 7/30/90 dni z liczbą dób');
   ok(/\+1,1 pp/.test(ht) && /9,6 kWh/.test(ht) && /ustawiona 10,0 kWh · 11 pomiarów/.test(ht) && /96%/.test(ht) && /nie jest pomiarem SOH/.test(ht), 'zdrowie: trend, pojemność, stosunek do ustawionej');
   ok(!/odbiega od ustawionej/.test(ht), 'zdrowie: brak ostrzeżenia przy 96%');
+  await tab(e, 'tools');
+  await e.q(() => { const st = window.__states['sensor.bms_battery_health']; st.attributes = Object.assign({}, st.attributes, { charge_learn: { limit_kw: 3.1, configured_kw: 5, used_kw: 3.1, sessions: 4 } }); st.last_updated = new Date().toISOString(); __el.hass = __mk(); __el._lastLogKey = null; __el._renderLogTab(); });
+  await sleep(300);
+  const hc = await sr(e, '#exHealthBox');
+  ok(/Moc ładowania z sieci/.test(hc) && /3,1 kW/.test(hc) && /mniej niż ustawione 5,0 kW/.test(hc) && /plan liczy z tej wartości/.test(hc), 'zdrowie: wyuczona moc ładowania, gdy bateria przyjmuje mniej');
+  await tab(e, 'bill');
 
   // poprzedni miesiąc → usługa monthly_report
   await e.q((r) => { window.__svc = window.__svc || {}; window.__svc['bms_komp_dec.monthly_report'] = (m) => { window.__repCalls = (window.__repCalls || []).concat([m.service_data]); if (m.service_data.month === 9) throw new Error('baza niedostępna'); return { response: Object.assign({}, r, { month: m.service_data.month, year: m.service_data.year, title: 'Miesiąc ' + m.service_data.month, net: -1.5, days_with_data: m.service_data.month === 8 ? 0 : 20, complete: true, days_in_month: 31 }) }; }; }, REPORT());

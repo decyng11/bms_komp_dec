@@ -8,16 +8,18 @@ from homeassistant.util import dt as dt_util
 
 from .direct import is_inverter_entry
 from .const import (
-    CONF_BATTERY_CAPACITY_KWH, CONF_PRICE_BUY_ENTITY, CONF_PRICE_SELL_ENTITY, DEFAULT_BATTERY_CAPACITY_KWH,
-    DEFAULT_PRICE_BUY_ENTITY, DEFAULT_PRICE_SELL_ENTITY,
+    CONF_BATTERY_CAPACITY_KWH, CONF_MAX_CHARGE_POWER_W, CONF_PRICE_BUY_ENTITY, CONF_PRICE_SELL_ENTITY, DEFAULT_BATTERY_CAPACITY_KWH,
+    DEFAULT_MAX_CHARGE_POWER_W, DEFAULT_PRICE_BUY_ENTITY, DEFAULT_PRICE_SELL_ENTITY,
 )
 from .const import DOMAIN, RUNTIME_SENSORS, SENSORS
 from . import accuracy as acc
 from . import buyestimate as buyest_mod
+from . import chargelearn
 from . import money as money_mod
 from . import planview
 from . import inverter_ctl as ictl
 from .entity import BmsBaseEntity
+from .helpers import number_value
 from .monitor import FAULT_NOTE, fault_text
 from .tariff import get_profile, next_offpeak_window
 
@@ -107,6 +109,7 @@ class BmsLoadForecastSensor(BmsBaseEntity, SensorEntity):
             "history_14d": d.get("history_14d", []),
             "forecast_bias": d.get("forecast_bias"),
             "history_days": d.get("history_days", 0),
+            "history_needed": d.get("history_needed"),
             "forecast_7d": d.get("forecast_7d", []),
             "mape_14d": d.get("mape_14d"),
             "error_by_type": d.get("error_by_type"),
@@ -139,7 +142,7 @@ class BmsRuntimeSensor(BmsBaseEntity, SensorEntity):
         "price_buy_tomorrow_state", "price_buy_tomorrow_note", "prices_buy_tomorrow_est", "price_buy_tomorrow_est_note",
         "pv_forecast_source", "pv_hourly_today", "pv_hourly_tomorrow", "pv_daily", "pv_sources", "pv_fallback", "assumptions",
         "prices_today", "prices_tomorrow", "rce_today", "rce_tomorrow",
-        "devices", "power_total", "advice", "godziny", "accuracy", "table", "yesterday", "pause", "quick", "overrides", "week_rules", "soc_history", "why", "control_test", "issues", "reviews",
+        "devices", "power_total", "advice", "godziny", "accuracy", "table", "yesterday", "pause", "quick", "overrides", "week_rules", "soc_history", "why", "control_test", "issues", "reviews", "outage", "voice", "warranty", "charge_learn",
     })
 
     def __init__(self, coordinator, key, name, unit, icon):
@@ -235,7 +238,12 @@ class BmsRuntimeSensor(BmsBaseEntity, SensorEntity):
     @staticmethod
     def _health(rt) -> dict:
         cap = float(rt.optimizer.config.get(CONF_BATTERY_CAPACITY_KWH, DEFAULT_BATTERY_CAPACITY_KWH))
-        return rt.stats.summary(cap)
+        configured = float(rt.optimizer.config.get(CONF_MAX_CHARGE_POWER_W, DEFAULT_MAX_CHARGE_POWER_W)) / 1000.0
+        limit = number_value(rt.hass, "grid_charge_power_kw", 0.0)
+        if limit > 0:
+            configured = min(configured, limit)
+        return {**rt.stats.summary(cap), "charge_learn": chargelearn.view(rt.state.get("charge_learn"), configured),
+                "warranty": rt.warranty_view(dt_util.now())}
 
     def _floor_attrs(self, rt) -> dict:
         """Próg odcięcia falownika, użyteczna energia i najbliższe tanie okno — dla karty."""
@@ -389,6 +397,7 @@ class BmsRuntimeSensor(BmsBaseEntity, SensorEntity):
             day = rt.ledger.days.get(dt_util.now().date().isoformat()) or {}
             return {
                 "history": rt.ledger.history(31),
+                "months": rt.ledger.months(6),
                 "export_kwh": round(day.get("export_kwh", 0.0), 2),
                 "import_kwh": round(day.get("import_kwh", 0.0), 2),
                 "revenue": round(day.get("revenue", 0.0), 2),
@@ -420,6 +429,8 @@ class BmsRuntimeSensor(BmsBaseEntity, SensorEntity):
                 "low_soc_active": bool(st.get("low_soc_active")),
                 "fault_note": FAULT_NOTE,
                 "vacation_since": st.get("vacation_since"),
+                "outage": rt.outage_watch.banner(dt_util.now()),
+                "voice": rt.voice_view(),
                 "watches": rt.watch.list(),
                 "accuracy": acc.summary(st.get("accuracy") or []),
                 "inbox": list(reversed(st.get("inbox") or []))[:60],

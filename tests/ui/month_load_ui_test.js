@@ -1,6 +1,6 @@
 // Miesięczna prognoza zużycia w „Rachunek i cel”: sumy, tabela doba po dobie z prognozą obok realnego
 const { openCard, chromium } = require('./ui_env');
-const { seed, curve, tab, sr } = require('./extras_helpers');
+const { billHist, seed, curve, tab, sr } = require('./extras_helpers');
 let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m); } else console.log('ok  ', m); };
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
@@ -16,7 +16,7 @@ async function mk(b, bill) {
     window.__svc['bms_komp_dec.insights_get'] = () => ({ response: Object.assign(JSON.parse(JSON.stringify(base)), bill === undefined ? {} : { bill: JSON.parse(JSON.stringify(bill)) }) });
     window.__el.hass = window.__mk();
   }, [BASE(), bill]);
-  await tab(e, 'bill'); await sleep(1200);
+  await tab(e, 'bill'); await sleep(1200); await billHist(e);
   return e;
 }
 const q = (e, sel) => e.q((sel) => { const x = __el.shadowRoot.querySelector('#exGoalBox ' + sel); return x ? { t: x.textContent.replace(/\s+/g, ' ').trim(), s: x.getAttribute('data-status'), w: (x.querySelector('[data-role="bar"]') || {}).style ? x.querySelector('[data-role="bar"]').style.width : null } : null; }, sel);

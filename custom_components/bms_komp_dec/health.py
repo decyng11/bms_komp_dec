@@ -11,6 +11,8 @@ from typing import Any
 from homeassistant.exceptions import HomeAssistantError
 
 from . import inverter_ctl as ictl
+from . import heatwatch
+from . import notify_cfg as ncfg
 from .const import (
     CONF_BATTERY_CAPACITY_KWH, CONF_BATTERY_POWER, CONF_ENERGY_BATT_CHARGE_TODAY, CONF_ENERGY_GRID_EXPORT_TODAY,
     CONF_ENERGY_GRID_IMPORT_TODAY, CONF_ENERGY_LOAD_TODAY, CONF_ENERGY_PV_TODAY, CONF_GRID_POWER, CONF_LOAD_POWER,
@@ -407,18 +409,29 @@ def health_check(rt) -> dict[str, Any]:
         checks.append(_chk("window_conflict", "Okna ładowania i sprzedaży", "warn", f"nie udało się sprawdzić: {err}"))
 
     # --- powiadomienia
-    svc = str(cfg.get("notify_service") or "").strip()
+    svc = ncfg.service(rt) or ""
     if svc:
         name = svc.split(".", 1)[1] if svc.startswith("notify.") else svc
         if hass.services.has_service("notify", name):
             checks.append(_chk("notify", "Powiadomienia na telefon", "ok", f"usługa notify.{name} istnieje"))
         else:
             checks.append(_chk("notify", "Powiadomienia na telefon", "error", f"Usługa notify.{name} nie istnieje.",
-                               "Sprawdź nazwę w Narzędzia deweloperskie → Usługi (np. notify.mobile_app_<telefon>)."))
+                               "Wybierz telefon z listy: Ustawienia → Powiadomienia."))
     else:
         checks.append(_chk("notify", "Powiadomienia na telefon", "warn",
                            "Nie ustawiono usługi — powiadomienia pojawią się tylko w Home Assistant (dzwonek).",
-                           "Wpisz usługę w konfiguracji integracji (pole „Usługa powiadomień na telefon”)."))
+                           "Wybierz telefon z listy: Ustawienia → Powiadomienia."))
+
+    # --- pompa ciepła (tylko gdy coś wykryto — reszta instalacji nie ma czego oglądać)
+    hp = heatwatch.sources(hass, getattr(getattr(rt, "devices", None), "devices", None) or [])
+    if hp["power"] or hp["heater"]:
+        temp = heatwatch.outside_temp(hass, hp)
+        missing = [w for w, ok in (("pomiaru mocy", hp["power"]), ("czujnika grzałki", hp["heater"]), ("temperatury zewnętrznej", temp is not None)) if not ok]
+        power = "licznik z zakładki „Urządzenia”" if hp["meter"] else ("szacunek z HeishaMon" if hp["power"] else "brak")
+        checks.append(_chk("heat_pump", "Strażnik pompy ciepła", "warn" if missing else "ok",
+                           f"moc: {power}; grzałka: {'wykryta' if hp['heater'] else 'brak czujnika'}; temperatura na zewnątrz: "
+                           f"{f'{temp:.0f} °C' if temp is not None else 'brak'}",
+                           f"Brakuje: {', '.join(missing)}. Strażnik działa wtedy tylko częściowo." if missing else ""))
 
     # --- karta: biblioteka wykresów
     if _VENDOR_OK:

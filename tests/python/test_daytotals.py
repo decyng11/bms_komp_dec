@@ -178,4 +178,11 @@ check("sums month = tylko listopad", abs(sm["revenue"] - 2.65) < 1e-6 and abs(sm
 check("sums total = cała księga", abs(st_["revenue"] - 4.65) < 1e-6 and abs(st_["net"] - (4.65 - 4.28)) < 1e-6, st_)
 check("sums dla dnia bez danych = zera", L.sums(date(2026, 11, 8), "day")["net"] == 0.0)
 
+# czujnik prognozy przekazuje karcie, ile pełnych dni potrzeba do prognozy
+from types import SimpleNamespace
+from custom_components.bms_komp_dec import sensor as sensor_mod
+hass, lf = mk()
+attrs = sensor_mod.BmsLoadForecastSensor.extra_state_attributes.fget(SimpleNamespace(_data=lambda: lf.as_dict()))
+check("atrybut history_needed = próg prognozy", attrs.get("history_needed") == lfm.MIN_HISTORY_FOR_FORECAST, attrs.get("history_needed"))
+
 print(f"DAYTOTALS PASS={PASS} FAIL={FAIL}")

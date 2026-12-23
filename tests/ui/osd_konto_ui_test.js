@@ -1,6 +1,6 @@
 // Ustawienia → Licznik operatora (Tauron, Enea): logowanie websocketem, wybór licznika, stan; porównanie i Pstryk w Rachunku
 const { openCard, chromium } = require('./ui_env');
-const { seed, tab } = require('./extras_helpers');
+const { billHist, seed, tab } = require('./extras_helpers');
 let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m); } else console.log('ok  ', m); };
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const PASS = 'Tajne-haslo-123!';
@@ -91,7 +91,7 @@ const fake = (e) => e.q(() => {
     window.__el.hass = window.__mk();
   }, BILL);
   await sleep(1200);
-  await tab(e, 'bill'); await sleep(2000);
+  await tab(e, 'bill'); await sleep(2000); await billHist(e);
   t = await e.q(() => __el.shadowRoot.getElementById('billRoot').textContent.replace(/\s+/g, ' '));
   ok(/Licznik operatora \(Tauron\)/.test(t) && /01\.12\.2026/.test(t) && /31\.12\.2026/.test(t) && /100,00 kWh/.test(t) && /104,50 kWh/.test(t) && /\+4,50 kWh \(\+4,5%\)/.test(t) && /−2,00 kWh \(−4,0%\)/.test(t), 'Rachunek: licznik obok EMS z różnicą: ' + t.slice(0, 400));
   ok(/18 z 20/.test(t) && /90,00 kWh/.test(t) && /nic do porównania/.test(t), 'ile dób porównano, po bilansowaniu, pusty okres');

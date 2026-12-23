@@ -14,7 +14,7 @@ const seed = () => {
   }
   const t0 = new Date().toISOString();
   __states['sensor.bms_plan_view'] = { state: 'pv', attributes: { table: rows, table_totals: { import_kwh: 9, export_kwh: 0, cost: -0.4 }, generated_at: t0, yesterday: { rows: [0,1,2].map(i => ({ day: dk(new Date(d0.getTime() - 86400e3)), h: 8 + i, action: 'idle', label: 'Bez zmian', peak: false, buy: 0.7, sell: 0.4, pv: 1, load: 0.5, soc: 50 - i, soc_plan: 50, match: ['ok', 'mid', 'bad'][i], cost: -0.1 })), totals: null, match: { ok: 1, mid: 1, bad: 1, n: 3 } } }, last_updated: t0, last_changed: t0 };
-  __el.hass = __mk(); __el.shadowRoot.querySelector('.tab[data-tab="charts"]').click();
+  __el.hass = __mk(); __el.shadowRoot.querySelector('.tab[data-tab="charts"]').click(); __el._planGo('all');
 };
 (async () => {
   const b = await chromium.launch();

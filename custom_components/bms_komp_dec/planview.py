@@ -6,6 +6,8 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta
 from typing import Any
 
+from . import gcreport
+
 # kolejność pól koszyka Insights (zgodna z insights.py: LOAD, PV, IMP, EXP, BCH, BDIS, BUY_S, BUY_T, SELL_S, SELL_T, SOC)
 _LOAD, _PV, _IMP, _EXP, _BCH, _BDIS, _BUY_S, _BUY_T, _SELL_S, _SELL_T, _SOC = range(11)
 
@@ -207,6 +209,7 @@ def why_now(rt: Any, now: datetime) -> dict[str, Any]:
         pass
     for o in ovr:
         add(rt.override_text(o))
+    add(gcreport.last_line(rt, now))        # „dlaczego nie naładowało” z ostatniego okna
     if getattr(rt, "failsafe_active", lambda: False)():
         kind, text = "idle", "Tryb awaryjny: brak danych z falownika — wstrzymałem sterowanie, wrócę do planu po odzyskaniu połączenia."
     elif getattr(rt, "mismatch_active", lambda: False)():
@@ -220,7 +223,7 @@ def why_now(rt: Any, now: datetime) -> dict[str, Any]:
                " — to najdroższe godziny, a plan zostawia rezerwę na noc."
     elif grid_chg:
         kind = "grid"
-        tgt = (rt.state.get("grid_target_plan") or {}).get("target")
+        tgt = rt.grid_target(now)
         owner = None
         try:
             owner = rt.grid_charge_owner(now)

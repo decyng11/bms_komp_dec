@@ -28,6 +28,7 @@ from .const import (
 from .reserve import compute_reserve
 from .batteryhold import plan_hold, programs_available, NO_CHARGE
 from .helpers import clean_forecast, find_eid, normalize_price, number_value, state_str, switch_on, wear_cost_per_kwh
+from . import chargelearn
 from . import tariff_presets
 from .tariff import G12wTariff, get_profile, is_g12w_peak
 from . import daylearn
@@ -99,7 +100,11 @@ class ScheduleOptimizer:
     # ---------------------------------------------------------------- I/O
     async def async_load(self) -> None:
         await self.tariff.async_load()
-        self.tariff.set_fixed(tariff_presets.prices_for(self.config))   # gotowa taryfa zakupu: ceny stałe (brutto)
+        self.refresh_preset_prices()
+
+    def refresh_preset_prices(self) -> None:
+        """Gotowa taryfa zakupu: ceny stałe (brutto) obowiązujące dziś. Wołane też z taktu, więc 1.01 zmieniają się bez restartu."""
+        self.tariff.set_fixed(tariff_presets.prices_for(self.config))
 
     # --------------------------------------------------------------- helpers
     def _cfg(self, key, default):
@@ -934,6 +939,8 @@ class ScheduleOptimizer:
             "pv_factor": pv_k,
             "wear": self.wear_cost(),
             "load_tomorrow": load_tomorrow,
+            # prognozator działa, ale nie ma jeszcze z czego liczyć (nowa instalacja) — wtedy 0,5 kW z _load_hourly to tylko atrapa
+            "no_forecast": mode != "vacation" and "history_days" in (data.get("load_forecast") or {}) and load_tomorrow is None,
             "load_h": ([number_value(self.hass, "vacation_load_w", 250.0) / 1000.0] * 24
                        if mode == "vacation" else self._load_hourly(load_tomorrow)),
             # godziny do północy: ile dom zużyje jeszcze DZIŚ (tempo dnia z rzeczywistego zużycia), a nie profil jutra
@@ -1665,6 +1672,12 @@ class ScheduleOptimizer:
             ago = f"{fd['days']} dni temu" if fd.get("days") is not None else "jeszcze nie odnotowano"
             floor_note += f" Pełne ładowanie co {fd['every']} dni (kalibracja baterii): ostatnie 100% — {ago}, więc cel to 100%."
         ctx["full_act"] = full_act
+        # Brak prognozy zużycia, a po nocy będzie drogi szczyt: nie wiadomo, ile dom w nim weźmie → ładujemy do ustawionego celu,
+        # a długość okna liczymy od progu falownika (najgorszy przypadek), nie od SOC wyliczonego z atrapy zużycia.
+        blind = bool(ctx.get("no_forecast")) and prof.peak_day(d_end)
+        if blind:
+            target, peak_note = ctx["target_cfg"], ""
+        ctx["blind_floor"] = floor_dawn if blind else None
         # „Cel” to SOC potrzebny na KONIEC okna nocnego (tuż przed szczytem), więc porównujemy go z SOC, jaki zostanie
         # po nocy bez ładowania — a nie z SOC z początku nocy (przez noc dom zużywa energię z baterii).
         soc_dawn = self._simulate(ctx, soc_start, earliest, end)
@@ -1689,9 +1702,9 @@ class ScheduleOptimizer:
         s_abs, n, grid_kwh = earliest, avail, 0.0
         for _ in range(3):             # start ładowania zależy od ilości, a ilość od SOC w chwili startu
             soc_at = soc_start if s_abs == earliest else self._simulate(ctx, ctx["soc"], now_h + 1, s_abs)
-            stored_kwh = max(0.0, (target - soc_at) / 100.0 * ctx["cap"])
+            stored_kwh = max(0.0, (target - (min(soc_at, floor_dawn) if blind else soc_at)) / 100.0 * ctx["cap"])
             grid_kwh = stored_kwh / ctx["eff"]
-            n = max(1, math.ceil(grid_kwh / ctx["max_chg_kw"]))
+            n = avail if blind and urgent else max(1, math.ceil(grid_kwh / ctx["max_chg_kw"]))
             if n >= avail:
                 s_abs, n = earliest, avail
                 grid_kwh = min(grid_kwh, avail * ctx["max_chg_kw"])
@@ -1710,6 +1723,9 @@ class ScheduleOptimizer:
         reason = (f"{self._charge_phrase(grid_kwh)} ({s_abs % 24:02d}:00–{end % 24:02d}:00, najtańsza taryfa nocna): "
                   f"SOC o starcie ~{soc_start:.0f}% → cel {target:.0f}% (tyle potrzeba do rana, "
                   f"do godz. {res['until_hour']}:00, aż PV pokryje zużycie).{floor_note}{peak_note}")
+        if blind:
+            reason = (f"Brak prognozy zużycia (za mało dni historii), więc ładuję z sieci do ustawionego celu {target:.0f}% "
+                      f"({s_abs % 24:02d}:00–{end % 24:02d}:00, najtańsza taryfa nocna).{floor_note}")
         out[set1[0]] = self._p(set1[0], self._read_current_time(set1[0]), self._fmt_start(s_abs), reason, "high", required=True)
         out[set1[1]] = self._p(set1[1], self._read_current_time(set1[1]), self._fmt_stop(end), reason, "high", required=True)
         self._skip_pair(out, set2,
@@ -1720,7 +1736,11 @@ class ScheduleOptimizer:
         """Moc ładowania z sieci używana w planie: ustawienie falownika, ewentualnie obniżone przez „Moc ładowania z sieci”."""
         chg = max(0.1, self._cfg_num(CONF_MAX_CHARGE_POWER_W, DEFAULT_MAX_CHARGE_POWER_W) / 1000.0)
         cap = number_value(self.hass, "grid_charge_power_kw", 0.0)
-        return max(0.1, min(chg, cap)) if cap > 0 else chg
+        if cap > 0:
+            chg = max(0.1, min(chg, cap))
+        rt = getattr(getattr(self, "coordinator", None), "runtime", None)
+        learned = chargelearn.limit_kw(rt.state.get("charge_learn")) if rt is not None else None
+        return min(chg, learned) if learned else chg      # bateria przyjmuje mniej niż ustawione: okna muszą być dłuższe
 
     @staticmethod
     def _charge_phrase(grid_kwh: float) -> str:
@@ -1773,12 +1793,13 @@ class ScheduleOptimizer:
         avail = end - earliest
         s_abs, n = end - 1, 1
         blk_target, soc_at, grid_kwh, avg = target, soc_start, 0.0, None
+        blind = ctx.get("blind_floor")          # nie None = brak prognozy zużycia (rozmiar okna liczony od progu)
         for _ in range(6):
             soc_at = soc_start if s_abs <= earliest else self._simulate(ctx, ctx["soc"], now_h + 1, s_abs)
             b_end = s_abs + n
             drop = 0.0 if b_end >= end else max(0.0, target - self._simulate(ctx, target, b_end, end))
             blk_target = min(max(target, ctx["target_cfg"]), target + drop)
-            stored = max(0.0, (blk_target - soc_at) / 100.0 * cap)
+            stored = max(0.0, (blk_target - (soc_at if blind is None else min(soc_at, blind))) / 100.0 * cap)
             grid_kwh = stored / eff
             n_new = max(1, min(avail, math.ceil(grid_kwh / chg)))
             if ctx.get("urgent_charge"):            # pilnie: start od razu, cena tylko do informacji
@@ -1791,7 +1812,7 @@ class ScheduleOptimizer:
                 break
             s_abs, n = s_new, n_new
         grid_kwh = min(grid_kwh, n * chg)
-        if not ctx.get("urgent_charge") and n > 1:
+        if not ctx.get("urgent_charge") and n > 1 and blind is None:
             s_abs, n, avg = self._trim_dear_edges(ctx, s_abs, n, end, blk_target, avg)
         wear = ctx.get("wear", 0.0)
         if pk is not None and avg is not None and not pk > avg / eff + 0.05 + wear and not ctx.get("full_act"):
@@ -1810,6 +1831,9 @@ class ScheduleOptimizer:
         reason = (f"{self._charge_phrase(grid_kwh)} ({s_abs % 24:02d}:00–{e_abs % 24:02d}:00 — najtańsze godziny przed szczytem "
                   f"o {end % 24:02d}:00{price_txt}): SOC o starcie ~{soc_at:.0f}% → {blk_target:.0f}%, tak by o {end % 24:02d}:00 "
                   f"zostało ~{target:.0f}% (tyle potrzeba do godz. {res['until_hour']}:00, aż PV pokryje zużycie).{floor_note}{peak_note}")
+        if blind is not None:
+            reason = (f"Brak prognozy zużycia (za mało dni historii), więc ładuję z sieci do ustawionego celu {blk_target:.0f}% "
+                      f"({s_abs % 24:02d}:00–{e_abs % 24:02d}:00 — najtańsze godziny przed szczytem{price_txt}).{floor_note}")
         out[set1[0]] = self._p(set1[0], self._read_current_time(set1[0]), self._fmt_start(s_abs), reason, "high", required=True)
         out[set1[1]] = self._p(set1[1], self._read_current_time(set1[1]), self._fmt_stop(e_abs), reason, "high", required=True)
         self._skip_pair(out, set2,
@@ -1855,7 +1879,8 @@ class ScheduleOptimizer:
 
         floor_eve = max(ctx["reserve_floor"], float(HARD_FLOOR_SOC))
         need = self._need_start_soc(ctx, ev_a, ev_b, floor_eve)
-        target = min(ctx["target_cfg"], need + ctx["dawn_margin"] / 2.0)
+        blind = bool(ctx.get("no_forecast"))        # brak prognozy zużycia: do ustawionego celu, przez całe tanie okno
+        target = ctx["target_cfg"] if blind else min(ctx["target_cfg"], need + ctx["dawn_margin"] / 2.0)
         soc_lo = ctx["soc"] if lo <= now_h + 1 else self._simulate(ctx, ctx["soc"], now_h + 1, lo)
         soc15 = soc_lo if lo >= ev_a else self._simulate(ctx, soc_lo, lo, ev_a)
         fl15 = ctx["inv_floor_h"][ev_a % 24]
@@ -1866,7 +1891,7 @@ class ScheduleOptimizer:
         stored = max(0.0, (target - soc15) / 100.0 * ctx["cap"])
         grid_kwh = stored / eff
         n = max(1, math.ceil(grid_kwh / ctx["max_chg_kw"]))
-        n = min(n, end - lo)
+        n = end - lo if blind else min(n, end - lo)
         grid_kwh = min(grid_kwh, n * ctx["max_chg_kw"])
         s = end - n
         if dyn:
@@ -1889,6 +1914,9 @@ class ScheduleOptimizer:
         reason = (f"Doładuj ~{grid_kwh:.1f} kWh z sieci {s:02d}:00–{stop_h:02d}:00 (tania taryfa, {'tuż ' if not dyn else ''}przed szczytem {ev_a}–{ev_b}): "
                   f"SOC o {ev_a:02d}:00 bez doładowania ~{soc15:.0f}% → cel {target:.0f}% (ok. {need:.0f}% potrzeba na szczyt do {ev_b:02d}:00; "
                   f"próg odcięcia falownika {fl15:.0f}%). Szacowany zysk ~{saving:.2f} zł.")
+        if blind:
+            reason = (f"Brak prognozy zużycia (za mało dni historii), więc doładuj z sieci {s:02d}:00–{stop_h:02d}:00 "
+                      f"do ustawionego celu {target:.0f}% (tania taryfa przed szczytem {ev_a}–{ev_b}).")
         if not switch_on(self.hass, "ladowanie_z_sieci_2", False):
             reason += " Zestaw 2 jest wyłączony — włącz przełącznik „Ładowanie z sieci (zestaw 2)”, aby propozycja zadziałała."
         conf = "medium"
@@ -1979,6 +2007,12 @@ class ScheduleOptimizer:
                     2: ("bateria_sprzedaz_start_2", "bateria_sprzedaz_stop_2")}
         sets = {}
         wins = []
+        if ctx.get("no_forecast"):      # bez prognozy nie wiadomo, ile zostawić dla domu — 0,5 kW z symulacji to tylko atrapa
+            ctx["sold"] = set()
+            self._skip_pair(out, set_keys[1] + set_keys[2],
+                            "Pomiń — brak prognozy zużycia (za mało dni historii): nie wiadomo, ile energii zostawić dla domu, "
+                            "więc nie sprzedaję z baterii.")
+            return out
         for i in (1, 2):
             # zestaw i = i-ty szczyt dziś, a gdy już minął — i-ty szczyt jutro (w taryfie dynamicznej jutro może być inaczej)
             if i <= len(p_today) and now_h + 1 < p_today[i - 1][1]:

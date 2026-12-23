@@ -29,7 +29,7 @@ class Server:
     def __init__(self):
         self.log = []; self.login_status = 200; self.docs_status = 200; self.fail = False
         self.accounts = [{"id": 11, "accountNumber": "5001", "defaultAccount": True,
-                          "ppms": [{"number": "PL000", "street": "Polna", "buildingNumber": "1", "city": "Nałęczów"}]}]
+                          "ppms": [{"number": "PL000", "street": "Polna", "buildingNumber": "1", "city": "Przykładowo"}]}]
 
     async def __call__(self, method, url, json=None, headers=None):
         self.log.append((method, url, json, dict(headers or {})))

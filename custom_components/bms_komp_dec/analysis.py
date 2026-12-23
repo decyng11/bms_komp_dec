@@ -450,11 +450,12 @@ def tariff_rank(buckets_by_day: dict[str, list], today: date, days: int = 30, cu
     # RCE z Twoich danych musi być zmienne w czasie (przy stałej cenie sprzedaży wycena dynamiczna byłaby bez sensu)
     dyn_ok = sell_ok / len(hours) >= 0.8 and bool(prices) and max(prices) - min(prices) >= 0.05
     rows = []
-    for key, v in tp.PRESETS.items():
+    for key in tp.PRESETS:
+        v = tp.get(key, today)                       # ceny obowiązujące dziś (od 2027 nowe)
         if v.get("dynamic"):
             if not dyn_ok:
                 continue
-            fit = tp.dynamic_fit({"tariff_preset": key})
+            fit = tp.dynamic_fit({"tariff_preset": key}, today)
             cost = sum(imp * (fit["a"] * max(0.0, rce if rce is not None else 0.0) + fit["b"][t.hour]) for t, imp, rce in hours)
             kind = "dynamiczna (szacunek z RCE)"
         else:

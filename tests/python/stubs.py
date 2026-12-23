@@ -97,6 +97,7 @@ def _install_aiohttp_stub():
     aio = types.ModuleType("aiohttp"); web = types.ModuleType("aiohttp.web")
     web.middleware = lambda f: f; web.Request = object; web.Response = _Resp
     aio.web = web
+    aio.ClientError = type("ClientError", (Exception,), {}); aio.ClientSession = object
     sys.modules["aiohttp"] = aio; sys.modules["aiohttp.web"] = web
 
 
@@ -163,6 +164,11 @@ class FakeServices:
             self.hass.states.set(eid, "off" if self.hass.states.get(eid).state == "on" else "on")
         elif (domain, service) == ("time", "set_value"): self.hass.states.set(eid, data["time"])
     def has_service(self, d, s): return (d, s) in self.known or (d, s) in self.handlers
+    def async_services(self):
+        out = {}
+        for d, s in list(self.known) + list(self.handlers):
+            out.setdefault(d, {})[s] = None
+        return out
     def async_register(self, domain, name, handler, supports_response=None): self.handlers[(domain, name)] = (handler, supports_response)
     def async_remove(self, domain, name): self.handlers.pop((domain, name), None)
 

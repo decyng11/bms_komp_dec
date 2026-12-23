@@ -25,7 +25,7 @@ async function open(browser, width, light) {
       entities: {}, language: 'pl', callService: () => Promise.resolve(), callWS: async () => ({}) };
     const el = document.createElement('bms-panel-card'); el.setConfig({ type: 'custom:bms-panel-card' });
     document.getElementById('host').appendChild(el); el.hass = hass; window.__el = el; window.__hass = hass;
-        el.shadowRoot.querySelector('[data-tab=charts]').click();
+        el.shadowRoot.querySelector('[data-tab=charts]').click(); el._planGo('all');
   }, !!light);
   await page.waitForTimeout(200);
   return { page, ctx, errs };

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import math
 import re
+from datetime import date, timedelta
 from typing import Any
 
 MAX_INVERTERS = 10
@@ -15,14 +16,20 @@ MAX_BATTERIES = 30
 MAX_CLUSTERS = 10
 ROLES = ("master", "slave", "single")
 BATT_TYPES = ("LV", "HV")
+METERS = ("sum", "master")    # sieć i dom klastra: suma falowników albo tylko odczyt mastera
 SOC_OUTLIER_PTS = 15.0        # bateria odstaje od reszty klastra o tyle punktów SOC
 TEMP_WARN_INV_C = 65.0
 TEMP_WARN_BATT_C = 45.0
 _ID_RE = re.compile(r"^[a-z0-9_]{1,24}$")
 _EID_RE = re.compile(r"^[a-z_]+\.[a-z0-9_]+$")
 _BAD = ("unavailable", "unknown", "none", "")
-_INV_EIDS = ("pv_eid", "power_eid", "temp_eid", "mode_eid")
+_INV_EIDS = ("pv_eid", "power_eid", "temp_eid", "mode_eid", "grid_eid", "load_eid", "day_eid", "fault_eid")
 _BAT_EIDS = ("soc_eid", "power_eid", "temp_eid")
+_NO_FAULT = _BAD + ("0", "0.0", "off", "ok", "normal", "no_fault", "no fault", "no error", "standby", "false")
+LOG_MAX = 200                 # wpisów historii alarmów
+LOG_REOPEN_S = 600            # alarm, który wraca w tym czasie, to wciąż ten sam wpis
+WEAK_RATIO = 0.85             # falownik poniżej 85% mediany pozostałych = słabszy
+MIN_COMMON_DAYS = 3
 
 
 def _num(v: Any) -> float | None:
@@ -63,7 +70,8 @@ def _ids(items: list[dict[str, Any]], prefix: str) -> list[dict[str, Any]]:
 def sanitize(raw: Any) -> dict[str, Any]:
     """Konfiguracja floty z karty → bezpieczna: limity liczby elementów, poprawne id i encje, jeden z ról, klastry istniejące."""
     raw = raw if isinstance(raw, dict) else {}
-    clusters = [{"id": str(c.get("id") or "").strip().lower(), "name": _name(c.get("name"), "Klaster")}
+    clusters = [{"id": str(c.get("id") or "").strip().lower(), "name": _name(c.get("name"), "Klaster"),
+                 "meter": c.get("meter") if c.get("meter") in METERS else "sum"}
                 for c in (raw.get("clusters") if isinstance(raw.get("clusters"), list) else []) if isinstance(c, dict)][:MAX_CLUSTERS]
     clusters = _ids(clusters, "k")
     cids = {c["id"] for c in clusters}
@@ -76,6 +84,8 @@ def sanitize(raw: Any) -> dict[str, Any]:
              "role": role if role in ROLES else "single"}
         for k in _INV_EIDS:
             d[k] = _eid(x.get(k))
+        kwp = _num(str(x.get("kwp") or "").replace(",", "."))
+        d["kwp"] = round(min(max(kwp, 0.0), 1000.0), 2) if kwp is not None else 0.0
         invs.append(d)
     bats = []
     for x in (raw.get("batteries") if isinstance(raw.get("batteries"), list) else []):
@@ -93,7 +103,7 @@ def sanitize(raw: Any) -> dict[str, Any]:
         if it["cluster"] not in cids:
             it["cluster"] = clusters[0]["id"] if clusters else ""
     if not clusters and (invs or bats):
-        clusters = [{"id": "k1", "name": "Klaster 1"}]
+        clusters = [{"id": "k1", "name": "Klaster 1", "meter": "sum"}]
         for it in invs + bats:
             it["cluster"] = "k1"
     return {"clusters": clusters, "inverters": invs, "batteries": bats}
@@ -112,8 +122,18 @@ def _issue(level: str, cluster: str, kind: str, text: str) -> dict[str, str]:
     return {"level": level, "cluster": cluster, "id": f"{cluster}:{kind}", "text": text}
 
 
-def evaluate(cfg: dict[str, Any], vals: dict[str, Any]) -> dict[str, Any]:
-    """Sumy i alarmy floty. vals: {encja: {"v": liczba|None, "s": tekst|None}} (moc w kW, SOC w %, temperatura w °C)."""
+def _sum(values: list[float | None], nd: int = 2) -> float | None:
+    have = [v for v in values if v is not None]
+    return round(sum(have), nd) if have else None
+
+
+def _r(v: float | None, nd: int = 2) -> float | None:
+    return None if v is None else round(v, nd)
+
+
+def evaluate(cfg: dict[str, Any], vals: dict[str, Any], describe=None) -> dict[str, Any]:
+    """Sumy i alarmy floty. vals: {encja: {"v": liczba|None, "s": tekst|None}} (moc w kW, energia w kWh, SOC w %, temperatura w °C).
+    describe(stan, hv) → opis kodu błędu (np. „F64: …”) albo pusty tekst."""
     cfg = sanitize(cfg)
     out_clusters = []
     issues: list[dict[str, str]] = []
@@ -137,8 +157,19 @@ def evaluate(cfg: dict[str, Any], vals: dict[str, Any]) -> dict[str, Any]:
             if p is not None:
                 pv += p
                 pv_have = True
-            inv_rows.append({"id": i["id"], "name": i["name"], "role": i["role"], "power_kw": None if p is None else round(p, 2),
-                             "temp_c": None if t is None else round(t, 1), "mode": mode, "online": online})
+            _, fault = _val(vals, i["fault_eid"])
+            if fault is not None and fault.lower() in _NO_FAULT:
+                fault = None
+            row = {"id": i["id"], "name": i["name"], "role": i["role"], "power_kw": _r(p), "temp_c": _r(t, 1), "mode": mode, "online": online,
+                   "grid_kw": _r(_val(vals, i["grid_eid"])[0]), "load_kw": _r(_val(vals, i["load_eid"])[0]),
+                   "today_kwh": _r(_val(vals, i["day_eid"])[0]), "kwp": i["kwp"], "fault": None}
+            inv_rows.append(row)
+            if fault is not None:
+                hv = any(b["type"] == "HV" for b in bats)
+                text = str((describe(fault, hv) if describe else "") or fault)[:160]
+                row["fault"] = text
+                codes = "".join(re.findall(r"F\d{2}", fault.upper())) or "x"
+                issues.append(_issue("warn", c["id"], f"fault_{i['id']}:{codes}", f"{c['name']}: falownik „{i['name']}” zgłasza błąd — {text}."))
             if online is False:
                 issues.append(_issue("warn", c["id"], f"off_{i['id']}", f"{c['name']}: falownik „{i['name']}” nie odpowiada (encje niedostępne)."))
             if t is not None and t >= TEMP_WARN_INV_C:
@@ -195,12 +226,131 @@ def evaluate(cfg: dict[str, Any], vals: dict[str, Any]) -> dict[str, Any]:
             socs.append(c_soc)
         if pv_have:
             tot_pv += pv
-        out_clusters.append({"id": c["id"], "name": c["name"], "pv_kw": round(pv, 2) if pv_have else None,
+        metered = masters if c["meter"] == "master" and len(masters) == 1 else inv_rows
+        out_clusters.append({"id": c["id"], "name": c["name"], "meter": c["meter"], "pv_kw": round(pv, 2) if pv_have else None,
+                             "grid_kw": _sum([r["grid_kw"] for r in metered]), "load_kw": _sum([r["load_kw"] for r in metered]),
+                             "battery_kw": _sum([r["power_kw"] for r in bat_rows]), "today_kwh": _sum([r["today_kwh"] for r in inv_rows]),
                              "capacity_kwh": round(sum(b["capacity_kwh"] for b in bats), 2), "soc": c_soc,
                              "inverters": inv_rows, "batteries": bat_rows,
                              "status": "warn" if any(x["cluster"] == c["id"] for x in issues) else "ok"})
     return {"clusters": out_clusters, "issues": issues,
             "totals": {"clusters": len(cfg["clusters"]), "inverters": len(cfg["inverters"]), "batteries": len(cfg["batteries"]),
                        "pv_kw": round(tot_pv, 2), "capacity_kwh": round(tot_cap, 2),
+                       **{k: _sum([c[k] for c in out_clusters]) for k in ("grid_kw", "load_kw", "battery_kw", "today_kwh")},
                        "soc": round(soc_w / soc_cap, 1) if soc_cap > 0 else None,
                        "soc_spread": round(max(socs) - min(socs), 1) if len(socs) >= 2 else None}}
+
+
+def update_log(log: list, issues: list[dict[str, str]], now_ts: float) -> bool:
+    """Historia alarmów (początek i koniec) aktualizowana w miejscu; True, gdy coś się zmieniło i trzeba zapisać."""
+    keep = [e for e in log if isinstance(e, dict) and isinstance(e.get("key"), str)]
+    changed = len(keep) != len(log)
+    log[:] = keep
+    active = {i["id"]: i for i in issues}
+    last = {e["key"]: e for e in log}
+    for key, it in active.items():
+        e = last.get(key)
+        if e is not None and e.get("end") is None:
+            continue
+        if e is not None and now_ts - float(e.get("end") or 0) <= LOG_REOPEN_S:
+            e["end"] = None
+        else:
+            log.append({"key": key, "text": str(it.get("text") or "")[:240], "level": str(it.get("level") or "warn"), "start": now_ts, "end": None})
+        changed = True
+    for e in log:
+        if e.get("end") is None and e["key"] not in active:
+            e["end"] = now_ts
+            changed = True
+    if len(log) > LOG_MAX:
+        del log[: len(log) - LOG_MAX]
+    return changed
+
+
+def _median(v: list[float]) -> float:
+    s = sorted(v)
+    n = len(s)
+    return s[n // 2] if n % 2 else (s[n // 2 - 1] + s[n // 2]) / 2
+
+
+def compare(inverters: list[dict[str, Any]], daily: dict[str, dict[str, float]], today: date) -> dict[str, Any]:
+    """Produkcja falowników z pełnych dób przed `today`. Słabszego wskazujemy tylko na dniach, z których dane mają wszyscy."""
+    d30 = [(today - timedelta(days=i)).isoformat() for i in range(1, 31)]
+    rows, have = [], []
+    for inv in inverters:
+        d = daily.get(inv["id"]) or {}
+        days = [k for k in d30 if _num(d.get(k)) is not None]
+        row = {"id": inv["id"], "name": inv["name"], "cluster": inv.get("cluster", ""), "kwp": inv.get("kwp") or 0.0,
+               "d7": _sum([_num(d.get(k)) for k in d30[:7]], 1), "d30": _sum([_num(d.get(k)) for k in d30], 1),
+               "days30": len(days), "weak": False, "gap_pct": None}
+        rows.append(row)
+        if days:
+            have.append((row, d, set(days)))
+    common = set.intersection(*(h[2] for h in have)) if have else set()
+    per_kwp = bool(have) and all(r["kwp"] > 0 for r, _, _ in have)
+    if len(have) >= 2 and len(common) >= MIN_COMMON_DAYS:
+        score = {r["id"]: sum(float(d[k]) for k in common) / (r["kwp"] if per_kwp else 1.0) for r, d, _ in have}
+        for r, _, _ in have:
+            ref = _median([v for k, v in score.items() if k != r["id"]])
+            if ref > 0 and score[r["id"]] < WEAK_RATIO * ref:
+                r["weak"] = True
+                r["gap_pct"] = int(round((1 - score[r["id"]] / ref) * 100))
+    return {"rows": rows, "per_kwp": per_kwp, "common_days": len(common)}
+
+
+# ---------------------------------------------------------------- wyszukiwanie encji
+_PV_S = ("_total_pv_power", "_pv_total_power", "_pv_power_total", "_pv_power", "_total_dc_input_power")
+_GRID_S = ("_total_grid_power", "_grid_power", "_grid_active_power", "_external_ct_power", "_meter_active_power")
+_LOAD_S = ("_total_load_power", "_load_power", "_house_consumption", "_house_load_power", "_house_load")
+_TEMP_S = ("_radiator_temperature", "_inverter_temperature", "_ac_temperature", "_dc_temperature", "_temperature")
+_MODE_S = ("_work_mode", "_ems_mode", "_storage_control_mode")
+_DAY_S = ("_today_production", "_daily_production", "_today_pv_generation", "_today_s_pv_generation", "_pv_generation_today",
+          "_solar_generation_today", "_today_pv_energy", "_daily_pv_energy", "_today_energy_generation")
+_FAULT_S = ("_device_fault", "_fault_code", "_error_code", "_fault", "_device_alarm")
+_SOC_S = ("_battery", "_battery_soc", "_battery_state_of_charge", "_battery_capacity", "_battery_1_soc", "_soc")
+_BPOW_S = ("_battery_power", "_battery_1_power", "_bms_power")
+_BTEMP_S = ("_battery_temperature", "_battery_1_temperature", "_bms_temperature")
+_PW, _EN, _TC = ("w", "kw", "mw"), ("wh", "kwh", "mwh"), ("°c",)
+
+
+def _pick(ents: list[dict[str, Any]], suffixes: tuple[str, ...], units: tuple[str, ...] | None = None,
+          domains: tuple[str, ...] = ("sensor",), skip: str = "") -> str:
+    for suf in suffixes:                                        # kolejność przyrostków = pierwszeństwo
+        hits = []
+        for e in ents:
+            dom, _, obj = str(e.get("eid") or "").partition(".")
+            if dom not in domains or not obj.endswith(suf) or (skip and skip in obj):
+                continue
+            if units is not None and str(e.get("unit") or "").strip().lower() not in units:
+                continue
+            hits.append(e["eid"])
+        if hits:
+            return min(hits, key=len)
+    return ""
+
+
+def discover(entities: list[dict[str, Any]], cfg: dict[str, Any]) -> dict[str, Any]:
+    """Propozycje falowników i baterii z encji HA pogrupowanych po urządzeniu. Nic nie zapisuje.
+    entities: [{"eid","device_id","device","unit"}]; cfg: obecna konfiguracja floty (tego, co już jest, nie proponujemy)."""
+    used_inv = {i.get(k) for i in (cfg or {}).get("inverters") or [] for k in ("pv_eid", "power_eid") if i.get(k)}
+    used_bat = {b.get("soc_eid") for b in (cfg or {}).get("batteries") or [] if b.get("soc_eid")}
+    devices: dict[str, list[dict[str, Any]]] = {}
+    for e in entities:
+        obj = str(e.get("eid") or "").partition(".")[2]
+        if e.get("device_id") and not obj.startswith("bms_"):
+            devices.setdefault(e["device_id"], []).append(e)
+    invs, bats = [], []
+    for ents in devices.values():
+        name = _name(ents[0].get("device"), "Urządzenie")
+        pv = _pick(ents, _PV_S, _PW)
+        soc = _pick(ents, _SOC_S, ("%",))
+        bpow = _pick(ents, _BPOW_S, _PW)
+        if pv and pv not in used_inv:
+            invs.append({"name": name, "pv_eid": pv, "grid_eid": _pick(ents, _GRID_S, _PW), "load_eid": _pick(ents, _LOAD_S, _PW),
+                         "temp_eid": _pick(ents, _TEMP_S, _TC, skip="batt"), "mode_eid": _pick(ents, _MODE_S, domains=("select",)),
+                         "day_eid": _pick(ents, _DAY_S, _EN), "fault_eid": _pick(ents, _FAULT_S, skip="batt")})
+        # bateria: SOC i albo falownik na tym samym urządzeniu, albo czujnik mocy baterii (telefon i czujnik drzwi go nie mają)
+        if soc and soc not in used_bat and bpow:
+            bats.append({"name": f"Bateria — {name}"[:40], "soc_eid": soc, "power_eid": bpow, "temp_eid": _pick(ents, _BTEMP_S, _TC)})
+    invs.sort(key=lambda x: x["name"].lower())
+    bats.sort(key=lambda x: x["name"].lower())
+    return {"inverters": invs[:MAX_INVERTERS], "batteries": bats[:MAX_BATTERIES]}

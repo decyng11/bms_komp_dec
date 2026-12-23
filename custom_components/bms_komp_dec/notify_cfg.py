@@ -26,10 +26,14 @@ CATALOG: dict[str, tuple] = {
     # --- falownik
     "alarm": ("Falownik", "Alarm falownika", "Kod błędu/ostrzeżenia z falownika (z opisem Fxx).", True, True, 60, True, None),
     "comm_loss": ("Falownik", "Brak danych z falownika", "Od 10 min brak odczytu SOC i mocy sieci.", True, True, 180, True, None),
-    "grid_outage": ("Falownik", "Zanik i powrót sieci", "Napięcie sieci L1 spadło poniżej progu (praca z baterii) i wróciło.", True, True, 15, True,
+    "planned_outage": ("Falownik", "Planowane wyłączenie prądu", "Operator zapowiedział wyłączenie pod Twoim adresem: EMS pyta, czy przygotować baterię (po włączeniu w ustawieniach).", True, True, 0, False, None),
+    "grid_outage": ("Falownik", "Zanik i powrót sieci", "Zanik i powrót napięcia: cała sieć albo pojedyncza faza (L2, L3).", True, True, 15, True,
                     ("próg napięcia", "V", 100.0, 50.0, 200.0, 5.0)),
+    "phase_overload": ("Falownik", "Przeciążona faza", "Jedna faza pobiera z sieci ponad próg przez 3 min (bezpiecznik 25 A to ok. 5,7 kW, 20 A to 4,6 kW).", True, True, 60, True,
+                       ("próg mocy", "kW", 5.5, 2.0, 30.0, 0.5)),
     "command_unconfirmed": ("Falownik", "Falownik nie potwierdził komendy", "Po komendzie i jej ponowieniu stan falownika się nie zgadza.", True, True, 60, False, None),
     "sensor_fault": ("Falownik", "Podejrzany czujnik", "PV stoi na zerze mimo słonecznej prognozy albo SOC nie zmienia się mimo przepływu mocy baterii. Plan wtedy nie ufa bieżącej korekcie PV.", True, True, 360, False, None),
+    "counter_fault": ("Falownik", "Licznik falownika się nie zgadza", "Licznik „dziś” stoi albo mocno odbiega od energii policzonej z mocy (ostatnie 3 h).", True, True, 1440, False, None),
     "drift": ("Falownik", "Parametr zmienił wartość po zapisie", "Wartość zapisana do falownika zmieniła się po kilku minutach.", True, True, 30, False, None),
     "guard_action": ("Falownik", "Zadziałało zabezpieczenie", "Zabezpieczenie zatrzymało sprzedaż albo odblokowało ładowanie z PV.", True, True, 60, False, None),
     "grid_charge_stalled": ("Falownik", "Okno ładowania trwa, a bateria się nie ładuje", "Trwa zaplanowane ładowanie z sieci, SOC jest poniżej celu planu, ale bateria nie przyjmuje energii (np. próg startu SOC albo prąd ładowania w falowniku).", True, True, 180, False, None),
@@ -38,6 +42,7 @@ CATALOG: dict[str, tuple] = {
                     ("próg", "kW", 7.0, 1.0, 30.0, 0.5)),
     # --- ceny i plan
     "pge_due": ("Podsumowania", "Rachunek PGE: zbliża się termin płatności", "Po połączeniu konta PGE: do 3 dni przed terminem, raz na rachunek.", True, True, 0, False, None),
+    "pge_invoice": ("Podsumowania", "Rachunek PGE: nowa faktura", "Po połączeniu konta PGE: gdy pojawi się nowa faktura (sprawdzane raz na dobę, wysyłane między 9 a 21).", True, True, 0, False, None),
     "rce_missing": ("Ceny i plan", "Brak cen RCE na jutro", "Po 18:00 nadal brak pełnych cen RCE na jutro.", True, True, 1200, False, None),
     "rce_negative": ("Ceny i plan", "Niskie / ujemne ceny RCE jutro", "Jutro są godziny z ceną sprzedaży ≤ progu — lepiej ładować baterię niż eksportować.", True, True, 1440, False,
                      ("próg", "zł/kWh", 0.0, -1.0, 1.0, 0.01)),
@@ -89,6 +94,8 @@ CATALOG: dict[str, tuple] = {
     "pv_under": ("Falownik", "PV poniżej prognozy kilka dni z rzędu", "Przez 3 kolejne doby produkcja PV była poniżej 60% prognozy (śnieg, zabrudzenie, zacienienie, awaria stringu?). Najwyżej raz w tygodniu.", True, False, 10080, False, None),
     "island_overload": ("Urządzenia", "Duży pobór przy zaniku sieci", "W czasie zaniku sieci pobór domu przekracza próg — lista urządzeń, które obciążają baterię.", True, True, 15, True,
                         ("próg", "kW", 5.0, 0.5, 30.0, 0.5)),
+    "heat_pump_watch": ("Urządzenia", "Pompa ciepła: grzałka i duże zużycie", "Włączyła się grzałka albo pompa zużyła wyraźnie więcej niż zwykle przy podobnej temperaturze.", True, True, 720, False,
+                        ("więcej niż zwykle o", "%", 35.0, 10.0, 200.0, 5.0)),
     # --- podsumowania (godziny w części „Harmonogram podsumowań”)
     "summary_daily": ("Podsumowania", "Podsumowanie dnia", "Bilans zł, energia, SOC min/max, plan kontra wykonanie (prognoza PV, sprzedaż), zabezpieczenia, co zrobił harmonogram, jutro: PV i plan.", True, True, 0, False, None),
     "summary_weekly": ("Podsumowania", "Podsumowanie tygodnia", "Sumy tygodnia, porównanie z poprzednim, najlepszy/najgorszy dzień, sprawność.", True, True, 0, False, None),
@@ -98,9 +105,9 @@ CATALOG: dict[str, tuple] = {
 # Domyślne ustawienia po przeglądzie (0.9.6.12): na telefon tylko to, co wymaga reakcji; reszta w skrzynce (dzwonek) albo wyłączona.
 # Zapisane ustawienia użytkownika mają pierwszeństwo — zmiana dotyczy tylko rodzajów, których jeszcze nie ruszał.
 _PHONE = ("low_soc alarm comm_loss grid_outage grid_limit command_unconfirmed battery_temp_high plan_floor plan_error "
-          "grid_charge_stalled data_repair fleet_alert island_overload").split()
+          "grid_charge_stalled data_repair fleet_alert island_overload planned_outage phase_overload heat_pump_watch").split()
 _BELL = ("rce_missing buy_prices_missing pv_forecast_missing set_off weak_pv load_above night_draw device_hint device_anomaly "
-         "device_shed battery_temp_low battery_health bill_goal drift sensor_fault grid_charge_target guard_action device_cycle").split()
+         "device_shed battery_temp_low battery_health bill_goal drift sensor_fault counter_fault grid_charge_target guard_action device_cycle").split()
 _OFF = "rce_high rce_negative auto_apply profile_plan morning_guard summary_weekly summary_monthly".split()
 for _keys, _on, _ph in ((_PHONE, True, True), (_BELL, True, False), (_OFF, False, False)):
     for _k in _keys:
@@ -114,10 +121,10 @@ GROUPS = ("Bateria", "Falownik", "Ceny i plan", "Działanie", "Urządzenia", "Po
 # ważności wysyłamy na telefon i do powiadomień HA; skrzynka panelu (dzwonek) dostaje ZAWSZE wszystko, więc nic nie ginie.
 PRIORITY: dict[str, int] = {
     "low_soc": 1, "alarm": 1, "comm_loss": 1, "grid_outage": 1, "island_overload": 1, "battery_temp_high": 1, "battery_temp_low": 1,
-    "command_unconfirmed": 1, "sensor_fault": 1, "drift": 1, "guard_action": 1, "grid_limit": 1, "grid_charge_stalled": 1, "plan_floor": 1, "set_off": 1,
-    "morning_guard": 1, "grid_charge_target": 1,
-    "pge_due": 2, "rce_missing": 2, "data_repair": 2, "buy_prices_missing": 2, "pv_forecast_missing": 2, "plan_error": 2, "auto_apply": 2, "battery_health": 2,
-    "device_anomaly": 2, "device_shed": 2, "profile_plan": 2, "night_draw": 2, "weak_pv": 2, "rce_negative": 2, "summary_daily": 2, "summary_weekly": 2, "summary_monthly": 2,
+    "command_unconfirmed": 1, "sensor_fault": 1, "counter_fault": 2, "drift": 1, "guard_action": 1, "grid_limit": 1, "grid_charge_stalled": 1, "plan_floor": 1, "set_off": 1,
+    "morning_guard": 1, "grid_charge_target": 1, "planned_outage": 2,
+    "pge_due": 2, "pge_invoice": 2, "rce_missing": 2, "data_repair": 2, "buy_prices_missing": 2, "pv_forecast_missing": 2, "plan_error": 2, "auto_apply": 2, "battery_health": 2,
+    "device_anomaly": 2, "device_shed": 2, "phase_overload": 2, "heat_pump_watch": 2, "profile_plan": 2, "night_draw": 2, "weak_pv": 2, "rce_negative": 2, "summary_daily": 2, "summary_weekly": 2, "summary_monthly": 2,
     "bill_goal": 2, "forecast_drift": 3, "sunny_day": 3, "rce_high": 3, "plan_tomorrow": 3, "pv_caution": 3, "load_above": 3, "high_import": 3, "battery_full": 3, "proposal": 3, "schedule_skipped": 3, "sale": 3, "grid_charge": 3,
     "price_reaction": 3, "grid_voltage_high": 2, "pv_under": 2, "pv_string": 2, "pv_dead": 2, "inverter_temp_high": 2, "pv_voltage_high": 2, "device_cycle": 3, "ev_session": 3, "fleet_alert": 2, "device_hint": 3, "device_plan": 3, "devices_unknown": 3,
 }
@@ -154,6 +161,28 @@ def _num(v: Any) -> float | None:
 def _hm(v: Any, default: str) -> str:
     s = str(v or "").strip()[:5]
     return s if _HM.match(s) else default
+
+
+SERVICE_RE = re.compile(r"notify\.[a-z0-9_]+")
+_NOT_PHONES = ("persistent_notification", "send_message")     # tylko HA albo wymaga wskazania encji — nie da się na nie wysłać jak na telefon
+
+
+def phone_services(hass) -> list[str]:
+    """Usługi notify z Home Assistanta do wyboru w panelu; aplikacje w telefonie na początku."""
+    try:
+        names = hass.services.async_services().get("notify", {})
+    except Exception:  # noqa: BLE001
+        return []
+    return [f"notify.{n}" for n in sorted(names, key=lambda n: (not n.startswith("mobile_app_"), n)) if n not in _NOT_PHONES]
+
+
+def service(rt) -> str | None:
+    """Usługa, na którą idą powiadomienia na telefon: wybrana w panelu, a bez wyboru ta z konfiguracji integracji."""
+    saved = rt.state.get("notify_cfg")
+    chosen = saved.get("notify_service") if isinstance(saved, dict) else None
+    if isinstance(chosen, str) and SERVICE_RE.fullmatch(chosen):
+        return chosen
+    return str(rt.cfg.get("notify_service") or "").strip() or None
 
 
 def effective(raw: dict | None) -> dict[str, Any]:
@@ -195,7 +224,9 @@ def effective(raw: dict | None) -> dict[str, Any]:
     }
     pl = raw.get("phone_level")
     ar = raw.get("auto_read")
+    svc = raw.get("notify_service")                 # telefon wybrany w panelu; "" = usługa z konfiguracji integracji
     return {"kinds": kinds, "sched": sched,
+            "notify_service": svc if isinstance(svc, str) and SERVICE_RE.fullmatch(svc) else "",
             "phone_level": pl if pl in PHONE_LEVELS else DEFAULT_PHONE_LEVEL,
             "auto_read": ar if isinstance(ar, bool) else DEFAULT_AUTO_READ}
 

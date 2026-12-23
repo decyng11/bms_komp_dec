@@ -34,7 +34,20 @@ DEFAULTS: dict[str, Any] = {
     "rce": "hourly", "deposit_factor": 1.23, "return_pct": 30.0, "expiry_months": 12, "bank_factor": 0.8,
     "hourly_balance": True, "zones": [],
     "import_entity": "", "export_entity": "", "backfill_sell": 0.25, "compare_import": "", "compare_export": "",
+    "fixed_checked": None,
 }
+
+# od 1.01.2027 wzrosły opłaty stałe (sieciowa, abonament), a wpisuje je użytkownik: przypominamy do końca marca
+FEES_CHANGED = date(2027, 1, 1)
+FEES_NOTICE_UNTIL = date(2027, 4, 1)
+
+
+def fee_notice(cfg: dict | None, today: date) -> bool:
+    """Czy przypomnieć o opłatach stałych: rachunek skonfigurowany i ustawień nie zapisano od zmiany stawek."""
+    if not cfg or not FEES_CHANGED <= today < FEES_NOTICE_UNTIL:
+        return False
+    checked = _date(cfg.get("fixed_checked"))
+    return checked is None or checked < FEES_CHANGED
 
 
 def _num(v: Any, lo: float, hi: float, default: float) -> float:
@@ -102,6 +115,8 @@ def clean_cfg(raw: Any) -> dict[str, Any]:
     d["start_day"] = int(_num(r.get("start_day"), 1, 28, 1))
     d["months"] = int(r["months"]) if str(r.get("months")).isdigit() and int(r["months"]) in PERIOD_MONTHS else 1
     d["tariff_start"] = (_date(r.get("tariff_start")) or None) and _date(r.get("tariff_start")).isoformat()
+    checked = _date(r.get("fixed_checked"))
+    d["fixed_checked"] = checked.isoformat() if checked else None
     rd = sorted({x.isoformat() for x in (_date(v) for v in _list(r.get("readings"))) if x})[-MAX_READINGS:]
     d["readings"] = rd
     d["mode"] = r.get("mode") if r.get("mode") in MODES else "net_billing"

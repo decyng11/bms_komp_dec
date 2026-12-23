@@ -66,4 +66,14 @@ const openSec = async (e, sec) => {
   await sleep(500);
 };
 
-module.exports = { seed, curve, REPORT, HEALTH, tab, sr, blue, openModes, openSec };
+// Rachunek pokazuje na wierzchu paragon — szczegóły są pod „Historia i faktury”
+const billHist = async (e) => {
+  await e.page.waitForFunction(() => !!__el.shadowRoot.querySelector('#billRoot [data-bl="sub"]'), null, { timeout: 8000 });
+  await e.q(() => { const x = __el.shadowRoot.querySelector('#billRoot [data-bl="sub"][data-v="hist"]'); if (x) x.click(); });
+  await new Promise((r) => setTimeout(r, 500));
+};
+
+// Plan pokazuje na wierzchu słowa — testy wykresów i sterowania odsłaniają wszystkie kafelki
+const planAll = async (e) => { await e.q(() => __el._planGo('all')); await new Promise((r) => setTimeout(r, 300)); };
+
+module.exports = { planAll, billHist, seed, curve, REPORT, HEALTH, tab, sr, blue, openModes, openSec };

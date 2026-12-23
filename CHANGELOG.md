@@ -1,3 +1,27 @@
+# EMS komp-dec 0.9.6.16
+
+## Poprawki
+- **„Kończ ładowanie z sieci po celu”** brało cel ostatniego okna z planu zamiast trwającego (noc kończyła się na celu południa, np. 38%). Cele są teraz pamiętane na każdą godzinę; gdy plan nie zna celu okna, ładowanie trwa do STOP.
+- **Bez prognozy zużycia** (mniej niż 5 dni historii) plan ładuje z sieci do ustawionego celu, zamiast zakładać stałe 0,5 kW, i nie proponuje sprzedaży z baterii. Ręcznie ustawione godziny sprzedaży działają jak dotąd.
+- **Liczniki „dziś”, gdy falownik zeruje je dopiero po północy** (np. zły zegar w falowniku): wczorajszy stan nie jest już doliczany, a w dzienniku jest podpowiedź o godzinie.
+
+## Nowe
+- **„Dlaczego nie naładowało”** (`gcreport.py`): po każdym oknie ładowania z sieci przyczyna w dzienniku, na karcie „Dlaczego?” i w alarmie „poniżej celu”.
+- **Ceny 2027** gotowych taryf przełączają się same od 1.01; przypomnienie o nowych opłatach stałych w Rachunku. Bez zmian (brak sprawdzonych stawek): Energa G12/G12w/G12r, statyczne E.ON/Stoen, Tauron G13.
+- **Planowane wyłączenia prądu** (domyślnie wyłączone): operator i adres z lokalizacji Home Assistant, pytanie przed ładowaniem do 100%.
+- **Fazy:** osobny alarm zaniku L2/L3 i przeciążonej fazy (domyślnie włączone, 5,5 kW przez 3 min).
+- **Strażnik pompy ciepła** (domyślnie włączony): pracująca grzałka i doba z nietypowo dużym zużyciem (HeishaMon).
+- **Pilnowanie liczników falownika:** alarm, gdy licznik stoi lub odbiega od mocy (tylko ostrzega).
+- **Dziennik zaników prądu** do reklamacji (`outage_log_get`).
+- **Karta na tablet** „Centrum Energii — tablet na ścianę” (`bms-tablet-card`).
+- **Dzień wstecz:** Plan → „Pokaż wykresy”, godziny ładowania / sprzedaży / poboru i komendy EMS (do 62 dni).
+- **Telefon do powiadomień z listy**, **pytania głosowe Assist** (tylko odpowiedzi), **licznik gwarancji baterii**, **wyuczona moc ładowania** w planie.
+- **Miesięczne dane** z PGE, licznika operatora i Pstryka oraz stare faktury PGE; powiadomienie o nowej fakturze.
+- **Flota falowników** w osobnej zakładce: błędy, historia alarmów, porównanie produkcji, wyszukiwanie urządzeń.
+- **Prostsze zakładki** Zysk, Plan i Rachunek.
+
+Sprawdzone na testowym Home Assistant 2026.12.3 bez prawdziwego falownika. Strony operatorów, HeishaMon i konta PGE / operatorów nie były sprawdzone na prawdziwych danych.
+
 # EMS komp-dec 0.9.6.15
 
 - **Prostsza zakładka Zysk:** dzisiejszy bilans z wykresem 14 dni, jedna kwota oszczędności z 30 dni, „Co EMS zrobił dziś” i dwa odnośniki. Funkcje automatyczne, rezerwa SOC i porady są w Ustawienia → EMS; cel, prognoza rachunku, raport miesięczny i godziny wg PGE w Ustawienia → Rachunek za prąd; oszczędności, trafność prognoz, symulacja, zanik sieci, rozbudowa, zdrowie baterii i dziennik w nowej pozycji Ustawienia → Analizy i narzędzia. Z panelu usunięte: mapa cieplna i kalendarz cen, tabela arbitrażu, oś decyzji planu, zużycie baterii w zł, warianty „sama bateria” i „zasługa EMS”, drugi wykres dzienny i „co EMS zrobił za Ciebie”; „rok do roku” pojawia się dopiero przy danych sprzed roku.

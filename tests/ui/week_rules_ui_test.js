@@ -1,6 +1,6 @@
 // Reguły tygodniowe w kafelku „Ręczne nadpisanie planu”
 const { openCard, chromium } = require('./ui_env');
-const { seed, tab } = require('./extras_helpers');
+const { seed, tab, planAll } = require('./extras_helpers');
 let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m); } else console.log('ok  ', m); };
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 (async () => {
@@ -15,7 +15,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
       week_rules: [{ id: 'w1', kind: 'no_sell', days: [0, 1, 2, 3, 4], start: '17:00', end: '21:00', on: true, text: 'nie sprzedawaj z baterii, pn–pt 17:00–21:00', last: '21.12 17:00–21:00 · bateria 60% → 45% <img src=x onerror="window.__xss=1">' }] } };
     __el.hass = __mk();
   });
-  await tab(e, 'charts'); await sleep(2000);
+  await tab(e, 'charts'); await planAll(e); await sleep(2000);
   const box = () => e.q(() => __el.shadowRoot.getElementById('exOvrBox').textContent.replace(/\s+/g, ' '));
   const click = (sel) => e.q((s) => __el.shadowRoot.querySelector('#exOvrBox ' + s).click(), sel);
   let t = await box();

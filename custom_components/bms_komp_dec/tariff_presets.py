@@ -1,13 +1,19 @@
 """Gotowe taryfy zakupu (PGE, Tauron, Enea, Energa, E.ON/Stoen: G11, G12, G12w; Tauron G13; taryfy dynamiczne) z cenami KOŃCOWYMI brutto za 1 kWh.
 
 Cena końcowa = energia + dystrybucja zmienna + opłaty zmienne + akcyza + VAT 23%, bez opłat stałych (zł/mies.).
-To wartości orientacyjne z cenników na 2026 rok (zestawienie vaspero.pl, dane URE): cennik zmienia się, a dystrybucja zależy
-od regionu, więc przy rozjazdach wybierz „Własna” i podaj okna szczytu, a ceny EMS nauczy się z encji zakupu."""
+To wartości orientacyjne z cenników (2026: zestawienie vaspero.pl, dane URE; od 1.01.2027: taryfy zatwierdzone 17.12.2026):
+cennik zmienia się, a dystrybucja zależy od regionu, więc przy rozjazdach wybierz „Własna” i podaj okna szczytu, a ceny EMS
+nauczy się z encji zakupu. Ceny 2027 włączają się same 1 stycznia."""
 from __future__ import annotations
 
+from datetime import date
+
+from homeassistant.util import dt as dt_util
+
 VAT = 1.23
+AKCYZA = 0.005
 CUSTOM = "custom"
-PRICES_AS_OF = "2026"
+FROM_2027 = date(2027, 1, 1)
 
 # klucz: (nazwa, okna szczytu, weekend tani, święta tanie, cena szczytu brutto, cena poza szczytem brutto)
 _G12_STD = "6-13,15-22"
@@ -44,13 +50,45 @@ def options() -> list[str]:
     return [CUSTOM] + list(PRESETS)
 
 
-def get(key: str | None) -> dict | None:
-    return PRESETS.get(str(key or ""))
+# --- od 1.01.2027: (energia netto, składnik zmienny sieci netto) zł/kWh: szczyt, potem poza szczytem. Tylko taryfy z
+# potwierdzonymi stawkami; reszta (Energa G12/G12w/G12r, E.ON/Stoen, Tauron G13) zostaje przy cenach z 2026, bez zgadywania.
+_FEES_2027 = 0.0358 + 0.0064 + 0.00341          # jakościowa + OZE + kogeneracyjna, netto
+_NET_2027: dict[str, tuple[tuple[float, float], tuple[float, float] | None]] = {
+    "pge_g11": ((0.4982, 0.3375), None),
+    "pge_g12": ((0.5656, 0.3905), (0.3718, 0.0744)),
+    "pge_g12w": ((0.5821, 0.4160), (0.4235, 0.0822)),
+    "pge_g12n": ((0.5511, 0.3376), (0.3912, 0.0011)),
+    "tauron_g11": ((0.4970, 0.2360), None),
+    "tauron_g12": ((0.5430, 0.2758), (0.4130, 0.0524)),
+    "tauron_g12w": ((0.6220, 0.3217), (0.4130, 0.0491)),
+    "enea_g11": ((0.4980, 0.2406), None),
+    "enea_g12": ((0.5779, 0.2723), (0.3369, 0.0895)),
+    "enea_g12w": ((0.6518, 0.2647), (0.3465, 0.0797)),
+    "energa_g11": ((0.4968, 0.3422), None),
+}
 
 
-def prices_for(cfg: dict) -> dict[str, float] | None:
+def _gross(part: tuple[float, float]) -> float:
+    return round((part[0] + AKCYZA + part[1] + _FEES_2027) * VAT, 4)
+
+
+def _today() -> date:
+    return dt_util.now().date()
+
+
+def get(key: str | None, day: date | None = None) -> dict | None:
+    """Gotowa taryfa z cenami obowiązującymi w podanym dniu (domyślnie dziś)."""
+    p = PRESETS.get(str(key or ""))
+    net = _NET_2027.get(str(key or ""))
+    if not p or not net or (day or _today()) < FROM_2027:
+        return p
+    peak = _gross(net[0])
+    return {**p, "peak": peak, "off": _gross(net[1]) if net[1] else peak}
+
+
+def prices_for(cfg: dict, day: date | None = None) -> dict[str, float] | None:
     """{"peak","off_peak"} z wybranej taryfy (brutto albo netto wg `tariff_prices_gross`) albo None (taryfa „własna”)."""
-    p = get(cfg.get("tariff_preset"))
+    p = get(cfg.get("tariff_preset"), day)
     if not p or p.get("dynamic") or from_entities(cfg):
         return None
     k = 1.0 if cfg.get("tariff_prices_gross", True) else 1.0 / VAT
@@ -59,22 +97,23 @@ def prices_for(cfg: dict) -> dict[str, float] | None:
 
 # --- taryfy dynamiczne: cena godzinowa = (RCE z PSE + marża netto + akcyza) × VAT + dystrybucja zmienna (jak G11 u operatora sieci)
 # Cena giełdowa (TGE RDN) i RCE (PSE) są zbliżone, ale nie równe, więc to SZACUNEK; bez klucza i bez tokenu, ceny pobiera EMS z PSE.
-AKCYZA = 0.005
 DYNAMIC: dict[str, dict] = {}
 
 
-def _dyn(key: str, label: str, mark_net: float, dist: float) -> None:
-    DYNAMIC[key] = {"label": label, "mark_net": mark_net, "dist": dist}
+def _dyn(key: str, label: str, mark_net: float, op: str) -> None:
+    DYNAMIC[key] = {"label": label, "mark_net": mark_net, "dist": _DIST[op], "dist_2027": _DIST_2027[op]}
 
 
 _DIST = {"PGE": 0.480, "Tauron": 0.3565, "Enea": 0.3568, "Energa": 0.4819}   # dystrybucja zmienna + opłaty, brutto zł/kWh (G11)
 _DIST["E.ON (Stoen)"] = 0.3416
-_dyn("dyn_tauron", "Tauron Ceny Dynamiczne (RDN + 0,11 zł)", 0.0892, _DIST["Tauron"])
-_dyn("dyn_pge", "PGE Dynamiczna energia (RDN + 0,11 zł)", 0.0905, _DIST["PGE"])
-_dyn("dyn_enea", "Enea Ceny Dynamiczne (RDN + 0,107 zł)", 0.0870, _DIST["Enea"])
-_dyn("dyn_energa", "Energa dynamiczna (RDN + 0,15 zł)", 0.1220, _DIST["Energa"])
+_DIST_2027 = {op: round((var + _FEES_2027) * VAT, 4)                          # to samo od 1.01.2027
+              for op, var in (("PGE", 0.3375), ("Tauron", 0.2360), ("Enea", 0.2406), ("Energa", 0.3422), ("E.ON (Stoen)", 0.2280))}
+_dyn("dyn_tauron", "Tauron Ceny Dynamiczne (RDN + 0,11 zł)", 0.0892, "Tauron")
+_dyn("dyn_pge", "PGE Dynamiczna energia (RDN + 0,11 zł)", 0.0905, "PGE")
+_dyn("dyn_enea", "Enea Ceny Dynamiczne (RDN + 0,107 zł)", 0.0870, "Enea")
+_dyn("dyn_energa", "Energa dynamiczna (RDN + 0,15 zł)", 0.1220, "Energa")
 for _op in ("Tauron", "PGE", "Enea", "Energa", "E.ON (Stoen)"):
-    _dyn(f"pstryk_{_op.lower().split()[0].replace('.', '')}", f"Pstryk (marża 0,08 zł) w sieci {_op}", 0.08, _DIST[_op])
+    _dyn(f"pstryk_{_op.lower().split()[0].replace('.', '')}", f"Pstryk (marża 0,08 zł) w sieci {_op}", 0.08, _op)
 for _k, _v in DYNAMIC.items():
     PRESETS[_k] = {"label": _v["label"], "peaks": "brak", "weekend_offpeak": False, "holiday_offpeak": False,
                    "peak": 0.0, "off": 0.0, "dynamic": True}
@@ -98,13 +137,14 @@ def feeds(cfg: dict) -> bool:
     return has_preset(cfg) and not from_entities(cfg)
 
 
-def dynamic_fit(cfg: dict) -> dict | None:
+def dynamic_fit(cfg: dict, day: date | None = None) -> dict | None:
     """Gotowy model ceny zakupu `a × RCE + b` dla taryfy dynamicznej (zamiast uczenia z prawdziwych cen)."""
     d = DYNAMIC.get(str(cfg.get("tariff_preset") or ""))
     if not d or from_entities(cfg):
         return None
     k = VAT if cfg.get("tariff_prices_gross", True) else 1.0
-    b = round(((d["mark_net"] + AKCYZA) * VAT + d["dist"]) / (1.0 if k == VAT else VAT), 4)
+    dist = d["dist_2027"] if (day or _today()) >= FROM_2027 else d["dist"]
+    b = round(((d["mark_net"] + AKCYZA) * VAT + dist) / (1.0 if k == VAT else VAT), 4)
     return {"a": round(k, 4), "b": [b] * 24, "rmse": None, "quality": "szacunek", "days": 0, "pairs": 0, "b_free": None, "preset": True}
 
 

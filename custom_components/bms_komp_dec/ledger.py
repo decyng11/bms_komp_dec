@@ -102,6 +102,13 @@ class Ledger:
     def total_net(self) -> float:
         return sum(self.net(v) for v in self.days.values())
 
+    def months(self, n: int) -> list[dict]:
+        """Bilans n ostatnich miesięcy, w których są dane (rosnąco) — słupki w zakładce „Zysk”."""
+        out: dict[str, float] = {}
+        for k, v in self.days.items():
+            out[k[:7]] = out.get(k[:7], 0.0) + self.net(v)
+        return [{"month": m, "net": round(out[m], 2)} for m in sorted(out)[-n:]]
+
     def sums(self, d: date | None = None, scope: str = "day") -> dict[str, float]:
         """Sumy przychodu/kosztu/kWh dla dnia, miesiąca lub całej księgi (scope: day|yesterday|week|month|prev_month|year|total)."""
         if scope == "day":

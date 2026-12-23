@@ -48,7 +48,7 @@ m1 = g.update(K, 11.8, d1 + timedelta(minutes=15))       # 00:05, nowa doba, lic
 m2 = g.update(K, 11.8, d1 + timedelta(minutes=25))
 m3 = g.update(K, 0.0, d1 + timedelta(minutes=35))        # 00:25: falownik zerował
 m4 = g.update(K, 0.2, d1 + timedelta(minutes=95))
-check("północ: opóźnione zerowanie falownika nie jest resetem", (m1, m2, m3, m4) == (11.8, 11.8, 0.0, 0.2) and not g.events and g.state[K]["base"] == 0.0, (m1, m2, m3, m4, g.state[K]))
+check("północ: opóźnione zerowanie falownika nie pokazuje wczorajszej wartości i nie jest resetem", (m1, m2, m3, m4) == (0.0, 0.0, 0.0, 0.2) and g.resets_today(K, "2026-12-20") == 0 and g.state[K]["base"] == 0.0, (m1, m2, m3, m4, g.state[K]))
 # nowa doba zeruje korektę
 g = CounterGuard(); g.update(K, 5.0, mins(0)); g.update(K, 0.0, mins(5)); n = g.update(K, 0.3, T0 + timedelta(days=1))
 check("nowa doba: korekta z wczoraj nie przechodzi", n == 0.3 and g.state[K]["base"] == 0.0, (n, g.state[K]))
@@ -63,5 +63,40 @@ check("HA był wyłączony, licznik spadł 9,0 → 0,4: dolicza 9,0", g2.update(
 # osobne liczniki
 g = CounterGuard(); g.update("a", 5.0, mins(0)); g.update("b", 5.0, mins(0)); g.update("a", 0.0, mins(2))
 check("liczniki niezależne", g.update("b", 5.5, mins(3)) == 5.5 and g.update("a", 0.2, mins(3)) == 5.2)
+
+# ---- północ, gdy licznik falownika wciąż rośnie (zużycie domu, pobór z sieci) i zeruje się dopiero później
+L = "energy_load_today"
+def at_(d, h, mi): return datetime(2026, 12, d, h, mi, tzinfo=T0.tzinfo)
+def run(seq, guard=None):
+    g = guard or CounterGuard()
+    return g, [g.update(L, v, at_(d, h, mi)) for d, h, mi, v in seq]
+
+g, o = run([(19, 23, 59, 17.0), (20, 0, 0, 17.0), (20, 0, 8, 17.1), (20, 0, 20, 17.3), (20, 1, 0, 0.0), (20, 1, 30, 0.5)])
+check("licznik rośnie po północy i zeruje się o 1:00: „dziś” liczy od północy", o[1:] == [0.0, 0.1, 0.3, 0.3, 0.8], o)
+check("to nie zerwanie połączenia: brak resetu, podpowiedź o godzinie w falowniku", g.resets_today(L, "2026-12-20") == 0
+      and len(g.events) == 1 and "godzin" in g.events[0], g.events)
+g, o = run([(19, 23, 55, 17.0), (20, 0, 5, 17.0), (20, 1, 0, 17.8), (20, 2, 0, 18.6), (20, 3, 13, 19.4)])
+check("licznik w ogóle jeszcze nie wyzerowany o 3:13: pokazujemy tylko przyrost od północy", o[1:] == [0.0, 0.8, 1.6, 2.4], o)
+g, o = run([(19, 23, 59, 17.0), (20, 0, 1, 0.1), (20, 1, 0, 0.9)])
+check("falownik wyzerowany przed pierwszym odczytem: surowa wartość", o[1:] == [0.1, 0.9] and not g.events, o)
+for first in (15.0, 1.0):
+    g, o = run([(19, 22, 0, first), (20, 8, 0, 6.0)])
+    check(f"HA wyłączony przez noc (wczoraj {first}, dziś 6,0): surowa wartość", o[1] == 6.0, o)
+g, o = run([(19, 22, 0, 12.0), (20, 8, 0, 12.0), (20, 9, 0, 13.0)])
+check("HA wyłączony przez noc, dziś rano licznik przypadkiem równy wczorajszemu (liczniki w całych kWh): to dzisiejsze", o[1:] == [12.0, 13.0], o)
+g, o = run([(19, 23, 0, 17.0), (20, 3, 0, 17.0), (20, 3, 30, 17.4)])
+check("HA wyłączony przez północ, licznik wciąż wczorajszy: liczony przyrost", o[1:] == [0.0, 0.4], o)
+g, o = run([(19, 23, 59, 17.0), (20, 0, 5, 17.1), (20, 0, 6, 0.0), (20, 0, 8, 17.2)])
+check("chwilowe zero tuż po północy nie przywraca wczorajszej wartości", o[1:] == [0.1, 0.1, 0.2], o)
+g, o = run([(19, 23, 59, 0.2), (20, 0, 0, 0.2), (20, 0, 2, 0.0), (20, 9, 0, 1.0)])
+check("mały licznik (0,2 kWh): zerowanie też rozpoznane", o[1:] == [0.0, 0.0, 1.0], o)
+g, o = run([(19, 23, 59, 17.0), (20, 0, 5, 17.0), (20, 0, 10, 16.9), (20, 0, 20, 17.2)])
+check("drganie odczytu o 0,1 po północy nie jest zerowaniem", o[1:] == [0.0, 0.0, 0.2], o)
+g, o = run([(19, 23, 59, 17.0), (20, 0, 10, 17.2)])
+g2 = CounterGuard(); g2.restore(g.export())
+check("restart HA po północy zachowuje punkt odniesienia", g2.update(L, 17.5, at_(20, 0, 30)) == 0.5, g2.state)
+g4 = CounterGuard(); g4.restore({L: {"day": "2026-12-20", "last": 4.0, "base": 2.0, "stale": None}})
+check("zapis ze starej wersji (bez punktu odniesienia) nadal działa", g4.update(L, 4.5, at_(20, 9, 0)) == 6.5, g4.state)
+
 print(f"DAYCOUNTERS PASS={common.PASS} FAIL={common.FAIL}")
 sys.exit(1 if common.FAIL else 0)

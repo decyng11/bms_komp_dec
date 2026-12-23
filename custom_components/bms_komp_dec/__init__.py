@@ -17,15 +17,18 @@ from homeassistant.helpers.event import async_track_time_change, async_track_tim
 from homeassistant.util import dt as dt_util
 
 from .automation import async_auto_apply, async_daily_suggest, async_enable_sets, async_undo_auto_apply, apply_times
+from . import fleet as fleet_mod
 from .const import DOMAIN, PLATFORMS, SCHEDULER_DEFAULTS, VERSION
 from .coordinator import BmsCoordinator
 from .direct import async_setup_inverter_entry, async_unload_inverter_entry, is_inverter_entry
 from .health import health_check
 from .helpers import UID_PREFIX, entry_settings, number_value, switch_on
 from . import inbox
+from . import outagelog
 from . import notify_cfg as ncfg
 from . import devices as devmod
 from . import pge_ws
+from . import voice
 from .access import is_admin_context
 from .osdlink import async_forget as async_forget_osd
 from .pgelink import async_forget as async_forget_pge
@@ -47,7 +50,8 @@ _SERVICES = (
     "notify_settings_get", "notify_settings_set", "notify_test", "inbox_action", "log_clear", "devices_get", "devices_set", "devices_discover", "insights_get", "pv_chart_get", "self_test", "diagnostic_report",
     "override_set", "override_clear", "week_rule_set", "week_rule_delete", "plan_pause_set", "plan_pause_clear", "quick_set", "quick_clear", "analysis_get", "analysis_set", "control_test", "settings_log_get",
     "profiles_get", "profile_apply", "profile_revert", "profile_save", "profile_delete", "profile_schedule", "profile_schedule_clear", "pv_caution_apply", "pv_caution_revert", "pv_caution_dismiss", "advice_apply", "advice_revert", "settings_export", "settings_import",
-    "grid_outage_test", "expand_estimate", "fleet_get", "fleet_set", "energybill_get", "energybill_set", "energybill_reading", "energybill_backfill", "energybill_invoice", "forecast_scorecard",
+    "grid_outage_test", "expand_estimate", "fleet_get", "fleet_set", "fleet_discover", "energybill_get", "energybill_set", "energybill_reading", "energybill_backfill", "energybill_invoice", "forecast_scorecard",
+    "outage_watch_get", "outage_watch_set", "outage_decision", "outage_log_get", "day_history_get", "warranty_set", "voice_set",
 )
 _SUGGEST_HOUR = 16   # RCE na jutro jest publikowane po południu — wcześniej propozycja bazowała na starych danych
 
@@ -340,7 +344,15 @@ def _register_services(hass: HomeAssistant) -> None:
 
     async def handle_fleet_get(call):
         rt = _need_runtime(hass)
-        return rt.fleet_get()
+        res = rt.fleet_get()
+        res["compare"] = await rt.fleet_compare(dt_util.now())
+        return res
+
+    async def handle_fleet_discover(call):
+        await _require_admin(hass, call)
+        rt = _need_runtime(hass)
+        from .discover import async_fleet_discover
+        return await async_fleet_discover(hass, fleet_mod.sanitize(rt.state.get("fleet")))
 
     async def handle_fleet_set(call):
         await _require_admin(hass, call)
@@ -383,7 +395,8 @@ def _register_services(hass: HomeAssistant) -> None:
         await _require_admin(hass, call)
         rt = _need_runtime(hass)
         return {"settings": rt.monitor.notifier.cfg(), "catalog": ncfg.catalog_payload(), "cooldowns": list(ncfg.COOLDOWNS),
-                "groups": list(ncfg.GROUPS), "notify_service": rt.cfg.get("notify_service") or None,
+                "groups": list(ncfg.GROUPS), "notify_service": ncfg.service(rt),
+                "option_service": rt.cfg.get("notify_service") or None, "services": ncfg.phone_services(hass),
                 "enabled": switch_on(hass, "notifications_enabled", True)}
 
     async def handle_notify_set(call):
@@ -392,7 +405,11 @@ def _register_services(hass: HomeAssistant) -> None:
         raw = call.data.get("settings")
         if not isinstance(raw, dict):
             raise HomeAssistantError("settings: oczekiwano obiektu z ustawieniami powiadomień")
-        eff = ncfg.effective(raw)
+        old = rt.monitor.notifier.cfg().get("notify_service", "")
+        phone = (raw["notify_service"] or "") if "notify_service" in raw else old      # brak pola (starsza karta) = bez zmian
+        if phone and phone != old and phone not in ncfg.phone_services(hass):
+            raise HomeAssistantError("Wybrana usługa powiadomień nie istnieje w Home Assistant.")
+        eff = ncfg.effective({**raw, "notify_service": phone})
         rt.state["notify_cfg"] = eff
         rt._save_state()  # noqa: SLF001
         on = sum(1 for k in eff["kinds"].values() if k.get("on"))
@@ -417,7 +434,7 @@ def _register_services(hass: HomeAssistant) -> None:
     async def handle_notify_test(call):
         await _require_admin(hass, call)
         rt = _need_runtime(hass)
-        svc = rt.cfg.get("notify_service") or None
+        svc = ncfg.service(rt)
         await rt.monitor.notifier.send("test", "✅ EMS: powiadomienie testowe",
                                        "Jeśli to widzisz na telefonie, powiadomienia działają.", key=f"test:{dt_util.now().timestamp()}",
                                        level="info", force=True)
@@ -692,12 +709,72 @@ def _register_services(hass: HomeAssistant) -> None:
         rt.analysis_set(data)
         return rt.analysis_payload()
 
+    async def handle_day_history_get(call):
+        return _need_runtime(hass).day_history(call.data.get("date"))
+
+    async def handle_outage_log_get(call):
+        rt = _need_runtime(hass)
+        active = tuple((rt.state.get(k) or {}).get("since") for k in ("grid_outage", "phase_loss"))
+        return {"items": outagelog.view(rt.state, active)}
+
+    async def handle_outage_watch_get(call):
+        rt = _need_runtime(hass)
+        return rt.outage_watch.view(dt_util.now())
+
+    async def handle_outage_watch_set(call):
+        await _require_admin(hass, call)           # włączenie wysyła lokalizację domu do geoportalu i operatora
+        rt = _need_runtime(hass)
+        data = {k: call.data[k] for k in ("enabled", "operator", "address") if k in call.data}
+        if not data or not isinstance(data.get("enabled", True), bool) \
+                or not all(isinstance(data.get(k, ""), str) for k in ("operator", "address")):
+            raise HomeAssistantError("Wyłączenia: podaj enabled (tak/nie), operator albo address")
+        try:
+            rt.outage_watch.set_config(**data)
+        except ValueError as err:
+            raise HomeAssistantError(f"Wyłączenia: {err}") from err
+        await rt.outage_watch.tick(dt_util.now())
+        return rt.outage_watch.view(dt_util.now())
+
+    async def handle_outage_decision(call):
+        await _require_admin(hass, call)           # zgoda uruchamia ładowanie z sieci i blokadę sprzedaży
+        rt = _need_runtime(hass)
+        approve = call.data.get("approve")
+        if not isinstance(approve, bool):
+            raise HomeAssistantError("Wyłączenia: approve musi być tak/nie")
+        try:
+            rt.outage_watch.decide(str(call.data.get("key") or ""), approve)
+        except ValueError as err:
+            raise HomeAssistantError(f"Wyłączenia: {err}") from err
+        await rt.outage_watch.tick(dt_util.now(), wait=False)
+        return rt.outage_watch.view(dt_util.now())
+
+    async def handle_warranty_set(call):
+        await _require_admin(hass, call)
+        rt = _need_runtime(hass)
+        data = {k: call.data[k] for k in ("since", "years", "cycles", "mwh") if k in call.data}
+        if not data or not isinstance(data.get("since", ""), str):
+            raise HomeAssistantError("Gwarancja: podaj since (data), years, cycles albo mwh")
+        try:
+            rt.warranty_set(data)
+        except ValueError as err:
+            raise HomeAssistantError(f"Gwarancja: {err}") from err
+        return rt.warranty_view(dt_util.now())
+
+    async def handle_voice_set(call):
+        await _require_admin(hass, call)           # tworzy plik w katalogu konfiguracji Home Assistanta
+        rt = _need_runtime(hass)
+        enabled = call.data.get("enabled")
+        if not isinstance(enabled, bool):
+            raise HomeAssistantError("Pytania głosowe: enabled musi być tak/nie")
+        return await rt.voice_set(enabled)
+
     async def handle_energybill_get(call):
         rt = _need_runtime(hass)
         res = rt.energybill_payload()
         if not await is_admin_context(hass, call.context):
             # dane z konta PGE i operatora (kwota, termin, licznik, pobrane faktury) tylko dla administratora
             res["pge"] = res["osd"] = None
+            res["months"] = rt.energybill_months(dt_util.now(), meter=False)
             res["invoices"] = [i for i in res.get("invoices") or [] if i.get("src") != "pge"]
         try:
             res["compare"] = await rt.energybill_compare(res)
@@ -782,6 +859,13 @@ def _register_services(hass: HomeAssistant) -> None:
         ("quick_clear", handle_quick_clear, SupportsResponse.OPTIONAL),
         ("analysis_get", handle_analysis_get, SupportsResponse.ONLY),
         ("analysis_set", handle_analysis_set, SupportsResponse.OPTIONAL),
+        ("outage_log_get", handle_outage_log_get, SupportsResponse.ONLY),
+        ("day_history_get", handle_day_history_get, SupportsResponse.ONLY),
+        ("outage_watch_get", handle_outage_watch_get, SupportsResponse.ONLY),
+        ("outage_watch_set", handle_outage_watch_set, SupportsResponse.OPTIONAL),
+        ("warranty_set", handle_warranty_set, SupportsResponse.OPTIONAL),
+        ("voice_set", handle_voice_set, SupportsResponse.OPTIONAL),
+        ("outage_decision", handle_outage_decision, SupportsResponse.OPTIONAL),
         ("energybill_get", handle_energybill_get, SupportsResponse.ONLY),
         ("forecast_scorecard", handle_forecast_scorecard, SupportsResponse.ONLY),
         ("energybill_set", handle_energybill_set, SupportsResponse.ONLY),
@@ -823,6 +907,7 @@ def _register_services(hass: HomeAssistant) -> None:
         ("grid_outage_test", handle_outage_test, SupportsResponse.ONLY),
         ("fleet_get", handle_fleet_get, SupportsResponse.ONLY),
         ("fleet_set", handle_fleet_set, SupportsResponse.OPTIONAL),
+        ("fleet_discover", handle_fleet_discover, SupportsResponse.ONLY),
         ("expand_estimate", handle_expand, SupportsResponse.ONLY),
         ("get_plan", handle_plan, SupportsResponse.ONLY),
         ("diag_store_get_all", handle_diag_get_all, SupportsResponse.ONLY),
@@ -864,6 +949,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     runtime = BmsRuntime(hass, coordinator, optimizer)
     await runtime.async_load()
     coordinator.runtime = runtime
+    try:
+        await runtime.voice_start()
+    except Exception as err:  # noqa: BLE001
+        _LOGGER.warning("EMS pytania głosowe (start): %s", err)
     entry.async_on_unload(coordinator.async_add_listener(runtime.on_coordinator_update))
     entry.async_on_unload(runtime.async_shutdown)
     entry.async_on_unload(runtime.start_settings_log())
@@ -873,6 +962,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
     async def tick(now: datetime) -> None:
+        optimizer.refresh_preset_prices()      # nowe ceny gotowej taryfy od dnia, w którym zaczynają obowiązywać
         await runtime.tick(now)
 
     entry.async_on_unload(async_track_time_change(hass, tick, second=[0, 30]))
@@ -924,6 +1014,10 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     if not is_inverter_entry(entry):
         await async_forget_pge(hass)
         await async_forget_osd(hass)
+        try:                                                    # zdania Assist bez integracji nie mają czego obsłużyć
+            await hass.async_add_executor_job(voice.remove_sentences, voice.sentences_path(hass))
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.debug("EMS: nie usunięto pliku zdań: %s", err)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:

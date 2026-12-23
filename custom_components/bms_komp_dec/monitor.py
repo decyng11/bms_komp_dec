@@ -26,8 +26,10 @@ from . import sensorfault
 from . import gridwatch
 from . import pvwatch
 from . import vtwatch
+from . import outagelog
+from . import heatwatch
 from . import notify_cfg as ncfg
-from .const import CONF_BATTERY_TEMPERATURE, CONF_GRID_POWER, CONF_GRID_VOLTAGE_L1, CONF_GRID_VOLTAGE_L2, CONF_GRID_VOLTAGE_L3, CONF_PV_POWER, CONF_PV1_VOLTAGE, CONF_PV1_CURRENT, CONF_PV2_VOLTAGE, CONF_PV2_CURRENT, CONF_BATTERY_VOLTAGE
+from .const import CONF_BATTERY_TEMPERATURE, CONF_GRID_POWER, CONF_GRID_VOLTAGE_L1, CONF_GRID_VOLTAGE_L2, CONF_GRID_VOLTAGE_L3, CONF_PV_POWER, CONF_PV1_VOLTAGE, CONF_PV1_CURRENT, CONF_PV2_VOLTAGE, CONF_PV2_CURRENT, CONF_BATTERY_VOLTAGE, CONF_GRID_POWER_L1, CONF_GRID_POWER_L2, CONF_GRID_POWER_L3, CONF_BATTERY_CAPACITY_KWH, DEFAULT_BATTERY_CAPACITY_KWH
 from .helpers import state_float, switch_on
 from .tariff import get_profile, next_offpeak_window
 
@@ -125,7 +127,7 @@ class Notifier:
         self.rt = rt
 
     def _service(self) -> str | None:
-        raw = str(self.rt.cfg.get("notify_service") or "").strip()
+        raw = ncfg.service(self.rt)
         if not raw:
             return None
         return raw.split(".", 1)[1] if raw.startswith("notify.") else raw
@@ -201,6 +203,8 @@ class Notifier:
 class Monitor:
     _rce_alarm = False
     _pt_retry = 0.0
+    _hp_src = None
+    _hp_src_at = 0.0
 
     def __init__(self, rt) -> None:
         self.rt = rt
@@ -212,7 +216,7 @@ class Monitor:
         for name, chk in (("niski SOC", self._low_soc), ("alarmy", self._alarms),
                           ("ceny RCE", self._rce), ("łączność", self._comm),
                           ("SOC dnia", self._soc_track), ("bateria pełna", self._battery_full),
-                          ("temperatura", self._battery_temp), ("sieć", self._grid_outage), ("napięcie sieci", self._grid_voltage), ("PV a prognoza", self._pv_under), ("stringi PV", self._pv_watch), ("napięcia i temperatury", self._vt_watch),
+                          ("temperatura", self._battery_temp), ("sieć", self._grid_outage), ("fazy", self._phase_overload), ("pompa ciepła", self._heat_pump), ("napięcie sieci", self._grid_voltage), ("PV a prognoza", self._pv_under), ("stringi PV", self._pv_watch), ("napięcia i temperatury", self._vt_watch),
                           ("ładowanie z sieci stoi", self._grid_charge_stalled), 
                           ("pobór z sieci", self._high_import), ("ceny jutro", self._prices_tomorrow),
                           ("źródła danych", self._sources), ("zużycie", self._load_above),
@@ -595,39 +599,155 @@ class Monitor:
                 f"{'PV1' if w2[0] == 'pv1_v' else 'PV2'}: {w2[1]:.0f} V (próg {vthr:.0f} V). Zimą napięcie paneli rośnie, a po przekroczeniu limitu falownika "
                 f"może się wyłączyć albo ulec uszkodzeniu. Sprawdź limit swojego falownika i liczbę paneli w stringu.", level="warn")
 
+    def _cap_kwh(self) -> float:
+        try:
+            return float(self.rt.optimizer.config.get(CONF_BATTERY_CAPACITY_KWH, DEFAULT_BATTERY_CAPACITY_KWH))
+        except (TypeError, ValueError, AttributeError):
+            return float(DEFAULT_BATTERY_CAPACITY_KWH)
+
     async def _grid_outage(self, now: datetime) -> None:
-        v = self.rt.coordinator.get_float_opt(CONF_GRID_VOLTAGE_L1)
+        """Zanik sieci: faza L1 rozstrzyga o trybie zaniku (jak dotąd), L2/L3 zgłaszane osobno i zapisywane w dzienniku."""
+        co = self.rt.coordinator
+        v = co.get_float_opt(CONF_GRID_VOLTAGE_L1)
         if v is None:
             return
         thr = self._thr("grid_outage") or 100.0
+        volts = {"L1": v, "L2": co.get_float_opt(CONF_GRID_VOLTAGE_L2), "L3": co.get_float_opt(CONF_GRID_VOLTAGE_L3)}
+        seen = self.rt.state.setdefault("phases_seen", {})
+        for ph, x in volts.items():
+            if x is not None and x >= thr + 60.0:
+                seen[ph] = True
+        # L2/L3 liczą się dopiero, gdy choć raz miały napięcie (instalacja jednofazowa pokazuje tam 0 V)
+        others = [ph for ph in ("L2", "L3") if seen.get(ph) and volts[ph] is not None]
+        gone = [ph for ph in others if volts[ph] < thr]
         st = self.rt.state.setdefault("grid_outage", {})
         if v < thr:
+            self._phase_end(now)                 # częściowy zanik przeszedł w brak L1 — dalej prowadzi go wpis poniżej
+            full = len(gone) == len(others)
             if st.get("since") is None:
                 st["since"] = now.timestamp()
+                st["soc0"] = self.rt.soc()
             elif not st.get("notified") and now.timestamp() - float(st["since"]) >= 60:
                 st["notified"] = True
-                soc = self.rt.soc()
-                try:
-                    top = ", ".join(f"{nm} {p / 1000:.1f} kW" for nm, p in self.rt.devices.top_now())
-                except Exception:  # noqa: BLE001
-                    top = ""
-                try:
-                    au = self.rt.autonomy()
-                    top_l = self.rt.devices.top_now()
-                except Exception:  # noqa: BLE001
-                    au, top_l = None, []
-                left = (f" Bateria wystarczy na ok. {au['text']} (przy poborze {au['load_w']} W, bez PV)." + autonomy_mod.extend_hint(au, top_l)) if au else ""
-                await self.notifier.send("grid_outage", "⚡ EMS: zanik sieci",
-                                         f"Napięcie sieci L1 {v:.0f} V — dom zasilany z baterii" + (f" (SOC {soc:.0f}%)." if soc is not None else ".")
-                                         + left + (f" Teraz najwięcej pobierają: {top}." if top else ""),
-                                         key="grid_down", level="error")
-        elif v >= thr + 60.0 and st.get("since") is not None:
+                outagelog.open_entry(self.rt.state, st["since"], ["L1"] + gone, full, st.get("soc0"))
+                self.rt._save_state()  # noqa: SLF001
+                await self._outage_alert(v, full, [ph for ph in others if ph not in gone])
+            elif st.get("notified"):
+                outagelog.add_phases(self.rt.state, st["since"], ["L1"] + gone, full)
+            return
+        if v < thr + 60.0:
+            return
+        if st.get("since") is not None:
             was = st.get("notified")
             mins = int((now.timestamp() - float(st["since"])) // 60)
+            if was:
+                outagelog.close_entry(self.rt.state, st["since"], now.timestamp(), self.rt.soc(), self._cap_kwh())
             st.clear()
             if was:
+                self.rt._save_state()  # noqa: SLF001
                 await self.notifier.send("grid_outage", "⚡ EMS: sieć wróciła", f"Napięcie sieci L1 {v:.0f} V. Przerwa trwała ok. {mins} min.",
                                          key="grid_up", level="info")
+        await self._phase_loss(now, volts, gone, thr)
+
+    async def _outage_alert(self, v: float, full: bool, up: list[str]) -> None:
+        if not full:
+            await self.notifier.send("grid_outage", "⚡ EMS: zanik fazy L1",
+                                     f"Napięcie sieci L1 {v:.0f} V, a {', '.join(up)} mają napięcie. EMS traktuje to jak zanik sieci.",
+                                     key="grid_down", level="error")
+            return
+        soc = self.rt.soc()
+        try:
+            top = ", ".join(f"{nm} {p / 1000:.1f} kW" for nm, p in self.rt.devices.top_now())
+        except Exception:  # noqa: BLE001
+            top = ""
+        try:
+            au = self.rt.autonomy()
+            top_l = self.rt.devices.top_now()
+        except Exception:  # noqa: BLE001
+            au, top_l = None, []
+        left = (f" Bateria wystarczy na ok. {au['text']} (przy poborze {au['load_w']} W, bez PV)." + autonomy_mod.extend_hint(au, top_l)) if au else ""
+        await self.notifier.send("grid_outage", "⚡ EMS: zanik sieci",
+                                 f"Napięcie sieci L1 {v:.0f} V — dom zasilany z baterii" + (f" (SOC {soc:.0f}%)." if soc is not None else ".")
+                                 + left + (f" Teraz najwięcej pobierają: {top}." if top else ""),
+                                 key="grid_down", level="error")
+
+    def _phase_end(self, now: datetime) -> None:
+        st = self.rt.state.setdefault("phase_loss", {})
+        if st.get("notified"):
+            outagelog.close_entry(self.rt.state, st["since"], now.timestamp(), self.rt.soc(), self._cap_kwh())
+        st.clear()
+
+    async def _phase_loss(self, now: datetime, volts: dict, gone: list[str], thr: float) -> None:
+        """Brak L2 lub L3 przy działającej L1: sam komunikat i wpis w dzienniku, bez wyłączania urządzeń."""
+        st = self.rt.state.setdefault("phase_loss", {})
+        if st.get("since") is None:
+            if gone:
+                st.update(since=now.timestamp(), soc0=self.rt.soc(), phases=", ".join(gone))
+            return
+        had = str(st.get("phases") or "").split(", ")
+        if not gone:
+            if not all(volts.get(p) is not None and volts[p] >= thr + 60.0 for p in had):
+                return
+            was = st.get("notified")
+            mins = int((now.timestamp() - float(st["since"])) // 60)
+            self._phase_end(now)
+            if was:
+                self.rt._save_state()  # noqa: SLF001
+                title = f"⚡ EMS: faza {had[0]} wróciła" if len(had) == 1 else f"⚡ EMS: fazy {', '.join(had)} wróciły"
+                await self.notifier.send("grid_outage", title, f"Przerwa trwała ok. {mins} min.", key="phase_up", level="info")
+            return
+        phases = [p for p in ("L2", "L3") if p in had or p in gone]
+        st["phases"] = ", ".join(phases)
+        if st.get("notified"):
+            outagelog.add_phases(self.rt.state, st["since"], phases, False)
+        elif now.timestamp() - float(st["since"]) >= 60:
+            st["notified"] = True
+            outagelog.open_entry(self.rt.state, st["since"], phases, False, st.get("soc0"))
+            self.rt._save_state()  # noqa: SLF001
+            what = f"fazy {st['phases']}" if len(phases) == 1 else f"faz {st['phases']}"
+            await self.notifier.send("grid_outage", f"⚡ EMS: zanik {what}",
+                                     f"Brak napięcia na: {st['phases']}. L1 ma napięcie ({volts['L1']:.0f} V). Urządzenia trójfazowe mogą nie działać poprawnie.",
+                                     key="phase_down", level="warn")
+
+    async def _phase_overload(self, now: datetime) -> None:
+        """Jedna faza bierze z sieci więcej niż próg przez 3 min — zanim zadziała zabezpieczenie przedlicznikowe."""
+        if not ncfg.kind(self.notifier.cfg(), "phase_overload").get("on"):
+            return
+        co = self.rt.coordinator
+        thr = (self._thr("phase_overload") or 5.5) * 1000.0
+        watts = {ph: co.get_float_opt(k) for ph, k in (("L1", CONF_GRID_POWER_L1), ("L2", CONF_GRID_POWER_L2), ("L3", CONF_GRID_POWER_L3))}
+        over = [ph for ph, p in watts.items() if p is not None and p > thr]
+        st = self.rt.state.setdefault("phase_overload", {})
+        if not over:
+            # po wysłaniu czekamy na wyraźny spadek, żeby pobór wahający się wokół progu nie dawał serii komunikatów
+            if not st.get("sent") or max((p for p in watts.values() if p is not None), default=0.0) < 0.9 * thr:
+                st.clear()
+            return
+        if st.get("since") is None:
+            st["since"] = now.timestamp()
+        elif not st.get("sent") and now.timestamp() - float(st["since"]) >= 180:
+            st["sent"] = True
+            kw = lambda w: f"{w / 1000.0:.1f}".replace(".", ",") + " kW"  # noqa: E731
+            try:
+                top = ", ".join(f"{nm} {kw(p)}" for nm, p in self.rt.devices.top_now())
+            except Exception:  # noqa: BLE001
+                top = ""
+            what = " i ".join(f"{ph} {kw(watts[ph])}" for ph in over)
+            await self.notifier.send("phase_overload", "🔌 EMS: przeciążona faza",
+                                     f"Od 3 min z sieci płynie: {what} (próg {kw(thr)}). Wyłącz na chwilę jedno z dużych urządzeń, bo może zadziałać zabezpieczenie."
+                                     + (f" Teraz najwięcej pobierają: {top}." if top else ""))
+
+    async def _heat_pump(self, now: datetime) -> None:
+        """Grzałka i nadmierne zużycie pompy ciepła (heatwatch) — tylko informacja."""
+        if not ncfg.kind(self.notifier.cfg(), "heat_pump_watch").get("on"):
+            return
+        ts = now.timestamp()
+        if self._hp_src is None or not 0 <= ts - self._hp_src_at < 600:      # przeszukiwanie encji nie co 30 s
+            self._hp_src, self._hp_src_at = heatwatch.sources(self.rt.hass, self.rt.devices.devices), ts
+        pct = self._thr("heat_pump_watch") or 35.0
+        msgs = heatwatch.step(self.rt.state, self.rt.hass, self._hp_src, now, pct)
+        for key, title, text in msgs:
+            await self.notifier.send("heat_pump_watch", title, text, key=key)
 
     async def _high_import(self, now: datetime) -> None:
         if not ncfg.kind(self.notifier.cfg(), "high_import").get("on"):
@@ -652,7 +772,7 @@ class Monitor:
         bieżący SOC albo prąd ładowania z sieci wynosi 0 — falownik wtedy nie ładuje, mimo że EMS włączył okno."""
         rt = self.rt
         st = rt.state.setdefault("gc_stall", {})
-        tgt = (rt.state.get("grid_target_plan") or {}).get("target")
+        tgt = rt.grid_target(now)
         soc = rt.soc()
         if not isinstance(tgt, (int, float)) or soc is None or not rt.grid_charging_on() or not rt.in_grid_charge_window(now) or soc >= float(tgt) - 1.0:
             st.clear()

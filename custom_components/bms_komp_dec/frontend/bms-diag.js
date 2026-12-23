@@ -1607,9 +1607,19 @@
       if (!nt.data) return '<div class="dg-card"><div class="dg-muted">…</div></div>';
       const d = nt.data, dr = nt.draft, k = dr.kinds || {}, sc = dr.sched || {};
       const svc = d.notify_service;
+      // telefon z listy usług notify (starsza integracja listy nie podaje — wtedy sam opis)
+      let phone;
+      if (Array.isArray(d.services)) {
+        const cur = dr.notify_service || '', opt = d.option_service || '';
+        const items = d.services.map((x) => `<option value="${dgEsc(x)}" ${cur === x ? 'selected' : ''}>${dgEsc(x)}</option>`);
+        if (cur && !d.services.includes(cur)) items.push(`<option value="${dgEsc(cur)}" selected>${dgEsc(cur)} (nie istnieje)</option>`);
+        phone = `<label for="dgNtPhone">Telefon:</label> <select data-nk="_global" data-nf="notify_service" id="dgNtPhone" style="max-width:100%;"><option value="" ${cur ? '' : 'selected'}>${opt ? `z konfiguracji integracji (${dgEsc(opt)})` : '— nie wybrano —'}</option>${items.join('')}</select>${cur || opt ? '' : ' <span class="dg-bad">powiadomienia trafiają tylko do HA</span>'}`;
+      } else {
+        phone = `Telefon: ${svc ? `<b>${dgEsc(svc)}</b>` : '<span class="dg-bad">nie ustawiono usługi notify — powiadomienia trafiają tylko do HA</span> (EMS komp-dec → Konfiguruj → usługa powiadomień)'}`;
+      }
       const head = `<div class="dg-card"><h4>🔔 Powiadomienia</h4>
         <div class="sub">Wybierz, co ma przychodzić, gdzie (telefon albo tylko Home Assistant) i jak często najwyżej. Ustawienia zapisują się w integracji — działają także przy zamkniętej karcie.</div>
-        <div class="dg-muted" style="margin-bottom:8px;">Telefon: ${svc ? `<b>${dgEsc(svc)}</b>` : '<span class="dg-bad">nie ustawiono usługi notify — powiadomienia trafiają tylko do HA</span> (EMS komp-dec → Konfiguruj → usługa powiadomień)'} · główny wyłącznik: <b>${d.enabled === false ? 'WYŁĄCZONY' : 'włączony'}</b></div>
+        <div class="dg-muted" style="margin-bottom:8px;">${phone}<br>Główny wyłącznik: <b>${d.enabled === false ? 'WYŁĄCZONY' : 'włączony'}</b></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
           <button class="dg-btn sm" data-act="nt-save" ${nt.dirty ? '' : 'disabled'}>💾 Zapisz${nt.dirty ? ' zmiany' : ''}</button>
           <button class="dg-btn sec sm" data-act="nt-test">📲 Wyślij testowe</button>
@@ -1689,7 +1699,7 @@
       const nt = this._dgNtState(); if (!nt.data) return;
       if (!confirm('Przywrócić domyślne ustawienia wszystkich powiadomień? (Zapisz, aby zatwierdzić)')) return;
       const kinds = {}; (nt.data.catalog || []).forEach((c) => { kinds[c.key] = Object.assign({}, c.default, c.thr ? { thr: c.thr.default } : {}); });
-      nt.draft = { kinds, phone_level: 'important', auto_read: true, sched: { quiet: { on: false, start: '22:00', end: '07:00' }, daily: { time: '21:00' }, weekly: { weekday: 6, time: '20:00' }, monthly: { day: 1, time: '08:00' } } };
+      nt.draft = { kinds, notify_service: (nt.draft && nt.draft.notify_service) || '', phone_level: 'important', auto_read: true, sched: { quiet: { on: false, start: '22:00', end: '07:00' }, daily: { time: '21:00' }, weekly: { weekday: 6, time: '20:00' }, monthly: { day: 1, time: '08:00' } } };
       nt.dirty = true; this._dgNtPaint();
     },
     async _dgNtSave() {
@@ -1702,10 +1712,12 @@
       } catch (e) { this._dgToast(`❌ ${e && e.message ? e.message : e}`, true); }
     },
     async _dgNtTest() {
+      const nt = this._dgNtState();
+      if (nt.data && nt.draft && (nt.draft.notify_service || '') !== ((nt.data.settings || {}).notify_service || '')) { this._dgToast('Najpierw zapisz wybór telefonu, potem wyślij test.', true); return; }
       try {
         const r = await dgCall(this, 'notify_test', {}, true);
         const d = (r && (r.response || r)) || {};
-        this._dgToast(d.phone ? `📲 Wysłano na ${d.notify_service} i do HA — sprawdź telefon` : '🏠 Wysłano tylko do HA — nie ustawiono usługi notify (telefon)');
+        this._dgToast(d.phone ? `📲 Wysłano na ${d.notify_service} i do HA — sprawdź telefon` : '🏠 Wysłano tylko do HA — nie wybrano telefonu');
       } catch (e) { this._dgToast(`❌ ${e && e.message ? e.message : e}`, true); }
     },
 
@@ -1906,6 +1918,6 @@
 
   };
   install.contract = 1;
-  install.version = '0.9.6.15';
+  install.version = '0.9.6.16';
   window.__bmsDiagInstall = install;
 })();

@@ -17,7 +17,7 @@ const F = [0.23, 0.40, 0.33, 0.25, 0.24, 0.25, 0.31, 0.43, 0.38, 0.37, 0.29, 0.2
       const hass = { states: { 'sensor.bms_soc': S(75), 'sensor.bms_reserve_soc': S(48, { capacity_kwh: 10 }),
         'sensor.bms_load_forecast': S(9, { profiles_days: 16, history_days: 41, hourly_forecast_today: F, hourly_forecast: F }) }, entities: {}, language: 'pl', callService: () => Promise.resolve(), callWS: async () => ({}) };
       const el = document.createElement('bms-panel-card'); el.setConfig({ type: 'custom:bms-panel-card' }); document.getElementById('host').appendChild(el);
-      el.hass = hass; el.shadowRoot.querySelector('[data-tab=charts]').click();
+      el.hass = hass; el.shadowRoot.querySelector('[data-tab=charts]').click(); el._planGo('all');
       const P = CanvasRenderingContext2D.prototype; const texts = []; let rot = 0; const of = P.fillText, or = P.rotate;
       P.fillText = function (t, ...a) { texts.push(String(t)); return of.call(this, t, ...a); };
       P.rotate = function (...a) { rot++; return or.apply(this, a); };

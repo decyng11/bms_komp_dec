@@ -357,6 +357,21 @@ class BatteryHold:
         self._orig_map(st)
         await self._persist()
 
+    def _effective_plan(self, loc) -> tuple[dict | None, bool]:
+        """Plan do wstrzymania: godziny z planu (gdy tryb włączony i plan świeży) plus godziny przed zatwierdzonym wyłączeniem
+        prądu. Drugi element: True, gdy wstrzymania wymaga wyłączenie."""
+        rt = self.rt
+        plan = rt._plan  # noqa: SLF001
+        watch = getattr(rt, "outage_watch", None)
+        extra = watch.hold_hours(loc) if watch is not None else []
+        if not extra:
+            return plan, False
+        base = dict(plan) if isinstance(plan, dict) else {}
+        own = [str(h)[:19] for h in base.get("hold_hours") or []] \
+            if switch_on(rt.hass, "battery_hold", False) and hold_now(plan, loc) else []
+        base.update({"hold_hours": sorted(set(own) | set(extra)), "generated_at": loc.isoformat()})
+        return base, True
+
     async def tick(self, now) -> None:
         rt = self.rt
         hass = rt.hass
@@ -364,7 +379,8 @@ class BatteryHold:
         ts = now.timestamp() if hasattr(now, "timestamp") else dt_util.now().timestamp()
         loc = dt_util.as_local(now) if hasattr(now, "replace") else dt_util.now()
         active = bool(st.get("active"))
-        enabled = switch_on(hass, "battery_hold", False)
+        plan, forced = self._effective_plan(loc)
+        enabled = switch_on(hass, "battery_hold", False) or forced
         ok_grid, grid_why = self._grid_ok() if (enabled or active) else (True, "")
         info = read_programs(hass) if (enabled or active) else None
         progs = (info or {}).get("progs") or []
@@ -388,13 +404,13 @@ class BatteryHold:
                 why = "Time of Use wyłączone lub niedostępne"
             elif str(act["charging"]).strip().lower() not in NO_CHARGE:
                 why = "aktywny program ładuje z sieci"
-            elif not hold_now(rt._plan, loc):  # noqa: SLF001
+            elif not hold_now(plan, loc):
                 why = "koniec godzin wstrzymania"
             else:
                 d = (st.get("progs") or {}).get(act["soc_eid"])
                 soc = rt.soc()
                 orig = float(d["orig"]) if isinstance(d, dict) and "orig" in d else float(act["soc"])
-                fl = max(orig, float((rt._plan or {}).get("inverter_floor") or 0.0))  # noqa: SLF001
+                fl = max(orig, float((plan or {}).get("inverter_floor") or 0.0))
                 if soc is None or soc <= fl + 1.0:
                     why = "SOC przy progu falownika"
                 elif isinstance(d, dict):
@@ -406,10 +422,13 @@ class BatteryHold:
                         else:
                             why = "SOC programu zmieniony poza integracją"
             if not why:
-                self._account(st, ts, now)
+                if not forced or (switch_on(hass, "battery_hold", False) and hold_now(rt._plan, loc)):  # noqa: SLF001
+                    self._account(st, ts, now)
+                else:
+                    st["acc_ts"] = ts                        # czekanie na wyłączenie to nie oszczędność — nie liczymy
                 why = self._verify(st, ts)
             if not why and ts - self._last_write >= MIN_WRITE_GAP_S:
-                arm = arm_plan(progs, loc, rt._plan)  # noqa: SLF001
+                arm = arm_plan(progs, loc, plan)
                 if arm:
                     missing = [p for p in arm[1] if p["soc_eid"] not in (st.get("progs") or {})]
                     if missing:
@@ -429,14 +448,14 @@ class BatteryHold:
             return                                           # falownik nie respektował programu — nie próbujemy ponownie
         if ts - self._last_write < MIN_WRITE_GAP_S:
             return
-        arm = arm_plan(progs, loc, rt._plan)  # noqa: SLF001
+        arm = arm_plan(progs, loc, plan)
         if not arm:
             return
         act, to_arm, _run = arm
         if str(act["charging"]).strip().lower() not in NO_CHARGE:
             return
         soc = rt.soc()
-        fl = max(float(act["soc"]), float((rt._plan or {}).get("inverter_floor") or 0.0))  # noqa: SLF001
+        fl = max(float(act["soc"]), float((plan or {}).get("inverter_floor") or 0.0))
         if soc is None or soc <= fl + MIN_SOC_ABOVE_FLOOR:
             return
         level = int(float(soc))                              # SOC programu = bieżący SOC (zaokrąglony w dół): nic do rozładowania

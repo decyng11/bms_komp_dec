@@ -66,12 +66,17 @@ def clean(data: Any) -> dict[str, Any]:
             out[k] = None
     if out.get("due") is not None and not _date_ok(out["due"]):
         out["due"] = None
+    if "counts" in out and not isinstance(out["counts"], dict):
+        del out["counts"]
     if "need_login" in out:
         out["need_login"] = bool(out["need_login"])
     if "account_id" in out and not isinstance(out["account_id"], (str, int, type(None))):
         out["account_id"] = None
     lists = {"accounts": lambda a: isinstance(a, dict) and isinstance(a.get("id"), (str, int)) and isinstance(a.get("label"), str),
              "invoices": lambda a: isinstance(a, dict),
+             "history": lambda a: isinstance(a, dict) and isinstance(a.get("id"), str),
+             "seen": lambda a: isinstance(a, str),
+             "pending": lambda a: isinstance(a, str),
              "dismissed": lambda a: isinstance(a, list) and len(a) == 2 and all(isinstance(x, str) for x in a)}
     for k, ok in lists.items():
         if k in out:
@@ -89,9 +94,11 @@ class PgeLink:
         self._task = None
         self._login_after = 0.0
         self._bad = 0                # odrzucone logowania z rzędu
+        self._need_history = False   # zapis sprzed listy faktur: jedno pobranie od razu po starcie
 
     async def async_load(self) -> None:
         self.data = clean(await self._store.async_load())
+        self._need_history = self.connected and "history" not in self.data and not self.data.get("error")
 
     async def _save(self) -> None:
         await self._store.async_save(dict(self.data))
@@ -136,7 +143,8 @@ class PgeLink:
         d = self.data
         if not self.connected or not d.get("last_ok"):
             return None
-        return {"amount": d.get("amount"), "due": d.get("due"), "bank_kwh": d.get("bank_kwh"), "fetched": self._iso(d.get("last_ok"))}
+        return {"amount": d.get("amount"), "due": d.get("due"), "bank_kwh": d.get("bank_kwh"), "fetched": self._iso(d.get("last_ok")),
+                "history": [{k: v for k, v in x.items() if k != "id"} for x in d.get("history") or []], "counts": d.get("counts")}
 
     # ------------------------------------------------------------------ działania użytkownika
     async def login(self, email: str, password: str, now: datetime) -> dict[str, Any]:
@@ -157,8 +165,9 @@ class PgeLink:
                 self._login_after = ts + (BAD_BLOCK_S if self._bad >= BAD_LIMIT else LOGIN_GAP_S)
                 raise ValueError(AUTH_TEXT if bad else f"Nie udało się połączyć: {err}") from None
             self._bad, self._login_after = 0, ts + LOGIN_GAP_S
+            keep = {k: self.data[k] for k in ("seen", "seen_account") if k in self.data} if self.data.get("email") == email else {}
             self.data = {"email": email, "password": password, "device_id": device, "dismissed": self.data.get("dismissed") or [],
-                         "account_id": None, "error": "", "need_login": False, "last_try": ts}
+                         "account_id": None, "error": "", "need_login": False, "last_try": ts, **keep}
             self._accounts(accounts)
             if got is not None:
                 self._apply(got, ts)
@@ -176,7 +185,7 @@ class PgeLink:
             return self.status(now)
         if current is not None and now.timestamp() - float(self.data.get("last_try") or 0) < LOGIN_GAP_S:
             raise ValueError("Dane pobrano przed chwilą — zmień konto za minutę")
-        for k in ("amount", "due", "bank_kwh", "invoices", "last_ok", "reminded"):
+        for k in ("amount", "due", "bank_kwh", "invoices", "history", "counts", "pending", "last_ok", "reminded"):
             self.data.pop(k, None)
         self.data["account_id"] = account_id
         await self._fetch(now)
@@ -215,7 +224,49 @@ class PgeLink:
     def _apply(self, got: dict, ts: float) -> None:
         self.data.update(got)
         self.data.update(last_ok=ts, error="", next_ts=ts + DAY_S + random.uniform(0, JITTER_S))
+        self._note_new(got.get("history") or [])
         self._import(got.get("invoices") or [])
+
+    def _note_new(self, history: list[dict]) -> None:
+        """Faktury, których jeszcze nie było, czekają na powiadomienie. Pierwsze pobranie konta: stare po cichu."""
+        d = self.data
+        known = d.get("seen") if d.get("seen_account") == d.get("account_id") else None
+        ids = [x["id"] for x in history]
+        if known is not None:
+            fresh = [i for i in ids if i not in set(known)]
+            if fresh:
+                d["pending"] = list(dict.fromkeys((d.get("pending") or []) + fresh))
+        else:
+            d.pop("pending", None)
+        d["seen"] = list(dict.fromkeys((known or []) + ids))[-1000:]
+        d["seen_account"] = d.get("account_id")
+
+    async def _announce(self, now: datetime) -> None:
+        d = self.data
+        if not d.get("pending") or not 9 <= dt_util.as_local(now).hour < 21:
+            return
+        wanted = set(d.pop("pending"))
+        found = [x for x in d.get("history") or [] if x["id"] in wanted]
+        await self._save()                                  # najpierw zapis: błąd wysyłki nie może powtarzać wiadomości
+        if not found:
+            return
+        x = found[0]                                        # najnowsza
+        name = {"prognoza": "faktura prognozowa", "korekta": "korekta faktury"}.get(x.get("kind"), "faktura")
+        parts = []
+        if x.get("amount") is not None:
+            parts.append(f"{x['amount']:.2f} zł".replace(".", ","))
+        if x.get("from") and x.get("to"):
+            parts.append(f"okres {x['from'][8:10]}.{x['from'][5:7]}–{x['to'][8:10]}.{x['to'][5:7]}.{x['to'][:4]}")
+        if x.get("import_kwh") is not None:
+            parts.append(f"pobrane {x['import_kwh']:.0f} kWh")
+        if x.get("export_kwh") is not None:
+            parts.append(f"oddane {x['export_kwh']:.0f} kWh")
+        detail = ", ".join(parts) or "szczegóły w EMS"
+        if len(found) == 1:
+            title, text = f"🧾 EMS: nowa {name} PGE", f"{detail}."
+        else:
+            title, text = f"🧾 EMS: nowe faktury PGE ({len(found)})", f"Liczba nowych: {len(found)}. Najnowsza ({name}): {detail}."
+        await self.rt.monitor.notifier.send("pge_invoice", title, text, key="pge_invoice", level="info")
 
     def _import(self, found: list[dict]) -> None:
         """Dopisuje faktury z PGE do porównania z licznikami. Wpis ręczny z tym samym okresem ma pierwszeństwo."""
@@ -267,9 +318,12 @@ class PgeLink:
         if not self.connected:
             return
         busy = self._task is not None and not self._task.done()
-        if not busy and not d.get("need_login") and d.get("account_id") is not None and now.timestamp() >= float(d.get("next_ts") or 0):
+        due = self._need_history or now.timestamp() >= float(d.get("next_ts") or 0)
+        if not busy and not d.get("need_login") and d.get("account_id") is not None and due:
+            self._need_history = False
             d["next_ts"] = now.timestamp() + RETRY_S            # zanim zadanie ruszy — bez podwójnego startu
             self._task = self.rt.hass.async_create_task(self._fetch(now))
+        await self._announce(now)
         await self._remind(now)
 
     async def _remind(self, now: datetime) -> None:

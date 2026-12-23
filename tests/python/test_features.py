@@ -175,7 +175,8 @@ async def main():
         S.set("time.bms_start_grid_charge", "01:00:00"); S.set("time.bms_stop_grid_charge", "06:00:00")
         S.set("switch.bms_ladowanie_z_sieci_1", "on"); S.set(c.config["soc"], soc)
         S.set("switch.bms_grid_stop_at_target", sw)
-        rt.state["grid_target_plan"] = {"target": target, "at": (t0 - timedelta(minutes=age_min)).isoformat()}
+        rt.state["grid_target_plan"] = {"target": target, "at": (t0 - timedelta(minutes=age_min)).isoformat(),
+                                        "hours": {str(int(t0.replace(hour=h).timestamp())): target for h in range(1, 6)}}
     hass, c, opt, rt = build()
     window(hass, rt, 59, 60)
     await rt.run_command("wlacz_ladowanie_siec", source="ręcznie")

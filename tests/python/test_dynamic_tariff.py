@@ -312,6 +312,15 @@ async def main():
     check("wieczór 0,60 vs po północy 0,90: ładowanie przed północą, nie po", not st.get("skip") and st.get("proposed") and
           int(sp["proposed"][:2]) in (23, 0) and 20 < int(st["proposed"][:2]) <= 23, (st, sp))
 
+    # ---------------- brak prognozy zużycia (nowa instalacja): do ustawionego celu (tu 90%)
+    hass, c, sch, rt, d0, d1 = await env((2026, 11, 4, 20, 30), soc=30.0)
+    c.data["load_forecast"] = {"tomorrow_forecast": None, "history_days": 4}
+    res = await sch.suggest()
+    st, cur = res["proposals"]["start_grid_charge"], res["curve"]
+    tg = [t for g, t in zip(cur["grid"], cur["target"]) if g]
+    check("dynamiczna bez prognozy: ładuje do ustawionego celu", not st.get("skip") and "Brak prognozy zużycia" in st["reason"] and set(tg) == {90.0}, (st, tg))
+    check("dynamiczna bez prognozy: okno liczone od progu falownika (≥ 3 h)", len(tg) >= 3, (st["proposed"], tg))
+
     print(f"DYN-TARIFF PASS={common.PASS} FAIL={common.FAIL}")
 asyncio.run(main())
 sys.exit(1 if common.FAIL else 0)

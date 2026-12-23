@@ -303,3 +303,28 @@ async def async_discover(hass, cfg: dict, existing: list[dict]) -> dict[str, Any
                            device_names=device_names, device_areas=device_areas)
     res["energy_dashboard"] = prefs is not None
     return res
+
+
+async def async_fleet_discover(hass, fleet_cfg: dict) -> dict[str, Any]:
+    """Falowniki i baterie widoczne w HA (dowolna integracja z urządzeniami) — propozycje dla zakładki „Flota”."""
+    from homeassistant.helpers import device_registry as dr, entity_registry as er
+    from .fleet import discover
+
+    ent_reg = er.async_get(hass)
+    dev_reg = dr.async_get(hass)
+    names: dict[str, str] = {}
+    entities: list[dict] = []
+    for st in hass.states.async_all():
+        eid = st.entity_id
+        if not eid.startswith(("sensor.", "select.")):
+            continue
+        ent = ent_reg.async_get(eid)
+        dev_id = getattr(ent, "device_id", None)
+        # nie odsiewamy po platformie: falownik dodany przez naszą integrację też ma platformę bms_komp_dec (encje EMS mają przedrostek bms_)
+        if not dev_id or getattr(ent, "disabled_by", None):
+            continue
+        if dev_id not in names:
+            dev = dev_reg.async_get(dev_id)
+            names[dev_id] = (getattr(dev, "name_by_user", None) or getattr(dev, "name", None) or "") if dev else ""
+        entities.append({"eid": eid, "device_id": dev_id, "device": names[dev_id], "unit": _unit(st.attributes or {})})
+    return discover(entities, fleet_cfg)

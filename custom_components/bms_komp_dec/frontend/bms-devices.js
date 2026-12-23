@@ -57,7 +57,7 @@
 
     Object.assign(BmsPanel.prototype, {
       _dvS() {
-        if (!this._dv) this._dv = { data: null, loading: false, err: '', range: '7d', sel: 'all', edit: null, msg: '', stats: {}, statsKey: '', fetchedAt: 0, fl: { data: null, edit: null, msg: '', open: {} } };
+        if (!this._dv) this._dv = { data: null, loading: false, err: '', range: '7d', sel: 'all', edit: null, msg: '', stats: {}, statsKey: '', fetchedAt: 0, fl: { data: null, edit: null, msg: '', err: '', open: {}, at: 0, loading: false } };
         return this._dv;
       },
       _dvAdmin() { const u = this._hass && this._hass.user; return !!(u && u.is_admin); },
@@ -91,7 +91,6 @@
           s.data = dvResp(await dvCall(this, 'devices_get', { history: true })) || {};
           s.fetchedAt = Date.now();
           await this._dvLoadStats();
-          await this._flLoad();
         } catch (e) { s.err = dvErr(e); }
         s.loading = false; this._dvRender();
       },
@@ -320,7 +319,6 @@
         const root = this._el('devRoot'); if (!root) return;
         const s = this._dvS();
         if (s.edit) { root.innerHTML = this._dvEditor(); return; }
-        if (s.fl.edit) { root.innerHTML = this._flEditor(); return; }
         if (s.disc) { root.innerHTML = this._dvDiscView(); return; }
         if (s.loading && !s.data) { root.innerHTML = '<div class="chart-empty">Wczytuję urządzenia…</div>'; return; }
         if (s.err && !s.data) { root.innerHTML = `<div class="chart-empty" style="color:var(--red);">Nie udało się wczytać urządzeń: ${dvEsc(s.err)}<br><button class="dv-btn sec" data-dv="reload" style="margin-top:10px;">Spróbuj ponownie</button><div class="dv-note">Wymaga integracji 0.8.1 lub nowszej.</div></div>`; return; }
@@ -349,7 +347,7 @@
           <div class="section"><div class="section-title">📅 Porównanie miesięcy</div><div class="chart-card full" style="padding:14px 16px;">${this._dvCompare()}</div></div>
           ${rooms.length ? `<div class="section"><div class="section-title">🏠 Pomieszczenia (zakres)</div><div class="chart-card full" style="padding:14px 16px;">${this._dvRooms()}</div></div>` : ''}
           <div class="section"><div class="section-title">🕒 Kiedy pracuje</div><div class="chart-card full" style="padding:14px 16px;">${this._dvHeat()}</div></div>
-          <div class="section"><div class="section-title">💡 Plan i podpowiedzi</div><div class="chart-card full" style="padding:14px 16px;">${this._dvInfo()}</div></div>` + this._flHtml();
+          <div class="section"><div class="section-title">💡 Plan i podpowiedzi</div><div class="chart-card full" style="padding:14px 16px;">${this._dvInfo()}</div></div>`;
       },
       // ------------------------------------------------------------ edytor
       _dvEditor() {
@@ -445,10 +443,37 @@
           { notify_cycle: !!(c.default || {}).cycles, notify_anomaly: true, notify_hint: !!(c.default || {}).flexible });
       },
 
-      // ------------------------------------------------------------ flota (etap 1: tylko odczyt)
-      async _flLoad() {
+      // ------------------------------------------------------------ flota: własna zakładka w Ustawieniach (etap 1: tylko odczyt)
+      _fleetOpen() {
+        this._dvCss();
         const s = this._dvS();
-        try { const r = dvResp(await dvCall(this, 'fleet_get', {})); s.fl.data = r && r.totals && r.limits && Array.isArray(r.clusters) ? r : null; } catch (e) { s.fl.data = null; }
+        const root = this._el('fleetRoot'); if (!root) return;
+        if (!root.dataset.dvBound) { root.dataset.dvBound = '1'; root.addEventListener('click', (e) => this._dvClick(e)); }
+        if (!s.fl.data || Date.now() - s.fl.at > 30000) this._flLoad();
+        this._flRender();
+      },
+      _fleetTick() {
+        const s = this._dvS();
+        if (this._activeTab !== 'fleet' || s.fl.edit || s.fl.disc) return;      // nie przerysowujemy formularza w trakcie edycji
+        if (Date.now() - s.fl.at > 30000 && !s.fl.loading) this._flLoad();
+      },
+      _flRender() {
+        const root = this._el('fleetRoot'); if (!root) return;
+        const s = this._dvS(); const fl = s.fl;
+        if (fl.disc) { root.innerHTML = this._flDiscHtml(); return; }
+        if (fl.edit) { root.innerHTML = this._flEditor(); return; }
+        const html = this._flHtml();
+        root.innerHTML = html || `<div class="chart-empty">${fl.data ? 'Flota nie jest skonfigurowana — ustawia ją administrator.' : fl.err ? 'Nie udało się wczytać floty: ' + dvEsc(fl.err) : 'Wczytuję flotę…'}</div>`;
+      },
+      async _flLoad() {
+        const s = this._dvS(); const fl = s.fl;
+        fl.loading = true;
+        try {
+          const r = dvResp(await dvCall(this, 'fleet_get', {}));
+          fl.data = r && r.totals && r.limits && Array.isArray(r.clusters) ? r : null; fl.err = fl.data ? '' : 'nieznana odpowiedź';
+        } catch (e) { fl.data = null; fl.err = dvErr(e); }
+        fl.loading = false; fl.at = Date.now();
+        if (this._activeTab === 'fleet' && !fl.edit && !fl.disc) this._flRender();
       },
       _flHtml() {
         const s = this._dvS(); const f = s.fl.data; const admin = this._dvAdmin();
@@ -456,41 +481,115 @@
         if (!f || (!cfgN && !admin)) return '';
         const tot = f.totals || {};
         const tile = (l, v) => `<div class="dv-tile" style="cursor:default;"><div class="n">${dvEsc(l)}</div><div class="p">${dvEsc(v)}</div></div>`;
-        const head = `<div class="dv-bar">${admin ? '<button class="dv-btn sec" data-dv="fl-edit">⚙ Skonfiguruj flotę</button>' : ''}<span class="dv-note" style="margin:0;">${dvEsc(s.fl.msg || '')}</span></div>`;
+        const kw = (v) => (v == null ? '—' : dvFmt(v, 2, ' kW')); const kwh = (v) => (v == null ? '—' : dvFmt(v, 1, ' kWh'));
+        const sec = (title, body) => `<div class="section"><div class="section-title">${title}</div><div class="chart-card full" style="padding:14px 16px;">${body}</div></div>`;
+        const head = `<div class="dv-bar">${admin ? '<button class="dv-btn sec" data-dv="fl-disc">🔍 Wyszukaj falowniki i baterie</button><button class="dv-btn sec" data-dv="fl-edit">⚙ Skonfiguruj flotę</button>' : ''}<span class="dv-note" style="margin:0;">${dvEsc(s.fl.msg || '')}</span></div>`;
         if (!cfgN) {
-          return `<div class="section"><div class="section-title">🏭 Flota</div><div class="chart-card full" style="padding:14px 16px;">${head}<div class="chart-empty">Nie skonfigurowano floty. Dodaj klastry, falowniki i baterie (do ${f.limits.inverters} falowników i ${f.limits.batteries} baterii) — etap 1 tylko pokazuje odczyty i alarmy, niczego nie zapisuje do falowników.</div></div></div>`;
+          return sec('🏭 Flota', `${head}<div class="chart-empty">Nie skonfigurowano floty. Kliknij „Wyszukaj falowniki i baterie” albo dodaj je ręcznie (do ${f.limits.inverters} falowników i ${f.limits.batteries} baterii). Flota tylko pokazuje odczyty i alarmy, niczego nie zapisuje do falowników.</div>`);
         }
-        const tiles = `<div class="dv-grid">${tile('Klastry', tot.clusters)}${tile('Falowniki', tot.inverters)}${tile('Baterie', tot.batteries)}${tile('PV razem', dvFmt(tot.pv_kw, 1, ' kW'))}${tile('Pojemność', dvFmt(tot.capacity_kwh, 1, ' kWh'))}${tile('SOC (wg pojemności)', tot.soc == null ? '—' : dvFmt(tot.soc, 0, ' %'))}${tile('Rozrzut SOC klastrów', tot.soc_spread == null ? '—' : dvFmt(tot.soc_spread, 0, ' pkt'))}</div>`;
+        const tiles = `<div class="dv-grid" style="grid-template-columns:repeat(auto-fill,minmax(130px,1fr));">${tile('Klastry', tot.clusters)}${tile('Falowniki', tot.inverters)}${tile('Baterie', tot.batteries)}${tile('PV razem', dvFmt(tot.pv_kw, 1, ' kW'))}${tile('Sieć', kw(tot.grid_kw))}${tile('Dom', kw(tot.load_kw))}${tile('Baterie — moc', kw(tot.battery_kw))}${tile('Produkcja dziś', kwh(tot.today_kwh))}${tile('Pojemność', dvFmt(tot.capacity_kwh, 1, ' kWh'))}${tile('SOC (wg pojemności)', tot.soc == null ? '—' : dvFmt(tot.soc, 0, ' %'))}${tile('Rozrzut SOC klastrów', tot.soc_spread == null ? '—' : dvFmt(tot.soc_spread, 0, ' pkt'))}</div>`;
         const issues = (f.issues || []).length ? `<div class="dv-note" style="color:var(--amber, #d98a00);">${f.issues.map((x) => '⚠ ' + dvEsc(x.text)).join('<br>')}</div>` : '';
+        const part = (label, v) => (v == null || v === '' ? '' : `, ${label} ${v}`);
         const cl = (f.clusters || []).map((c) => {
           const open = !!s.fl.open[c.id];
-          const inv = (c.inverters || []).map((i) => `<div class="dv-note" style="margin:2px 0;">⚡ ${dvEsc(i.name)} <small>(${dvEsc(i.role)})</small>: ${i.power_kw == null ? '—' : dvFmt(i.power_kw, 2, ' kW')}${i.temp_c == null ? '' : ', ' + dvFmt(i.temp_c, 0, ' °C')}${i.mode ? ', tryb ' + dvEsc(i.mode) : ''}${i.online === false ? ' — brak odpowiedzi' : ''}${i.mismatch ? ' ⚠' : ''}</div>`).join('');
-          const bat = (c.batteries || []).map((b) => `<div class="dv-note" style="margin:2px 0;">🔋 ${dvEsc(b.name)} <small>(${dvEsc(b.type)}, ${dvFmt(b.capacity_kwh, 1, ' kWh')})</small>: ${b.soc == null ? '—' : dvFmt(b.soc, 0, ' %')}${b.power_kw == null ? '' : ', ' + dvFmt(b.power_kw, 2, ' kW')}${b.temp_c == null ? '' : ', ' + dvFmt(b.temp_c, 0, ' °C')}${b.outlier != null ? ' ⚠ odstaje' : ''}</div>`).join('');
-          return `<div style="border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin:6px 0;"><div style="cursor:pointer;" data-dv="fl-toggle" data-id="${dvEsc(c.id)}">${open ? '▾' : '▸'} <b>${dvEsc(c.name)}</b> ${c.status === 'warn' ? '⚠' : '✓'} — PV ${c.pv_kw == null ? '—' : dvFmt(c.pv_kw, 1, ' kW')}, SOC ${c.soc == null ? '—' : dvFmt(c.soc, 0, ' %')}, ${dvFmt(c.capacity_kwh, 1, ' kWh')}</div>${open ? inv + bat : ''}</div>`;
+          const inv = (c.inverters || []).map((i) => `<div class="dv-note" style="margin:4px 0;">⚡ ${dvEsc(i.name)} <small>(${dvEsc(i.role)})</small>: ${kw(i.power_kw)}${part('sieć', i.grid_kw == null ? null : kw(i.grid_kw))}${part('dom', i.load_kw == null ? null : kw(i.load_kw))}${part('dziś', i.today_kwh == null ? null : kwh(i.today_kwh))}${i.temp_c == null ? '' : ', ' + dvFmt(i.temp_c, 0, ' °C')}${i.mode ? ', tryb ' + dvEsc(i.mode) : ''}${i.online === false ? ' — brak odpowiedzi' : ''}${i.mismatch ? ' ⚠' : ''}${i.fault ? `<br><span style="color:var(--amber, #d98a00);">⚠ ${dvEsc(i.fault)}</span>` : ''}</div>`).join('');
+          const bat = (c.batteries || []).map((b) => `<div class="dv-note" style="margin:4px 0;">🔋 ${dvEsc(b.name)} <small>(${dvEsc(b.type)}, ${dvFmt(b.capacity_kwh, 1, ' kWh')})</small>: ${b.soc == null ? '—' : dvFmt(b.soc, 0, ' %')}${b.power_kw == null ? '' : ', ' + kw(b.power_kw)}${b.temp_c == null ? '' : ', ' + dvFmt(b.temp_c, 0, ' °C')}${b.outlier != null ? ' ⚠ odstaje' : ''}</div>`).join('');
+          return `<div style="border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin:6px 0;"><div style="cursor:pointer;" data-dv="fl-toggle" data-id="${dvEsc(c.id)}">${open ? '▾' : '▸'} <b>${dvEsc(c.name)}</b> ${c.status === 'warn' ? '⚠' : '✓'} — PV ${c.pv_kw == null ? '—' : dvFmt(c.pv_kw, 1, ' kW')}, SOC ${c.soc == null ? '—' : dvFmt(c.soc, 0, ' %')}, ${dvFmt(c.capacity_kwh, 1, ' kWh')}${part('sieć', c.grid_kw == null ? null : kw(c.grid_kw))}${part('dom', c.load_kw == null ? null : kw(c.load_kw))}${part('dziś', c.today_kwh == null ? null : kwh(c.today_kwh))}</div>${open ? inv + bat : ''}</div>`;
         }).join('');
-        return `<div class="section"><div class="section-title">🏭 Flota</div><div class="chart-card full" style="padding:14px 16px;">${head}${tiles}${issues}${cl}</div></div>`;
+        return sec('🏭 Flota', `${head}${tiles}${issues}${cl}`) + this._flCompare(sec) + this._flLog(sec);
+      },
+      _flCompare(sec) {
+        const c = (this._dvS().fl.data || {}).compare; if (!c) return '';
+        if (c.error) return sec('📊 Porównanie falowników', `<div class="dv-note" style="margin:0;">${dvEsc(c.error)}</div>`);
+        if (!(c.rows || []).length) return sec('📊 Porównanie falowników', '<div class="dv-note" style="margin:0;">Wskaż przy falownikach encję „produkcja dziś”, żeby porównać ich produkcję.</div>');
+        const kwh = (v) => (v == null ? '—' : dvFmt(v, 1, ''));
+        const rows = c.rows.map((r) => `<tr><td style="overflow-wrap:anywhere;">${dvEsc(r.name)}${r.days30 < 30 ? `<br><small style="color:var(--muted);">dane z ${dvEsc(r.days30)} dni</small>` : ''}${r.weak ? `<br><span style="color:var(--amber, #d98a00);">⚠ słabszy o ${dvEsc(r.gap_pct)} %</span>` : ''}</td><td class="r">${kwh(r.d7)}</td><td class="r">${kwh(r.d30)}</td>${c.per_kwp ? `<td class="r">${r.d30 == null ? '—' : dvFmt(r.d30 / r.kwp, 1, '')}</td>` : ''}</tr>`).join('');
+        const how = c.common_days >= 3 && c.rows.length > 1
+          ? `Słabszy = poniżej 85 % mediany pozostałych, liczone po ${dvEsc(c.common_days)} wspólnych dniach${c.per_kwp ? ' na 1 kWp paneli' : '. Wpisz moc paneli (kWp) każdego falownika, żeby porównanie było uczciwe przy różnych instalacjach'}. Różnicę może też dawać inny kierunek paneli albo cień.`
+          : 'Do wskazania słabszego potrzeba co najmniej dwóch falowników i 3 wspólnych dni z danymi.';
+        return sec('📊 Porównanie falowników', `<table class="dv-tbl"><thead><tr><th>Falownik (kWh)</th><th class="r">7 dni</th><th class="r">30 dni</th>${c.per_kwp ? '<th class="r">na kWp</th>' : ''}</tr></thead><tbody>${rows}</tbody></table><div class="dv-note" style="margin:8px 0 0;">${how}</div>`);
+      },
+      _flLog(sec) {
+        const s = this._dvS(); const log = (s.fl.data || {}).log || [];
+        const when = (t) => { const d = new Date(t * 1000); const p = (n) => String(n).padStart(2, '0'); return isNaN(d.getTime()) ? '—' : `${p(d.getDate())}.${p(d.getMonth() + 1)} ${p(d.getHours())}:${p(d.getMinutes())}`; };
+        if (!log.length) return sec('🕘 Historia alarmów', '<div class="dv-note" style="margin:0;">Nie zapisano jeszcze żadnego alarmu.</div>');
+        const shown = s.fl.allLog ? log : log.slice(0, 10);
+        const rows = shown.map((e) => `<div class="dv-note" style="margin:4px 0;">${e.end == null ? '<b style="color:var(--amber, #d98a00);">trwa</b>' : '✓'} ${when(e.start)}${e.end == null ? '' : ' – ' + when(e.end)}: ${dvEsc(e.text)}</div>`).join('');
+        const more = log.length > 10 ? `<button class="dv-btn sec" data-dv="fl-allog">${s.fl.allLog ? 'Pokaż mniej' : `Pokaż wszystkie (${log.length})`}</button>` : '';
+        return sec('🕘 Historia alarmów', rows + more);
+      },
+      async _flDiscover() {
+        const s = this._dvS(); const fl = s.fl;
+        fl.disc = { loading: true }; this._flRender();
+        try {
+          const r = dvResp(await dvCall(this, 'fleet_discover', {}));
+          fl.disc = { inverters: (r && r.inverters) || [], batteries: (r && r.batteries) || [] };
+        } catch (e) { fl.disc = { inverters: [], batteries: [], err: dvErr(e) }; }
+        this._flRender();
+      },
+      _flDiscHtml() {
+        const d = this._dvS().fl.disc;
+        const eids = (x, keys) => keys.map((k) => x[k]).filter(Boolean).map(dvEsc).join(', ');
+        const row = (kind, x, i, icon, keys) => `<label style="display:flex;gap:8px;align-items:flex-start;margin:6px 0;cursor:pointer;"><input type="checkbox" checked data-fldisc="${kind}.${i}"><span style="min-width:0;">${icon} <b>${dvEsc(x.name)}</b><br><small style="color:var(--muted);overflow-wrap:anywhere;">${eids(x, keys)}</small></span></label>`;
+        let body;
+        if (d.loading) body = '<div class="chart-empty">Szukam falowników i baterii…</div>';
+        else {
+          const n = d.inverters.length + d.batteries.length;
+          body = d.err ? `<div class="dv-note">Błąd wyszukiwania: ${dvEsc(d.err)}</div>` : !n ? '<div class="dv-note">Nie znaleziono nowych falowników ani baterii (te już dodane są pomijane). Możesz dodać je ręcznie.</div>'
+            : `<div class="dv-note">Zaznacz, co dodać. Baterię wspólną dla kilku falowników dodaj tylko raz. Nic nie zostanie zapisane, dopóki nie klikniesz „Zapisz” w formularzu.</div>
+               ${d.inverters.map((x, i) => row('inverters', x, i, '⚡', ['pv_eid', 'grid_eid', 'load_eid', 'day_eid', 'temp_eid', 'mode_eid', 'fault_eid'])).join('')}
+               ${d.batteries.map((x, i) => row('batteries', x, i, '🔋', ['soc_eid', 'power_eid', 'temp_eid'])).join('')}`;
+          body += `<div class="dv-bar" style="margin-top:12px;">${n ? '<button class="dv-btn" data-dv="fl-disc-add">➕ Dodaj zaznaczone</button>' : ''}<button class="dv-btn sec" data-dv="fl-disc-cancel">Anuluj</button></div>`;
+        }
+        return `<div class="section"><div class="section-title">🏭 Flota — wyszukiwanie</div><div class="chart-card full" style="padding:14px 16px;">${body}</div></div>`;
+      },
+      _flBlank() {
+        const f = this._dvS().fl.data;
+        const c = JSON.parse(JSON.stringify((f && f.config) || { clusters: [], inverters: [], batteries: [] }));
+        if (!c.clusters.length) c.clusters.push({ id: 'k1', name: 'Klaster 1', meter: 'sum' });
+        return c;
+      },
+      _flNew(kind, extra) {
+        const e = this._dvS().fl.edit; const lim = ((this._dvS().fl.data || {}).limits) || { inverters: 10, batteries: 30, clusters: 10 };
+        const arr = e[kind]; if (arr.length >= lim[kind]) return;
+        const p = kind === 'inverters' ? 'f' : 'b'; let n = arr.length + 1; while (arr.some((x) => x.id === p + n)) n++;
+        const base = kind === 'inverters'
+          ? { name: 'Falownik ' + (arr.length + 1), role: 'single', pv_eid: '', power_eid: '', temp_eid: '', mode_eid: '', grid_eid: '', load_eid: '', day_eid: '', fault_eid: '', kwp: 0 }
+          : { name: 'Bateria ' + (arr.length + 1), capacity_kwh: 5, type: 'LV', soc_eid: '', power_eid: '', temp_eid: '' };
+        arr.push(Object.assign(base, extra || {}, { id: p + n, cluster: e.clusters[0] ? e.clusters[0].id : '' }));
       },
       _flClick(a, t) {
-        const s = this._dvS(); const fl = s.fl; const f = fl.data;
-        if (a === 'fl-toggle') { fl.open[t.dataset.id] = !fl.open[t.dataset.id]; this._dvRender(); return; }
-        if (a === 'fl-edit') { const c = JSON.parse(JSON.stringify((f && f.config) || { clusters: [], inverters: [], batteries: [] })); if (!c.clusters.length) c.clusters.push({ id: 'k1', name: 'Klaster 1' }); fl.edit = c; this._dvRender(); return; }
-        if (a === 'fl-cancel') { fl.edit = null; this._dvRender(); return; }
+        const s = this._dvS(); const fl = s.fl;
+        if (a === 'fl-toggle') { fl.open[t.dataset.id] = !fl.open[t.dataset.id]; this._flRender(); return; }
+        if (a === 'fl-allog') { fl.allLog = !fl.allLog; this._flRender(); return; }
+        if (a === 'fl-edit') { fl.edit = this._flBlank(); this._flRender(); return; }
+        if (a === 'fl-cancel') { fl.edit = null; this._flRender(); return; }
+        if (a === 'fl-disc') { this._flCollect(); this._flDiscover(); return; }
+        if (a === 'fl-disc-cancel') { fl.disc = null; this._flRender(); return; }
+        if (a === 'fl-disc-add') {
+          const root = this._el('fleetRoot'); const d = fl.disc || {};
+          const picked = Array.from(root.querySelectorAll('[data-fldisc]')).filter((n) => n.checked).map((n) => n.dataset.fldisc.split('.'));
+          if (!fl.edit) fl.edit = this._flBlank();
+          // wyszukiwanie dobiera tylko encje — bez pojemności; 0 kWh nie udaje znanej wartości
+          picked.forEach(([kind, i]) => { const x = d[kind] && d[kind][+i]; if (x) this._flNew(kind, kind === 'batteries' ? Object.assign({ capacity_kwh: 0 }, x) : x); });
+          fl.disc = null; this._flRender(); return;
+        }
         if (!fl.edit) return;
         this._flCollect();
-        const lim = (f && f.limits) || { inverters: 10, batteries: 30, clusters: 10 }; const e = fl.edit;
+        const lim = ((fl.data || {}).limits) || { inverters: 10, batteries: 30, clusters: 10 }; const e = fl.edit;
         const nextId = (arr, p) => { let n = arr.length + 1; while (arr.some((x) => x.id === p + n)) n++; return p + n; };
-        if (a === 'fl-add-cl' && e.clusters.length < lim.clusters) e.clusters.push({ id: nextId(e.clusters, 'k'), name: 'Klaster ' + (e.clusters.length + 1) });
-        else if (a === 'fl-add-inv' && e.inverters.length < lim.inverters) e.inverters.push({ id: nextId(e.inverters, 'f'), name: 'Falownik ' + (e.inverters.length + 1), cluster: e.clusters[0] ? e.clusters[0].id : '', role: 'single', pv_eid: '', power_eid: '', temp_eid: '', mode_eid: '' });
-        else if (a === 'fl-add-bat' && e.batteries.length < lim.batteries) e.batteries.push({ id: nextId(e.batteries, 'b'), name: 'Bateria ' + (e.batteries.length + 1), cluster: e.clusters[0] ? e.clusters[0].id : '', capacity_kwh: 5, type: 'LV', soc_eid: '', power_eid: '', temp_eid: '' });
+        if (a === 'fl-add-cl' && e.clusters.length < lim.clusters) e.clusters.push({ id: nextId(e.clusters, 'k'), name: 'Klaster ' + (e.clusters.length + 1), meter: 'sum' });
+        else if (a === 'fl-add-inv') this._flNew('inverters');
+        else if (a === 'fl-add-bat') this._flNew('batteries');
         else if (a === 'fl-del') { const k = t.dataset.k; const i = +t.dataset.i; if (e[k]) e[k].splice(i, 1); }
         else if (a === 'fl-save') { this._flSave(); return; }
-        this._dvRender();
+        this._flRender();
       },
       _flCollect() {
-        const root = this._el('devRoot'); const e = this._dvS().fl.edit; if (!root || !e) return;
+        const root = this._el('fleetRoot'); const e = this._dvS().fl.edit; if (!root || !e) return;
         root.querySelectorAll('[data-flf]').forEach((n) => {
           const [k, i, f] = n.dataset.flf.split('.'); const it = e[k] && e[k][+i]; if (!it) return;
-          it[f] = f === 'capacity_kwh' ? (parseFloat(String(n.value).replace(',', '.')) || 0) : n.value;
+          it[f] = f === 'capacity_kwh' || f === 'kwp' ? (parseFloat(String(n.value).replace(',', '.')) || 0) : n.value;
         });
       },
       async _flSave() {
@@ -498,25 +597,42 @@
         try {
           s.fl.data = dvResp(await dvCall(this, 'fleet_set', { fleet: s.fl.edit })) || s.fl.data;
           s.fl.edit = null; s.fl.msg = 'Zapisano konfigurację floty.';
+          this._flRender();
+          this._flLoad();                       // porównanie produkcji liczy się przy odczycie
+          return;
         } catch (e) { s.fl.msg = 'Błąd zapisu: ' + dvErr(e); }
-        this._dvRender();
+        this._flRender();
       },
       _flEditor() {
         const e = this._dvS().fl.edit; const lim = (this._dvS().fl.data || {}).limits || { inverters: 10, batteries: 30, clusters: 10 };
-        const inp = (k, i, f, v, w, ph) => `<input data-flf="${k}.${i}.${f}" value="${dvEsc(v == null ? '' : v)}" placeholder="${dvEsc(ph || '')}" style="width:${w || 150}px;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:4px 6px;">`;
-        const clSel = (k, i, v) => `<select data-flf="${k}.${i}.cluster" style="background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:4px 6px;">${e.clusters.map((c) => `<option value="${dvEsc(c.id)}" ${c.id === v ? 'selected' : ''}>${dvEsc(c.name)}</option>`).join('')}</select>`;
-        const sel = (k, i, f, v, opts) => `<select data-flf="${k}.${i}.${f}" style="background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:4px 6px;">${opts.map((o) => `<option ${o === v ? 'selected' : ''}>${o}</option>`).join('')}</select>`;
-        const del = (k, i) => `<button class="dv-btn sec" data-dv="fl-del" data-k="${k}" data-i="${i}">🗑</button>`;
-        const row = (x) => `<div style="margin:4px 0;display:flex;flex-wrap:wrap;gap:6px;align-items:center;">${x}</div>`;
-        const cls = e.clusters.map((c, i) => row(`🗂 ${inp('clusters', i, 'name', c.name, 160)}${e.clusters.length > 1 ? del('clusters', i) : ''}`)).join('');
-        const invs = e.inverters.map((x, i) => row(`⚡ ${inp('inverters', i, 'name', x.name, 130)}${clSel('inverters', i, x.cluster)}${sel('inverters', i, 'role', x.role, ['single', 'master', 'slave'])}${inp('inverters', i, 'pv_eid', x.pv_eid, 170, 'sensor.pv_moc')}${inp('inverters', i, 'power_eid', x.power_eid, 170, 'sensor.moc')}${inp('inverters', i, 'temp_eid', x.temp_eid, 170, 'sensor.temp')}${inp('inverters', i, 'mode_eid', x.mode_eid, 170, 'select.tryb')}${del('inverters', i)}`)).join('');
-        const bats = e.batteries.map((x, i) => row(`🔋 ${inp('batteries', i, 'name', x.name, 130)}${clSel('batteries', i, x.cluster)}${sel('batteries', i, 'type', x.type, ['LV', 'HV'])}${inp('batteries', i, 'capacity_kwh', x.capacity_kwh, 60, 'kWh')}${inp('batteries', i, 'soc_eid', x.soc_eid, 170, 'sensor.soc')}${inp('batteries', i, 'power_eid', x.power_eid, 170, 'sensor.moc')}${inp('batteries', i, 'temp_eid', x.temp_eid, 170, 'sensor.temp')}${del('batteries', i)}`)).join('');
+        const css = 'width:100%;box-sizing:border-box;min-width:0;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:5px 6px;';
+        const fld = (label, html) => `<label style="display:flex;flex-direction:column;gap:2px;font-size:11px;color:var(--muted);min-width:0;">${label}${html}</label>`;
+        const inp = (k, i, f, v, list, ph) => `<input data-flf="${k}.${i}.${f}" value="${dvEsc(v == null ? '' : v)}" placeholder="${dvEsc(ph || '')}" ${list ? `list="${list}"` : ''} style="${css}">`;
+        const sel = (k, i, f, v, opts) => `<select data-flf="${k}.${i}.${f}" style="${css}">${opts.map(([o, l]) => `<option value="${dvEsc(o)}" ${o === v ? 'selected' : ''}>${dvEsc(l)}</option>`).join('')}</select>`;
+        const del = (k, i) => `<button class="dv-btn sec" data-dv="fl-del" data-k="${k}" data-i="${i}">🗑 Usuń</button>`;
+        const card = (k, i, x) => `<div style="border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:8px 0;"><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;align-items:end;">${x}${del(k, i)}</div></div>`;
+        const clOpts = e.clusters.map((c) => [c.id, c.name]);
+        const ids = (dom) => Object.keys((this._hass && this._hass.states) || {}).filter((id) => id.startsWith(dom + '.')).sort().map((id) => `<option value="${dvEsc(id)}"></option>`).join('');
+        const cls = e.clusters.map((c, i) => `<div style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0;align-items:end;"><div style="flex:1 1 150px;min-width:0;">${fld('Nazwa klastra', inp('clusters', i, 'name', c.name))}</div><div style="flex:1 1 170px;min-width:0;">${fld('Sieć i dom liczone', sel('clusters', i, 'meter', c.meter || 'sum', [['sum', 'jako suma falowników'], ['master', 'tylko z mastera']]))}</div>${e.clusters.length > 1 ? del('clusters', i) : ''}</div>`).join('');
+        const invs = e.inverters.map((x, i) => card('inverters', i, [
+          fld('⚡ Nazwa', inp('inverters', i, 'name', x.name)), fld('Klaster', sel('inverters', i, 'cluster', x.cluster, clOpts)),
+          fld('Rola', sel('inverters', i, 'role', x.role, [['single', 'single'], ['master', 'master'], ['slave', 'slave']])),
+          fld('Moc paneli (kWp)', inp('inverters', i, 'kwp', x.kwp || '', '', 'np. 6,5')),
+          ...[['pv_eid', 'Moc PV', 'fl-sensors'], ['power_eid', 'Moc falownika', 'fl-sensors'], ['grid_eid', 'Moc sieci', 'fl-sensors'], ['load_eid', 'Moc domu', 'fl-sensors'],
+              ['day_eid', 'Produkcja dziś', 'fl-sensors'], ['temp_eid', 'Temperatura', 'fl-sensors'], ['mode_eid', 'Tryb pracy', 'fl-selects'], ['fault_eid', 'Kod błędu', 'fl-sensors']]
+            .map(([f, l, list]) => fld(l, inp('inverters', i, f, x[f], list, list === 'fl-selects' ? 'select.…' : 'sensor.…')))].join(''))).join('');
+        const bats = e.batteries.map((x, i) => card('batteries', i, [
+          fld('🔋 Nazwa', inp('batteries', i, 'name', x.name)), fld('Klaster', sel('batteries', i, 'cluster', x.cluster, clOpts)),
+          fld('Typ', sel('batteries', i, 'type', x.type, [['LV', 'LV'], ['HV', 'HV']])), fld('Pojemność (kWh)', inp('batteries', i, 'capacity_kwh', x.capacity_kwh)),
+          fld('SOC', inp('batteries', i, 'soc_eid', x.soc_eid, 'fl-sensors', 'sensor.…')), fld('Moc', inp('batteries', i, 'power_eid', x.power_eid, 'fl-sensors', 'sensor.…')),
+          fld('Temperatura', inp('batteries', i, 'temp_eid', x.temp_eid, 'fl-sensors', 'sensor.…'))].join(''))).join('');
         return `<div class="section"><div class="section-title">🏭 Flota — konfiguracja</div><div class="chart-card full" style="padding:14px 16px;">
-          <div class="dv-note">Etap 1: tylko odczyt — nic nie jest zapisywane do falowników. Falowniki i baterie są niezależne: każdy element wskazuje swój klaster (jedna bateria może należeć do klastra wielu falowników). Moc w W lub kW (przeliczane automatycznie).</div>
+          <datalist id="fl-sensors">${ids('sensor')}</datalist><datalist id="fl-selects">${ids('select')}</datalist>
+          <div class="dv-note">Tylko odczyt — nic nie jest zapisywane do falowników. Falowniki pracujące razem daj do jednego klastra i ustaw jednego mastera. Jednostki (W/kW, Wh/kWh) przeliczają się same. „Sieć i dom”: wybierz „tylko z mastera”, jeśli master pokazuje już całość — inaczej wartości policzą się podwójnie (porównaj z licznikiem).</div>
           <b>Klastry</b>${cls}<button class="dv-btn sec" data-dv="fl-add-cl" ${e.clusters.length >= lim.clusters ? 'disabled' : ''}>➕ Klaster</button>
-          <div style="margin-top:10px;"><b>Falowniki</b> (${e.inverters.length}/${lim.inverters})</div>${invs}<button class="dv-btn sec" data-dv="fl-add-inv" ${e.inverters.length >= lim.inverters ? 'disabled' : ''}>➕ Falownik</button>
-          <div style="margin-top:10px;"><b>Baterie</b> (${e.batteries.length}/${lim.batteries})</div>${bats}<button class="dv-btn sec" data-dv="fl-add-bat" ${e.batteries.length >= lim.batteries ? 'disabled' : ''}>➕ Bateria</button>
-          <div class="dv-bar" style="margin-top:12px;"><button class="dv-btn" data-dv="fl-save">💾 Zapisz</button><button class="dv-btn sec" data-dv="fl-cancel">Anuluj</button></div></div></div>`;
+          <div style="margin-top:12px;"><b>Falowniki</b> (${e.inverters.length}/${lim.inverters})</div>${invs}<button class="dv-btn sec" data-dv="fl-add-inv" ${e.inverters.length >= lim.inverters ? 'disabled' : ''}>➕ Falownik</button>
+          <div style="margin-top:12px;"><b>Baterie</b> (${e.batteries.length}/${lim.batteries})</div>${bats}<button class="dv-btn sec" data-dv="fl-add-bat" ${e.batteries.length >= lim.batteries ? 'disabled' : ''}>➕ Bateria</button>
+          <div class="dv-bar" style="margin-top:12px;"><button class="dv-btn" data-dv="fl-save">💾 Zapisz</button><button class="dv-btn sec" data-dv="fl-disc">🔍 Wyszukaj</button><button class="dv-btn sec" data-dv="fl-cancel">Anuluj</button></div></div></div>`;
       },
       _dvClick(ev) {
         const t = ev.target && ev.target.closest ? ev.target.closest('[data-dv]') : null; if (!t) return;
@@ -701,6 +817,6 @@
     });
   };
   install.contract = 1;
-  install.version = '0.9.6.15';
+  install.version = '0.9.6.16';
   window.__bmsDevicesInstall = install;
 })();

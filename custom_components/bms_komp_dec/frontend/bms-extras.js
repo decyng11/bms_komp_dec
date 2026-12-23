@@ -9,6 +9,15 @@
     const BMS_INFO = { card: shared.version || '', url: shared.urlVersion || '' };
     // Co nowego po aktualizacji: pokazywane raz na przeglądarkę, po zmianie wersji karty. Dopisuj nową wersję na górze.
     const WHATS_NEW = {
+      '0.9.6.16': {
+        items: [
+          ['Ładowanie z sieci poprawione', '„Kończ ładowanie z sieci po celu” bierze teraz cel trwającego okna, a nie ostatniego z planu. Na nowym serwerze bez prognozy zużycia EMS ładuje do ustawionego celu i nie proponuje sprzedaży z baterii. Po każdym oknie jedno zdanie, dlaczego nie naładowało do celu. Jeśli wyłączyłeś przełącznik „Kończ ładowanie z sieci po celu”, możesz go włączyć.'],
+          ['Ceny 2027 i planowane wyłączenia', 'Nowe ceny gotowych taryf przełączają się same od 1.01.2027. Po włączeniu EMS sprawdza planowane wyłączenia prądu i pyta, czy przed nimi naładować baterię.'],
+          ['Nowe alarmy i dzienniki', 'Zanik pojedynczej fazy, przeciążona faza, grzałka i duże zużycie pompy ciepła, licznik falownika, który stoi, oraz dziennik zaników prądu do reklamacji.'],
+          ['Karta na tablet i dzień wstecz', 'Nowa karta „Centrum Energii — tablet na ścianę” oraz w zakładce Plan przegląd wybranego dnia godzina po godzinie.'],
+          ['Więcej w Ustawieniach', 'Telefon do powiadomień z listy, pytania głosowe do Assist, licznik gwarancji baterii, miesięczne dane od operatora, flota falowników w osobnej zakładce i prostsze zakładki Zysk, Plan i Rachunek.'],
+        ]
+      },
       '0.9.6.15': {
         items: [
           ['Prostsza zakładka Zysk', 'Zysk pokazuje tylko dzisiejszy bilans, oszczędność z 30 dni, to, co EMS zrobił dziś, i dwa odnośniki. Funkcje automatyczne i porady są w Ustawienia → EMS, cel i raport miesięczny w Ustawienia → Rachunek za prąd, a oszczędności, trafność prognoz, symulacja, bateria i pełny dziennik w Ustawienia → Analizy i narzędzia.'],
@@ -166,6 +175,13 @@
 
     const EX_CSS = `
       .ex-sum { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 10px; }
+      #outageRoot .sb-act button { border:0; min-height:0; }
+      #voiceRoot ul { margin:8px 0; padding-left:20px; }
+      #exWarrBox summary { cursor:pointer; margin-top:10px; font-weight:600; }
+      #exWarrBox .wf { display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end; margin-top:8px; }
+      #exWarrBox label { display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--muted); min-width:0; }
+      #exWarrBox input { background:var(--input-bg); color:var(--text); border:1px solid var(--line); border-radius:10px; padding:8px 10px; font:inherit; width:150px; max-width:100%; box-sizing:border-box; }
+      #outageRoot input, #outageRoot select { background:var(--input-bg); color:var(--text); border:1px solid var(--line); border-radius:10px; padding:8px 12px; font:inherit; min-width:0; width:min(260px,100%); box-sizing:border-box; }
       #osdRoot input, #osdRoot select { background:var(--input-bg); color:var(--text); border:1px solid var(--line); border-radius:10px; padding:8px 12px; font:inherit; min-width:0; width:min(230px,62%); box-sizing:border-box; }
       #osdRoot select[data-osf="meter"] { flex:1; }
       #pgeRoot input, #pgeRoot select { background:var(--input-bg); color:var(--text); border:1px solid var(--line); border-radius:10px; padding:8px 12px; font:inherit; min-width:0; width:min(230px,62%); box-sizing:border-box; }
@@ -231,8 +247,168 @@
         this._safe(() => this._exBill());
         this._safe(() => this._exPge());
         this._safe(() => this._exOsd());
+        this._safe(() => this._exOutage());
+        this._safe(() => this._exVoice());
         this._safe(() => this._exMonitor());
         this._safe(() => this._exScore());
+      },
+      // ------------------------------------------------------------ Ustawienia → Pytania głosowe (stan z monitor_status)
+      _exVoice() {
+        if (this._activeTab !== 'voice') return;
+        const root = this._el('voiceRoot'); if (!root) return;
+        const st = this._hass.states[this._eid('sensor', 'monitor_status')];
+        const attr = st && st.attributes && st.attributes.voice;
+        if (!attr) { root.innerHTML = '<div class="chart-empty">Zaktualizuj integrację i zrestartuj Home Assistant.</div>'; root.dataset.key = ''; return; }
+        const ex = this._exS(), s = ex.voice || (ex.voice = { saved: null, seen: '', busy: false, err: '' });
+        const raw = JSON.stringify(attr);
+        if (s.saved && raw !== s.seen) s.saved = null;            // sensor dogonił zapis
+        s.seen = raw;
+        const v = s.saved || attr, admin = this._dgIsAdmin();
+        const key = JSON.stringify([v, admin, s.busy, s.err]);
+        if (root.dataset.key === key) return;
+        root.dataset.key = key;
+        const ask = ['ile mam w baterii?', 'czy mogę włączyć pralkę?', 'ile dziś wyprodukowaliśmy prądu?', 'ile teraz kosztuje prąd?', 'czy będzie wyłączenie prądu?'];
+        let h = `<div class="px-sec" style="font-weight:600;">Pytania głosowe (Assist)</div>
+          <div class="ex-note">Asystent Home Assistant odpowie po polsku na pytania o dom. EMS tylko odpowiada — niczym nie steruje.</div>
+          <ul>${ask.map((q) => `<li>„${q}”</li>`).join('')}</ul>
+          <div style="margin:8px 0;">Stan: <b>${v.enabled ? 'Włączone' : 'Wyłączone'}</b></div>`;
+        const err = s.err || v.error;
+        if (err) h += `<div class="ex-sum"><span class="ex-chip warn" style="white-space:normal;">⚠ ${exEsc(err)}</span></div>`;
+        if (admin) h += `<button type="button" class="btn" style="padding:8px 18px;" data-voice="${v.enabled ? 'off' : 'on'}"${s.busy ? ' disabled' : ''}>${v.enabled ? 'Wyłącz' : 'Włącz'}</button>
+          <div class="ex-note">Włączenie tworzy plik custom_sentences/pl/bms_komp_dec.yaml w konfiguracji Home Assistanta. W Assist wybierz język polski. Pytać można pisząc; do mówienia potrzebne jest rozpoznawanie mowy w Home Assistant.</div>`;
+        root.innerHTML = h;
+        const b = root.querySelector('[data-voice]');
+        if (b) b.addEventListener('click', async () => {
+          s.busy = true; s.err = ''; this._exVoice();
+          try {
+            const res = exResp(await exCall(this, 'voice_set', { enabled: b.dataset.voice === 'on' }));
+            if (res && typeof res.enabled === 'boolean') s.saved = res;
+          } catch (e) { s.err = exErr(e); }
+          s.busy = false; this._exVoice();
+        });
+      },
+      // ------------------------------------------------------------ Ustawienia → Wyłączenia prądu (dane z usług outage_watch_*)
+      async _exOutageCall(service, data) {
+        const ex = this._exS(), s = ex.outage || (ex.outage = { data: null, at: 0, loading: false, err: '' });
+        if (s.loading) return;
+        s.loading = true; s.err = '';
+        this._exOutage();
+        try { s.data = exResp(await exCall(this, service, data)); }
+        catch (e) { s.err = exErr(e); }
+        finally { s.loading = false; s.at = Date.now(); this._exOutage(); }
+      },
+      _exOutage() {
+        if (this._activeTab !== 'outage') return;
+        const root = this._el('outageRoot'); if (!root) return;
+        const ex = this._exS(), s = ex.outage || (ex.outage = { data: null, at: 0, loading: false, err: '' }), admin = this._dgIsAdmin();
+        const lg = ex.outlog || (ex.outlog = { items: null, at: 0, loading: false, err: '' });
+        if (!lg.loading && Date.now() - lg.at > 60000) this._exOutLogLoad();
+        if (!s.loading && Date.now() - s.at > 60000) { this._exOutageCall('outage_watch_get'); return; }
+        const key = JSON.stringify([s.at, s.err, s.loading, admin, lg.at, lg.err]);
+        if (root.dataset.key === key) return;
+        const typing = root.querySelector('[data-owf="address"]');
+        if (typing && this.shadowRoot.activeElement === typing && !s.err) return;       // nie przebudowujemy pola pod palcami
+        root.dataset.key = key;
+        root.innerHTML = this._exOutageHtml(s, admin) + this._exOutLogHtml(lg);
+        const copy = root.querySelector('[data-olcopy]');
+        if (copy) copy.addEventListener('click', () => this._exOutLogCopy());
+        root.querySelectorAll('[data-ow]').forEach((b) => b.addEventListener('click', () => {
+          const a = b.dataset.ow;
+          if (a === 'on' || a === 'off') this._exOutageCall('outage_watch_set', { enabled: a === 'on' });
+          else if (a === 'save') {
+            const addr = root.querySelector('[data-owf="address"]'), op = root.querySelector('[data-owf="operator"]');
+            this._exOutageCall('outage_watch_set', { address: addr ? addr.value : '', operator: op ? op.value : '' });
+          } else if (a === 'yes' || a === 'no') {
+            (this._outageSaid || (this._outageSaid = {}))[b.dataset.key] = a;
+            this._exOutageCall('outage_decision', { key: b.dataset.key, approve: a === 'yes' });
+          }
+        }));
+      },
+      _exOutageHtml(s, admin) {
+        const d = s.data, dis = s.loading ? ' disabled' : '';
+        let h = '<div class="px-sec" style="font-weight:600;">Planowane wyłączenia prądu</div>';
+        if (s.err) h += `<div class="ex-sum"><span class="ex-chip warn" style="white-space:normal;">⚠ ${exEsc(s.err)}</span></div>`;
+        if (!d) return h + '<div class="chart-empty">Ładowanie…</div>';
+        if (!d.enabled) {
+          h += '<div class="px-note">EMS sam ustali adres z lokalizacji Home Assistant i operatora, a o zapowiedzianym wyłączeniu zapyta, czy przygotować baterię. Bez Twojej zgody nic nie przełączy.</div>'
+            + '<div class="px-note">Po włączeniu lokalizacja domu trafia do państwowego geoportalu (GUGiK), a miejscowość i ulica do strony operatora.</div>';
+          return h + (admin ? `<div class="ex-sum"><button class="btn" data-ow="on" style="padding:8px 18px;"${dis}>${s.loading ? 'Sprawdzam…' : 'Włącz'}</button></div>` : '<div class="px-note">Włączyć może administrator.</div>');
+        }
+        if (d.error) h += `<div class="ex-sum"><span class="ex-chip warn" style="white-space:normal;">⚠ ${exEsc(d.error)}</span></div>`;
+        const line = (l, v) => `<div class="ex-prop"><span>${l}</span><span style="text-align:right;"><b>${v}</b></span></div>`;
+        const when = d.checked ? `${d.checked.slice(8, 10)}.${d.checked.slice(5, 7)} ${d.checked.slice(11, 16)}` : '—';
+        h += '<div class="ex-lines">' + line('Adres', exEsc(d.address || 'jeszcze nieustalony'))
+          + line('Operator', exEsc(d.operator_name || 'jeszcze nieustalony') + (d.operator_name && d.operator_auto ? ' <small style="color:var(--muted);">(wykryty)</small>' : ''))
+          + line('Ostatnie sprawdzenie', exEsc(when)) + '</div>';
+        const items = Array.isArray(d.items) ? d.items : [];
+        h += '<div class="px-sec" style="font-weight:600;margin-top:12px;">Zapowiedziane (7 dni)</div>';
+        if (!items.length) h += `<div class="px-note">${d.checked && !d.error ? 'Operator nie zapowiada wyłączeń pod tym adresem.' : 'Brak danych.'}</div>`;
+        items.forEach((i) => {
+          const state = i.status === 'yes' ? (i.ready ? '✅ przygotowuję baterię' : '✅ bateria zostanie przygotowana') : i.status === 'no' ? 'nie przygotowuję' : 'czeka na Twoją decyzję';
+          const btn = (a, label, main) => `<button class="btn${main ? '' : ' ghost'}" data-ow="${a}" data-key="${exEsc(i.key)}" style="padding:6px 12px;"${dis}>${label}</button>`;
+          h += `<div class="px-row"><div class="nm"><b>${exEsc(i.when)}</b><small>${exEsc(state)}${i.uncertain ? ' · nie wiadomo na pewno, czy obejmuje Twój numer' : ''}${i.note ? ' · ' + exEsc(i.note) : ''}</small>${i.desc ? `<small>${exEsc(i.desc)}</small>` : ''}</div>`
+            + (admin ? '<span class="sb-act">' + (i.status !== 'yes' ? btn('yes', 'Przygotuj baterię', true) : '') + (i.status !== 'no' ? btn('no', i.status === 'yes' ? 'Zrezygnuj' : 'Nie teraz', false) : '') + '</span>' : '') + '</div>';
+        });
+        h += '<div class="px-note">Po zgodzie: ładowanie z sieci do 100% w najtańszych godzinach (najwyżej 14 h przed wyłączeniem), bez sprzedaży z baterii, a na falownikach Deye także bez rozładowania aż do wyłączenia.</div>';
+        if (!admin) return h;
+        const ops = (Array.isArray(d.operators) ? d.operators : []).map((o) => `<option value="${exEsc(o.key)}"${o.key === d.operator_setting ? ' selected' : ''}>${exEsc(o.name)}</option>`).join('');
+        h += '<div class="px-sec" style="font-weight:600;margin-top:12px;">Gdy wykrycie się myli</div>'
+          + `<div class="px-row"><div class="nm">Operator</div><select data-owf="operator"><option value="">wykryj sam</option>${ops}</select></div>`
+          + `<div class="px-row"><div class="nm">Adres<small>puste = z lokalizacji Home Assistant</small></div><input data-owf="address" type="text" maxlength="120" placeholder="Miejscowość, ulica numer" value="${exEsc(d.address_setting || '')}"/></div>`
+          + `<div class="ex-sum" style="margin-top:8px;"><button class="btn" data-ow="save" style="padding:7px 14px;"${dis}>${s.loading ? 'Sprawdzam…' : 'Zapisz i sprawdź'}</button><button class="btn ghost" data-ow="off" style="padding:7px 14px;"${dis}>Wyłącz</button></div>`;
+        return h;
+      },
+      // ---------------- dziennik zaników (usługa outage_log_get) — pod zapowiedziami, działa też przy wyłączonych zapowiedziach
+      async _exOutLogLoad() {
+        const lg = this._exS().outlog;
+        lg.loading = true;
+        try { const r = exResp(await exCall(this, 'outage_log_get', {})); lg.items = r && Array.isArray(r.items) ? r.items : []; lg.err = ''; }
+        catch (e) { lg.err = exErr(e); }
+        finally { lg.loading = false; lg.at = Date.now(); this._exOutage(); }
+      },
+      // czas jak zapisany przez HA (strefa domu) — bez przeliczania na strefę przeglądarki
+      _exOutLogParts(i) {
+        const d = (v) => { const m = /^(\d{4})-(\d\d)-(\d\d)T(\d\d:\d\d)/.exec(String(v || '')); return m ? { day: m[3] + '.' + m[2], year: m[1], hm: m[4] } : null; };
+        const a = d(i.start), b = d(i.end);
+        const dur = (n) => (n === null || n === undefined ? '' : n < 60 ? `${n} min` : `${Math.floor(n / 60)} h ${n % 60} min`);
+        const ph = String(i.phases || '');
+        const where = i.full ? 'cała sieć' : (ph.includes(',') ? 'fazy ' : 'faza ') + ph;
+        return { a, b, dur: dur(i.minutes), where, end: b ? (b.day === (a && a.day) ? b.hm : `${b.day} ${b.hm}`) : (i.ongoing ? 'trwa' : 'koniec niezapisany') };
+      },
+      _exOutLogHtml(lg) {
+        let h = '<div class="px-sec" style="font-weight:600;margin-top:16px;">Dziennik zaników prądu</div>';
+        if (lg.err) return h + `<div class="ex-sum"><span class="ex-chip warn" style="white-space:normal;">⚠ ${exEsc(lg.err)}</span></div>`;
+        if (!lg.items) return h + '<div class="chart-empty">Ładowanie…</div>';
+        const note = '<div class="px-note">Zapisywane są zaniki trwające co najmniej minutę i tylko wtedy, gdy Home Assistant w tym czasie działa (wyjście awaryjne falownika lub UPS).</div>';
+        if (!lg.items.length) return h + '<div class="px-note">Nie zapisano żadnego zaniku.</div>' + note;
+        const n = lg.items.length, total = lg.items.reduce((t, i) => t + (Number(i.minutes) || 0), 0);
+        const word = n === 1 ? 'zanik' : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'zaniki' : 'zaników');
+        h += `<div class="ex-sum"><span class="ex-chip">${n} ${word} · łącznie ${this._exOutLogParts({ minutes: total }).dur}</span><button class="btn ghost" data-olcopy="1" style="padding:6px 12px;">Kopiuj (do reklamacji)</button></div>`;
+        lg.items.slice(0, 30).forEach((i) => {
+          const p = this._exOutLogParts(i);
+          if (!p.a) return;
+          const more = [p.where, exNum(i.kwh) !== null ? `z baterii ok. ${exFmt(i.kwh, 1, ' kWh')}` : '', exNum(i.soc0) !== null && exNum(i.soc1) !== null ? `SOC ${Math.round(i.soc0)}% → ${Math.round(i.soc1)}%` : ''].filter(Boolean).join(' · ');
+          h += `<div class="px-row"><div class="nm"><b>${exEsc(p.a.day)} ${exEsc(p.a.hm)}${p.b ? '–' : ' · '}${exEsc(p.end)}</b><small>${exEsc(more)}</small></div><span>${exEsc(p.dur)}</span></div>`;
+        });
+        if (n > 30) h += `<div class="px-note">Pokazane 30 najnowszych z ${n}; „Kopiuj” bierze wszystkie.</div>`;
+        return h + note;
+      },
+      async _exOutLogCopy() {
+        const lg = this._exS().outlog; if (!lg || !lg.items || !lg.items.length) return;
+        const out = ['Zaniki zasilania zapisane przez EMS (Home Assistant):'];
+        lg.items.forEach((i) => {
+          const p = this._exOutLogParts(i);
+          if (!p.a) return;
+          const from = `${p.a.day}.${p.a.year} ${p.a.hm}`, to = p.b ? `${p.b.day}.${p.b.year} ${p.b.hm}` : p.end;
+          out.push(`- ${from} – ${to}${p.dur ? ', ' + p.dur : ''}, ${p.where}${i.full ? ' (' + i.phases + ')' : ''}`);
+        });
+        try {
+          if (!navigator.clipboard || !navigator.clipboard.writeText) throw new Error('schowek niedostępny');
+          await navigator.clipboard.writeText(out.join('\n'));
+          this._showToast('✅ Skopiowano listę zaników');
+        } catch (e) {
+          this._showToast('❌ Nie udało się skopiować — ' + exErr(e), true);
+        }
       },
       // ------------------------------------------------------------ Ustawienia → Konto PGE (logowanie komendą websocket: usługa trafiłaby z hasłem do historii HA)
       _exPgeState() {
@@ -489,7 +665,7 @@
         const t = this._activeTab;
         this._exInsights();
         if (t === 'bill' || t === 'tools') this._exReport();   // raport: Rachunek za prąd (albo Analizy, gdy Rachunek wyłączony)
-        if (t === 'tools') this._exHealth();
+        if (t === 'tools') { this._exHealth(); this._safe(() => this._exWarranty()); }
       },
 
       // ------------------------------------------------------------ ocena prognoz na historii (Ustawienia → Modele → dół)
@@ -535,7 +711,7 @@
       // ------------------------------------------------------------ zakładka Rachunek (Ustawienia → Rachunek): prognoza rachunku za prąd
       _exBillState() {
         const ex = this._exS();
-        if (!ex.bill) ex.bill = { data: null, at: 0, loading: false, err: '', view: 'forecast', edit: false, zones: [], busy: false };
+        if (!ex.bill) ex.bill = { data: null, at: 0, loading: false, err: '', view: 'forecast', sub: 'main', edit: false, zones: [], busy: false };
         return ex.bill;
       },
       async _exBillLoad(force) {
@@ -556,7 +732,9 @@
         const admin = this._dgIsAdmin();
         if (!s.data && !s.loading && !s.err) { this._exBillLoad(true); }
         else if (!s.edit && Date.now() - s.at > 300000) this._exBillLoad(false);
-        const key = JSON.stringify([s.at, s.err, s.view, s.edit, s.busy, admin, s.edit ? s.zones : 0]);
+        const view = s.edit ? 'edit' : s.sub === 'hist' ? 'hist' : 'main';
+        if (root.parentElement) root.parentElement.dataset.sub = view;   // raport miesięczny i kafelki PGE tylko pod „Historia i faktury”
+        const key = JSON.stringify([s.at, s.err, s.view, view, s.busy, admin, s.edit ? s.zones : 0, s.allInv]);
         if (root.dataset.key === key) return;
         const keepScroll = s.edit && root.dataset.bound ? 1 : 0;
         root.dataset.key = key;
@@ -576,6 +754,8 @@
           const s = this._exBillState(), a = t.dataset.bl;
           const refresh = () => { root.dataset.key = ''; this._exBill(); };
           if (a === 'view') { s.view = t.dataset.v; refresh(); return; }
+          if (a === 'sub') { s.sub = t.dataset.v; refresh(); if (s.sub === 'hist') this._safe(() => this._exEnsure()); return; }
+          if (a === 'allinv') { s.allInv = !s.allInv; refresh(); return; }
           if (!this._dgIsAdmin()) return;
           if (a === 'edit') { s.edit = true; s.zones = JSON.parse(JSON.stringify((((s.data || {}).cfg || {}).zones) || [])); refresh(); return; }
           if (a === 'cancel') { s.edit = false; refresh(); return; }
@@ -636,16 +816,59 @@
         });
         if (rows.length) s.zones = out;
       },
+      _exRcLink(attrs, label) {
+        return `<button type="button" ${attrs} style="display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;background:none;border:none;border-top:1px solid var(--line);color:var(--text);font:inherit;font-size:13px;text-align:left;padding:12px 2px;cursor:pointer;"><span>${label}</span><span style="color:var(--muted);">›</span></button>`;
+      },
+      // wierzch zakładki: paragon bieżącego okresu i pobór wg stref — nic więcej
+      _exRcMain(s, admin) {
+        const d = s.data, cfg = (d && d.cfg) || {};
+        const zl = (v) => { const n = exNum(v); return n === null ? '—' : n.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' zł'; };
+        const card = (inner, pad) => `<div class="chart-card full" style="padding:${pad || '14px 16px'};margin-bottom:10px;">${inner}</div>`;
+        const links = card(this._exRcLink('data-bl="sub" data-v="hist"', 'Historia i faktury')
+          + (admin && d && d.configured ? this._exRcLink('data-bl="edit"', 'Ustawienia taryfy') : ''), '0 16px');
+        if (!d) return (s.err ? `<div class="chart-empty" style="color:var(--red);">Nie udało się wczytać: ${exEsc(s.err)}</div>` : '<div class="chart-empty">Ładowanie…</div>') + (s.err ? links : '');
+        let h = '';
+        if (Array.isArray(d.gaps) && d.gaps.length) h += `<div class="ex-sum"><span class="ex-chip warn" style="white-space:normal;">⚠ ${exEsc(d.gaps.join(' · '))}</span></div>`;
+        if (admin && d.fee_notice) h += '<div class="ex-sum"><span class="ex-chip warn" style="white-space:normal;">⚠ Od 1.01.2027 wzrosły opłaty stałe (sieciowa i abonament). Przepisz nową kwotę z faktury w „Ustawienia taryfy” i zapisz.</span></div>';
+        const cur = d.current;
+        if (!d.ok || !cur) {
+          h += card(`<div class="px-note">${exEsc(d.reason || 'Brak danych.')} Rachunek liczy się z godzinowych koszyków EMS (pobór/oddanie i ceny) — od włączenia modułu.</div>`
+            + (admin ? '<button class="btn" data-bl="edit" style="padding:8px 16px;">Skonfiguruj rachunek</button>' : '<div class="px-note">Ustawienia rachunku zmienia administrator.</div>'));
+          return h + links;
+        }
+        const fc = d.forecast, src = fc || cur;
+        const names = ['Styczeń', 'Luty', 'Marzec', 'Kwiecień', 'Maj', 'Czerwiec', 'Lipiec', 'Sierpień', 'Wrzesień', 'Październik', 'Listopad', 'Grudzień'];
+        const a = String(cur.start || '').split('-'), b = String(cur.end || '').split('-');
+        const period = a[2] === '01' && a[1] === b[1] ? names[Number(a[1]) - 1] : `Rachunek ${a[2]}.${a[1]} – ${b[2]}.${b[1]}`;
+        const line = (label, value, style) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:5px 0;font-size:14px;${style || ''}"><span>${label}</span><b style="white-space:nowrap;">${value}</b></div>`;
+        const covered = Number(src.covered) || 0;
+        h += card(`<div style="font-size:13px;color:var(--muted);margin-bottom:6px;">${exEsc(period)}, ${fc ? 'prognoza' : 'dotychczas'}</div>`
+          + line('Prąd', zl(src.energy)) + line('Przesył', zl(src.dist)) + line('Opłaty stałe', zl(src.fixed))
+          + (cfg.mode === 'net_billing' && covered > 0 ? line('Z depozytu', '−' + zl(covered), 'color:var(--green);') : '')
+          + line('<b>Do zapłaty</b>', zl(src.total), 'border-top:2px dashed var(--line);margin-top:6px;padding-top:10px;font-size:20px;'));
+        const bz = cur.by_zone || {}, zones = Object.keys(bz);
+        if (zones.length) {
+          const max = Math.max(1e-9, ...zones.map((k) => Number(bz[k].kwh) || 0));
+          h += card('<div style="font-size:13px;color:var(--muted);margin-bottom:4px;">Kiedy bierzesz prąd (do dziś)</div>'
+            + zones.map((k) => line(`${exEsc(k)}, ${exFmt(bz[k].kwh, 1)} kWh`, zl(bz[k].cost))
+              + `<div style="height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin-bottom:4px;"><div style="width:${((Number(bz[k].kwh) || 0) / max * 100).toFixed(1)}%;height:100%;background:var(--accent,#0a84ff);"></div></div>`).join(''));
+        }
+        return h + links;
+      },
       _exRcHtml(s, admin) {
         const d = s.data;
-        if (!d) return s.err ? `<div class="chart-empty" style="color:var(--red);">Nie udało się wczytać: ${exEsc(s.err)}</div>` : '<div class="chart-empty">Ładowanie…</div>';
+        if (!s.edit && s.sub !== 'hist') return this._exRcMain(s, admin);
+        const back = (attrs) => `<button type="button" class="set-back" ${attrs}>‹ Rachunek</button>`;
+        if (s.edit && d) return back('data-bl="cancel"') + '<div class="px-sec" style="margin-top:6px;font-weight:600;">Ustawienia taryfy</div>' + this._exBillForm(d.cfg || {}, s);
+        const hb = back('data-bl="sub" data-v="main"');
+        if (!d) return hb + (s.err ? `<div class="chart-empty" style="color:var(--red);">Nie udało się wczytać: ${exEsc(s.err)}</div>` : '<div class="chart-empty">Ładowanie…</div>');
         const cfg = d.cfg || {};
         const zl = (v) => { const n = exNum(v); return n === null ? '—' : n.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' zł'; };
         const kwh = (v) => exFmt(v, 1) + ' kWh';
         const dm = (iso) => { const p = String(iso || '').split('-'); return p.length === 3 ? p[2] + '.' + p[1] : '—'; };
         const dmy = (iso) => { const p = String(iso || '').split('-'); return p.length === 3 ? p[2] + '.' + p[1] + '.' + p[0] : '—'; };
         const unit = cfg.mode === 'net_metering' ? 'kWh' : 'zł';
-        let h = '';
+        let h = hb;
         h += `<div class="ex-sum"><span class="ex-chip">${cfg.gross ? 'ceny brutto' : 'ceny netto (+VAT ' + exFmt(cfg.vat, 0) + '%)'}</span><span class="ex-chip">${cfg.mode === 'net_billing' ? 'net-billing (depozyt)' : cfg.mode === 'net_metering' ? 'net-metering (magazyn kWh)' : 'bez rozliczenia prosumenckiego'}</span>`
           + (d.zone_now ? `<span class="ex-chip ok">teraz: ${exEsc(d.zone_now)}</span>` : '') + (d.since ? `<span class="ex-chip">dane od ${exEsc(dmy(d.since))}</span>` : '') + '</div>';
         if (Array.isArray(d.gaps) && d.gaps.length) h += `<div class="ex-sum"><span class="ex-chip warn" style="white-space:normal;">⚠ ${exEsc(d.gaps.join(' · '))}</span></div>`;
@@ -691,6 +914,7 @@
               + (Array.isArray(sl.best_hours) && sl.best_hours.length ? `<div class="ex-prop"><span>Najdroższe sprzedane godziny</span><span>${sl.best_hours.map((b) => exEsc(String(b.hour).slice(5, 10).replace('-', '.') + ' ' + String(b.hour).slice(11, 13) + ':00') + ' ' + exFmt(b.price, 2) + ' zł').join(' · ')}</span></div>` : '') + '</div>';
           }
         }
+        h += this._exBillMonths(d);
         const hist = Array.isArray(d.history) ? d.history.slice() : [];
         if (hist.length || d.forecast) {
           const bars = hist.map((r) => ({ l: dm(r.start), v: Number(r.total) || 0, dash: false }));
@@ -719,9 +943,45 @@
         // ustawienia
         h += '<div class="px-sec" style="margin-top:14px;font-weight:600;">Konfiguracja</div>';
         if (!admin) h += '<div class="px-note">Ustawienia rachunku zmienia administrator.</div>';
-        else if (!s.edit) h += (cfg.import_entity ? `<div class="px-row"><div class="nm">Import historii z rejestratora<small>dopisuje godziny sprzed EMS (nie nadpisuje danych EMS)</small></div><input type="text" inputmode="numeric" id="blDays" value="365" style="width:70px" /><button class="btn" data-bl="backfill" style="padding:7px 14px;"${s.busy ? ' disabled' : ''}>Importuj dni</button></div>` : '') + `<button class="btn" data-bl="edit" style="padding:8px 16px;">${d.configured ? 'Edytuj ustawienia' : 'Skonfiguruj rachunek'}</button>` + (d.configured ? '' : '<div class="px-note">Na razie liczone są ceny EMS bez taryfy. Dodaj przedziały taryfy (strefy), opłaty i tryb rozliczenia.</div>');
-        else h += this._exBillForm(cfg, s);
+        else h += (cfg.import_entity ? `<div class="px-row"><div class="nm">Import historii z rejestratora<small>dopisuje godziny sprzed EMS (nie nadpisuje danych EMS)</small></div><input type="text" inputmode="numeric" id="blDays" value="365" style="width:70px" /><button class="btn" data-bl="backfill" style="padding:7px 14px;"${s.busy ? ' disabled' : ''}>Importuj dni</button></div>` : '') + `<button class="btn" data-bl="edit" style="padding:8px 16px;">${d.configured ? 'Edytuj ustawienia' : 'Skonfiguruj rachunek'}</button>` + (d.configured ? '' : '<div class="px-note">Na razie liczone są ceny EMS bez taryfy. Dodaj przedziały taryfy (strefy), opłaty i tryb rozliczenia.</div>');
         return h;
+      },
+      _exBillMonths(d) {
+        const list = Array.isArray(d.months) ? d.months : [];
+        if (!list.length) return '';
+        const names = ['styczeń', 'luty', 'marzec', 'kwiecień', 'maj', 'czerwiec', 'lipiec', 'sierpień', 'wrzesień', 'październik', 'listopad', 'grudzień'];
+        const num = (v) => (v == null ? '—' : exFmt(v, 0));
+        const zl = (v) => (v == null ? '—' : (v < 0 ? '−' : '') + exFmt(Math.abs(v), 2, ' zł'));
+        const cell = 'style="padding:6px 4px;text-align:right;vertical-align:top;white-space:nowrap;"';
+        const rows = list.map((r) => {
+          const p = String(r.month).split('-');
+          const notes = [r.ongoing ? 'trwa' : null, r.src === 'meter' ? 'licznik operatora' : 'pomiar EMS', r.partial ? 'niepełne dane' : null];
+          const ps = r.pstryk && r.pstryk.cost != null ? `<br>Pstryk: ${exEsc(zl(r.pstryk.cost))}` : '';
+          return `<tr style="border-top:1px solid var(--line);"><td style="padding:6px 4px;">${exEsc((names[Number(p[1]) - 1] || p[1]) + ' ' + p[0])}`
+            + `<small style="display:block;color:var(--muted);">${exEsc(notes.filter(Boolean).join(' · '))}${ps}</small></td>`
+            + `<td ${cell}>${num(r.import_kwh)}</td><td ${cell}>${num(r.export_kwh)}</td><td ${cell}><b>${zl(r.cost)}</b></td></tr>`;
+        }).join('');
+        const th = (t, a) => `<th style="padding:4px;text-align:${a};font-weight:500;color:var(--muted);">${t}</th>`;
+        return '<div class="px-sec" style="margin-top:12px;font-weight:600;">Miesiąc po miesiącu</div>'
+          + `<table data-role="months" style="width:100%;border-collapse:collapse;font-size:13px;"><thead><tr>${th('Miesiąc', 'left')}${th('Pobrane kWh', 'right')}${th('Oddane kWh', 'right')}${th('Koszt wg EMS', 'right')}</tr></thead><tbody>${rows}</tbody></table>`
+          + '<div class="px-note">Koszt to szacunek EMS dla miesiąca kalendarzowego (ceny z konfiguracji rachunku), nie kwota z faktury.</div>';
+      },
+      _exBillPgeList(pg, s, dmy) {
+        const list = Array.isArray(pg.history) ? pg.history : [];
+        const c = pg.counts;
+        const info = c ? `<div class="px-note">Dokumenty z PGE: ${exEsc(c.docs)} · faktury: ${exEsc(c.invoices)}${c.no_kwh ? ' · bez odczytu kWh: ' + exEsc(c.no_kwh) + ' (tych nie ma w porównaniu z EMS)' : ''}</div>` : '';
+        if (!list.length) return info;
+        const zl = (v) => (v == null ? '—' : (v < 0 ? '−' : '') + exFmt(Math.abs(v), 2, ' zł'));
+        const names = { faktura: 'faktura', prognoza: 'faktura prognozowa', korekta: 'korekta' };
+        const rows = (s.allInv ? list : list.slice(0, 6)).map((x) => {
+          const when = x.from && x.to ? `${dmy(x.from)} – ${dmy(x.to)}` : `wystawiona ${dmy(x.issued)}`;
+          const bits = [names[x.kind] || 'faktura', x.number, x.import_kwh == null ? null : `pobrane ${exFmt(x.import_kwh, 0)} kWh`, x.export_kwh == null ? null : `oddane ${exFmt(x.export_kwh, 0)} kWh`];
+          return `<div class="ex-prop"><span style="min-width:0;overflow-wrap:anywhere;">${exEsc(when)}<small style="display:block;color:var(--muted);">${exEsc(bits.filter(Boolean).join(' · '))}</small></span><b style="white-space:nowrap;">${exEsc(zl(x.amount))}</b></div>`;
+        }).join('');
+        return '<div class="px-sec" style="margin-top:12px;font-weight:600;">Faktury z PGE</div>'
+          + `<div class="ex-lines" data-role="pge-inv">${rows}</div>`
+          + (list.length > 6 ? `<div class="ex-sum"><button class="btn ghost" data-bl="allinv" style="padding:6px 12px;">${s.allInv ? 'Pokaż mniej' : 'Pokaż wszystkie (' + list.length + ')'}</button></div>` : '')
+          + info;
       },
       _exBillOsd(d, dmy) {
         const o = d.osd;
@@ -771,6 +1031,7 @@
           + (pg.due ? `<div class="ex-prop"><span>Termin płatności</span><span><b>${exEsc(dmy(pg.due))}</b></span></div>` : '')
           + (pg.bank_kwh == null ? '' : `<div class="ex-prop"><span>Bank energii</span><span><b>${f2(pg.bank_kwh)}</b></span></div>`)
           + `<div class="ex-prop"><span><small style="color:var(--muted);">stan z ${exEsc(dmy(String(pg.fetched || '').slice(0, 10)))}</small></span><span></span></div></div>` : '';
+        if (pg) h += this._exBillPgeList(pg, s, dmy);
         h += '<div class="px-sec" style="margin-top:12px;font-weight:600;">Porównanie z fakturą PGE</div>'
           + '<div class="px-note">Przepisz okres i kWh z faktury. „Po bilansowaniu” = w każdej godzinie pobór odjęty od oddania. Porównaj z tą liczbą, która odpowiada opisowi na fakturze.</div>';
         for (const r of list) {
@@ -1311,12 +1572,84 @@
         this._exLog();
       },
 
+      // Gwarancja baterii: kafelki odświeżają się z sensora, formularz tylko po zmianie zapisanych warunków (nie kasuje wpisywanego).
+      _exWarranty() {
+        const box = this._el('exWarrBox'); if (!box) return;
+        const st = this._hass.states[this._eid('sensor', 'battery_health')];
+        const ex = this._exS(), s = ex.warr || (ex.warr = { saved: null, seen: '', msg: '', busy: false });
+        const attr = st && st.attributes && st.attributes.warranty;
+        if (!attr) { box.innerHTML = ''; return; }
+        const raw = JSON.stringify(attr);
+        if (s.saved && raw !== s.seen) s.saved = null;           // sensor dogonił zapis
+        s.seen = raw;
+        const w = s.saved || attr, admin = this._dgIsAdmin();
+        if (!box.firstElementChild) box.innerHTML = '<div style="font-weight:600;margin-top:14px;">🛡 Gwarancja baterii</div><div data-wp="stats"></div><div data-wp="form"></div>';
+        const stats = box.querySelector('[data-wp="stats"]'), form = box.querySelector('[data-wp="form"]');
+        const statsKey = JSON.stringify([w, TC('text')]);
+        if (stats.dataset.key !== statsKey) { stats.dataset.key = statsKey; stats.innerHTML = this._exWarrStats(w); }
+        const formKey = JSON.stringify([w.cfg, w.set, admin, s.msg, s.busy]);
+        const typing = form.contains(this.shadowRoot.activeElement) && this.shadowRoot.activeElement.tagName === 'INPUT';
+        if (form.dataset.key === formKey || (typing && !s.msg && !s.busy)) return;
+        const open = form.querySelector('details') && form.querySelector('details').open;
+        const kept = {}; form.querySelectorAll('[data-wf]').forEach((i) => { if (i.tagName === 'INPUT' && i.dataset.dirty) kept[i.dataset.wf] = i.value; });
+        form.dataset.key = formKey;
+        if (!admin) { form.innerHTML = ''; return; }
+        const c = w.cfg || {};
+        const field = (k, label, type, value, extra) => `<label>${label}<input data-wf="${k}" type="${type}" value="${exEsc(kept[k] !== undefined ? kept[k] : value)}" ${extra || ''}></label>`;
+        form.innerHTML = `<details${open ? ' open' : ''}><summary>Warunki gwarancji</summary>
+          <div class="ex-note">Przepisz z karty gwarancyjnej. 0 = gwarancja nie ma takiego warunku.</div>
+          <div class="wf">${field('since', 'Data uruchomienia', 'date', c.since || '')}${field('years', 'Lata', 'number', c.years || 0, 'min="0" max="40" step="0.5"')}${field('cycles', 'Cykle', 'number', c.cycles || 0, 'min="0" max="100000" step="100"')}${field('mwh', 'Energia (MWh)', 'number', c.mwh || 0, 'min="0" max="10000" step="0.1"')}
+          <button type="button" class="btn" style="padding:7px 14px;" data-wf="save"${s.busy ? ' disabled' : ''}>Zapisz</button></div>${s.msg ? `<div class="ex-note">${exEsc(s.msg)}</div>` : ''}</details>`;
+        form.querySelectorAll('input').forEach((i) => i.addEventListener('input', () => { i.dataset.dirty = '1'; }));
+        form.querySelector('[data-wf="save"]').addEventListener('click', async () => {
+          const val = (k) => form.querySelector(`[data-wf="${k}"]`).value;
+          const num = (k) => Number(String(val(k)).replace(',', '.')) || 0;
+          const data = { since: val('since'), years: num('years'), cycles: Math.round(num('cycles')), mwh: num('mwh') };
+          s.busy = true; s.msg = ''; this._exWarranty();
+          try {
+            const res = exResp(await exCall(this, 'warranty_set', data));
+            if (res && res.cfg) s.saved = res;
+            s.msg = 'Zapisano.';
+            form.querySelectorAll('input').forEach((i) => { delete i.dataset.dirty; });
+          } catch (e) { s.msg = 'Błąd: ' + exErr(e); }
+          s.busy = false; this._exWarranty();
+        });
+      },
+
+      _exWarrStats(w) {
+        const NAMES = { years: 'czas', cycles: 'cykle', mwh: 'energia' };
+        const month = (iso) => { const m = /^(\d{4})-(\d\d)/.exec(String(iso || '')); return m ? `${m[2]}.${m[1]}` : ''; };
+        const plural = (n, one, few, many) => (n === 1 ? one : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many));
+        const span = (years) => {
+          const months = Math.round(years * 12), y = Math.floor(months / 12), m = months % 12;
+          return [y ? `${y} ${plural(y, 'rok', 'lata', 'lat')}` : '', m || !y ? `${m} mies.` : ''].filter(Boolean).join(' ');
+        };
+        const used = exNum(w.used_cycles), kwh = exNum(w.used_kwh);
+        const from = w.source === 'falownik' ? 'wg licznika falownika' : (w.from ? `co najmniej — liczone od ${exEsc(exDay(w.from))}.${exEsc(String(w.from).slice(0, 4))}` : 'brak licznika energii baterii');
+        const tiles = [exTile('Zużyte cykle', used === null ? '—' : String(Math.round(used)), from),
+          exTile('Energia oddana', kwh === null ? '—' : exFmt(kwh / 1000, 1, ' MWh'), from)];
+        (w.limits || []).forEach((l) => {
+          const left = exNum(l.left_years), end = month(l.ends);
+          if (l.id === 'years') tiles.push(exTile('Czas', left === null ? '—' : `zostało ${span(left)}`, end ? `do ${end}` : ''));
+          else {
+            const of = l.id === 'cycles' ? `${Math.round(l.used)} z ${l.limit} cykli` : `${exFmt(l.used, 1)} z ${exFmt(l.limit, 1)} MWh`;
+            tiles.push(exTile(l.id === 'cycles' ? 'Cykle' : 'Energia', `${Math.round(l.pct)}%`, of + (end && left > 0 ? ` · przy tym tempie do ${end}` : '')));
+          }
+        });
+        let note = '';
+        const first = (w.limits || []).find((l) => l.id === w.first);
+        if (!w.set) note = '<div class="ex-note">Przepisz warunki z karty gwarancyjnej, a EMS policzy, ile gwarancji zostało i co skończy się najpierw.</div>';
+        else if (first && w.expired) note = `<div class="ex-chip warn" style="display:inline-block;margin-top:10px;white-space:normal;">Gwarancja wykorzystana (${NAMES[first.id]}).</div>`;
+        else if (first && first.ends) note = `<div style="margin-top:10px;">Najpierw skończy się: ${NAMES[first.id]} (${month(first.ends)}).</div>`;
+        return `<div class="ex-tiles" style="margin-top:8px;">${tiles.join('')}</div>${note}<div class="ex-note">To szacunek: cykl = energia oddana równa ustawionej pojemności, a producent liczy po swojemu.</div>`;
+      },
+
       _exHealth() {
         const box = this._el('exHealthBox'); if (!box) return;
         const st = this._hass.states[this._eid('sensor', 'battery_health')];
         if (!st) { box.innerHTML = '<div class="chart-empty" style="color:var(--red);">Brak sensora zdrowia baterii — zaktualizuj integrację i zrestartuj Home Assistant.</div>'; return; }
         const a = st.attributes || {};
-        const key = JSON.stringify([a.eff_7d, a.eff_30d, a.eff_90d, a.days_7d, a.days_30d, a.days_90d, a.eff_trend_pp, a.capacity_est_kwh, a.capacity_samples, a.capacity_configured_kwh, a.soh_est_pct, TC('text')]);
+        const key = JSON.stringify([a.eff_7d, a.eff_30d, a.eff_90d, a.days_7d, a.days_30d, a.days_90d, a.eff_trend_pp, a.capacity_est_kwh, a.capacity_samples, a.capacity_configured_kwh, a.soh_est_pct, a.charge_learn, TC('text')]);
         if (box.dataset.exKey === key) return;
         box.dataset.exKey = key;
         const effTile = (l, e, n) => exTile(l, exPct(e, 1), e == null ? 'za mało pełnych dób' : `z ${n} ${n === 1 ? 'doby' : 'dób'}`);
@@ -1328,9 +1661,14 @@
           ? exTile('Pojemność (szacunek)', '—', a.capacity_samples ? `za mało pełnych cykli (${a.capacity_samples}/3)` : 'czeka na długie ładowanie (≥ 15 pkt SOC)')
           : exTile('Pojemność (szacunek)', exFmt(est, 1, ' kWh'), `ustawiona ${exFmt(conf, 1)} kWh · ${a.capacity_samples} pomiarów`);
         const sohTile = soh === null ? '' : exTile('Stosunek do ustawionej', `${soh.toFixed(0)}%`, 'orientacyjnie, nie jest pomiarem SOH');
+        const cl = a.charge_learn || {};
+        const chgSet = exNum(cl.configured_kw), chgUsed = exNum(cl.used_kw);
+        const chgTile = chgSet === null || chgUsed === null ? '' : chgUsed < chgSet - 0.05
+          ? exTile('Moc ładowania z sieci', exFmt(chgUsed, 1, ' kW'), `bateria przyjmuje mniej niż ustawione ${exFmt(chgSet, 1)} kW — plan liczy z tej wartości`)
+          : exTile('Moc ładowania z sieci', exFmt(chgSet, 1, ' kW'), 'ustawiona — nie widać, żeby bateria przyjmowała mniej');
         let hint = '';
         if (soh !== null && (soh < 80 || soh > 115)) hint = `<div class="ex-chip warn" style="display:inline-block;margin-top:10px;">Szacunek znacznie odbiega od ustawionej pojemności (${exFmt(conf, 1)} kWh) — sprawdź, czy pojemność w konfiguracji integracji jest prawidłowa.</div>`;
-        box.innerHTML = `<div class="ex-tiles">${effTile('Sprawność cyklu 7 dni', a.eff_7d, a.days_7d)}${effTile('30 dni', a.eff_30d, a.days_30d)}${effTile('90 dni', a.eff_90d, a.days_90d)}${trend}${capTile}${sohTile}</div>${hint}
+        box.innerHTML = `<div class="ex-tiles">${effTile('Sprawność cyklu 7 dni', a.eff_7d, a.days_7d)}${effTile('30 dni', a.eff_30d, a.days_30d)}${effTile('90 dni', a.eff_90d, a.days_90d)}${trend}${capTile}${sohTile}${chgTile}</div>${hint}
           <div class="ex-note">Sprawność cyklu = energia oddana (z poprawką na zmianę SOC) ÷ energia pobrana, liczona dla dób z wyraźnym ładowaniem (≥ 2 kWh) i pełnymi danymi. Pojemność jest szacowana z odcinków ładowania (mediana ostatnich pomiarów); SOC falownika jest zaokrąglany, więc to wskazówka, a nie pomiar zdrowia baterii.</div>`;
       },
     });
@@ -1369,11 +1707,10 @@
       },
       _exInsights() {
         const t0 = this._activeTab, tools = t0 === 'tools';
-        const mini = this._tileOn('log-savings') ? this._el('exSavMini') : null;
         const sb = tools ? this._el('exSavBox') : null, ab = tools ? this._el('exAccBox') : null, tb = tools ? this._el('exToolsBox') : null;
         const gb = tools || t0 === 'bill' ? this._el('exGoalBox') : null;
         const av = this._tileOn('ems-advice') ? this._el('exAdviceBox') : null;
-        if (!mini && !sb && !ab && !tb && !gb && !av) return;
+        if (!sb && !ab && !tb && !gb && !av) return;
         const s = this._exS().ins;
         if (!s.loading && Date.now() - s.at > 300000) this._exInsLoad();
         [sb, tb, av].forEach((box) => {
@@ -1399,7 +1736,6 @@
         });
         const key = JSON.stringify([s.at, s.err, s.period, !!s.data, TC('text'), s.cbusy, s.cmsg, this._dgIsAdmin(), JSON.stringify((s.data && s.data.pv_caution) || null), JSON.stringify((s.data && s.data.bill) || null), JSON.stringify(s.tools ? [s.tools.out, s.tools.exp, s.tools.busy, s.tools.err] : null), JSON.stringify((s.data && [s.data.deeds, s.data.advice, s.data.advice_done, s.data.price_views]) || null)]);
         const put = (box, html) => { if (box && box.dataset.exKey !== key) { box.dataset.exKey = key; box.innerHTML = html(); } };
-        put(mini, () => this._exSavMiniHtml());
         put(sb, () => this._exSavHtml());
         put(ab, () => this._exAccHtml());
         put(tb, () => this._exToolsHtml(s));
@@ -1575,21 +1911,6 @@
         return body || msg ? `<div style="margin-bottom:14px;">${msg}${body}</div>` : '';
       },
       // Zakładka Zysk: jedna kwota za 30 dni. Porównanie jest z domem z tym samym PV, ale bez baterii.
-      _exSavMiniHtml() {
-        const s = this._exS().ins;
-        if (!s.data) return s.err ? `<div class="chart-empty" style="color:var(--red);">Nie udało się wczytać: ${exEsc(s.err)}</div>` : '<div class="chart-empty">Ładowanie…</div>';
-        const p = ((s.data.savings || {}).last30) || {};
-        const v = exNum(p.vs_nobat), act = exNum(p.actual), no = exNum(p.nobat);
-        if (!p.days || v === null || act === null || no === null) return '<div class="chart-empty">Pierwszy wynik pojawi się po pełnym dniu pracy.</div>';
-        const zl = (x) => exFmt(Math.abs(x), 2) + ' zł';
-        const paid = (x, yes, neg) => `${x < 0 ? neg : yes} ${zl(x)}`;
-        const label = v >= 0 ? 'Dzięki baterii i EMS oszczędzasz (30 dni)' : 'Przez 30 dni wyszło drożej niż bez baterii o';
-        const extra = [p.days < 30 ? `na razie z ${p.days} ${p.days === 1 ? 'dnia' : 'dni'}` : '', Math.abs(Number(p.stock || 0)) >= 0.5 ? 'z poprawką na energię w baterii' : ''].filter(Boolean).join(' · ');
-        return `<div style="font-size:12px;color:var(--muted);">${label}</div>
-          <div style="font-size:30px;font-weight:700;margin:2px 0 4px;color:${v >= 0 ? 'var(--green)' : 'var(--red)'};">${zl(v)}</div>
-          <div style="font-size:12px;">${paid(act, 'zapłacone', 'zarobione')}, ${paid(no, 'bez baterii byłoby', 'bez baterii zarobiłbyś')}</div>
-          ${extra ? `<div style="font-size:11px;color:var(--muted);margin-top:2px;">${extra}</div>` : ''}`;
-      },
       // prognoza kosztu dziś i jutro (Rachunek za prąd)
       _exCostHtml(s) {
         const cf = s.data && s.data.cost_forecast;
@@ -2086,6 +2407,7 @@
         table.px-tbl.plan tr.tot { display:flex; flex-wrap:wrap; gap:2px 12px; padding:8px 6px; }
         table.px-tbl.plan tr.tot td { display:block; border:0; padding:0; text-align:left; white-space:normal; }
         table.px-tbl.plan tr.tot td:empty { display:none; }
+        table.px-tbl.plan.hist tr:not(.day):not(.tot) { grid-template-columns:44px minmax(0,1.3fr) minmax(0,1.2fr) minmax(0,1fr) minmax(0,1.1fr) minmax(0,.8fr); column-gap:3px; }
       }
       .px-act.grid { background:rgba(10,132,255,.16); color:#0a84ff; }
       .px-act.gridhome { background:rgba(10,132,255,.10); color:#64a8ff; }
@@ -2133,6 +2455,7 @@
           this._safe(() => this._exOvr());
           this._safe(() => this._exTable());
           this._safe(() => this._exHist());
+          this._safe(() => this._exDay());
         }
         if (this._activeTab === 'tools') this._safe(() => this._exAnalysis());
         this._safe(() => this._exMain());
@@ -2414,6 +2737,70 @@
           + '<div class="px-note">Okna oznaczone z liczników godzinowych (pobór ≥ 0,3 kWh przy ładowaniu baterii; oddanie ≥ 0,3 kWh przy rozładowaniu baterii) — to oszacowanie, nie zapis komend.</div>';
       },
 
+      // ------------------------------------------------------------ dzień wstecz: wybrana data godzina po godzinie (usługa day_history_get)
+      _exDayState() {
+        const px = this._exPx();
+        if (!px.day) px.day = { data: null, loading: false, at: 0, err: '' };
+        return px.day;
+      },
+      async _exDayLoad(date) {
+        const s = this._exDayState();
+        if (s.loading) return;
+        s.loading = true;
+        try {
+          const r = exResp(await exCall(this, 'day_history_get', date ? { date } : {}));
+          if (!r || !Array.isArray(r.rows)) throw new Error('nieprawidłowa odpowiedź integracji');
+          s.data = r; s.err = '';
+        } catch (e) { s.err = exErr(e); }
+        finally { s.loading = false; s.at = Date.now(); this._exDay(); }
+      },
+      _exDay() {
+        const box = this._el('exDayBox'); if (!box) return;
+        const s = this._exDayState(), d = s.data;
+        // dzisiejszy dzień dochodzi godzina po godzinie — odświeżamy co 10 min; przeszłe dni się nie zmieniają
+        if (!s.loading && (s.at === 0 || (s.err && Date.now() - s.at > 60000) || (d && d.date === this._todayKey() && Date.now() - s.at > 600000))) this._exDayLoad(d && d.date);
+        if (!box.dataset.exBound) {
+          box.dataset.exBound = '1';
+          box.addEventListener('change', (ev) => { if (ev.target && ev.target.type === 'date' && ev.target.value) this._exDayLoad(ev.target.value); });
+          box.addEventListener('click', (ev) => {
+            const b = ev.target.closest && ev.target.closest('[data-daystep]'), cur = this._exDayState().data;
+            if (!b || !cur) return;
+            const next = (cur.days || [])[(cur.days || []).indexOf(cur.date) + Number(b.dataset.daystep)];
+            if (next) this._exDayLoad(next);
+          });
+        }
+        const key = JSON.stringify([s.at, s.err, TC('text')]);
+        if (box.dataset.exKey === key) return;
+        box.dataset.exKey = key;
+        if (!d) { box.innerHTML = `<div class="chart-empty">${s.err ? '⚠ ' + exEsc(s.err) : 'Ładowanie…'}</div>`; return; }
+        const days = Array.isArray(d.days) ? d.days : [], at = days.indexOf(d.date);
+        if (!days.length) { box.innerHTML = '<div class="chart-empty">Historia godzinowa zbiera się od uruchomienia integracji — pierwsze dane pojawią się po kilku godzinach.</div>'; return; }
+        const step = (n, label, aria) => `<button type="button" class="btn ghost" data-daystep="${n}" aria-label="${aria}" style="padding:6px 14px;"${days[at + n] ? '' : ' disabled'}>${label}</button>`;
+        const head = `<div class="ex-sum" style="align-items:center;">${step(-1, '◀', 'Poprzedni dzień')}<input type="date" aria-label="Data" value="${exEsc(d.date)}" min="${exEsc(days[0])}" max="${exEsc(days[days.length - 1])}" style="font:inherit;background:var(--input-bg);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:6px 10px;"/>${step(1, '▶', 'Następny dzień')}</div>`;
+        const hours = (kind) => {
+          const hs = d.rows.filter((r) => r.action === kind).map((r) => r.h), out = [];
+          hs.forEach((h) => { const last = out[out.length - 1]; if (last && last[1] === h) last[1] = h + 1; else out.push([h, h + 1]); });
+          return out.map(([a, b]) => `${exHH(a)}:00–${exHH(b)}:00`).join(', ');
+        };
+        const grid = hours('grid'), sell = hours('sell'), home = hours('gridhome'), t = d.totals || {};
+        const lines = [grid ? `Ładowanie z sieci: ${grid}` : '', sell ? `Sprzedaż: ${sell}` : '', home ? `Dom z sieci: ${home}` : '',
+          !grid && !sell ? 'Bez ładowania z sieci i sprzedaży.' : '',
+          d.totals ? `Pobór z sieci razem ${exFmt(t.import_kwh, 1)} kWh, oddane ${exFmt(t.export_kwh, 1)} kWh, koszt ${pxZl(t.cost, true)}.` : ''].filter(Boolean);
+        const kwh = (v) => (exNum(v) === null || v < 0.05 ? '—' : exFmt(v, 1));
+        const body = d.rows.map((r) => {
+          const c = exNum(r.cost);
+          return `<tr><td>${exHH(r.h)}:00</td><td><span class="px-act ${exEsc(r.action)}">${exEsc(r.label)}</span></td><td data-l="Pobór">${kwh(r.import_kwh)}</td><td data-l="Odd.">${kwh(r.export_kwh)}</td>`
+            + `<td data-l="PV">${exFmt(r.pv, 1)}</td><td data-l="Dom">${exFmt(r.load, 1)}</td><td title="Poziom baterii">${exFmt(r.soc, 0, '%')}</td><td class="${c < -0.005 ? 'px-neg' : c > 0.005 ? 'px-pos' : ''}">${pxZl(c, true)}</td></tr>`;
+        }).join('');
+        const events = Array.isArray(d.events) && d.events.length
+          ? `<details class="px-fold"><summary>Komendy EMS tego dnia (${d.events.length})</summary>${d.events.map((e) => `<div class="px-note"><b>${exEsc(e.time)}</b> ${exEsc(e.msg)}</div>`).join('')}</details>` : '';
+        box.innerHTML = head + (s.err ? `<div class="ex-sum"><span class="ex-chip warn" style="white-space:normal;">⚠ ${exEsc(s.err)}</span></div>` : '')
+          + lines.map((l) => `<div style="font-size:13px;margin:2px 0;">${exEsc(l)}</div>`).join('')
+          + (d.rows.length ? `<div class="px-tbl-wrap px-plan" style="margin-top:8px;"><table class="px-tbl plan hist"><thead><tr><th>Godz.</th><th>Co się działo</th><th>Z sieci kWh</th><th>Do sieci kWh</th><th>PV kWh</th><th>Dom kWh</th><th>SOC</th><th>Koszt</th></tr></thead><tbody>${body}</tbody></table></div>` : '')
+          + events
+          + '<div class="px-note">Z liczników godzinowych: to, co faktycznie przepłynęło. Historia sięga najwyżej 62 dni wstecz.</div>';
+      },
+
       // ------------------------------------------------------------ porównanie taryf i symulacja roczna (11, 12)
       async _exAnLoad() {
         const s = this._exPx().an;
@@ -2534,6 +2921,6 @@
 
   };
   install.contract = 1;
-  install.version = '0.9.6.15';
+  install.version = '0.9.6.16';
   window.__bmsExtrasInstall = install;
 })();

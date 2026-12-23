@@ -1683,6 +1683,7 @@ class LoadForecaster:
             "history_14d": history_14d,
             "tomorrow_forecast": tomorrow_fc,
             "history_days": len(self._valid_history_before(today)),
+            "history_needed": MIN_HISTORY_FOR_FORECAST,
             "forecast_7d": forecast_7d,
             "mape_14d": self._compute_mape(),
             "confidence_interval": self._confidence_interval(tomorrow_fc, tomorrow),

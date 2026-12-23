@@ -1,4 +1,4 @@
-// Zakładka Zysk ma być krótka: trzy kwoty z wykresem, oszczędność, „Co EMS zrobił dziś” i dwa odnośniki.
+// Zakładka Zysk ma być krótka: słupki miesięcy, „Dzisiaj” i „Od początku”, dwa odnośniki.
 // Reszta jest w Ustawieniach: sterowanie w EMS, cel i raport w „Rachunek za prąd”, analizy i dziennik w „Analizy i narzędzia”.
 const { openCard, chromium } = require('./ui_env');
 const { seed, curve, REPORT, HEALTH, tab, sr } = require('./extras_helpers');
@@ -31,7 +31,7 @@ async function setup(b, opts = {}, ins = INS, pre) {
     window.__svc['bms_komp_dec.analysis_get'] = () => ({ response: JSON.parse(JSON.stringify(an)) });
     const S = (v, a) => ({ state: String(v), attributes: a || {}, last_updated: new Date().toISOString() });
     const st = window.__states;
-    st['sensor.bms_profit_today'] = S(2.1, { export_kwh: 4, import_kwh: 6, history: days.map((date, i) => ({ date, net: i % 3 ? 3 : -2 })) });
+    st['sensor.bms_profit_today'] = S(2.1, { export_kwh: 4, import_kwh: 6, months: [['2026-07', 142], ['2026-08', 128], ['2026-09', 76], ['2026-10', 18], ['2026-11', -24], ['2026-12', -31.2]].map(([month, net]) => ({ month, net })), history: days.map((date, i) => ({ date, net: i % 3 ? 3 : -2 })) });
     st['sensor.bms_profit_month'] = S(-31.2); st['sensor.bms_profit_total'] = S(412.5);
     st['sensor.bms_pge_profit_today'] = S(1.2, { brutto_zl: 1.4, brutto_kwh: 3, godziny: [{ godzina: '12–13', pobor: 0, oddanie: 1, netto: 1, cena: 1, wartosc: 1.2 }] });
     st['sensor.bms_pge_sent_net_today'] = S(2.4);
@@ -52,28 +52,30 @@ const hub = async (e, k) => { await tab(e, 'settings'); await q(e, (k) => __el.s
   const e = await setup(b, { mobile: true });
   await tab(e, 'log'); await sleep(1500);
 
-  // ---- Zysk: tylko cztery kafelki, mieści się na krótkim przewijaniu
+  // ---- Zysk: trzy kafelki, mieści się bez długiego przewijania
   const tiles = await q(e, () => [...__el.shadowRoot.querySelectorAll('[data-tab-content="log"] [data-tile]')].map(t => t.dataset.tile));
-  ok(JSON.stringify(tiles) === JSON.stringify(['log-bilans', 'log-savings', 'log-today', 'log-links']), 'Zysk: cztery kafelki ' + JSON.stringify(tiles));
+  ok(JSON.stringify(tiles) === JSON.stringify(['log-bilans', 'log-sums', 'log-links']), 'Zysk: trzy kafelki ' + JSON.stringify(tiles));
   const h = await q(e, () => Math.round(__el.shadowRoot.querySelector('#logTabBody').getBoundingClientRect().height));
-  ok(h > 300 && h < 1200, 'Zysk na telefonie: wysokość ' + h + ' px (< 1200)');
+  ok(h > 250 && h < 700, 'Zysk na telefonie: wysokość ' + h + ' px (< 700)');
+  const card = async () => (await q(e, () => __el.shadowRoot.querySelector('[data-tile="log-bilans"]').innerText)).replace(/\s+/g, ' ');
+  ok(/Grudzień: dopłacasz/i.test(await card()) && /[-−]31,20 zł/.test(await card()), 'bieżący miesiąc słowami: ' + await card());
+  ok(await q(e, () => __el.shadowRoot.querySelectorAll('#logTabBody [data-month]').length === 6), 'sześć miesięcy');
+  ok(await q(e, () => { const r = __el.shadowRoot; const hh = (m) => r.querySelector(`[data-month="${m}"] [data-bar]`).getBoundingClientRect().height; return hh('2026-07') > hh('2026-10') && hh('2026-07') > 80; }), 'wysokość słupka wg kwoty');
+  await q(e, () => __el.shadowRoot.querySelector('[data-month="2026-07"]').click()); await sleep(300);
+  ok(/Lipiec: na plusie/i.test(await card()) && /\+142,00 zł/.test(await card()), 'dotknięcie pokazuje wybrany miesiąc: ' + await card());
+  ok(await q(e, () => { const x = [...__el.shadowRoot.querySelectorAll('[data-tile="log-sums"] .chart-card')].map((c) => Math.round(c.getBoundingClientRect().top)); return x.length === 2 && x[0] === x[1]; }), '„Dzisiaj” i „Od początku” obok siebie');
   const t = await sr(e, '#logTabBody');
-  ok(/\+2,10 zł/.test(t) && /-31,20 zł/.test(t) && /\+412,50 zł/.test(t), 'trzy kwoty: dziś, miesiąc, łącznie');
-  ok(/wysłane 4 kWh, pobrane 6 kWh/.test(t), 'pod „dziś” energia wysłana i pobrana');
-  ok(/ostatnie 14 dni/.test(t) && await q(e, () => __el.shadowRoot.querySelectorAll('#logTabBody .bms-bal [title]').length === 14), 'wykres: 14 ostatnich dni');
-  ok(!/narastająco/.test(await q(e, () => __el.shadowRoot.querySelector('#logTabBody').innerText)), 'wykres bez linii „narastająco”');
-  ok(!/Rezerwa SOC|wg PGE|Wysłano netto|Symulacja|Trafność|Funkcje automatyczne|Dziennik decyzji/.test(t), 'na Zysku nie ma rzeczy przeniesionych');
-  const sv = await sr(e, '#exSavMini');
-  ok(sv && /Dzięki baterii i EMS oszczędzasz \(30 dni\)/.test(sv) && /115,00 zł/.test(sv) && /zapłacone 140,00 zł/.test(sv) && /bez baterii byłoby 255,00 zł/.test(sv), 'oszczędność: jedna kwota z porównaniem: ' + sv);
-  ok(await q(e, () => __el.shadowRoot.querySelectorAll('#logToday [data-role="today-row"]').length === 5) && /i 4 więcej/.test(await sr(e, '#logToday')), 'dziś: 5 wpisów i licznik reszty');
+  ok(/Dzisiaj/.test(t) && /\+2,10 zł/.test(t) && /Od początku/.test(t) && /\+412,50 zł/.test(t), 'dziś i od początku');
+  ok(!/Co EMS zrobił|ostatnie 14 dni|Oszczędność|wysłane/.test(t), 'na Zysku nie ma starych bloków');
   ok((await sr(e, '.tabs .tab[data-tab="log"] .tl')) === 'Zysk', 'nazwa zakładki: Zysk');
 
   // ---- odnośniki
-  await q(e, () => __el.shadowRoot.querySelector('#logToday [data-zl="journal"]').click()); await sleep(900);
-  ok(await q(e, () => __el._activeTab === 'tools') && await vis(e, '#journalBox'), '„Cały dziennik” otwiera Analizy i narzędzia z dziennikiem');
+  await q(e, () => __el.shadowRoot.querySelector('#logTabBody [data-zl="tools"]').click()); await sleep(900);
+  ok(await q(e, () => __el._activeTab === 'tools') && await vis(e, '#journalBox'), '„Szczegóły i dziennik” otwiera Analizy z dziennikiem');
   await tab(e, 'log'); await sleep(300);
   await q(e, () => __el.shadowRoot.querySelector('#logTabBody [data-zl="bill"]').click()); await sleep(900);
   ok(await q(e, () => __el._activeTab === 'bill'), 'odnośnik „Rachunek za prąd”');
+  await q(e, () => __el.shadowRoot.querySelector('#billRoot [data-bl="sub"][data-v="hist"]').click()); await sleep(900);
 
   // ---- Rachunek: cel, raport miesięczny, PGE
   const goal = await sr(e, '#exGoalBox');
@@ -121,11 +123,11 @@ const hub = async (e, k) => { await tab(e, 'settings'); await q(e, (k) => __el.s
   ok(/Rok do roku/.test(await sr(y, '#exSavBox')), 'rok do roku widoczny, gdy jest rok danych');
   await y.page.context().close();
 
-  // ---- drożej niż bez baterii
-  const n = await setup(b, {}, Object.assign({}, INS, { savings: Object.assign({}, INS.savings, { last30: P(300, 255, 290) }) }));
-  await tab(n, 'log'); await sleep(1200);
-  const nt = await sr(n, '#exSavMini');
-  ok(/wyszło drożej/.test(nt) && /45,00 zł/.test(nt) && !/oszczędzasz/.test(nt), 'ujemny wynik nazwany wprost: ' + nt);
+  // ---- bez bilansu miesięcy (starsza integracja) widać przynajmniej bieżący miesiąc
+  const n = await setup(b, {});
+  await n.q(() => { delete window.__states['sensor.bms_profit_today'].attributes.months; window.__states['sensor.bms_profit_today'].last_updated = 'y'; window.__el.hass = window.__mk(); });
+  await tab(n, 'log'); await sleep(900);
+  ok(await q(n, () => __el.shadowRoot.querySelectorAll('#logTabBody [data-month]').length === 1) && /[-−]31,20 zł/.test(await sr(n, '#logTabBody')), 'jeden słupek z bieżącego miesiąca');
   await n.page.context().close();
 
   // ---- Rachunek wyłączony: raport i cel zostają w Analizach, odnośnik znika
@@ -148,7 +150,7 @@ const hub = async (e, k) => { await tab(e, 'settings'); await q(e, (k) => __el.s
   const old = await setup(b, { admin: false }, INS, () => { localStorage.setItem('bms_panel_layout', JSON.stringify({ v: 2, order: { log: ['log-sim', 'log-bilans', 'log-auto', 'log-today'] }, hidden: ['log-accuracy'] })); });
   await tab(old, 'log'); await sleep(900);
   const ot = await q(old, () => [...__el.shadowRoot.querySelectorAll('[data-tab-content="log"] [data-tile]')].map(t => t.dataset.tile));
-  ok(ot.length === 4 && ot[0] === 'log-bilans', 'stary układ: cztery kafelki ' + JSON.stringify(ot));
+  ok(ot.length === 3 && ot.includes('log-bilans'), 'stary układ: trzy kafelki ' + JSON.stringify(ot));
   await hub(old, 'tools'); await hub(old, 'ems');
   ok(old.errs.length === 0, 'bez admina brak błędów JS ' + JSON.stringify(old.errs));
 

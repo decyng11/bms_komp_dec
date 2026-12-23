@@ -1,6 +1,6 @@
 // 0.9.6.14: Rachunek za prąd → kafelki „Zysk wg PGE (dziś)” i „Wysłano netto (dziś)” z brutto drobnym drukiem + tabela godzin
 const { openCard, chromium } = require('./ui_env');
-const { seed, curve, tab, sr } = require('./extras_helpers');
+const { billHist, seed, curve, tab, sr } = require('./extras_helpers');
 let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m); } else console.log('ok  ', m); };
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const HOURS = [
@@ -19,7 +19,7 @@ const HOURS = [
     window.__states['sensor.bms_pge_sent_net_today'] = { state: '2.069', attributes: { brutto_zl: 4.63, brutto_kwh: 2.31, godziny: h, luki: 0 }, last_updated: t, last_changed: t };
     __el.hass = __mk();
   }, HOURS);
-  await tab(e, 'bill'); await sleep(900);
+  await tab(e, 'bill'); await sleep(900); await billHist(e);
   const t = await sr(e, '#pgeDayBox');
   ok(/Zysk wg PGE \(dziś\)/i.test(t) && /4,15 zł/.test(t), 'kafelek Zysk wg PGE: 4,15 zł');
   ok(/brutto 4,63 zł/.test(t), 'drobny druk: brutto 4,63 zł');

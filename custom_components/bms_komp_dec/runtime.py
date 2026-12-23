@@ -17,14 +17,17 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import dt as dt_util
 
 from .const import (
-    CONF_BATTERY_CAPACITY_KWH, CONF_GRID_POWER, CONF_PRICE_BUY_ENTITY, CONF_PRICE_SELL_ENTITY, CONF_SOC, DOMAIN,
+    CONF_BATTERY_CAPACITY_KWH, CONF_BATTERY_VOLTAGE, CONF_GRID_POWER, CONF_MAX_CHARGE_POWER_W, CONF_PRICE_BUY_ENTITY,
+    CONF_PRICE_SELL_ENTITY, CONF_SOC, DEFAULT_MAX_CHARGE_POWER_W, DOMAIN,
     DEFAULT_BATTERY_CAPACITY_KWH, CONF_PV_FORECAST_TODAY, DEFAULT_PV_FORECAST_TODAY, DEFAULT_PRICE_BUY_ENTITY, DEFAULT_PRICE_SELL_ENTITY, WEEKDAY_SWITCH_KEYS,
 )
+from . import gcreport
 from . import homecard
 from . import inbox
 from . import planhold
 from .osdlink import OsdLink
 from .pgelink import PgeLink
+from . import months as months_mod
 from . import pstryklink
 from . import planstory
 from . import settingsio
@@ -34,7 +37,13 @@ from . import pvwatch as pvwatch_mod
 from . import vtwatch as vtwatch_mod
 from . import batteryhold as hold_mod
 from .batteryhold import BatteryHold
-from .gridlimit import GridLimiter
+from .chargelearn import ChargeLearner
+from . import voice as voice_mod
+from . import warranty as warranty_mod
+from .counterwatch import CounterWatch
+from . import counterwatch as counterwatch_mod
+from .outagewatch import OutageWatch
+from .gridlimit import GridLimiter, grid_charge_current_eid
 from . import brands
 from . import inverter_ctl as ictl
 from .battery_sign import SignLearner
@@ -76,7 +85,7 @@ from .repairs_bms import Repairs
 from .ledger import Ledger
 from . import money as money_mod
 from .tariff import get_profile
-from .monitor import Monitor
+from .monitor import Monitor, fault_text
 from . import report as report_mod
 from .reserve import compute_reserve
 from .inverter_floor import floor_profile
@@ -194,6 +203,9 @@ class BmsRuntime:
         self.watch = WriteWatch(self)
         self.grid_limiter = GridLimiter(self)
         self.battery_hold = BatteryHold(self)
+        self.outage_watch = OutageWatch(self)
+        self.counter_watch = CounterWatch()
+        self.charge_learner = ChargeLearner()
         self.fired: dict[str, datetime] = {}
         self._lock = asyncio.Lock()
         self._cmd_gen = 0
@@ -986,7 +998,10 @@ class BmsRuntime:
         if key == "wlacz_ladowanie_siec":
             self.state["gc_origin"] = {"src": source, "ts": dt_util.now().timestamp()}   # ktoś świadomie włączył
             self._save_state()
-        elif key == "wylacz_ladowanie_siec" and self.state.pop("gc_origin", None) is not None:
+        elif key == "wylacz_ladowanie_siec":
+            self.state["gc_last_off"] = {"src": "harmonogram STOP" if source.startswith("harmonogram stop_") else source,
+                                         "ts": dt_util.now().timestamp()}          # do raportu „dlaczego nie naładowało”
+            self.state.pop("gc_origin", None)
             self._save_state()
         if key in SCHED_END_CMD and self.state.pop(SCHED_END_CMD[key], None) is not None:
             self._save_state()                 # okno zakończone (STOP, zabezpieczenie albo ręcznie) — awaryjny STOP niepotrzebny
@@ -1292,12 +1307,16 @@ class BmsRuntime:
             await n.send("grid_charge", "🔌 EMS: start ładowania z sieci", f"{now_hm} — zestaw {set_no}.{soc_txt}", key=f"gc:{time_key}", level="info")
         elif button_key == "wylacz_ladowanie_siec":
             await n.send("grid_charge", "🔌 EMS: koniec ładowania z sieci", f"{now_hm} — zestaw {set_no}.{soc_txt}", key=f"gc:{time_key}", level="info")
-            tgt = self.state.get("grid_target_plan") or {}
+            pair = next((w for w in self.GC_WINDOWS if w[1] == time_key), None)
+            span = self._window_span(pair[0], pair[1], dt_util.now()) if pair else None
+            tgt = self.grid_target(dt_util.now(), [span] if span else [])
             tol = n.cfg()["kinds"]["grid_charge_target"].get("thr", 5.0)
-            if soc is not None and isinstance(tgt.get("target"), (int, float)) and soc < float(tgt["target"]) - float(tol):
+            why = gcreport.verdict(self, pair[0], dt_util.now(), soc) if pair else None
+            # cel był osiągnięty w trakcie okna → późniejszy spadek SOC to zużycie domu, nie niedoładowanie
+            if soc is not None and tgt is not None and soc < tgt - float(tol) and not (why and why[0]):
                 await n.send("grid_charge_target", "🔋 EMS: ładowanie z sieci poniżej celu",
-                             f"Po ładowaniu z sieci SOC {soc:.0f}%, a plan zakładał ~{float(tgt['target']):.0f}%. "
-                             "Sprawdź prąd ładowania z sieci w falowniku i program Time of Use.", key="gc_target")
+                             f"Po ładowaniu z sieci SOC {soc:.0f}%, a plan zakładał ~{tgt:.0f}%. "
+                             + (why[1] if why else "Sprawdź prąd ładowania z sieci w falowniku i program Time of Use."), key="gc_target")
 
     # --------------------------------------------------------------- urządzenia
     async def _device_event(self, ev: dict[str, Any]) -> None:
@@ -1356,6 +1375,9 @@ class BmsRuntime:
         self._home_advice = homecard.advise(plan.get("curve"), dt_util.as_local(now), cap, self.soc(),
                                             number_value(self.hass, "reserve_floor_soc", 15.0), surplus,
                                             data.get("grid_power"), appliances)
+        line = self.outage_watch.household_line(dt_util.as_local(now))
+        if line:
+            self._home_advice["outage"] = line
 
     def home_advice(self) -> dict[str, Any] | None:
         return self._home_advice
@@ -1420,16 +1442,68 @@ class BmsRuntime:
                              f"Dom pobiera {load / 1000:.1f} kW z baterii (próg {float(thr):.1f} kW)." + left + (f" Największe: {top}." if top else ""),
                              key="island")
 
+    GRID_TARGET_KEEP_S = 36 * 3600
+
     def _remember_grid_target(self, plan: dict[str, Any] | None) -> None:
-        """Zapamiętuje cel ładowania z sieci z planu (ostatnia godzina ładowania) — do porównania po STOP."""
+        """Cele ładowania z sieci zapamiętane godzina po godzinie (noc i południe mają różne). Krzywa planu zaczyna się od
+        następnej godziny, więc wcześniejsze wpisy (także trwającego okna) zostają, a dalsze zastępuje nowy plan.
+        „target” to cel najbliższego bloku ładowania, a nie ostatniej godziny całego planu."""
         try:
             cur = (plan or {}).get("curve") or {}
             grid, tgt = cur.get("grid") or [], cur.get("target") or []
             idx = [i for i, g in enumerate(grid) if g and i < len(tgt) and isinstance(tgt[i], (int, float))]
-            if idx:
-                self.state["grid_target_plan"] = {"target": float(tgt[idx[-1]]), "at": plan.get("generated_at")}
+            old = self.state.get("grid_target_plan") or {}
+            start = cur.get("start")
+            if not idx and not start:
+                return
+            block = idx[:1]
+            for i in idx[1:]:
+                if i != block[-1] + 1:
+                    break
+                block.append(i)
+            res = {"target": float(tgt[block[-1]]) if block else old.get("target"), "at": plan.get("generated_at")}
+            if start:
+                h0 = datetime.fromisoformat(str(start)).timestamp()
+                hours = {k: v for k, v in (old.get("hours") or {}).items() if h0 - self.GRID_TARGET_KEEP_S <= int(k) < h0}
+                hours.update({str(int(h0 + i * 3600)): float(tgt[i]) for i in idx})
+                res["hours"] = hours
+            self.state["grid_target_plan"] = res
         except Exception:  # noqa: BLE001
-            pass
+            _LOGGER.debug("EMS: nie zapamiętano celu ładowania z planu", exc_info=True)
+
+    def _window_span(self, start_key: str, stop_key: str, now: datetime) -> tuple[float, float] | None:
+        """(początek, koniec) ostatniego wystąpienia okna zestawu, które zaczęło się nie później niż `now`."""
+        ts_, te_ = (self.hass.states.get(find_eid(self.hass, "time", k)) for k in (start_key, stop_key))
+        try:
+            sh, sm = (int(x) for x in str(ts_.state).split(":")[:2])
+            eh, em = (int(x) for x in str(te_.state).split(":")[:2])
+        except (AttributeError, ValueError):
+            return None
+        local = dt_util.as_local(now)
+        start = local.replace(hour=sh, minute=sm, second=0, microsecond=0)
+        if start > local:
+            start -= timedelta(days=1)
+        end = start.replace(hour=eh, minute=em)
+        if end <= start:
+            end += timedelta(days=1)
+        return start.timestamp(), end.timestamp()
+
+    def grid_target(self, now: datetime, spans: list[tuple[float, float]] | None = None) -> float | None:
+        """Cel z planu dla okna ładowania, które teraz trwa (albo dla podanych przedziałów). None, gdy plan go nie zna."""
+        tp = self.state.get("grid_target_plan") or {}
+        hours = tp.get("hours")
+        if not isinstance(hours, dict):                        # zapis sprzed zmiany: tylko do opisów, nie do wyłączania
+            v = tp.get("target")
+            return float(v) if isinstance(v, (int, float)) else None
+        if spans is None:
+            spans, ts = [], now.timestamp()
+            for start_key, stop_key, sw_key in self.GC_WINDOWS:
+                sw = self.hass.states.get(find_eid(self.hass, "switch", sw_key))
+                span = self._window_span(start_key, stop_key, now) if sw and sw.state == "on" else None
+                if span and span[0] <= ts < span[1]:
+                    spans.append(span)
+        vals = [float(v) for k, v in hours.items() if any(int(k) < b and int(k) + 3600 > a for a, b in spans)]
+        return max(vals) if vals else None
 
     def _remember_sale_power(self, plan: dict[str, Any] | None) -> None:
         """Zapamiętuje okna sprzedaży z planu (start, stop, moc) — plan liczy tylko przyszłe godziny, więc w chwili
@@ -1767,6 +1841,10 @@ class BmsRuntime:
         except Exception as err:  # noqa: BLE001
             _LOGGER.error("EMS GUARD: koniec ładowania po osiągnięciu celu: %s", err)
         try:
+            gcreport.tick(self, now)             # po zabezpieczeniach: widzi, czy ładowanie właśnie zakończono
+        except Exception:  # noqa: BLE001
+            _LOGGER.error("EMS GUARD: raport z ładowania", exc_info=True)
+        try:
             await self._pv_streak_check(now)
         except Exception as err:  # noqa: BLE001
             _LOGGER.error("EMS GUARD: passa PV: %s", err)
@@ -1859,21 +1937,21 @@ class BmsRuntime:
         head = "Reguła tygodniowa" if o.get("rule") else "Ręczne nadpisanie"
         return f"{head}: {what}{tgt} do {self._hm(o['end'])}."
 
-    def override_add(self, kind: str, start_ts: float, end_ts: float, target: float | None = None) -> list[dict]:
+    def override_add(self, kind: str, start_ts: float, end_ts: float, target: float | None = None, why: str = "ręcznie") -> list[dict]:
         now = dt_util.now()
         items = ovr_mod.add(self.manual_overrides(now), kind, start_ts, end_ts, now.timestamp(), target)
         self.state["overrides"] = items
         self.state.pop("ovr_charge_done", None)
         self._save_state()
         self.log.add("command", f"Nadpisanie planu: {ovr_mod.KINDS[kind]} {self._hm(start_ts)}–{self._hm(end_ts)}"
-                                + (f", cel {target:.0f}%" if target else "") + " (ręcznie)", "ok")
+                                + (f", cel {target:.0f}%" if target else "") + f" ({why})", "ok")
         self._plan_ts = 0.0                                  # plan i propozycje liczą się od nowa z uwzględnieniem nadpisania
         return items
 
-    def override_remove(self, oid: str | None) -> list[dict]:
+    def override_remove(self, oid: str | None, why: str = "ręcznie") -> list[dict]:
         self.state["overrides"] = ovr_mod.remove(self.manual_overrides(), oid)
         self._save_state()
-        self.log.add("command", "Usunięto nadpisanie planu" + (" (wszystkie)" if oid is None else "") + " (ręcznie)", "ok")
+        self.log.add("command", "Usunięto nadpisanie planu" + (" (wszystkie)" if oid is None else "") + f" ({why})", "ok")
         self._plan_ts = 0.0
         return self.state["overrides"]
 
@@ -2171,8 +2249,10 @@ class BmsRuntime:
         except Exception:  # noqa: BLE001
             return
         tp = self.state.get("grid_target_plan") or {}
+        if not isinstance(tp.get("hours"), dict):
+            return                                    # bez celów na godziny nie wiadomo, którego okna dotyczy cel
         try:
-            target = float(tp.get("target"))
+            target = float(self.grid_target(now))
             age = now.timestamp() - datetime.fromisoformat(str(tp.get("at"))).timestamp()
         except (TypeError, ValueError):
             return
@@ -2242,6 +2322,20 @@ class BmsRuntime:
         if rows and rows[-1]["h"] == now.hour:                # bieżąca godzina jest jeszcze niepełna — bez oceny zgodności
             rows[-1] = dict(rows[-1], match=None, soc_plan=None)
         return dict(res, rows=list(res["rows"]) + rows)
+
+    def day_history(self, day: Any = None) -> dict[str, Any]:
+        """Wybrany dzień godzina po godzinie z liczników (Insights) i komendy EMS z dziennika. Nieznana data → wczoraj."""
+        now = dt_util.now()
+        today = now.date().isoformat()
+        days = sorted({k[:10] for k in self.insights.hours if k[:10] <= today})
+        if day not in days:
+            y = (now.date() - timedelta(days=1)).isoformat()
+            day = y if y in days or not days else days[-1]
+        res = planview.yesterday_rows(self.insights._buckets(day), day, (self.insights.fc.get(day) or {}).get("soc_plan"),  # noqa: SLF001
+                                      now.hour + 1 if day == today else 24)
+        events = [{"time": str(e["ts"])[11:16], "msg": str(e["msg"])[:200]} for e in self.log.entries
+                  if e.get("kind") == "command" and str(e.get("ts", "")).startswith(day)]
+        return dict(res, date=day, days=days, events=events[-40:])
 
     def soc_history(self, days: int = 7) -> list[dict[str, Any]]:
         today = dt_util.now().date()
@@ -2314,6 +2408,7 @@ class BmsRuntime:
         cfg = energybill_mod.clean_cfg(self.state.get("energybill_cfg"))
         res = energybill_mod.compute(cfg, self.billhours.hours, now)
         res["configured"] = bool(self.state.get("energybill_cfg"))
+        res["fee_notice"] = energybill_mod.fee_notice(self.state.get("energybill_cfg"), now.date())
         res["invoices"] = [energybill_mod.invoice_compare(self.billhours.hours, i, now)
                            for i in (energybill_mod.clean_invoice(x) for x in self.state.get("invoices") or []) if i]
         res["since"] = min(self.billhours.hours)[:10] if self.billhours.hours else None
@@ -2328,6 +2423,8 @@ class BmsRuntime:
         except Exception as err:  # noqa: BLE001 — dodatek z cudzej integracji nie może psuć Rachunku
             _LOGGER.debug("EMS: odczyt encji Pstryka: %s", err)
             res["pstryk"] = None
+        self._pstryk_remember(res.get("pstryk"), now)
+        res["months"] = self.energybill_months(now)
         res["buy_now"] = self.buy_price()
         res["sell_now"] = self.sell_price()
         try:
@@ -2336,6 +2433,35 @@ class BmsRuntime:
         except Exception:  # noqa: BLE001
             res["zone_now"] = None
         return res
+
+    def energybill_months(self, now: datetime, meter: bool = True) -> list[dict[str, Any]]:
+        """Tabela miesięcy do Rachunku; liczona najwyżej raz na godzinę dla tych samych danych (przegląda wszystkie godziny)."""
+        try:
+            cfg = self.state.get("energybill_cfg")
+            days = self.osd.data.get("days") if meter and self.osd.connected else None
+            pstryk = self.state.get("pstryk_months") if isinstance(self.state.get("pstryk_months"), dict) else None
+            key = repr((now.date(), now.hour, cfg, len(self.billhours.hours), meter, self.osd.data.get("last_ok") if meter else None,
+                        len(days or {}), pstryk))
+            cache = self.__dict__.setdefault("_months_cache", {})
+            if cache.get(meter, (None,))[0] != key:
+                cache[meter] = (key, months_mod.table(cfg, self.billhours.hours, now, meter_days=days, pstryk=pstryk))
+            return cache[meter][1]
+        except Exception as err:  # noqa: BLE001 — tabela to dodatek, Rachunek liczy się bez niej
+            _LOGGER.debug("EMS: tabela miesięcy: %s", type(err).__name__)
+            return []
+
+    def _pstryk_remember(self, data: dict[str, Any] | None, now: datetime) -> None:
+        memory = self.state.get("pstryk_months")
+        memory = dict(memory) if isinstance(memory, dict) else {}
+        if pstryklink.remember(memory, data, now):
+            self.state["pstryk_months"] = memory
+            self._save_state()
+
+    async def pstryk_tick(self, now: datetime) -> None:
+        if now.timestamp() - self.__dict__.get("_pstryk_ts", 0.0) < 1800:
+            return
+        self._pstryk_ts = now.timestamp()
+        self._pstryk_remember(pstryklink.summary(self.hass), now)
 
     async def _bill_stats(self, eids: list[str], start: datetime, end: datetime) -> dict[str, dict[str, float]]:
         """Godzinowe zmiany liczników z długoterminowych statystyk rejestratora: {encja: {"RRRR-MM-DDTHH": kWh}}."""
@@ -2437,7 +2563,8 @@ class BmsRuntime:
 
     def energybill_set(self, data: dict) -> dict[str, Any]:
         cur = dict(self.state.get("energybill_cfg") or {})
-        cur.update({k: v for k, v in (data or {}).items() if k in energybill_mod.DEFAULTS})
+        cur.update({k: v for k, v in (data or {}).items() if k in energybill_mod.DEFAULTS and k != "fixed_checked"})
+        cur["fixed_checked"] = dt_util.now().date().isoformat()     # zapis ustawień = opłaty stałe przejrzane
         self.state["energybill_cfg"] = energybill_mod.clean_cfg(cur)
         self._save_state()
         return self.energybill_payload()
@@ -3016,11 +3143,54 @@ class BmsRuntime:
                     continue
                 v = state_float(self.hass, eid)
                 unit = str((st.attributes or {}).get("unit_of_measurement") or "").strip().lower()
-                if v is not None and k in ("pv_eid", "power_eid"):
+                if v is not None and k in ("pv_eid", "power_eid", "grid_eid", "load_eid"):
                     v = v / 1000.0 if unit == "w" else (v * 1000.0 if unit == "mw" else v)
+                elif v is not None and k == "day_eid":
+                    v = v / 1000.0 if unit == "wh" else (v * 1000.0 if unit == "mwh" else v)
                 vals[eid] = {"v": v, "s": st.state}
-        res = fleet_mod.evaluate(cfg, vals)
-        return {"config": cfg, **res, "limits": {"inverters": fleet_mod.MAX_INVERTERS, "batteries": fleet_mod.MAX_BATTERIES, "clusters": fleet_mod.MAX_CLUSTERS}}
+        res = fleet_mod.evaluate(cfg, vals, describe=fault_text)
+        log = self.state.get("fleet_log")
+        rows = [dict(e) for e in log if isinstance(e, dict)][-50:][::-1] if isinstance(log, list) else []
+        return {"config": cfg, **res, "log": rows, "limits": {"inverters": fleet_mod.MAX_INVERTERS, "batteries": fleet_mod.MAX_BATTERIES, "clusters": fleet_mod.MAX_CLUSTERS}}
+
+    async def fleet_tick(self, now: datetime) -> None:
+        """Historia alarmów floty: zapis początku i końca. Tylko odczyt encji."""
+        f = self.state.get("fleet") or {}
+        if not f.get("inverters") and not f.get("batteries"):
+            return
+        log = self.state.get("fleet_log")
+        if not isinstance(log, list):
+            log = self.state["fleet_log"] = []
+        if fleet_mod.update_log(log, self.fleet_get()["issues"], now.timestamp()):
+            self._save_state()
+
+    async def fleet_compare(self, now: datetime) -> dict[str, Any]:
+        """Produkcja falowników z 7 i 30 pełnych dób ze statystyk rejestratora (zapytanie najwyżej raz na godzinę)."""
+        cfg = fleet_mod.sanitize(self.state.get("fleet"))
+        invs = [i for i in cfg["inverters"] if i["day_eid"]]
+        if not invs:
+            return {"rows": [], "per_kwp": False, "common_days": 0}
+        key = (now.strftime("%Y-%m-%dT%H"), tuple((i["id"], i["name"], i["day_eid"], i["kwp"]) for i in invs))
+        cached = self.__dict__.get("_fleet_cmp")
+        if cached and cached[0] == key:
+            return cached[1]
+        start = (now - timedelta(days=31)).replace(hour=0, minute=0, second=0, microsecond=0)
+        try:
+            stats = await self._bill_stats([i["day_eid"] for i in invs], start, now)
+        except Exception as err:  # noqa: BLE001 — brak rejestratora / statystyk
+            _LOGGER.debug("EMS: porównanie floty bez statystyk: %s", err)
+            return {"rows": [], "per_kwp": False, "common_days": 0, "error": "Brak statystyk rejestratora dla liczników produkcji."}
+        daily: dict[str, dict[str, float]] = {}
+        for i in invs:
+            st = self.hass.states.get(i["day_eid"])
+            unit = str(((st.attributes if st else {}) or {}).get("unit_of_measurement") or "").strip().lower()
+            k = 0.001 if unit == "wh" else (1000.0 if unit == "mwh" else 1.0)
+            days = daily.setdefault(i["id"], {})
+            for hour, ch in (stats.get(i["day_eid"]) or {}).items():
+                days[hour[:10]] = days.get(hour[:10], 0.0) + max(0.0, ch) * k
+        res = fleet_mod.compare(invs, daily, now.date())
+        self._fleet_cmp = (key, res)
+        return res
 
     def price_views(self) -> dict[str, Any]:
         """Kalendarz drogich dni (30 dób, średnia cena zakupu) i mapa cieplna cen (14 dób × 24 h) z zapisanych cen; brak cen → puste."""
@@ -3725,6 +3895,101 @@ class BmsRuntime:
             self.store_day_review(rev)
         self._save_state()
 
+    async def counter_watch_tick(self, now: datetime) -> None:
+        """Liczniki falownika kontra energia z mocy: tylko ostrzeżenie (lista problemów i jedno powiadomienie na dobę)."""
+        self.counter_watch.add(dt_util.as_local(now), self.coordinator.data or {}, self.battery_sign()["sign"])
+        for p in self.counter_watch.fresh():
+            await self.monitor.notifier.send("counter_fault", f"⚠ EMS: {counterwatch_mod.title(p)}",
+                                             f"{counterwatch_mod.detail(p)} {counterwatch_mod.FIX}", key=f"counter:{p['key']}", level="warn")
+
+    def _requested_charge_kw(self) -> float:
+        """Moc ładowania z sieci, o którą falownik jest teraz proszony: ustawienia i bieżące prądy ładowania."""
+        kw = float(self.optimizer.config.get(CONF_MAX_CHARGE_POWER_W, DEFAULT_MAX_CHARGE_POWER_W)) / 1000.0
+        cap = number_value(self.hass, "grid_charge_power_kw", 0.0)
+        if cap > 0:
+            kw = min(kw, cap)
+        volts = self.coordinator.get_float_opt(CONF_BATTERY_VOLTAGE)
+        if volts and volts > 10.0 and self.brand() == brands.DEYE:
+            eid = grid_charge_current_eid(self.hass, self.cfg)
+            for amps in (state_float(self.hass, eid) if eid else None, self.charge_current()):
+                if amps is not None and amps > 0:
+                    kw = min(kw, amps * volts / 1000.0)
+        return kw
+
+    async def charge_learn_tick(self, now: datetime) -> None:
+        """Zbiera sesje ładowania z sieci, żeby plan liczył z mocy, którą bateria naprawdę przyjmuje."""
+        data = self.coordinator.data or {}
+        stale = data.get("stale_sources") or ()
+        power = None if "battery_power" in stale else data.get("battery_power")
+        charge_kw = None if power is None else float(power) * (1 if self.battery_sign()["sign"] >= 0 else -1) / 1000.0
+        active = self.grid_charging_on() or self.in_grid_charge_window(now)
+        grid = None if "grid_power" in stale else data.get("grid_power")
+        cap_kwh = float(self.optimizer.config.get(CONF_BATTERY_CAPACITY_KWH, DEFAULT_BATTERY_CAPACITY_KWH))
+        if self.charge_learner.add(self.state.setdefault("charge_learn", {}), now, active=active, soc=self.soc(), charge_kw=charge_kw,
+                                   import_w=grid, requested_kw=self._requested_charge_kw() if active else None, cap_kwh=cap_kwh):
+            self._save_state()
+
+    def _total_discharge_kwh(self) -> float | None:
+        """Licznik „energia oddana przez baterię od początku” z falownika; gdy chwilowo milczy — ostatni znany stan."""
+        eid = f"sensor.{ictl.prefix_of(self.eid('work_mode'))}_total_battery_discharge"
+        st = self.hass.states.get(eid)
+        value = state_float(self.hass, eid) if st is not None else None
+        if value is not None and value > 0:
+            unit = str((st.attributes or {}).get("unit_of_measurement") or "kWh")
+            value *= {"MWh": 1000.0, "Wh": 0.001}.get(unit, 1.0)
+            self.state.setdefault("warranty", {})["seen_kwh"] = round(value, 1)
+            return value
+        return (self.state.get("warranty") or {}).get("seen_kwh")
+
+    def warranty_view(self, now: datetime) -> dict[str, Any]:
+        cap = float(self.optimizer.config.get(CONF_BATTERY_CAPACITY_KWH, DEFAULT_BATTERY_CAPACITY_KWH))
+        total = self._total_discharge_kwh()
+        return warranty_mod.compute(self.state.get("warranty"), total, self.stats.days, cap, dt_util.as_local(now).date())
+
+    def warranty_set(self, data: dict[str, Any]) -> None:
+        """Warunki gwarancji z panelu; ValueError, gdy niepoprawne."""
+        clean = warranty_mod.validate(data, dt_util.now().date())
+        self.state.setdefault("warranty", {}).update(clean)
+        self._save_state()
+        self.log.add("command", "Zapisano warunki gwarancji baterii", "ok")
+
+    def voice_view(self) -> dict[str, Any]:
+        st = self.state.get("voice") or {}
+        return {"enabled": bool(st.get("enabled")), "error": str(st.get("error") or "")}
+
+    async def _voice_reload(self) -> None:
+        try:
+            await self.hass.services.async_call("conversation", "reload", {})
+        except Exception:  # noqa: BLE001  Assist wczyta zdania przy następnym restarcie
+            _LOGGER.debug("EMS: nie udało się przeładować Assist", exc_info=True)
+
+    async def voice_set(self, enabled: bool) -> dict[str, Any]:
+        """Włącza albo wyłącza pytania głosowe: tworzy lub usuwa nasz plik zdań dla Assist."""
+        error = ""
+        try:
+            path = voice_mod.sentences_path(self.hass)
+            if enabled:
+                await self.hass.async_add_executor_job(voice_mod.write_sentences, path)
+            else:
+                await self.hass.async_add_executor_job(voice_mod.remove_sentences, path)
+        except FileExistsError:
+            enabled, error = False, "Plik custom_sentences/pl/bms_komp_dec.yaml już istnieje i nie utworzył go EMS — nie nadpisuję go."
+        except OSError as err:
+            enabled, error = False, f"Nie udało się zapisać pliku zdań: {err.strerror or err}"
+        self.state["voice"] = {"enabled": enabled, "error": error}
+        self._save_state()
+        await self._voice_reload()
+        self.log.add("command", "Pytania głosowe: " + (error or ("włączone" if enabled else "wyłączone")), "warn" if error else "ok")
+        return self.voice_view()
+
+    async def voice_start(self) -> None:
+        """Po starcie: włączone pytania głosowe dostają aktualny plik zdań (np. po aktualizacji integracji)."""
+        if self.voice_view()["enabled"]:
+            await self.voice_set(True)
+
+    async def _outage_tick(self, now: datetime) -> None:
+        await self.outage_watch.tick(now, wait=False)          # sieć operatora nie może blokować pętli sterowania
+
     # --------------------------------------------------------------- tick / listenery
     async def tick(self, now: datetime) -> None:
         for name, coro in (
@@ -3742,9 +4007,14 @@ class BmsRuntime:
             ("raport", self.report_tick),
             ("plan", self._plan_tick),
             ("urządzenia", self._devices_tick),
+            ("wyłączenia", self._outage_tick),
+            ("liczniki", self.counter_watch_tick),
+            ("moc ładowania", self.charge_learn_tick),
             ("kiedy włączyć", self.homecard_tick),
             ("konto PGE", self.pge.tick),
             ("licznik operatora", self.osd.tick),
+            ("Pstryk", self.pstryk_tick),
+            ("flota", self.fleet_tick),
             ("prognozy", self._insights_tick),
             ("sterowanie urządzeń", self.dev_ctl.tick),
             ("naprawy", self.repairs.tick),

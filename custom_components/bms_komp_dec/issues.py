@@ -12,6 +12,7 @@ from typing import Any
 
 from homeassistant.util import dt as dt_util
 
+from . import counterwatch
 from .helpers import switch_on
 from .tariff import get_profile
 
@@ -187,7 +188,12 @@ def _arbitrage(rt, now: datetime) -> list[dict[str, Any]]:
                    "Sprawdź dziennik decyzji (wpisy „ZABLOKOWANA”) i ustawienie „Blokada arbitrażu” — zakaz „ładuj z sieci → sprzedaj” ma być zawsze dotrzymany.")]
 
 
-_CHECKS = (_alarms, _write, _plan, _windows, _arbitrage, _rce, _buy, _pv, _devices, _brand, _repairs)
+def _counters(rt, now: datetime) -> list[dict[str, Any]]:
+    return [_issue(f"counter_{p['key']}", "warn", counterwatch.title(p), counterwatch.detail(p), counterwatch.FIX)
+            for p in rt.counter_watch.problems()]
+
+
+_CHECKS = (_alarms, _write, _plan, _windows, _arbitrage, _rce, _buy, _pv, _counters, _devices, _brand, _repairs)
 
 
 def collect(rt, now: datetime | None = None) -> list[dict[str, Any]]:

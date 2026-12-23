@@ -1,6 +1,6 @@
 // Rachunek: prognoza kosztu dziś/jutro; Analizy: tabela „Czy większa bateria się opłaca?” (symulacja) + zapis ceny za kWh
 const { openCard, chromium } = require('./ui_env');
-const { seed, curve, tab } = require('./extras_helpers');
+const { billHist, seed, curve, tab } = require('./extras_helpers');
 let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m); } else console.log('ok  ', m); };
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const BASE = () => ({ savings: { last30: { days: 0 } }, accuracy: { pv: {}, load: {}, soc: {}, pv_correction: {}, days: [], pv_by_horizon: [] }, reviews: [], reviews_tally: {}, arb_proof: [], pv_correction_on: true, wear_cost: 0 });
@@ -20,7 +20,7 @@ const SAV = { today: { actual: 1, nobat: 3, simple: 2, vs_nobat: 2, vs_simple: 1
     window.__svc['bms_komp_dec.analysis_set'] = (m) => { window.__sent = m.service_data || m; return { response: {} }; };
     window.__el.hass = window.__mk();
   }, [BASE(), SAV]);
-  await tab(e, 'bill'); await sleep(1200);
+  await tab(e, 'bill'); await sleep(1200); await billHist(e);
   await tab(e, 'tools'); await sleep(1500);
   const r = await e.q(() => { const sh = __el.shadowRoot, c = sh.querySelector('#exCostFc'), t = sh.querySelector('#exBattTbl');
     return { cost: c ? c.parentElement.textContent.replace(/\s+/g, ' ').trim() : null, batt: t ? t.textContent.replace(/\s+/g, ' ').trim() : null, doc: document.documentElement.scrollWidth,

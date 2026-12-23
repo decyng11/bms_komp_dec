@@ -16,6 +16,7 @@ from typing import Any
 HOST = "https://mbok-services.gkpge.pl"
 AUTH_URL = HOST + "/authorization-service/api/auth/login"
 ACCOUNTS_URL = HOST + "/billing-service-v1/billingAccounts/filter"
+PAGE_SIZE, MAX_PAGES, MAX_HISTORY = 100, 10, 240
 _HEADERS = {"User-Agent": "okhttp/4.9.2", "Content-Type": "application/json", "Accept": "application/json"}
 
 
@@ -85,6 +86,47 @@ def invoices(docs: Any) -> list[dict[str, Any]]:
     return [best[k][1] for k in sorted(best, reverse=True)]
 
 
+def _kind(doc_type: str) -> str:
+    return "prognoza" if doc_type.startswith("PREPAYMENT") else "korekta" if "CORRECT" in doc_type else "faktura"
+
+
+def _invoice_docs(docs: Any) -> list[dict]:
+    return [d for d in _docs(docs) if str(d.get("documentType") or "").endswith("INVOICE")]
+
+
+def _ppms(d: dict) -> list[dict]:
+    p = d.get("ppmConsumptions")
+    return [x for x in p if isinstance(x, dict)] if isinstance(p, list) else []
+
+
+def history(docs: Any) -> list[dict[str, Any]]:
+    """Wszystkie faktury z PGE (także prognozy, korekty i faktury bez odczytu) — do listy i powiadomień. Najnowsze najpierw.
+    kWh tylko przy jednej pozycji odczytu: przy kilku nie wiemy, czy to strefy, podokresy czy punkty, więc nie sumujemy."""
+    found: dict[str, dict[str, Any]] = {}
+    for d in _invoice_docs(docs):
+        ident = d.get("documentId") or d.get("documentNumber")
+        if ident is None:
+            continue
+        ppms = _ppms(d)
+        starts = [x for x in (_day(p.get("billingPeriodFrom")) for p in ppms) if x]
+        ends = [x for x in (_day(p.get("billingPeriodTo")) for p in ppms) if x]
+        d0, d1 = (min(starts), max(ends)) if starts and ends and min(starts) <= max(ends) else (None, None)
+        ppm = _single_ppm(d)
+        imp = _num(ppm.get("consumptionValue")) if ppm else None
+        exp = _num(ppm.get("feedInValue")) if ppm and d.get("prosument") is not False else None
+        found[str(ident)] = {"id": str(ident), "number": str(d.get("documentNumber") or ""), "kind": _kind(str(d["documentType"])),
+                             "issued": _day(d.get("creationDate")) or _day(d.get("issueDate")), "from": d0, "to": d1,
+                             "import_kwh": None if imp is None or imp < 0 else imp, "export_kwh": None if exp is None or exp < 0 else exp,
+                             "amount": _num(d.get("totalAmount"))}
+    return sorted(found.values(), key=lambda x: (x["issued"] or "", x["to"] or "", x["id"]), reverse=True)[:MAX_HISTORY]
+
+
+def counts(docs: Any) -> dict[str, int]:
+    """Ile PGE zwróciło dokumentów i faktur — żeby było widać, dlaczego jakiejś brakuje w porównaniu."""
+    inv = _invoice_docs(docs)
+    return {"docs": len(_docs(docs)), "invoices": len(inv), "no_kwh": sum(1 for d in inv if _single_ppm(d) is None)}
+
+
 def due_date(docs: Any) -> str | None:
     """Najbliższy termin płatności spośród dokumentów z kwotą do zapłaty."""
     days = [_day(d.get("paymentDueDate")) for d in _docs(docs) if (_num(d.get("amountToPay")) or 0) > 0]
@@ -146,6 +188,22 @@ async def _call(request, method: str, url: str, *, token: str | None = None, bod
     return data
 
 
+async def _documents(request, token: str, account_id: Any) -> list[dict]:
+    """Wszystkie dokumenty konta, strona po stronie (stare faktury). Powtórzona strona kończy czytanie."""
+    out: list[dict] = []
+    previous = None
+    for page in range(MAX_PAGES):
+        url = f"{HOST}/mbok-service-v1/billingAccounts/{account_id}/documents/filter?pageNo={page}&pageSize={PAGE_SIZE}"
+        got = _docs((await _call(request, "POST", url, token=token, body={})).get("documents"))
+        if got == previous:
+            break
+        out += got
+        if len(got) < PAGE_SIZE:
+            break
+        previous = got
+    return out
+
+
 async def fetch(request, email: str, password: str, device_id: str, account_id: Any) -> tuple[list[dict], dict | None]:
     """Loguje się i pobiera dane jednego konta. Zwraca (konta, dane); dane = None, gdy trzeba najpierw wybrać konto."""
     login = await _call(request, "POST", AUTH_URL, body={"email": email, "password": password, "deviceId": device_id,
@@ -166,12 +224,10 @@ async def fetch(request, email: str, password: str, device_id: str, account_id: 
     elif not any(a["id"] == account_id for a in accounts):
         raise PgeError("wybrane konto rozliczeniowe zniknęło — zaloguj się ponownie")
     balance = await _call(request, "GET", f"{HOST}/billing-service-v1/billingAccounts/{account_id}/balance", token=token)
-    docs = (await _call(request, "POST", f"{HOST}/mbok-service-v1/billingAccounts/{account_id}/documents/filter?pageNo=0&pageSize=100",
-                        token=token, body={})).get("documents")
-    docs = _docs(docs)
+    docs = await _documents(request, token, account_id)
     amount = _num(balance.get("totalAmount"))
     data = {"account_id": account_id, "amount": amount, "due": due_date(docs) if (amount or 0) > 0 else None,
-            "invoices": invoices(docs), "bank_kwh": None}
+            "invoices": invoices(docs), "history": history(docs), "counts": counts(docs), "bank_kwh": None}
     actual = [d for d in docs if d.get("documentType") == "INVOICE" and _single_ppm(d) and d.get("prosument") is True]
     if actual:
         doc = max(actual, key=lambda d: (str(_single_ppm(d).get("billingPeriodTo") or ""), _key(d)))

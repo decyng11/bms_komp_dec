@@ -1,12 +1,12 @@
 // Dymki na własnych wykresach canvas (zużycie domu, prognoza 7 dni, godzinowe, produkcja PV)
 const { openCard, chromium } = require('./ui_env');
-const { tab } = require('./extras_helpers');
+const { tab, planAll } = require('./extras_helpers');
 let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m); } else console.log('ok  ', m); };
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 (async () => {
   const b = await chromium.launch();
   const e = await openCard(b, {});
-  await tab(e, 'charts'); await sleep(500);
+  await tab(e, 'charts'); await planAll(e); await sleep(500);
   await e.q(() => { ['chartLoadCons', 'chartForecast7d', 'chartHourlyToday', 'chartPvProd24h'].forEach((id) => { const c = __el.shadowRoot.getElementById(id); c.style.display = 'block'; let p = c.parentElement; while (p && p !== __el.shadowRoot) { if (getComputedStyle(p).display === 'none') p.style.display = 'block'; p = p.parentElement; } }); });
   await e.q(() => {
     const el = __el; const R = el.shadowRoot;

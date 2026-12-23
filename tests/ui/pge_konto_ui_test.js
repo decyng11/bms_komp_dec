@@ -1,11 +1,11 @@
 // Ustawienia → Konto PGE: logowanie z panelu (websocket, nie usługa), stan konta, wybór konta, rozłączenie; dane z PGE w Rachunku
 const { openCard, chromium } = require('./ui_env');
-const { seed, tab } = require('./extras_helpers');
+const { billHist, seed, tab } = require('./extras_helpers');
 let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m); } else console.log('ok  ', m); };
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const PASS = 'Tajne-haslo-123!';
 const OFF = { connected: false, email: '', accounts: [], account: null, account_id: null, amount: null, due: null, bank_kwh: null, invoices: 0, last_ok: null, next: null, error: '', need_login: false };
-const ON = { connected: true, email: 'ja•••@dom.pl', accounts: [{ id: 11, label: 'Polna 1, Nałęczów · konto 5001 · prosument' }], account: 'Polna 1, Nałęczów · konto 5001 · prosument', account_id: 11,
+const ON = { connected: true, email: 'ja•••@dom.pl', accounts: [{ id: 11, label: 'Polna 1, Przykładowo · konto 5001 · prosument' }], account: 'Polna 1, Przykładowo · konto 5001 · prosument', account_id: 11,
   amount: 99, due: '2026-12-24', bank_kwh: 120, invoices: 2, last_ok: '2026-12-22T12:00+01:00', next: '2026-12-23T12:20+01:00', error: '', need_login: false };
 const TWO = Object.assign({}, ON, { accounts: [{ id: 11, label: '<img src=x onerror="window.__xss=1">' }, { id: 12, label: 'Konto 5002' }], account: null, account_id: null, amount: null, due: null, bank_kwh: null, invoices: 0, last_ok: null, next: null });
 
@@ -107,7 +107,7 @@ const fake = (e) => e.q(() => {
     window.__el.hass = window.__mk();
   });
   await sleep(1200);
-  await tab(e, 'bill'); await sleep(2000);
+  await tab(e, 'bill'); await sleep(2000); await billHist(e);
   const bill = await e.q(() => __el.shadowRoot.getElementById('billRoot').textContent.replace(/\s+/g, ' '));
   ok(/Z konta PGE/.test(bill) && /99,00 zł/.test(bill) && /24\.12\.2026/.test(bill) && /120,00 kWh/.test(bill) && /pobrana z PGE/.test(bill), 'Rachunek pokazuje dane z PGE: ' + bill.slice(0, 300));
   ok(!e.errs.length, 'bez błędów strony: ' + e.errs.join(' | '));

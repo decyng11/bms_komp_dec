@@ -632,6 +632,10 @@ fleet_get:
   name: Flota — odczyt
   description: Zwraca konfigurację floty (klastry, falowniki, baterie) oraz bieżące sumy, SOC ważony pojemnością i alarmy. Tylko odczyt.
 
+fleet_discover:
+  name: Flota — wyszukaj falowniki i baterie
+  description: Przegląda encje w Home Assistant i proponuje falowniki oraz baterie do floty. Tylko administrator. Nic nie zapisuje.
+
 fleet_set:
   name: Flota — zapis konfiguracji
   description: Zapisuje listę klastrów, falowników (do 10) i baterii (do 30). Tylko administrator. Nie zmienia ustawień falowników, służy do podglądu.
@@ -741,3 +745,96 @@ energybill_backfill:
 forecast_scorecard:
   name: "Prognozy: ocena na historii"
   description: Błąd i umiejętność (skill) prognoz zużycia, PV, kształtu godzinowego i planu SOC względem prostych punktów odniesienia.
+
+day_history_get:
+  name: "Dzień wstecz"
+  description: Wybrany dzień godzina po godzinie (ładowanie, sprzedaż, pobór z sieci) i komendy EMS z tego dnia.
+  fields:
+    date:
+      name: Data (RRRR-MM-DD)
+      required: false
+      selector:
+        text: {}
+
+outage_log_get:
+  name: "Dziennik zaników prądu"
+  description: Zaniki sieci i faz z ostatniego czasu (początek, koniec, fazy, ile ubyło z baterii).
+
+outage_watch_get:
+  name: "Wyłączenia prądu: stan"
+  description: Wykryty adres i operator oraz zapowiedziane wyłączenia z decyzjami.
+
+outage_watch_set:
+  name: "Wyłączenia prądu: ustawienia"
+  description: Włączenie wykrywania (wysyła lokalizację domu do geoportalu GUGiK i operatora), ręczny operator albo adres (administrator).
+  fields:
+    enabled:
+      name: Włączone
+      required: false
+      selector:
+        boolean: {}
+    operator:
+      name: Operator (puste = wykryj sam)
+      required: false
+      selector:
+        text: {}
+    address:
+      name: Adres (puste = z lokalizacji Home Assistant)
+      required: false
+      selector:
+        text: {}
+
+outage_decision:
+  name: "Wyłączenia prądu: przygotować baterię?"
+  description: Zgoda albo odmowa dla zapowiedzianego wyłączenia (administrator). Po zgodzie bateria ładuje się do 100% w tanich godzinach, bez sprzedaży.
+  fields:
+    key:
+      name: Wyłączenie (klucz ze stanu)
+      required: true
+      selector:
+        text: {}
+    approve:
+      name: Przygotować
+      required: true
+      selector:
+        boolean: {}
+
+voice_set:
+  name: "Pytania głosowe (Assist)"
+  description: Włącza albo wyłącza pytania głosowe po polsku — tworzy lub usuwa plik custom_sentences/pl/bms_komp_dec.yaml (administrator).
+  fields:
+    enabled:
+      name: Włączone
+      required: true
+      selector:
+        boolean: {}
+
+warranty_set:
+  name: "Gwarancja baterii: warunki"
+  description: Zapisuje warunki gwarancji (data uruchomienia, lata, cykle, energia) do licznika w panelu (administrator).
+  fields:
+    since:
+      name: Data uruchomienia (RRRR-MM-DD)
+      selector:
+        text: {}
+    years:
+      name: Lata gwarancji (0 = brak)
+      selector:
+        number:
+          min: 0
+          max: 40
+          step: 0.5
+    cycles:
+      name: Gwarantowane cykle (0 = brak)
+      selector:
+        number:
+          min: 0
+          max: 100000
+          step: 100
+    mwh:
+      name: Gwarantowana energia w MWh (0 = brak)
+      selector:
+        number:
+          min: 0
+          max: 10000
+          step: 0.1

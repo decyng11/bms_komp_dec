@@ -5,7 +5,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const seed = (attrs) => {
   const t0 = new Date().toISOString();
   __states['sensor.bms_plan_view'] = { state: 'pv', attributes: Object.assign({ table: [], generated_at: t0 }, attrs), last_updated: t0, last_changed: t0 };
-  __el.hass = __mk(); __el.shadowRoot.querySelector('.tab[data-tab="charts"]').click();
+  __el.hass = __mk(); __el.shadowRoot.querySelector('.tab[data-tab="charts"]').click(); __el._planGo('manual');
 };
 const IDLE = { pause: { active: false, options: [4, 8, 12, 24] }, quick: { sell: { active: false, options: [0.5, 1, 2, 3] }, pv: { active: false, options: [1, 2, 3, 4, 6] } }, overrides: [] };
 (async () => {
@@ -15,10 +15,10 @@ const IDLE = { pause: { active: false, options: [4, 8, 12, 24] }, quick: { sell:
   await m.q(seed, IDLE); await sleep(1200);
   const g = await m.q(() => {
     const s = __el.shadowRoot.querySelector('[data-tile="ch-quick"]');
-    const first = __el.shadowRoot.querySelector('[data-tab-content="charts"] [data-tile]');
+    const first = [...__el.shadowRoot.querySelectorAll('[data-tab-content="charts"] [data-tile]')].find((x) => x.getClientRects().length);
     return { has: !!s, first: first && first.dataset.tile, titles: s ? [...s.querySelectorAll('.px-q-tx b')].map(x => x.textContent) : [], on: s ? s.querySelectorAll('.px-q-row.on').length : -1 };
   });
-  ok(g.has && g.first === 'ch-quick', 'kafelek „Szybkie akcje” jest na górze zakładki Plan');
+  ok(g.has && g.first === 'ch-quick', 'kafelek „Szybkie akcje” jest na górze widoku „Steruj ręcznie”');
   ok(JSON.stringify(g.titles) === JSON.stringify(['Ignoruj plan', 'Doładuj z sieci', 'Sprzedaj z baterii', 'Zablokuj ładowanie z PV']), 'cztery wiersze: ' + JSON.stringify(g.titles));
   ok(g.on === 0, 'bez aktywnych akcji nic nie jest podświetlone');
   const open = async (id) => { await m.q((id) => __el.shadowRoot.querySelector('[data-q-hd="' + id + '"]').click(), id); await sleep(150); return m.q((id) => { const h = __el.shadowRoot.querySelector('[data-q-hd="' + id + '"]'); const bd = h.nextElementSibling; return { vis: !bd.hidden, btns: [...bd.querySelectorAll('[data-q-h]')].map(x => x.textContent.trim()) }; }, id); };
