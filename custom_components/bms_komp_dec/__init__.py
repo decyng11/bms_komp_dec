@@ -41,8 +41,8 @@ _FRONTEND_DIR = Path(__file__).parent / "frontend"
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)  # konfiguracja tylko z interfejsu
 _JS_URL = f"/{DOMAIN}/bms-panel.js"
 _VENDOR_FILES = ("chart.umd.min.js", "chartjs-adapter-date-fns.bundle.min.js")
-# moduły karty ładowane na żądanie przez bms-panel.js (Diagnostyka, dodatki: plan 24 h / raport / kreator)
-_MODULE_FILES = ("bms-diag.js", "bms-extras.js", "bms-devices.js")
+# moduły karty ładowane na żądanie przez bms-panel.js (Diagnostyka, dodatki: plan 24 h / raport / kreator, Energia)
+_MODULE_FILES = ("bms-diag.js", "bms-extras.js", "bms-devices.js", "bms-energy.js")
 _SERVICES = (
     "test_schedule", "suggest_schedule", "apply_schedule_times", "undo_auto_apply", "auto_apply_now",
     "watch_write", "watch_status", "watch_clear", "health_check", "monthly_report", "get_plan",
@@ -51,7 +51,7 @@ _SERVICES = (
     "override_set", "override_clear", "week_rule_set", "week_rule_delete", "plan_pause_set", "plan_pause_clear", "quick_set", "quick_clear", "analysis_get", "analysis_set", "control_test", "settings_log_get",
     "profiles_get", "profile_apply", "profile_revert", "profile_save", "profile_delete", "profile_schedule", "profile_schedule_clear", "pv_caution_apply", "pv_caution_revert", "pv_caution_dismiss", "advice_apply", "advice_revert", "settings_export", "settings_import",
     "grid_outage_test", "expand_estimate", "fleet_get", "fleet_set", "fleet_discover", "energybill_get", "energybill_set", "energybill_reading", "energybill_backfill", "energybill_invoice", "forecast_scorecard",
-    "outage_watch_get", "outage_watch_set", "outage_decision", "outage_log_get", "day_history_get", "warranty_set", "voice_set",
+    "outage_watch_get", "outage_watch_set", "outage_decision", "outage_log_get", "day_history_get", "energy_dash_get", "warranty_set", "voice_set",
 )
 _SUGGEST_HOUR = 16   # RCE na jutro jest publikowane po południu — wcześniej propozycja bazowała na starych danych
 
@@ -712,6 +712,9 @@ def _register_services(hass: HomeAssistant) -> None:
     async def handle_day_history_get(call):
         return _need_runtime(hass).day_history(call.data.get("date"))
 
+    async def handle_energy_dash_get(call):
+        return _need_runtime(hass).energy_dash(call.data.get("start"), call.data.get("end"))
+
     async def handle_outage_log_get(call):
         rt = _need_runtime(hass)
         active = tuple((rt.state.get(k) or {}).get("since") for k in ("grid_outage", "phase_loss"))
@@ -861,6 +864,7 @@ def _register_services(hass: HomeAssistant) -> None:
         ("analysis_set", handle_analysis_set, SupportsResponse.OPTIONAL),
         ("outage_log_get", handle_outage_log_get, SupportsResponse.ONLY),
         ("day_history_get", handle_day_history_get, SupportsResponse.ONLY),
+        ("energy_dash_get", handle_energy_dash_get, SupportsResponse.ONLY),
         ("outage_watch_get", handle_outage_watch_get, SupportsResponse.ONLY),
         ("outage_watch_set", handle_outage_watch_set, SupportsResponse.OPTIONAL),
         ("warranty_set", handle_warranty_set, SupportsResponse.OPTIONAL),

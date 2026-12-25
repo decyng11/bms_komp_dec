@@ -26,10 +26,11 @@ let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m);
   await e.q(() => __el._setTheme('dark'));
   const dark = await cs('--bg');
   ok(light === '#f4fbf8' && dark === '#0f1513', 'M3: jasny ' + light + ', ciemny ' + dark);
-  // aktywna zakładka ma wskaźnik-pigułkę, nie pełne tło
+  // aktywna zakładka: pigułka pod aktywną pozycją menu z boku
   await e.page.waitForTimeout(400);
-  const nav = await e.q(() => { const t = __el.shadowRoot.querySelector('.tabs.bottom .tab.active'); const i = t.querySelector('.ti'); return { tab: getComputedStyle(t).backgroundColor, ti: getComputedStyle(i).backgroundColor }; });
-  ok(/rgba\(0, 0, 0, 0\)|transparent/.test(nav.tab) && !/rgba\(0, 0, 0, 0\)/.test(nav.ti), 'M3: pigułka za ikoną aktywnej zakładki: ' + JSON.stringify(nav));
+  const nav = await e.q(() => { const t = __el.shadowRoot.querySelector('.tabs.side .tab.active'); const i = t.querySelector('.ti'); return { tab: getComputedStyle(t).backgroundColor, ti: getComputedStyle(i).backgroundColor }; });
+  const pill = await e.q(() => { const p = __el.shadowRoot.querySelector('.tabs.side .tab-pill'), t = __el.shadowRoot.querySelector('.tabs.side .tab.active').getBoundingClientRect(), r = p.getBoundingClientRect(); return { op: getComputedStyle(p).opacity, dy: Math.abs(r.top - t.top), h: r.height }; });
+  ok(pill.op === '1' && pill.dy < 2 && pill.h > 30, 'M3: pigułka pod aktywną zakładką: ' + JSON.stringify(pill));
   // przeładowanie: styl wraca ze storage
   const e2 = await openCard(b, {});
   await e2.q(() => { localStorage.setItem('bms_panel_skin', 'm3'); __el._applySkin(); });
@@ -88,14 +89,14 @@ let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m);
     ok(/rgba\(0, 0, 0, 0\)|transparent/.test(h.nodesBg), sk + ': zewnętrzna karta schematu przezroczysta (bez podwójnej ramki): ' + h.nodesBg);
   }
   ok(new Set(Object.values(palettes)).size === 4, 'cztery nowe style mają różne palety');
-  // Przestrzeń: na szerokim ekranie pionowy pasek zakładek, na wąskim zwykły dolny
+  // Przestrzeń: menu z boku także na wąskim ekranie
   await e.q(() => __el._setSkin('space'));
   await e.page.waitForTimeout(300);
-  const wide = await e.q(() => getComputedStyle(__el.shadowRoot.querySelector('.tabs.bottom')).flexDirection);
+  const wide = await e.q(() => getComputedStyle(__el.shadowRoot.querySelector('.tabs.side')).flexDirection);
   await e.page.setViewportSize({ width: 390, height: 844 }); await e.page.waitForTimeout(300);
-  const narrow = await e.q(() => getComputedStyle(__el.shadowRoot.querySelector('.tabs.bottom')).flexDirection);
+  const narrow = await e.q(() => getComputedStyle(__el.shadowRoot.querySelector('.tabs.side')).flexDirection);
   await e.page.setViewportSize({ width: 1100, height: 900 });
-  ok(wide === 'column' && narrow === 'row', 'Przestrzeń: pasek zakładek pionowy na szerokim (' + wide + ') i poziomy na wąskim (' + narrow + ') ekranie');
+  ok(wide === 'column' && narrow === 'column', 'Przestrzeń: menu z boku pionowe na szerokim (' + wide + ') i wąskim (' + narrow + ') ekranie');
   // klik zakładek działa we wszystkich stylach (bez błędów w konsoli)
   for (const sk of ['glass', 'matrix', 'space', 'comfort']) {
     await e.q((sk) => { __el._setSkin(sk); ['charts', 'ems', 'main'].forEach(t => __el.shadowRoot.querySelector('[data-tab="' + t + '"]').click()); }, sk);

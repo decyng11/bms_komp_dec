@@ -60,9 +60,12 @@ const hub = async (e, k) => { await tab(e, 'settings'); await q(e, (k) => __el.s
   const card = async () => (await q(e, () => __el.shadowRoot.querySelector('[data-tile="log-bilans"]').innerText)).replace(/\s+/g, ' ');
   ok(/Grudzień: dopłacasz/i.test(await card()) && /[-−]31,20 zł/.test(await card()), 'bieżący miesiąc słowami: ' + await card());
   ok(await q(e, () => __el.shadowRoot.querySelectorAll('#logTabBody [data-month]').length === 6), 'sześć miesięcy');
-  ok(await q(e, () => { const r = __el.shadowRoot; const hh = (m) => r.querySelector(`[data-month="${m}"] [data-bar]`).getBoundingClientRect().height; return hh('2026-07') > hh('2026-10') && hh('2026-07') > 80; }), 'wysokość słupka wg kwoty');
+  ok(await q(e, () => !__el.shadowRoot.querySelector('#logTabBody [data-bar]') && /lipiec/i.test(__el.shadowRoot.querySelector('[data-month="2026-07"]').getAttribute('aria-label'))), 'bez słupków — same przyciski miesięcy (wykres jest w Wykresach)');
   await q(e, () => __el.shadowRoot.querySelector('[data-month="2026-07"]').click()); await sleep(300);
   ok(/Lipiec: na plusie/i.test(await card()) && /\+142,00 zł/.test(await card()), 'dotknięcie pokazuje wybrany miesiąc: ' + await card());
+  await q(e, () => __el.shadowRoot.querySelector('#logTabBody [data-zl="chart"]').click()); await sleep(1200);
+  ok(await q(e, () => __el._activeTab === 'stats' && __el._statsSub === 'energy' && !!__el._en && __el._en.range.start.getMonth() === 6 && __el._en.range.start.getDate() === 1), '„Wykres tego miesiąca” otwiera Wykresy → Energia z lipcem');
+  await tab(e, 'log'); await sleep(600);
   ok(await q(e, () => { const x = [...__el.shadowRoot.querySelectorAll('[data-tile="log-sums"] .chart-card')].map((c) => Math.round(c.getBoundingClientRect().top)); return x.length === 2 && x[0] === x[1]; }), '„Dzisiaj” i „Od początku” obok siebie');
   const t = await sr(e, '#logTabBody');
   ok(/Dzisiaj/.test(t) && /\+2,10 zł/.test(t) && /Od początku/.test(t) && /\+412,50 zł/.test(t), 'dziś i od początku');

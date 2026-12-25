@@ -17,9 +17,8 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     delete window.__states['sensor.solcast_pv_forecast_forecast_today'];
     window.__el.hass = window.__mk();
   }, [dk, HT, HM]);
-  const r = await e.q(() => ({ d0: __el._pvDayKwh(0), d1: __el._pvDayKwh(1), d3: __el._pvDayKwh(3), h: __el._getPvForecastHourly(), m: __el._pvHourlyMap(), src: __el._pvSourceLabel() }));
+  const r = await e.q(() => ({ d0: __el._pvDayKwh(0), d1: __el._pvDayKwh(1), d3: __el._pvDayKwh(3), m: __el._pvHourlyMap(), src: __el._pvSourceLabel() }));
   ok(r.d0 === 7.2 && r.d1 === 11.2 && r.d3 === null, 'sumy dzienne z integracji (dziś 7,2, jutro 11,2, dzień 4 brak)');
-  ok(Array.isArray(r.h) && r.h[10] === 0.9 && r.h[2] === 0, 'prognoza godzinowa dziś z integracji');
   ok(r.m[`${dk[1]}|10`] === 1.4 && r.m[`${dk[0]}|10`] === 0.9, 'mapa godzinowa dziś i jutro (do ETA)');
   ok(r.src === 'Forecast.Solar', 'źródło prognozy');
   // stara integracja bez atrybutów → dawne encje Solcast

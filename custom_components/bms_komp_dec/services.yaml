@@ -756,6 +756,21 @@ day_history_get:
       selector:
         text: {}
 
+energy_dash_get:
+  name: "Energia: złotówki i prognoza"
+  description: Przychód, koszt i prognoza PV dla zakresu dni (dla ekranu „Energia” w karcie).
+  fields:
+    start:
+      name: Od (RRRR-MM-DD)
+      required: false
+      selector:
+        text: {}
+    end:
+      name: Do (RRRR-MM-DD)
+      required: false
+      selector:
+        text: {}
+
 outage_log_get:
   name: "Dziennik zaników prądu"
   description: Zaniki sieci i faz z ostatniego czasu (początek, koniec, fazy, ile ubyło z baterii).

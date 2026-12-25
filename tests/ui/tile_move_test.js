@@ -22,7 +22,7 @@ const stored = (e) => e.q(() => { try { return JSON.parse(localStorage.getItem('
   // ---- lista „Przenieś…” w trybie edycji
   await e.q(() => __el._layEditOn());
   ok(await e.q(() => __el.shadowRoot.querySelectorAll('[data-tab-content="main"] .tile-ctl select[data-lay="move"]').length === 3), 'edycja (Główny): lista „Przenieś…” na każdym z 3 kafelków');
-  ok(await e.q(() => [...__el.shadowRoot.querySelectorAll('[data-tile="main-active"] select[data-lay="move"] option')].map(o => o.value).join() === ',charts,ems,log'), 'lista: Plan, EMS, Zysk i log (bez bieżącej zakładki)');
+  ok(await e.q(() => [...__el.shadowRoot.querySelectorAll('[data-tile="main-active"] select[data-lay="move"] option')].map(o => o.value).join() === ',charts,stats,ems,log'), 'lista: Plan, Wykresy, EMS, Zysk i log (bez bieżącej zakładki)');
   ok(await e.q(() => /Przenieś na zakładkę: Aktywne funkcje/.test(__el.shadowRoot.querySelector('[data-tile="main-active"] select[data-lay="move"]').getAttribute('aria-label'))), 'lista ma nazwę dostępną dla czytnika ekranu');
   ok(await e.q(() => !__el.shadowRoot.querySelector('[data-tile="weather"] select[data-lay="move"]')), 'pogoda (kafelek stały) nie ma listy przenoszenia');
   ok(await e.q(() => /Przenieś…/.test(__el.shadowRoot.getElementById('editBar').textContent)), 'pasek edycji podpowiada przenoszenie');
@@ -30,12 +30,12 @@ const stored = (e) => e.q(() => { try { return JSON.parse(localStorage.getItem('
   // ---- Główny → Plan: ląduje na końcu
   ok(await mv(e, 'main-active', 'charts'), 'przeniesienie „Aktywne funkcje” na Plan');
   const ch = await ids(e, 'charts'), mn = await ids(e, 'main');
-  ok(ch.length === 15 && ch[14] === 'main-active' && ch[2] === 'ch-plan24', 'Plan: kafelek jest na końcu (15 kafelków): ' + ch.slice(-2));
+  ok(ch.length === 6 && ch[5] === 'main-active' && ch[2] === 'ch-hourly', 'Plan: kafelek jest na końcu (6 kafelków): ' + ch.slice(-2));
   ok(JSON.stringify(mn) === '["main-flow","main-plan"]', 'Główny: został przepływ i plan dnia: ' + mn);
   ok(await count(e, 'main-active') === 1, 'kafelek istnieje dokładnie raz');
   ok(await e.q(() => /Przeniesiono „Aktywne funkcje” na zakładkę Plan/.test(__el.shadowRoot.getElementById('ebNote').textContent)), 'pasek edycji: komunikat o przeniesieniu (aria-live)');
   const L1 = await stored(e);
-  ok(L1 && L1.v === 2 && JSON.stringify(L1.order.charts.slice(-1)) === '["main-active"]' && L1.order.main === undefined, 'zapis v2 (lista Głównego równa domyślnej po wyjęciu kafelka nie jest zapisywana): ' + JSON.stringify(L1 && L1.order).slice(0, 160));
+  ok(L1 && L1.v === 3 && JSON.stringify(L1.order.charts.slice(-1)) === '["main-active"]' && L1.order.main === undefined, 'zapis v3 (lista Głównego równa domyślnej po wyjęciu kafelka nie jest zapisywana): ' + JSON.stringify(L1 && L1.order).slice(0, 160));
   await e.q(() => __el._layEditOff());
 
   // ---- na zakładce docelowej kafelek działa: plakietki funkcji rysują się z danymi
@@ -43,7 +43,7 @@ const stored = (e) => e.q(() => { try { return JSON.parse(localStorage.getItem('
   ok(await visible(e, 'main-active'), 'Plan: przeniesiony kafelek widoczny');
   ok(await e.q(() => { const n = __el.shadowRoot.querySelector('[data-tile="main-active"]'); return n.parentElement.dataset.tabContent === 'charts' && n.querySelectorAll('.badge').length >= 7; }), 'Plan: kafelek ma plakietki funkcji');
   ok(await e.q(() => __el.shadowRoot.querySelector('[data-tab-content="charts"][data-custom]') !== null && __el.shadowRoot.querySelector('[data-tab-content="main"][data-custom]') !== null), 'obie zmienione zakładki oznaczone jako własny układ (odstępy)');
-  ok(await e.q(() => { const t = [...__el.shadowRoot.querySelector('[data-tab-content="charts"]').children].filter(n => n.dataset.tile); return t[0].hasAttribute('data-first') && !t[13].hasAttribute('data-first'); }), 'tylko pierwszy kafelek zakładki ma data-first');
+  ok(await e.q(() => { const t = [...__el.shadowRoot.querySelector('[data-tab-content="charts"]').children].filter(n => n.dataset.tile); return t[0].hasAttribute('data-first') && !t[4].hasAttribute('data-first'); }), 'tylko pierwszy kafelek zakładki ma data-first');
 
   // ---- przepływ mocy na innej zakładce: rysuje się i jest klikalny; na Głównym nie ma co rysować
   await goto(e, 'main');
@@ -77,10 +77,10 @@ const stored = (e) => e.q(() => { try { return JSON.parse(localStorage.getItem('
 
   // ---- wykres z Planu na Głównym; kafelek Zysku i logu na Głównym (odbudowywany przy każdej zmianie danych)
   await e.q(() => __el._layEditOn());
-  ok(await mv(e, 'ch-pvprod', 'main'), 'przeniesienie wykresu produkcji PV na Główny');
+  ok(await mv(e, 'ch-loadcons', 'main'), 'przeniesienie wykresu zużycia na Główny');
   await e.q(() => __el._layEditOff()); await sleep(500);
-  ok(await visible(e, 'ch-pvprod'), 'Główny: wykres produkcji PV widoczny');
-  ok(await e.q(() => { const n = __el.shadowRoot.querySelector('[data-tile="ch-pvprod"]'); const c = n.querySelector('canvas, svg, .chart-empty'); return !!c && c.getBoundingClientRect().width > 100; }), 'Główny: wykres ma szerokość (nie narysowany w ukryciu)');
+  ok(await visible(e, 'ch-loadcons'), 'Główny: wykres zużycia widoczny');
+  ok(await e.q(() => { const n = __el.shadowRoot.querySelector('[data-tile="ch-loadcons"]'); return [...n.querySelectorAll('canvas, svg, .chart-empty')].some((c) => c.getBoundingClientRect().width > 100); }), 'Główny: wykres ma szerokość (nie narysowany w ukryciu)');
   await goto(e, 'log');   // kafelki dziennika powstają przy pierwszym wejściu na zakładkę
   await e.q(() => __el._layEditOn());
   ok(await mv(e, 'log-sums', 'main'), 'przeniesienie „Bilans w PLN” (Zysk i log) na Główny');
@@ -103,29 +103,29 @@ const stored = (e) => e.q(() => { try { return JSON.parse(localStorage.getItem('
   await e2.q((v) => { localStorage.setItem('bms_panel_layout', JSON.stringify(v)); __el._applyLayout(); __el._layRefreshTab(); }, saved);
   await sleep(700);
   const m2 = await ids(e2, 'main');
-  ok(m2.includes('ems-sell') && m2.includes('ch-pvprod') && m2.includes('log-sums') && !m2.includes('main-active') && !m2.includes('main-flow'), 'nowa instancja: układ z przeniesieniami odtworzony: ' + m2);
+  ok(m2.includes('ems-sell') && m2.includes('ch-loadcons') && m2.includes('log-sums') && !m2.includes('main-active') && !m2.includes('main-flow'), 'nowa instancja: układ z przeniesieniami odtworzony: ' + m2);
   ok(await count(e2, 'log-sums') === 1 && await visible(e2, 'log-sums'), 'nowa instancja: kafelek z dziennika narysowany na Głównym od razu');
   await e2.page.context().close();
 
   await e.q(() => __el._layEditOn());
   await e.q(() => __el.shadowRoot.querySelector('#editBar [data-lay="reset-tab"]').click());
   ok(JSON.stringify(await ids(e, 'main')) === JSON.stringify(MAIN), 'reset zakładki Główny: obce kafelki wróciły do siebie, własne wróciły: ' + (await ids(e, 'main')));
-  const emsIds = await ids(e, 'ems'), chIds = await ids(e, 'charts');
+  const emsIds = await ids(e, 'ems'), chIds = await ids(e, 'charts'), stIds = await ids(e, 'stats');
   ok(emsIds.includes('ems-sell') === false ? false : (emsIds.length === 10 && !emsIds.includes('main-flow')), 'reset zakładki Główny: EMS ma znów 10 własnych sekcji: ' + emsIds);
-  ok(chIds.length === 14 && chIds.includes('ch-pvprod') && !chIds.includes('main-active'), 'reset zakładki Główny: Plan ma znów 14 własnych kafelków: ' + chIds.length);
+  ok(chIds.length === 5 && stIds.length === 9 && stIds.includes('ch-loadcons') && !chIds.includes('main-active'), 'reset zakładki Główny: Plan i Wykresy mają znów własne kafelki: ' + chIds.length + ' i ' + stIds.length);
   ok(await e.q(() => localStorage.getItem('bms_panel_layout') === null || JSON.parse(localStorage.getItem('bms_panel_layout')).order === undefined || !Object.keys(JSON.parse(localStorage.getItem('bms_panel_layout')).order).length), 'po resecie nie zostaje zapis przeniesień');
   await e.q(() => __el._layEditOff());
   ok(await e.q(() => !__el.shadowRoot.querySelector('[data-custom]')), 'po resecie: brak oznaczenia własnego układu');
 
   // ---- przeniesienie tam i z powrotem (do domu) oraz resetowanie całości
-  await e.q(() => { __el._layoutMoveTo('ch-fc7d', 'log'); });
-  ok((await ids(e, 'log')).slice(-1)[0] === 'ch-fc7d' || await e.q(() => __el._layTabOf('ch-fc7d') === 'log'), 'ch-fc7d przeniesiony na Zysk i log');
-  await e.q(() => { __el._layoutMoveTo('ch-fc7d', 'charts'); });
-  const ch2 = await ids(e, 'charts');
-  ok(ch2[ch2.length - 1] === 'ch-fc7d' && await e.q(() => __el._layTabOf('ch-fc7d') === 'charts'), 'powrót na własną zakładkę: ląduje na końcu');
-  await e.q(() => __el._layoutMoveTo('ch-fc7d', 'ems'));
+  await e.q(() => { __el._layoutMoveTo('ch-loadcons', 'log'); });
+  ok((await ids(e, 'log')).slice(-1)[0] === 'ch-loadcons' || await e.q(() => __el._layTabOf('ch-loadcons') === 'log'), 'ch-loadcons przeniesiony na Zysk i log');
+  await e.q(() => { __el._layoutMoveTo('ch-loadcons', 'stats'); });
+  const ch2 = await ids(e, 'stats');
+  ok(ch2[ch2.length - 1] === 'ch-loadcons' && await e.q(() => __el._layTabOf('ch-loadcons') === 'stats'), 'powrót na własną zakładkę: ląduje na końcu');
+  await e.q(() => __el._layoutMoveTo('ch-loadcons', 'ems'));
   await e.q(() => __el._layoutReset());
-  ok(JSON.stringify(await ids(e, 'charts')) === JSON.stringify(['ch-words', 'ch-quick', 'ch-plan24', 'ch-hourly', 'ch-override', 'ch-history7', 'ch-day', 'ch-energy', 'ch-loadcons', 'ch-fc7d', 'ch-hourly-today', 'ch-hourly-tomorrow', 'ch-pvprod', 'ch-prices']) && await e.q(() => localStorage.getItem('bms_panel_layout') === null), 'przywróć domyślny: wszystko wraca, zapis usunięty');
+  ok(JSON.stringify(await ids(e, 'charts')) === JSON.stringify(['ch-words', 'ch-quick', 'ch-hourly', 'ch-override', 'ch-day']) && (await ids(e, 'stats')).length === 9, 'reset całości: domyślne kafelki Planu i Wykresów: ' + (await ids(e, 'stats')));
   ok(await e.q(() => __el._layoutMoveTo('weather', 'main') === false && __el._layoutMoveTo('main-plan', '*') === false && __el._layoutMoveTo('main-plan', 'main') === false && __el._layoutMoveTo('nie-ma', 'main') === false), 'niedozwolone przeniesienia (pogoda, zakładka „*”, ta sama zakładka, nieznany kafelek) odrzucone');
 
   // ---- wszystkie kafelki zakładki przeniesione: pusta zakładka podpowiada, co zrobić
@@ -148,7 +148,7 @@ const stored = (e) => e.q(() => { try { return JSON.parse(localStorage.getItem('
     await e.q((v) => { localStorage.setItem('bms_panel_layout', v); __el._applyLayout(); __el._layRefreshTab(); }, bad);
     await sleep(300);
     const all = [];
-    for (const t of ['main', 'charts', 'ems', 'log']) all.push(...await ids(e, t));
+    for (const t of ['main', 'charts', 'stats', 'ems', 'log']) all.push(...await ids(e, t));
     const dup = all.filter((x, i) => all.indexOf(x) !== i);
     ok(!dup.length && all.length >= 28, 'zapis ' + bad.slice(0, 44) + '… → brak duplikatów, ' + all.length + ' kafelków');
   }
@@ -182,15 +182,15 @@ const stored = (e) => e.q(() => { try { return JSON.parse(localStorage.getItem('
   const a = await openCard(b, { admin: true });
   await a.q(() => { try { localStorage.removeItem('bms_panel_layout'); } catch (x) {} __el._applyLayout(); });
   await openSec(a, 'look');
-  await a.q(() => __el.shadowRoot.querySelector('#dgLayout [data-act="lay-tab"][data-lt="charts"]').click());
-  ok(await a.q(() => __el.shadowRoot.querySelectorAll('#dgLayRows select[data-lay-move]').length === 14), 'Ustawienia: lista „Przenieś…” w każdym z 14 wierszy Planu');
+  await a.q(() => __el.shadowRoot.querySelector('#dgLayout [data-act="lay-tab"][data-lt="stats"]').click());
+  ok(await a.q(() => __el.shadowRoot.querySelectorAll('#dgLayRows select[data-lay-move]').length === 9), 'Ustawienia: lista „Przenieś…” w każdym z 9 wierszy Wykresów');
   await a.q(() => { const s = __el.shadowRoot.querySelector('#dgLayRows select[data-lay-move="ch-prices"]'); s.value = 'main'; s.dispatchEvent(new Event('change', { bubbles: true })); });
-  ok(await a.q(() => __el.shadowRoot.querySelectorAll('#dgLayRows .dg-lay-row').length === 13 && /Przeniesiono „Ceny sprzedaży prądu/.test(__el.shadowRoot.getElementById('dgLayNote').textContent)), 'Ustawienia: po przeniesieniu wiersz znika z listy Planu i jest komunikat');
+  ok(await a.q(() => __el.shadowRoot.querySelectorAll('#dgLayRows .dg-lay-row').length === 8 && /Przeniesiono „Ceny sprzedaży prądu/.test(__el.shadowRoot.getElementById('dgLayNote').textContent)), 'Ustawienia: po przeniesieniu wiersz znika z listy Planu i jest komunikat');
   ok(await ids(a, 'main').then(m => m.slice(-1)[0] === 'ch-prices'), 'Ustawienia: kafelek wylądował na końcu Głównego');
   await a.q(() => __el.shadowRoot.querySelector('#dgLayout [data-act="lay-tab"][data-lt="main"]').click());
-  ok(await a.q(() => { const r = __el.shadowRoot.querySelector('#dgLayRows [data-tile-row="ch-prices"]'); return !!r && /z: Plan/.test(r.textContent) && [...r.querySelectorAll('select option')].map(o => o.value).includes('charts'); }), 'Ustawienia: na Głównym wiersz z dopiskiem „z: Plan” i możliwością odesłania');
-  await a.q(() => { const s = __el.shadowRoot.querySelector('#dgLayRows select[data-lay-move="ch-prices"]'); s.value = 'charts'; s.dispatchEvent(new Event('change', { bubbles: true })); });
-  ok(await a.q(() => __el._layTabOf('ch-prices') === 'charts'), 'Ustawienia: odesłanie kafelka na własną zakładkę');
+  ok(await a.q(() => { const r = __el.shadowRoot.querySelector('#dgLayRows [data-tile-row="ch-prices"]'); return !!r && /z: Wykresy/.test(r.textContent) && [...r.querySelectorAll('select option')].map(o => o.value).includes('stats'); }), 'Ustawienia: na Głównym wiersz z dopiskiem „z: Plan” i możliwością odesłania');
+  await a.q(() => { const s = __el.shadowRoot.querySelector('#dgLayRows select[data-lay-move="ch-prices"]'); s.value = 'stats'; s.dispatchEvent(new Event('change', { bubbles: true })); });
+  ok(await a.q(() => __el._layTabOf('ch-prices') === 'stats'), 'Ustawienia: odesłanie kafelka na własną zakładkę');
   await a.q(() => __el.shadowRoot.querySelector('#dgLayout [data-act="lay-tab"][data-lt="*"]').click());
   ok(await a.q(() => !__el.shadowRoot.querySelector('#dgLayRows select[data-lay-move]')), 'Ustawienia: pogoda bez listy przenoszenia');
   ok(a.errs.length === 0, 'brak błędów w konsoli (Ustawienia): ' + JSON.stringify(a.errs));

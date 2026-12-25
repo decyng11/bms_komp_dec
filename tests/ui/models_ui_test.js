@@ -39,7 +39,11 @@ const MODELS = () => ({
   ok(r.cards.length === 3 && /Mieszany.*60%/.test(r.cards[2]) && /Klasyczny.*aktywny/.test(r.cards[0]) && !/aktywny/.test(r.cards[1]), 'trzy karty, aktywny klasyczny: ' + JSON.stringify(r.cards));
   ok(/9,2%/.test(r.tiles) && /7,3%/.test(r.tiles) && /1 : 1/.test(r.tiles), 'kafelki porównania: ' + r.tiles);
   ok(r.rows === 2 && /12\.11/.test(r.first) && /\+10,0%/.test(r.first) && /retro/.test(r.first) && /Uczący/.test(r.first), 'tabela: ' + r.first);
-  ok(r.lines === 3, 'wykres ma 3 linie: ' + r.lines);
+  ok(r.lines === 0, 'zakładka Modele bez wykresu (przeniesiony do zakładki Wykresy): ' + r.lines);
+  await e.q(() => __el.shadowRoot.querySelector('#modelsRoot [data-mdl="chart"]').click()); await sleep(900);
+  const st = await e.q(() => ({ tab: __el._activeTab, sub: __el._statsSub, lines: __el.shadowRoot.querySelectorAll('#statsModelsBox [data-role="mdl-chart"] polyline').length }));
+  ok(st.tab === 'stats' && st.sub === 'forecast' && st.lines === 3, 'przycisk otwiera Wykresy → Prognozy, wykres ma 3 linie: ' + JSON.stringify(st));
+  await tab(e, 'models'); await sleep(900);
   const ex = await e.q(() => ({ iv: (__el.shadowRoot.querySelector('[data-role="mdl-interval"]') || {}).textContent, cols: __el.shadowRoot.querySelectorAll('[data-role="mdl-table"] thead th').length,
     tiles: __el.shadowRoot.querySelector('[data-role="mdl-tiles"]').textContent.replace(/\s+/g, ' '), flag: __el.shadowRoot.querySelectorAll('[data-role="mdl-table"] tbody tr')[1].textContent }));
   ok(/9,8–11,8/.test(ex.iv) && /±9,5%/.test(ex.iv), 'przedział niepewności: ' + ex.iv);

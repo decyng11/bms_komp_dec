@@ -84,7 +84,10 @@ const ST = {
   ok(await e.q(() => __el.shadowRoot.querySelectorAll('#exSavBox div[title]').length === 0), 'drugi wykres dzienny usunięty');
   const acc = await sr(e, '#exAccBox');
   ok(acc && /18,5%/.test(acc) && /zawyżona o 12%/.test(acc) && /20,0%/.test(acc) && /4,5 pp/.test(acc) && /× 0,88/.test(acc), 'trafność: błąd PV, zużycia, SOC i korekta');
-  ok(await e.q(() => __el.shadowRoot.querySelectorAll('#exAccBox div[title*="prognoza"]').length === 20), 'wykresy prognoza/wykonanie: PV i zużycie po 10 dni');
+  ok(await e.q(() => __el.shadowRoot.querySelectorAll('#exAccBox div[title*="prognoza"]').length === 0 && !!__el.shadowRoot.querySelector('#exAccBox [data-exi="acc-chart"]')), 'trafność: słupki przeniesione, jest przycisk do zakładki Wykresy');
+  await e.q(() => __el.shadowRoot.querySelector('#exAccBox [data-exi="acc-chart"]').click()); await sleep(900);
+  ok(await e.q(() => __el._activeTab === 'stats' && __el._statsSub === 'forecast' && __el.shadowRoot.querySelectorAll('#statsAccBox div[title*="prognoza"]').length === 10), 'Wykresy → Prognozy: zużycie prognoza/wykonanie, 10 dni');
+  await tab(e, 'tools'); await sleep(900);
   // ocena planu po dobie
   ok(/Ocena planu po dobie/.test(acc) && /Ostatnie 3 dób: plan trafny 1×, częściowo trafny 1×, chybiony 1×/.test(acc) && /najczęściej zawodziło: prognoza PV \(2×\)/.test(acc), 'ocena planu: podsumowanie ostatnich dób i najczęstszy winowajca');
   ok(await e.q(() => __el.shadowRoot.querySelectorAll('#exAccBox [data-role="review-day"]').length === 3), 'ocena planu: 3 dni (uszkodzone wpisy pominięte)');

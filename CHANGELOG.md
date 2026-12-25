@@ -1,3 +1,24 @@
+# EMS komp-dec 0.9.6.17
+
+## Nowe
+- **Menu z boku:** zwinięte do ikon, rozwija się po najechaniu (mysz i klawiatura) albo przyciskiem ☰ (dotyk); podświetlenie przesuwa się na wybraną zakładkę, kafelki wjeżdżają po zmianie zakładki. Przełącznik „Pasek zakładek na górze” nadal działa.
+- **Nowa zakładka „Wykresy”** — wszystkie wykresy w jednym miejscu, w trzech widokach:
+  - **Energia** — układ jak panel Energia w Home Assistant (dystrybucja, źródła z kosztami, produkcja słoneczna z prognozą, zużycie, przepływ w okresie, urządzenia, gaz i woda, wskaźniki) z takim samym wyborem okresu (dziś, wczoraj, tydzień, miesiąc, kwartał, rok, ostatnie 7/30 dni i 12 miesięcy, własny zakres, porównanie) oraz bilans w złotówkach i okresy rozliczeniowe;
+  - **Przebiegi i ceny** — moc, bateria i ceny, plan 24 h, ceny sprzedaży dziś i jutro;
+  - **Prognozy** — zużycie domu (wczoraj, dziś, 7 dni), profile godzinowe, porównanie modeli, prognoza i wykonanie z 30 dni.
+- **Wykres po najechaniu na przepływ energii** pokazuje tylko bieżący dzień (od 00:00).
+- **Ciemny wygląd domyślny** w kolorach granatowych.
+- Nowa usługa `energy_dash_get` (złotówki i prognoza PV dla wybranych dni).
+
+## Zmiany
+- Usunięte powtórki: stary wykres produkcji PV, osobne wykresy 7 dni prognozy zużycia i 7 dni baterii, słupki w Zysku, w raporcie miesięcznym, w Rachunku i w Analizach (zamiast nich przyciski prowadzące do „Wykresów”).
+- Zakładka Plan zawiera plan i sterowanie, bez wykresów.
+
+## Poprawki
+- **Liczniki „dziś” tuż po północy:** skok licznika falownika zaraz po północy nie dolicza już wczorajszej wartości.
+
+Sprawdzone testami w przeglądarce, na testowym Home Assistant 2026.2 z przykładową historią i w wersji bez HA na symulatorze falownika. Nie sprawdzone na prawdziwym falowniku.
+
 # EMS komp-dec 0.9.6.16
 
 ## Poprawki

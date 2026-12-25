@@ -21,6 +21,7 @@ from .const import (
     CONF_PRICE_SELL_ENTITY, CONF_SOC, DEFAULT_MAX_CHARGE_POWER_W, DOMAIN,
     DEFAULT_BATTERY_CAPACITY_KWH, CONF_PV_FORECAST_TODAY, DEFAULT_PV_FORECAST_TODAY, DEFAULT_PRICE_BUY_ENTITY, DEFAULT_PRICE_SELL_ENTITY, WEEKDAY_SWITCH_KEYS,
 )
+from . import energydash
 from . import gcreport
 from . import homecard
 from . import inbox
@@ -2336,6 +2337,14 @@ class BmsRuntime:
         events = [{"time": str(e["ts"])[11:16], "msg": str(e["msg"])[:200]} for e in self.log.entries
                   if e.get("kind") == "command" and str(e.get("ts", "")).startswith(day)]
         return dict(res, date=day, days=days, events=events[-40:])
+
+    def energy_dash(self, start: Any = None, end: Any = None) -> dict[str, Any]:
+        """Ekran „Energia” w karcie: złotówki i prognoza PV dla zakresu dni (kWh karta czyta ze statystyk)."""
+        today = dt_util.now().date()
+        a, b = energydash.parse_range(start, end, today)
+        res = energydash.build(self.ledger.days, self.insights._buckets, self.insights.fc, today, a, b,  # noqa: SLF001
+                               lambda offset: self.optimizer._read_pv_hourly(offset))  # noqa: SLF001
+        return dict(res, start=a.isoformat(), end=b.isoformat())
 
     def soc_history(self, days: int = 7) -> list[dict[str, Any]]:
         today = dt_util.now().date()

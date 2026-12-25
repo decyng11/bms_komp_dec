@@ -1,29 +1,28 @@
+// Wykresy zebrane w jednej zakładce: z Zysku i z raportu miesięcznego przycisk prowadzi do Wykresy → Energia z wybranym miesiącem.
 const { openCard, chromium } = require('./ui_env');
 const { seed, curve, REPORT, HEALTH, tab, billHist } = require('./extras_helpers');
 let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m); } else console.log('ok  ', m); };
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
-const HIST = [{ date: '2026-11-01', net: -0.31 }, { date: '2026-11-02', net: -0.22 }, { date: '2026-11-03', net: -5.87 }, { date: '2026-11-04', net: -0.25 }, { date: '2026-11-05', net: 4.22 }];
+const DAYS = Array.from({ length: 25 }, (_, i) => ({ date: `2026-11-${String(1 + i).padStart(2, '0')}`, net: Math.round(Math.sin(i) * 300) / 100 }));
+const state = (e) => e.q(() => ({ tab: __el._activeTab, sub: __el._statsSub, range: __el._en && __el._en.range ? [__el._en.range.start.getMonth() + 1, __el._en.range.start.getDate(), __el._en.range.end.getDate()] : null,
+  label: (__el.shadowRoot.querySelector('#energyRoot [data-en="menu"]') || {}).textContent || '' }));
 (async () => {
   const b = await chromium.launch();
   const e = await openCard(b, {});
-  await e.q((h) => { const s = window.__states['sensor.bms_profit_today'] || { state: '4.22', attributes: {} }; s.state = '4.22'; s.attributes = Object.assign({}, s.attributes, { history: h, export_kwh: 6.2, import_kwh: 5.73 }); window.__states['sensor.bms_profit_today'] = s; window.__states['sensor.bms_profit_month'] = { state: '-2.43', attributes: {} }; }, HIST);
-  await seed(e, { curve: curve(), report: REPORT({ days: HIST.concat(Array.from({ length: 20 }, (_, i) => ({ date: `2026-11-${String(6 + i).padStart(2, '0')}`, net: Math.round(Math.sin(i) * 300) / 100 }))), days_with_data: 25, best_day: { date: '2026-11-05', net: 4.22 }, worst_day: { date: '2026-11-03', net: -5.87 } }), health: HEALTH });
-  await tab(e, 'log'); await sleep(900);
-  ok(await e.q(() => !__el.shadowRoot.querySelector('#logTabBody .bms-bal')), 'Zysk: bez wykresu dni (są słupki miesięcy)');
-  const full = await e.q((h) => __el._balanceSvg(h, ''), HIST);
-  ok(/polyline/.test(full) && /narastająco: <b>-?−?2,43 zł/.test(full), 'pełny wykres: linia i suma narastająco = −2,43 zł');
+  await seed(e, { curve: curve(), report: REPORT({ year: 2026, month: 11, title: 'Listopad 2026', days: DAYS, days_with_data: 25 }), health: HEALTH });
   await tab(e, 'bill'); await sleep(900); await billHist(e); await sleep(600);
-  const rep = await e.q(() => { const r = __el.shadowRoot.querySelector('#exReportBox .bms-bal'); return r ? { n: r.querySelectorAll('[title]').length, line: !!r.querySelector('polyline') } : null; });
-  ok(rep && rep.n === 25 && rep.line, 'raport miesięczny: pełny wykres, 25 dni (' + JSON.stringify(rep) + ')');
-  ok(await e.q(() => { const s = __el.shadowRoot.querySelector('#exReportBox .bms-bal'); return s && s.querySelectorAll('[title] + div:not([title])').length < 25 && s.querySelectorAll('[title] + div:not([title])').length >= 2; }), 'raport: przy wielu dniach kwoty tylko przy wybranych słupkach');
-  const fs = await e.q(() => getComputedStyle(__el.shadowRoot.querySelector('#exReportBox .bms-bal [title] + div:not([title])')).fontSize);
-  ok(fs === '11px', 'tekst ma stały rozmiar 11px (' + fs + ')');
-  const el = await e.page.evaluateHandle(() => __el.shadowRoot.querySelector('#exReportBox'));
-  await e.page.setViewportSize({ width: 1240, height: 1400 });
-  await sleep(300);
-  await el.screenshot({ path: 'balance_A.png' });
-  await e.page.setViewportSize({ width: 400, height: 1400 }); await sleep(300);
-  await el.screenshot({ path: 'balance_A_phone.png' });
+  ok(await e.q(() => !__el.shadowRoot.querySelector('#exReportBox .bms-bal')), 'raport miesięczny: bez własnego wykresu dni');
+  ok(await e.q(() => !!__el.shadowRoot.querySelector('#exReportBox [data-ex="rep-chart"]')), 'raport: przycisk do wykresu');
+  await e.q(() => __el.shadowRoot.querySelector('#exReportBox [data-ex="rep-chart"]').click()); await sleep(1500);
+  const r = await state(e);
+  ok(r.tab === 'stats', 'otwiera zakładkę Wykresy (' + JSON.stringify(r) + ')');
+  ok(r.range && r.range[0] === 11 && r.range[1] === 1 && r.range[2] === 30, 'Energia ustawiona na listopad (' + JSON.stringify(r) + ')');
+  ok(/listopad/i.test(r.label), 'podpis okresu: listopad (' + r.label + ')');
+  // Rachunek → „Wykres okresów”
+  await tab(e, 'bill'); await sleep(900); await billHist(e); await sleep(600);
+  const hasBl = await e.q(() => !!__el.shadowRoot.querySelector('#billRoot [data-bl="chart"]'));
+  if (hasBl) { await e.q(() => __el.shadowRoot.querySelector('#billRoot [data-bl="chart"]').click()); await sleep(1200); const w = await state(e); ok(w.tab === 'stats' && w.sub === 'energy', 'Rachunek → Wykresy → Energia (' + JSON.stringify(w) + ')'); }
+  else console.log('info: brak okresów rozliczeniowych w danych testowych');
   ok(e.errs.length === 0, 'brak błędów JS ' + JSON.stringify(e.errs));
   await b.close();
   console.log(fails ? `FAILS ${fails}` : 'ALL OK');

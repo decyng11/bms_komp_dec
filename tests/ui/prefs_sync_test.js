@@ -40,9 +40,9 @@ const ls = (e, k) => e.q((k) => { try { return localStorage.getItem(k); } catch 
   await A.q(() => { __el._layoutMoveTo('ch-prices', 'main'); __el._layoutToggle('main-plan'); }); await sleep(1700);
   s1 = await sets(A);
   const lay = s1[s1.length - 1].v.layout;
-  ok(lay && lay.v === 2 && lay.order.main.slice(-1)[0] === 'ch-prices' && lay.hidden.join() === 'main-plan', 'układ (przeniesienie + ukrycie): zapisany na koncie: ' + JSON.stringify(lay).slice(0, 150));
+  ok(lay && lay.v === 3 && lay.order.main.slice(-1)[0] === 'ch-prices' && lay.hidden.join() === 'main-plan', 'układ (przeniesienie + ukrycie): zapisany na koncie: ' + JSON.stringify(lay).slice(0, 150));
   const srvA = await server(A, 'u1');
-  ok(srvA && srvA.skin === 'comfort' && srvA.theme === 'dark' && srvA.layout.v === 2, 'serwer trzyma komplet ustawień użytkownika u1');
+  ok(srvA && srvA.skin === 'comfort' && srvA.theme === 'dark' && srvA.layout.v === 3, 'serwer trzyma komplet ustawień użytkownika u1');
   ok(await server(A, 'u2') === null, 'inny użytkownik nic nie dostał');
 
   // ---- nowe urządzenie tego samego użytkownika: pusty localStorage, ustawienia przychodzą z konta

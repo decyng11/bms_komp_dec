@@ -17,7 +17,7 @@ const scenarios = {
       await page.waitForTimeout(400);
       // jak HA: nowy obiekt hass z dodatkowym stanem, kilka razy; potem klik w zakładkę
       await q((attrs) => { window.__states['sensor.bms_load_forecast'] = { state: '10.3', attributes: attrs, last_updated: new Date().toISOString() }; window.__el.hass = window.__mk(); }, attrs);
-      await q(() => { window.__el.shadowRoot.querySelector('[data-tab=charts]').click(); window.__el._planGo('all'); });
+      await q(() => { window.__el._statsGo('forecast'); });
       await page.waitForTimeout(500);
       for (let i = 0; i < 3; i++) { await q(() => { window.__el.hass = window.__mk(); }); await page.waitForTimeout(150); }
       const r = await q(() => {

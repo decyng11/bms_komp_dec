@@ -9,6 +9,13 @@
     const BMS_INFO = { card: shared.version || '', url: shared.urlVersion || '' };
     // Co nowego po aktualizacji: pokazywane raz na przeglądarkę, po zmianie wersji karty. Dopisuj nową wersję na górze.
     const WHATS_NEW = {
+      '0.9.6.17': {
+        items: [
+          ['Menu z boku', 'Zakładki są teraz z lewej strony. Menu rozwija się po najechaniu, a na telefonie przyciskiem ☰.'],
+          ['Zakładka Wykresy', 'Wszystkie wykresy w jednym miejscu, w tym widok Energia jak w Home Assistant z wyborem dnia, tygodnia, miesiąca, roku i porównaniem. Powtarzające się wykresy zostały usunięte.'],
+          ['Przepływ energii', 'Wykres po najechaniu na element przepływu pokazuje tylko dzisiejszy dzień.']
+        ]
+      },
       '0.9.6.16': {
         items: [
           ['Ładowanie z sieci poprawione', '„Kończ ładowanie z sieci po celu” bierze teraz cel trwającego okna, a nie ostatniego z planu. Na nowym serwerze bez prognozy zużycia EMS ładuje do ustawionego celu i nie proponuje sprzedaży z baterii. Po każdym oknie jedno zdanie, dlaczego nie naładowało do celu. Jeśli wyłączyłeś przełącznik „Kończ ładowanie z sieci po celu”, możesz go włączyć.'],
@@ -754,6 +761,7 @@
           const s = this._exBillState(), a = t.dataset.bl;
           const refresh = () => { root.dataset.key = ''; this._exBill(); };
           if (a === 'view') { s.view = t.dataset.v; refresh(); return; }
+          if (a === 'chart') { this._statsGo('energy'); return; }
           if (a === 'sub') { s.sub = t.dataset.v; refresh(); if (s.sub === 'hist') this._safe(() => this._exEnsure()); return; }
           if (a === 'allinv') { s.allInv = !s.allInv; refresh(); return; }
           if (!this._dgIsAdmin()) return;
@@ -917,12 +925,9 @@
         h += this._exBillMonths(d);
         const hist = Array.isArray(d.history) ? d.history.slice() : [];
         if (hist.length || d.forecast) {
-          const bars = hist.map((r) => ({ l: dm(r.start), v: Number(r.total) || 0, dash: false }));
-          if (d.forecast && d.current) bars.push({ l: dm(d.current.start), v: Number(d.forecast.total) || 0, dash: true });
-          const mx = Math.max(1, ...bars.map((b) => Math.abs(b.v)));
-          h += '<div class="px-sec" style="margin-top:12px;font-weight:600;">Historia okresów</div><div class="ex-bars" style="height:90px;align-items:flex-end;">'
-            + bars.map((b) => `<div title="${exEsc(b.l)}: ${exEsc(zl(b.v))}" style="flex:1;min-width:6px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;"><div style="width:100%;height:${Math.max(2, Math.abs(b.v) / mx * 70).toFixed(0)}px;border-radius:4px 4px 0 0;background:${b.dash ? 'transparent' : 'var(--accent,#0a84ff)'};${b.dash ? 'border:2px dashed var(--accent,#0a84ff);' : ''}"></div><small style="font-size:9px;color:var(--muted);">${exEsc(b.l)}</small></div>`).join('') + '</div>';
+          h += '<div class="px-sec" style="margin-top:12px;font-weight:600;">Historia okresów</div>';
           h += '<div class="ex-lines">' + hist.slice().reverse().map((r) => `<div class="ex-prop"><span>${exEsc(dm(r.start))} – ${exEsc(dm(r.end))}${r.complete ? '' : ' <small style="color:var(--muted);">(niepełne dane)</small>'}</span><span>${kwh(r.import_kwh)} · <b>${zl(r.total)}</b></span></div>`).join('') + '</div>';
+          if (hist.length) h += '<button type="button" class="btn" data-bl="chart" style="margin-top:8px;padding:10px 14px;">📈 Wykres okresów — w zakładce Wykresy</button>';
         }
         const cmp = d.compare;
         if (cmp) {
@@ -1111,6 +1116,7 @@
             const t = ev.target && ev.target.closest ? ev.target.closest('[data-mdl]') : null; if (!t) return;
             const a = t.dataset.mdl, call = (svc, eid) => this._hass.callService('switch', svc, { entity_id: eid });
             if (a === 'win') { this._mdlWin = Number(t.dataset.v); root.dataset.key = ''; this._exModels(); return; }
+            if (a === 'chart') { this._statsGo('forecast'); return; }
             if (!this._dgIsAdmin()) return;
             if (a === 'pick') {
               const v = t.dataset.v;
@@ -1150,18 +1156,6 @@
           const flag = r.away ? ' <small title="tryb urlopowy: dzień nie uczy modelu">🏖</small>' : (r.anomaly ? ' <small title="anomalia: oba modele pomyliły się o ponad 40%" style="color:var(--orange);">⚠</small>' : '');
           return `<tr data-row="${r.date}"><td>${wd[r.weekday] || ''} ${d}${flag}</td><td>${fmt(r.actual, 1)}</td><td>${cell(r.classic, r.err_c, r.src_c)}</td><td>${cell(r.learned, r.err_l, r.src_l)}</td><td>${cell(r.mixed, r.err_b, r.src_b)}</td><td>${cell(r.naive, r.err_n)}</td><td>${b}</td></tr>`;
         }).join('');
-        const h = m.hourly || {};
-        const series = [['actual', 'var(--text)', 'Rzeczywiste', ''], ['classic', 'var(--blue,#0a84ff)', 'Klasyczny', '4 3'], ['learned', 'var(--green)', 'Uczący się', ''], ['mixed', 'var(--orange)', 'Mieszany', '2 2']];
-        let mx = 0.1;
-        series.forEach(([k]) => (h[k] || []).forEach((v, i) => { if (v !== null && v !== undefined && (k !== 'actual' || i <= h.hour)) mx = Math.max(mx, v); }));
-        const X = (i) => 8 + i * (300 / 23), Y = (v) => 110 - (v / mx) * 100;
-        const lines = series.map(([k, col, , dash]) => {
-          const a = h[k]; if (!a) return '';
-          const pts = a.map((v, i) => (v === null || v === undefined || (k === 'actual' && i > h.hour)) ? null : [X(i), Y(v)]).filter(Boolean);
-          if (pts.length < 2) return '';
-          return `<polyline data-line="${k}" fill="none" stroke="${col}" stroke-width="2" ${dash ? `stroke-dasharray="${dash}"` : ''} points="${pts.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ')}"/>`;
-        }).join('');
-        const leg = series.map(([k, col, nm]) => `<span><i class="line" style="background:${col};"></i>${nm}</span>`).join('');
         root.innerHTML = `<style>.mdl-card{background:var(--surface);border-radius:14px;padding:12px 14px;border:2px solid transparent;flex:1 1 220px}.mdl-card.on{border-color:var(--green)}.mdl-w{border:0;background:var(--surface);color:var(--text2);border-radius:999px;padding:5px 12px;margin-right:6px;cursor:pointer}.mdl-w.on{background:var(--green);color:#fff}.mdl-t{width:100%;border-collapse:collapse;font-size:12px}.mdl-t th,.mdl-t td{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line)}</style>`
           + `<div class="card"><h3 style="margin:0 0 8px;">Model prognozy zużycia</h3>`
           + `<div style="display:flex;gap:10px;flex-wrap:wrap;" data-role="mdl-cards">`
@@ -1174,7 +1168,33 @@
           + `<div class="card"><h3 style="margin:0 0 8px;">Porównanie</h3><div style="margin-bottom:10px;">${wb}</div><div class="ex-tiles" data-role="mdl-tiles">${tiles}</div>`
           + `<div style="overflow-x:auto;margin-top:12px;"><table class="mdl-t" data-role="mdl-table"><thead><tr><th>Dzień</th><th>Rzecz. kWh</th><th>Klasyczny</th><th>Uczący się</th><th>Mieszany</th><th>Tydzień temu</th><th>Lepszy</th></tr></thead><tbody>${rows || '<tr><td colspan="7">Brak dni do porównania.</td></tr>'}</tbody></table></div>`
           + `<div class="ex-note">„retro” = prognoza policzona wstecz z wiedzy sprzed tego dnia (nie była wcześniej wydana). Błąd = (prognoza − rzeczywiste) / rzeczywiste.</div></div>`
-          + `<div class="card"><h3 style="margin:0 0 8px;">Dziś godzina po godzinie</h3><svg viewBox="0 0 316 120" style="width:100%;height:150px;" data-role="mdl-chart"><line x1="8" y1="110" x2="308" y2="110" stroke="var(--line)"/>${lines}</svg><div class="ex-leg">${leg}</div></div>`;
+          + `<div class="card"><button type="button" class="btn" data-mdl="chart" style="padding:10px 14px;">📈 Wykres dzisiejszych godzin — w zakładce Wykresy</button></div>`;
+      },
+      // wykres „dziś godzina po godzinie” obu modeli (zakładka Wykresy → Prognozy)
+      _statsModels() {
+        const box = this._el('statsModelsBox'); if (!box || !this._hass) return;
+        const st = this._hass.states['sensor.bms_load_forecast'] || this._hass.states[this._eid('sensor', 'load_forecast')];
+        const m = st && st.attributes && st.attributes.models;
+        const h = (m && m.hourly) || {};
+        const key = JSON.stringify([h, !!m]);
+        if (box.dataset.key === key) return;
+        box.dataset.key = key;
+        const series = [['actual', 'var(--text)', 'Rzeczywiste', ''], ['classic', 'var(--blue,#0a84ff)', 'Klasyczny', '4 3'], ['learned', 'var(--green)', 'Uczący się', ''], ['mixed', 'var(--orange)', 'Mieszany', '2 2']];
+        let mx = 0.1;
+        series.forEach(([k]) => (h[k] || []).forEach((v, i) => { if (v !== null && v !== undefined && (k !== 'actual' || i <= h.hour)) mx = Math.max(mx, v); }));
+        const X = (i) => 30 + i * (280 / 23), Y = (v) => 110 - (v / mx) * 100;
+        const lines = series.map(([k, col, nm, dash]) => {
+          const a = h[k]; if (!a) return '';
+          const pts = a.map((v, i) => (v === null || v === undefined || (k === 'actual' && i > h.hour)) ? null : [X(i), Y(v)]).filter(Boolean);
+          if (pts.length < 2) return '';
+          return `<polyline data-line="${k}" fill="none" stroke="${col}" stroke-width="2" ${dash ? `stroke-dasharray="${dash}"` : ''} points="${pts.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ')}"><title>${nm}</title></polyline>`;
+        }).join('');
+        if (!lines) { box.innerHTML = '<div class="chart-empty">Porównanie pojawi się, gdy EMS zbierze dość historii dla obu modeli.</div>'; return; }
+        const fx = (v) => v.toFixed(mx < 3 ? 1 : 0).replace('.', ',');
+        const grid = [0, 0.5, 1].map((p) => `<line x1="30" y1="${Y(mx * p)}" x2="310" y2="${Y(mx * p)}" stroke="var(--line)"/><text x="26" y="${Y(mx * p) + 3}" text-anchor="end" font-size="8" fill="var(--muted)">${fx(mx * p)}</text>`).join('');
+        const axis = [0, 6, 12, 18, 23].map((i) => `<text x="${X(i)}" y="121" text-anchor="middle" font-size="8" fill="var(--muted)">${String(i).padStart(2, '0')}:00</text>`).join('');
+        const leg = series.map(([k, col, nm]) => `<span><i class="line" style="background:${col};"></i>${nm}</span>`).join('');
+        box.innerHTML = `<svg viewBox="0 0 322 124" style="width:100%;max-height:260px;" data-role="mdl-chart" role="img" aria-label="Zużycie domu dziś: rzeczywiste i prognozy modeli, kWh na godzinę">${grid}${axis}${lines}</svg><div class="ex-leg">${leg}</div>`;
       },
     });
 
@@ -1210,7 +1230,7 @@
 
       _exPlan() {
         const box = this._el('exPlanBox');
-        if (!box || (!this._tabNeeds('ems') && !this._tabNeeds('charts'))) return;
+        if (!box || (!this._tabNeeds('ems') && !this._tabNeeds('stats'))) return;
         const s = this._exS();
         if (!box.dataset.exBound) {
           box.dataset.exBound = '1';
@@ -1508,6 +1528,7 @@
             if (!b) return;
             const a = b.dataset.ex;
             if (a === 'rep-prev' || a === 'rep-next' || a === 'rep-now') this._exRepGo(a);
+            if (a === 'rep-chart') this._statsMonth(b.dataset.ym);
           });
         }
         const st = this._hass.states[this._eid('sensor', 'monthly_report')];
@@ -1541,7 +1562,8 @@
         if (rep.battery_charge_kwh != null) tiles.push(exTile('Bateria', `${exFmt(rep.battery_charge_kwh, 0)} / ${exFmt(rep.battery_discharge_kwh, 0)} kWh`, `ładowanie / rozładowanie${rep.cycle_efficiency_pct != null ? ` · sprawność ${exPct(rep.cycle_efficiency_pct, 0)}` : ''}`));
         if (rep.saving_estimate != null) tiles.push(exTile('Oszczędność (szacunek)', `<span style="color:${col(rep.saving_estimate)}">${exMoney(rep.saving_estimate).replace(/^\+/, '')}</span>`, 'orientacyjnie, względem braku PV i baterii'));
         const days = Array.isArray(rep.days) ? rep.days : [];
-        const bars = days.length > 1 ? (typeof this._balanceSvg === 'function' ? this._balanceSvg(days, '') : '') : '';
+        const ym = `${rep.year}-${String(rep.month).padStart(2, '0')}`;
+        const bars = days.length > 1 ? `<button type="button" class="btn" data-ex="rep-chart" data-ym="${ym}" style="margin:6px 0;padding:10px 14px;">📈 Wykres miesiąca — w zakładce Wykresy</button>` : '';
         const best = rep.best_day ? `<div>🏆 Najlepszy dzień: <b>${exEsc(rep.best_day.date)}</b> (${exEsc(exMoney(rep.best_day.net))})</div>` : '';
         const worst = rep.worst_day && rep.days_with_data > 1 ? `<div>📉 Najsłabszy dzień: <b>${exEsc(rep.worst_day.date)}</b> (${exEsc(exMoney(rep.worst_day.net))})</div>` : '';
         const neg = Number(rep.neg_export_kwh) > 0.05 ? `<div>⚠ Energia oddana przy ujemnej cenie RCE: <b>${exFmt(rep.neg_export_kwh, 1)} kWh</b></div>` : '';
@@ -1704,6 +1726,7 @@
         finally { s.loading = false; }
         this._exInsights();
         this._exMonitor();
+        if (this._tabNeeds('stats')) this._statsAccuracy();
       },
       _exInsights() {
         const t0 = this._activeTab, tools = t0 === 'tools';
@@ -1713,7 +1736,7 @@
         if (!sb && !ab && !tb && !gb && !av) return;
         const s = this._exS().ins;
         if (!s.loading && Date.now() - s.at > 300000) this._exInsLoad();
-        [sb, tb, av].forEach((box) => {
+        [sb, ab, tb, av].forEach((box) => {
           if (!box || box.dataset.exBound) return;
           box.dataset.exBound = '1';
           box.addEventListener('input', (ev) => {
@@ -1727,6 +1750,7 @@
             if (!b) return;
             if (b.dataset.exi === 'period') { s.period = b.dataset.p; this._exInsights(); }
             else if (b.dataset.exi === 'reload') { s.at = 0; this._exInsights(); }
+            else if (b.dataset.exi === 'acc-chart') this._statsGo('forecast');
             else if (b.dataset.exi === 'outage' || b.dataset.exi === 'expand') this._exToolsAct(b.dataset.exi);
             else if (b.dataset.exi === 'adv-apply' || b.dataset.exi === 'adv-revert') this._exAdviceAct(b.dataset.exi === 'adv-apply' ? 'advice_apply' : 'advice_revert', b.dataset.aid);
             else if (b.dataset.exi === 'cau-apply') this._exCautionAct('pv_caution_apply');
@@ -1968,6 +1992,20 @@
           <div class="ex-note">Z ${p.days} ${p.days === 1 ? 'dnia' : 'dni'}${sv.since ? `, dane od ${exEsc(exDay(sv.since))}` : ''}. Dzisiejszy dzień liczony do bieżącej godziny. Ceny godzinowe, bez opłat stałych.
             Bateria ${exFmt(pr.cap, 1)} kWh, sprawność ${exPct((exNum(pr.eff) || 0) * 100)}, próg ${exPct(pr.floor)}.</div>`;
       },
+      // zużycie domu: prognoza i wykonanie, 30 dni (zakładka Wykresy → Prognozy)
+      _statsAccuracy() {
+        const box = this._el('statsAccBox'); if (!box || !this._hass) return;
+        const s = this._exS().ins;
+        if (!s.loading && Date.now() - s.at > 300000) this._exInsLoad();
+        const key = JSON.stringify([s.at, s.err, TC('text')]);
+        if (box.dataset.key === key) return;
+        box.dataset.key = key;
+        if (!s.data) { box.innerHTML = `<div class="chart-empty">${s.err ? 'Nie udało się wczytać: ' + exEsc(s.err) : 'Ładowanie…'}</div>`; return; }
+        const rows = ((s.data.accuracy || {}).days || []).slice(-30).filter((r) => r.load_fc !== null || r.load_act !== null);
+        box.innerHTML = rows.length > 1
+          ? `<div style="font-size:11px;color:var(--muted);margin-bottom:6px;">Prognoza (szary) i wykonanie, kWh/dzień</div>${exPairBars(rows, 'load_fc', 'load_act', 'kWh', 'var(--accent,#0a84ff)')}`
+          : '<div class="chart-empty">Dane pojawią się po kilku dniach pracy EMS.</div>';
+      },
       _exAccHtml() {
         const s = this._exS().ins;
         if (!s.data) return s.err ? `<div class="chart-empty" style="color:var(--red);">Nie udało się wczytać: ${exEsc(s.err)}</div>` : '<div class="chart-empty">Ładowanie…</div>';
@@ -1984,10 +2022,7 @@
           exTile('Korekta PV dziś', s.data.pv_correction_on && fac !== null ? '× ' + exFmt(fac, 2) : '—', corrTxt),
         ];
         const rows = (ac.days || []).slice(-30);
-        const pvRows = rows.filter((r) => r.pv_fc !== null || r.pv_act !== null);
-        const ldRows = rows.filter((r) => r.load_fc !== null || r.load_act !== null);
-        const charts = (pvRows.length > 1 ? `<div style="font-size:11px;color:var(--muted);margin-top:12px;">Produkcja PV: prognoza (szary) i wykonanie, kWh/dzień</div>${exPairBars(pvRows, 'pv_fc', 'pv_act', 'kWh', 'var(--orange,#ff9f0a)')}` : '')
-          + (ldRows.length > 1 ? `<div style="font-size:11px;color:var(--muted);margin-top:12px;">Zużycie domu: prognoza (szary) i wykonanie, kWh/dzień</div>${exPairBars(ldRows, 'load_fc', 'load_act', 'kWh', 'var(--accent,#0a84ff)')}` : '');
+        const charts = rows.length > 1 ? '<button type="button" class="btn" data-exi="acc-chart" style="margin-top:12px;padding:10px 14px;">📈 Wykresy prognoz — w zakładce Wykresy</button>' : '';
         const hz = Array.isArray(ac.pv_by_horizon) ? ac.pv_by_horizon : [];
         const hzName = (h) => h === 0 ? 'dziś' : h === 1 ? 'jutro' : `za ${h} dni`;
         const hzRows = hz.map((r) => `<tr><td>${hzName(r.h)}</td><td style="text-align:right;">${r.n || 0}</td>
@@ -2382,6 +2417,11 @@
       table.px-tbl.sim th, table.px-tbl.sim td { padding:6px 4px; }
       table.px-tbl.sim th:first-child, table.px-tbl.sim td:first-child { white-space:normal; width:100%; }
       table.px-tbl.sim th:nth-child(n+2), table.px-tbl.sim td:nth-child(n+2) { text-align:right; white-space:nowrap; }
+      @media (max-width: 340px) {
+        table.px-tbl.sim { font-size:10.5px; }
+        table.px-tbl.sim th, table.px-tbl.sim td { padding:5px 2px; }
+        table.px-tbl.sim th:first-child, table.px-tbl.sim td:first-child { overflow-wrap:anywhere; }
+      }
       table.px-tbl tr.day td { background:var(--surface); color:var(--text); font-weight:600; text-align:left; }
       table.px-tbl tr.peak td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
       table.px-tbl tr.tot td { font-weight:600; color:var(--text); border-bottom:none; }
@@ -2408,6 +2448,13 @@
         table.px-tbl.plan tr.tot td { display:block; border:0; padding:0; text-align:left; white-space:normal; }
         table.px-tbl.plan tr.tot td:empty { display:none; }
         table.px-tbl.plan.hist tr:not(.day):not(.tot) { grid-template-columns:44px minmax(0,1.3fr) minmax(0,1.2fr) minmax(0,1fr) minmax(0,1.1fr) minmax(0,.8fr); column-gap:3px; }
+      }
+      /* bardzo wąsko (telefon z menu z boku): węższa kolumna godziny i mniejsze liczby, nic nie jest ucinane */
+      @container (max-width: 330px) {
+        table.px-tbl.plan tr:not(.day):not(.tot) { grid-template-columns:56px repeat(5, minmax(0, auto)); justify-content:space-between; column-gap:2px; }
+        table.px-tbl.plan.hist tr:not(.day):not(.tot) { grid-template-columns:42px repeat(5, minmax(0, auto)); justify-content:space-between; column-gap:2px; }
+        table.px-tbl.plan tr:not(.day):not(.tot) td:nth-child(n+3):nth-child(-n+7) { font-size:10px; }
+        table.px-tbl.plan td[data-l]::before { font-size:9px; }
       }
       .px-act.grid { background:rgba(10,132,255,.16); color:#0a84ff; }
       .px-act.gridhome { background:rgba(10,132,255,.10); color:#64a8ff; }
@@ -2450,11 +2497,11 @@
       _exPlus() {
         const root = this.shadowRoot; if (!root) return;
         if (!root.getElementById('exPlusStyle')) { const st = document.createElement('style'); st.id = 'exPlusStyle'; st.textContent = PLUS_CSS; root.appendChild(st); }
+        if (this._tabNeeds('stats')) { this._safe(() => this._statsModels()); this._safe(() => this._statsAccuracy()); }
         if (this._tabNeeds('ems') || this._tabNeeds('charts')) {
           this._safe(() => this._exQuick());
           this._safe(() => this._exOvr());
           this._safe(() => this._exTable());
-          this._safe(() => this._exHist());
           this._safe(() => this._exDay());
         }
         if (this._activeTab === 'tools') this._safe(() => this._exAnalysis());
@@ -2708,35 +2755,6 @@
       },
 
       // ------------------------------------------------------------ historia SOC (20)
-      _exHist() {
-        const box = this._el('exHistBox'); if (!box) return;
-        const a = this._pvAttrs ? this._pvAttrs() : {};
-        const days = Array.isArray(a.soc_history) ? a.soc_history : [];
-        const key = JSON.stringify([days.map(d => [d.date, (d.soc || []).filter(v => v !== null).length, d.soc && d.soc[23]]), TC('text')]);
-        if (box.dataset.exKey === key) return;
-        box.dataset.exKey = key;
-        if (!days.length || days.every(d => d.empty)) { box.innerHTML = '<div class="chart-empty">Historia SOC zbiera się od uruchomienia tej wersji integracji — pierwsze dane pojawią się po kilku godzinach.</div>'; return; }
-        const W = 840, H = 230, L = 34, R = 6, T = 10, B = 28, n = days.length * 24;
-        const pw = (W - L - R) / n, y = (v) => T + (H - T - B) * (1 - v / 100);
-        let bands = '', pts = [], plan = [], lbl = '', hover = '', gap = false;
-        days.forEach((d, di) => {
-          const x0 = L + di * 24 * pw;
-          if (di) bands += `<line x1="${x0}" x2="${x0}" y1="${T}" y2="${H - B}" stroke="var(--line)" />`;
-          lbl += `<text x="${x0 + 12 * pw}" y="${H - 10}" text-anchor="middle" font-size="11" fill="var(--muted)">${exEsc(d.date.slice(8, 10) + '.' + d.date.slice(5, 7))}</text>`;
-          for (let h = 0; h < 24; h++) {
-            const x = x0 + h * pw, soc = d.soc && d.soc[h], g = d.grid && d.grid[h], s = d.sale && d.sale[h];
-            if (g || s) bands += `<rect x="${x}" y="${T}" width="${pw}" height="${H - T - B}" fill="${g ? 'rgba(10,132,255,.22)' : 'rgba(255,159,10,.26)'}" />`;
-            if (typeof soc === 'number') { pts.push((gap || !pts.length ? 'M' : 'L') + (x + pw / 2).toFixed(1) + ' ' + y(soc).toFixed(1)); gap = false; } else gap = true;
-            const p = d.plan && d.plan[h]; if (typeof p === 'number') plan.push((plan.length ? 'L' : 'M') + (x + pw / 2).toFixed(1) + ' ' + y(p).toFixed(1));
-            hover += `<rect x="${x}" y="${T}" width="${pw}" height="${H - T - B}" fill="transparent"><title>${exEsc(d.date)} ${String(h).padStart(2, '0')}:00 — SOC ${typeof soc === 'number' ? soc.toFixed(0) + '%' : 'brak danych'}${g ? ' · ładowanie z sieci' : ''}${s ? ' · sprzedaż z baterii' : ''}</title></rect>`;
-          }
-        });
-        const grid = [0, 25, 50, 75, 100].map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" stroke-dasharray="${v === 0 || v === 100 ? '' : '3 4'}"/><text x="${L - 4}" y="${y(v) + 4}" text-anchor="end" font-size="10" fill="var(--muted)">${v}</text>`).join('');
-        box.innerHTML = `<div class="px-hist"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Historia poziomu baterii z ostatnich dni">${grid}${bands}<path d="${plan.join(' ')}" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="5 4" opacity=".8"/><path d="${pts.join(' ')}" fill="none" stroke="var(--green)" stroke-width="2.2" stroke-linejoin="round"/>${lbl}${hover}</svg></div>`
-          + '<div class="ex-leg"><span><i class="line" style="background:var(--green)"></i>SOC rzeczywisty</span><span><i class="line" style="background:var(--muted)"></i>plan z rana (tylko dziś)</span><span><i style="background:rgba(10,132,255,.4)"></i>ładowanie z sieci</span><span><i style="background:rgba(255,159,10,.45)"></i>sprzedaż z baterii</span></div>'
-          + '<div class="px-note">Okna oznaczone z liczników godzinowych (pobór ≥ 0,3 kWh przy ładowaniu baterii; oddanie ≥ 0,3 kWh przy rozładowaniu baterii) — to oszacowanie, nie zapis komend.</div>';
-      },
-
       // ------------------------------------------------------------ dzień wstecz: wybrana data godzina po godzinie (usługa day_history_get)
       _exDayState() {
         const px = this._exPx();
@@ -2921,6 +2939,6 @@
 
   };
   install.contract = 1;
-  install.version = '0.9.6.16';
+  install.version = '0.9.6.17';
   window.__bmsExtrasInstall = install;
 })();

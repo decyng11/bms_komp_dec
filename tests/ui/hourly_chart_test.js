@@ -25,7 +25,7 @@ async function open(browser, width, light) {
       entities: {}, language: 'pl', callService: () => Promise.resolve(), callWS: async () => ({}) };
     const el = document.createElement('bms-panel-card'); el.setConfig({ type: 'custom:bms-panel-card' });
     document.getElementById('host').appendChild(el); el.hass = hass; window.__el = el; window.__hass = hass;
-        el.shadowRoot.querySelector('[data-tab=charts]').click(); el._planGo('all');
+        el._statsGo('forecast');
   }, !!light);
   await page.waitForTimeout(200);
   return { page, ctx, errs };
@@ -75,7 +75,7 @@ const geo = (w, h, vals) => { const padL = 46, padR = 12, padB = 22; const padT 
   { const mp = await browser.newPage(); LBL_W = await mp.evaluate(() => { const c = document.createElement('canvas').getContext('2d'); c.font = 'bold 10px -apple-system, sans-serif'; return c.measureText('000').width; }); await mp.close(); }
 
   // ===== A. szeroki, ciemny, pełne dane =====
-  { const { page, errs } = await open(browser, 880);
+  { const { page, errs } = await open(browser, 960);
     await setFc(page, { hourly_forecast_today: F, hourly_forecast: G, hourly_today: pad24(A15), hourly_today_hour: 15 });
     await page.waitForTimeout(100);
     const I = await info(page);
@@ -171,7 +171,7 @@ const geo = (w, h, vals) => { const padL = 46, padR = 12, padB = 22; const padT 
     } }
 
   // ===== C. jasny motyw =====
-  { const { page, errs } = await open(browser, 880, true);
+  { const { page, errs } = await open(browser, 960, true);
     await setFc(page, { hourly_forecast_today: F, hourly_forecast: G, hourly_today: pad24(A15), hourly_today_hour: 15 });
     await page.waitForTimeout(100);
     const I = await info(page); const g = geo(I.cw, I.ch, F.concat(A15));
@@ -184,7 +184,7 @@ const geo = (w, h, vals) => { const padL = 46, padR = 12, padB = 22; const padT 
     await page.context().close(); }
 
   // ===== D. przypadki brzegowe =====
-  { const { page, errs } = await open(browser, 880);
+  { const { page, errs } = await open(browser, 960);
     // D1: brak danych „dziś”
     await setFc(page, { hourly_forecast_today: F, hourly_forecast: G });
     let I = await info(page);

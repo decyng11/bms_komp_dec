@@ -20,6 +20,7 @@ RECOVER_TOL = 0.05
 MAX_KW = 20.0              # szybciej niż tak licznik dobowy nie urośnie: powrót do starej wartości po dłuższym czasie = błąd odczytu
 MIDNIGHT_GRACE_MIN = 15    # zerowanie później niż tyle po północy → podpowiedź o godzinie w falowniku
 CARRY_S = 1800.0           # ostatni odczyt z wczoraj nie starszy: wzrost po północy to ciąg dalszy wczorajszego licznika
+STEP_S = 600.0             # falownik odświeża licznik co 30–300 s, a EMS czyta go co kilka sekund: jeden skok może obejmować kilka minut
 CARRY_UNTIL_H = 6          # po przerwie dłuższej niż CARRY_S niezmieniony licznik uznajemy za wczorajszy tylko przed tą godziną
 
 
@@ -61,7 +62,7 @@ class CounterGuard:
         if abs(grown) < RECOVER_TOL:
             # po dłuższej przerwie w ciągu dnia taki sam odczyt to przypadek (liczniki w całych kWh), a nie wczorajszy stan
             return raw if recent or now.hour < CARRY_UNTIL_H else 0.0
-        if recent and 0.0 < grown <= MAX_KW * gap / 3600.0 + RECOVER_TOL:
+        if recent and 0.0 < grown <= MAX_KW * max(gap, STEP_S) / 3600.0 + RECOVER_TOL:
             return last
         return 0.0
 

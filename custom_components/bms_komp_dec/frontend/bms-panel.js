@@ -7,7 +7,7 @@
   // Ochrona przed podwójnym wykonaniem (extra_js_url + zasób Lovelace ładują ten sam plik).
   if (window.__bmsPanelLoaded) return;
   window.__bmsPanelLoaded = true;
-  console.info('>>> EMS PANEL v0.3.0 ZAŁADOWANY <<<');
+  console.info('>>> EMS PANEL załadowany <<<');
   // true = ujemna moc baterii oznacza ładowanie (Deye/ha-solarman). Nadpisywane z backendu
   // (atrybut battery_charge_sign sensora reserve_soc: ręczne ustawienie albo wykryte z danych).
   let INVERT_BATTERY_SIGN = true;
@@ -109,20 +109,23 @@
   // ---- Układ panelu (Ustawienia → Wygląd → Układ panelu): kolejność i ukrywanie kafelków, osobno dla każdej przeglądarki.
   // Kafelek to element z atrybutem data-tile w szablonie. Zmiana układu tylko przestawia / chowa istniejące elementy —
   // nie zmienia danych ani sterowania. Alerty (cena, próg falownika, status, „dlaczego”) nie są kafelkami i zawsze zostają.
-  const LOOK_SKIN_SUB = { classic: 'dotychczasowy wygląd (domyślny)', m3: 'tonalne karty, pigułkowa nawigacja', glass: 'rozmyte szklane karty, pływający pasek', matrix: 'czerń lub papier, kwadratowe piksele, bursztyn',
-    space: 'duże szklane okno, boczny pasek na szerokim ekranie', comfort: 'duży nagłówek, bardzo zaokrąglone płaskie karty', hero: 'ciemnozielona karta baterii, białe karty, zielony akcent' };
+  const LOOK_SKIN_SUB = { classic: 'dotychczasowy wygląd (domyślny)', m3: 'tonalne karty, pigułkowe menu', glass: 'rozmyte szklane karty, pływające menu', matrix: 'czerń lub papier, kwadratowe piksele, bursztyn',
+    space: 'duże szklane okno, szklane menu z boku', comfort: 'duży nagłówek, bardzo zaokrąglone płaskie karty', hero: 'ciemnozielona karta baterii, białe karty, zielony akcent' };
   const LAYOUT_KEY = 'bms_panel_layout';
   const LAYOUT_TABS = [
     { tab: 'main', label: 'Główny', tiles: [['main-active', 'Aktywne funkcje'], ['main-flow', 'Schemat przepływu mocy (dom)'], ['main-plan', 'Plan dnia']] },
-    { tab: 'charts', label: 'Plan', tiles: [['ch-words', 'Plan słowami'], ['ch-quick', 'Szybkie akcje'], ['ch-plan24', 'Plan na najbliższe 24 h'], ['ch-hourly', 'Plan godzina po godzinie'], ['ch-override', 'Ręczne nadpisanie planu'], ['ch-history7', 'Historia poziomu baterii (7 dni)'], ['ch-day', 'Dzień wstecz'],
-      ['ch-energy', 'Historia energii i cen'], ['ch-loadcons', 'Zużycie domu — wczoraj / dziś / jutro'], ['ch-fc7d', 'Prognoza 7-dniowa zużycia domu'], ['ch-hourly-today', 'Profil godzinowy dziś'],
-      ['ch-hourly-tomorrow', 'Profil godzinowy jutra'], ['ch-pvprod', 'Produkcja PV dziś — rzeczywista vs prognoza'], ['ch-prices', 'Ceny sprzedaży prądu — dziś vs jutro']] },
+    { tab: 'charts', label: 'Plan', tiles: [['ch-words', 'Plan słowami'], ['ch-quick', 'Szybkie akcje'], ['ch-hourly', 'Plan godzina po godzinie'], ['ch-override', 'Ręczne nadpisanie planu'], ['ch-day', 'Dzień wstecz']] },
+    { tab: 'stats', label: 'Wykresy', tiles: [['st-energy', 'Energia (jak w Home Assistant)'], ['ch-energy', 'Przebieg mocy, baterii i cen'], ['ch-plan24', 'Plan na najbliższe 24 h'], ['ch-prices', 'Ceny sprzedaży prądu — dziś vs jutro'],
+      ['ch-loadcons', 'Zużycie domu — wczoraj, dziś i 7 dni'], ['ch-hourly-today', 'Profil godzinowy dziś'], ['ch-hourly-tomorrow', 'Profil godzinowy jutra'], ['st-models', 'Porównanie modeli zużycia dziś'], ['st-acc', 'Zużycie: prognoza i wykonanie']] },
     { tab: 'ems', label: 'EMS', tiles: [['ems-profiles', 'Profile pracy'], ['ems-backup', 'Kopia ustawień'], ['ems-schedule', 'Inteligentny harmonogram'], ['ems-sell', 'Przełączniki sprzedaży'], ['ems-pvblock', 'Blokada ładowania PV'], ['ems-export', 'Eksport z PV i blokada ładowania'],
       ['ems-gridpower', 'Moc ładowania z sieci i ochrona przyłącza'], ['ems-gridcharge', 'Ładowanie z sieci'], ['ems-auto', 'Funkcje automatyczne'], ['ems-advice', 'Porady do ustawień']] },
     { tab: 'log', label: 'Zysk', tiles: [['log-bilans', 'Bilans miesięcy'], ['log-sums', 'Dzisiaj i od początku'], ['log-links', 'Rachunek i analizy']] },
     { tab: '*', label: 'Wszystkie zakładki', fixed: true, tiles: [['weather', 'Pogoda i prognoza PV (7 dni)']] },
   ];
   const LAYOUT_HOME = {}, LAYOUT_LABEL = {};
+  const MOVED_TO_STATS = ['ch-plan24', 'ch-energy', 'ch-loadcons', 'ch-hourly-today', 'ch-hourly-tomorrow', 'ch-prices'];   // od 0.9.6.17
+  // części zakładki „Wykresy” (przełącznik u góry)
+  const STATS_SUBS = [['energy', 'Energia', ['st-energy']], ['power', 'Przebiegi i ceny', ['ch-energy', 'ch-plan24', 'ch-prices']], ['forecast', 'Prognozy', ['ch-loadcons', 'ch-hourly-today', 'ch-hourly-tomorrow', 'st-models', 'st-acc']]];
   LAYOUT_TABS.forEach((g) => g.tiles.forEach((t) => { LAYOUT_HOME[t[0]] = g.tab; LAYOUT_LABEL[t[0]] = t[1]; }));
   // ---- Wygląd per użytkownik Home Assistant: styl, motyw i układ podążają za kontem (dane użytkownika HA, komendy websocket
   // frontend/get_user_data i frontend/set_user_data — dostępne dla każdego zalogowanego użytkownika, nie tylko administratora).
@@ -255,18 +258,13 @@
     :host([data-skin="m3"]) .m3-leg { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
     :host([data-skin="m3"]) .m3-leg span { height: 26px; border-radius: 8px; padding: 0 10px; display: inline-flex; align-items: center; font-size: 12px; font-weight: 600; }
     /* dolna nawigacja: pasek jak w Material 3 — wskaźnik-pigułka za ikoną, etykieta pod spodem */
-    :host([data-skin="m3"]) .tabs.bottom { border: none; border-radius: 28px; box-shadow: 0 2px 10px rgba(0,0,0,0.18); padding: 8px 6px 6px; }
-    :host([data-skin="m3"]) .tabs.bottom .tab { border-radius: 16px; gap: 4px; }
-    :host([data-skin="m3"]) .tabs.bottom .tab.active { background: transparent; color: var(--text); }
-    :host([data-skin="m3"]) .tabs.bottom .tab .ti { padding: 3px 16px; border-radius: 14px; transition: background .2s; }
-    :host([data-skin="m3"]) .tabs.bottom .tab.active .ti { background: var(--tab-on); color: var(--tab-on-fg); }
-    :host([data-skin="m3"]) .tabs.bottom .tab .tls { font-size: 11px; font-weight: 600; }
-    :host([data-skin="m3"]) .tabs.bottom .tab.warn .ti::after { right: 6px; top: 0; }
     /* Diagnostyka */
     :host([data-skin="m3"]) .dg-card { border-radius: 24px; box-shadow: none; }
     :host([data-skin="m3"]) .dg-pill { border-radius: 8px; background: transparent; border: 1px solid var(--muted2); color: var(--text2); }
     :host([data-skin="m3"]) .dg-pill.on { background: var(--seg-active); border-color: transparent; color: var(--text); }
     :host([data-skin="m3"]) .dg-tile { border-radius: 16px; }
+    :host([data-skin="m3"]) .tabs.side { border: none; border-radius: 28px; }
+    :host([data-skin="m3"]) .tabs.side .tab, :host([data-skin="m3"]) .tab-pill { border-radius: 22px; }
   `;
 
   // Kwadratowe „piksele” stylu Matryca (siatka 5×7) — własny zestaw znaków potrzebnych na ekranie głównym (cyfry, jednostki, znaki).
@@ -356,13 +354,12 @@
     & .row { background: var(--card); }
     & .header .title { font-weight: 700; }
     & .bell, & .theme-seg { background: var(--sk-glass); border: 1px solid var(--line); backdrop-filter: blur(20px); box-shadow: inset 0 1px 0 var(--sk-hi); }
-    & .tabs.bottom { border-radius: 34px; padding: 6px; background: var(--sk-glass); border: 1px solid var(--tab-line); backdrop-filter: blur(28px) saturate(190%); -webkit-backdrop-filter: blur(28px) saturate(190%); box-shadow: inset 0 1.5px 0 var(--sk-hi), 0 14px 34px rgba(0,0,0,0.26); }
-    & .tabs.bottom::before { display: none; }
-    & .tabs.bottom .tab { border-radius: 28px; }
-    & .tabs.bottom .tab.active { background: var(--tab-on); color: var(--tab-on-fg); box-shadow: inset 0 1px 0 var(--sk-hi), 0 2px 10px rgba(0,0,0,0.14); }
     & select, & input[type="time"], & input[type="number"] { border-radius: 14px; background: var(--input-bg); border: 1px solid var(--line); }
     & .sk-strip i { border-radius: 8px; }
     & .sk-hero { background-image: radial-gradient(120% 90% at 0% 0%, rgba(255,255,255,0.22), transparent 55%), var(--sk-glass); }
+    & .tabs.side { border-radius: 30px; background: var(--sk-glass, var(--tab-bg)); backdrop-filter: blur(28px) saturate(180%); -webkit-backdrop-filter: blur(28px) saturate(180%); }
+    & .tabs.side.open { background: var(--tab-bg); }
+    & .tabs.side .tab, & .tab-pill { border-radius: 22px; }
   `);
 
   // „Matryca”: czerń lub papier, kwadratowe „piksele” zamiast gładkich linii, bursztynowy akcent, czcionka monospace
@@ -385,16 +382,14 @@
     & .bell, & .theme-seg { background: transparent; border: 1px solid var(--line); }
     & .theme-seg button.active, & .tab.active { background: var(--seg-active); color: var(--accent); box-shadow: none; }
     & .tabs { border-radius: 14px; background: var(--seg-bg); }
-    & .tabs.bottom { background: var(--tab-bg); border: 1px solid var(--tab-line); border-radius: 18px; box-shadow: none; }
-    & .tabs.bottom::before { display: none; }
-    & .tabs.bottom .tab { border-radius: 12px; text-transform: uppercase; letter-spacing: .5px; }
-    & .tabs.bottom .tab.active { background: transparent; color: var(--text); }
-    & .tabs.bottom .tab.active::before { content: ''; position: absolute; top: 1px; left: 50%; width: 5px; height: 5px; margin-left: -2px; border-radius: 1px; background: var(--accent); }
     & select, & input[type="time"], & input[type="number"] { border-radius: 10px; background: var(--input-bg); border: 1px solid var(--line); font-family: inherit; }
     & .toggle-switch, & .sw { accent-color: var(--accent); }
     & .sk-strip i { border-radius: 2px; }
     & .sk-big { font-size: 22px; }
     & .sk-ct { text-transform: uppercase; letter-spacing: .8px; font-size: 12px; }
+    & .tabs.side { border-radius: 16px; }
+    & .tabs.side .tab, & .tab-pill { border-radius: 10px; }
+    & .tabs.side .tab .tl { text-transform: uppercase; letter-spacing: .5px; font-size: 12px; }
   `);
 
   // „Przestrzeń”: duże szklane okno na tle zmierzchu; na szerokim ekranie pionowy pasek zakładek z boku (rozwija się po najechaniu)
@@ -409,27 +404,17 @@
     & .row { background: var(--card); }
     & .header .title { font-weight: 700; }
     & .bell, & .theme-seg { background: var(--sk-glass); border: 1px solid var(--line); }
-    & .tabs.bottom { border-radius: 34px; padding: 6px; background: var(--tab-bg); border: 1px solid var(--tab-line); backdrop-filter: blur(30px); -webkit-backdrop-filter: blur(30px); box-shadow: inset 0 1px 0 var(--sk-hi), 0 14px 34px rgba(0,0,0,0.3); }
-    & .tabs.bottom::before { display: none; }
-    & .tabs.bottom .tab { border-radius: 26px; }
-    & .tabs.bottom .tab.active { background: var(--tab-on); color: var(--tab-on-fg); box-shadow: inset 0 1px 0 var(--sk-hi); }
     & select, & input[type="time"], & input[type="number"] { border-radius: 14px; background: var(--input-bg); border: 1px solid var(--line); }
     & .sk-strip i { border-radius: 8px; }
     @media (max-width: 719px) { & .app { padding: 14px; border-radius: 30px; } }
     @media (max-width: 440px) { & .header .title .logo { height: 26px; } & .hdr-r { gap: 3px; } & .bell { width: 31px; } & .theme-seg button { width: 26px; } }
     @media (max-width: 335px) { & .header .title .logo { height: 20px; } & .hdr-r { gap: 2px; } & .bell { width: 29px; } & .theme-seg button { width: 24px; } }
-    @media (min-width: 720px) {
-      & .app { display: grid; grid-template-columns: 68px minmax(0, 1fr); column-gap: 18px; align-items: start; }
-      & .app > * { grid-column: 2; min-width: 0; }
-      & .app > .tabs.bottom { grid-column: 1; grid-row: 1 / span 40; align-self: start; position: sticky; top: 16px; bottom: auto; flex-direction: column; width: 68px; max-width: none; margin: 0; padding: 8px; gap: 6px; overflow: hidden; z-index: 40; transition: width .25s ease; }
-      & .app > .tabs.bottom .tab { flex: 0 0 auto; flex-direction: row; justify-content: flex-start; gap: 12px; padding: 11px 12px; width: 100%; }
-      & .app > .tabs.bottom .tab .tl { display: none; }
-      & .app > .tabs.bottom:hover, & .app > .tabs.bottom:focus-within { width: 192px; }
-      & .app > .tabs.bottom:hover .tab .tl, & .app > .tabs.bottom:focus-within .tab .tl { display: inline; }
-    }
+    & .tabs.side { border-radius: 30px; background: var(--sk-glass, var(--tab-bg)); backdrop-filter: blur(28px) saturate(180%); -webkit-backdrop-filter: blur(28px) saturate(180%); }
+    & .tabs.side.open { background: var(--tab-bg); }
+    & .tabs.side .tab, & .tab-pill { border-radius: 22px; }
   `);
 
-  // „Komfort”: duży nagłówek, bardzo zaokrąglone płaskie karty, niebieski akcent, płaski dolny pasek z pigułką pod ikoną
+  // „Komfort”: duży nagłówek, bardzo zaokrąglone płaskie karty, niebieski akcent, płaskie menu z boku
   const SKIN_COMFORT = mkSkin('comfort', `
     & { --bg:#f2f3f6; --card:#fff; --surface:#fff; --line:rgba(20,22,26,0.09); --text:#14161a; --text2:#3a3f48; --muted:#6a707c; --muted2:#8b919c; --accent:#2f6df6; --green:#1fa463; --orange:#f08c00; --red:#e03e45; --input-bg:#e9ebf0; --seg-bg:#e9ebf0; --seg-active:#fff; --shadow:none; --pf-bg:#fff; --tab-on:rgba(47,109,246,0.13); --tab-on-fg:#2f6df6; --tab-off:#6a707c; --tab-bg:#fff; --tab-line:transparent; --sk-pv:#f08c00; --sk-grid:#1496d6; --sk-sell:#7b5cf0; --sk-batt:#1fa463; --sk-idle:#dfe2e8; color-scheme: light; font-family: "Samsung Sans", "Roboto Flex", Roboto, "Segoe UI", system-ui, sans-serif; }
     &D { --bg:#000; --card:#1c1d21; --surface:#1c1d21; --line:rgba(255,255,255,0.09); --text:#f3f4f6; --text2:#d4d7de; --muted:#9a9fab; --muted2:#7d828d; --accent:#5b9bff; --green:#3ddc8c; --orange:#ffb04a; --red:#ff6f74; --input-bg:#2a2c32; --seg-bg:#2a2c32; --seg-active:#3a3d45; --pf-bg:#1c1d21; --tab-on:rgba(91,155,255,0.2); --tab-on-fg:#7eb0ff; --tab-off:#9a9fab; --tab-bg:#121316; --sk-pv:#ffb04a; --sk-grid:#4cc3ff; --sk-sell:#a58bff; --sk-batt:#3ddc8c; --sk-idle:#33353c; color-scheme: dark; }
@@ -447,22 +432,17 @@
     & .section-title { text-transform: none; font-size: 13.5px; font-weight: 600; letter-spacing: 0; color: var(--accent); padding-left: 10px; }
     & .bell, & .theme-seg { background: var(--card); }
     & .tabs { border-radius: 24px; }
-    & .tabs.bottom { border: none; border-radius: 26px 26px 0 0; box-shadow: 0 -1px 0 var(--line); padding: 9px 8px 8px; margin: 16px -14px -14px; width: auto; max-width: none; background: var(--tab-bg); }
-    & .tabs.bottom::before { display: none; }
-    & .tabs.bottom .tab { border-radius: 18px; gap: 4px; }
-    & .tabs.bottom .tab.active { background: transparent; color: var(--text); }
-    & .tabs.bottom .tab .ti { padding: 4px 22px; border-radius: 17px; transition: background .2s; }
-    & .tabs.bottom .tab.active .ti { background: var(--tab-on); color: var(--tab-on-fg); }
-    & .tabs.bottom .tab .tls { font-size: 11px; font-weight: 500; }
-    & .tabs.bottom .tab.active .tls { font-weight: 700; }
     & select, & input[type="time"], & input[type="number"] { border-radius: 14px; background: var(--input-bg); border: none; }
     & .toggle-switch, & .sw { accent-color: var(--accent); }
     & .sk-flow { padding-bottom: 4px; }
     & .sk-big { font-weight: 600; }
+    & .tabs.side { border-radius: 30px; background: var(--sk-glass, var(--tab-bg)); backdrop-filter: blur(28px) saturate(180%); -webkit-backdrop-filter: blur(28px) saturate(180%); }
+    & .tabs.side.open { background: var(--tab-bg); }
+    & .tabs.side .tab, & .tab-pill { border-radius: 22px; }
   `);
 
 
-  // „Bohater”: ciemnozielona karta baterii z miętowym pierścieniem, białe zaokrąglone karty, zielony akcent, pigułkowy dolny pasek
+  // „Bohater”: ciemnozielona karta baterii z miętowym pierścieniem, białe zaokrąglone karty, zielony akcent, pigułkowe menu
   const SKIN_HERO = mkSkin('hero', `
     & { --bg:#f0f1f4; --card:#fff; --surface:#fff; --line:rgba(23,28,38,0.08); --text:#171c26; --text2:#2f3644; --muted:#5a6373; --muted2:#808999; --accent:#0f7b57; --green:#0f7b57; --orange:#e8890c; --red:#d64545; --input-bg:#e9ebf0; --seg-bg:#e3e6ec; --seg-active:#fff; --shadow:none; --pf-bg:#fff; --tab-on:#0f7b57; --tab-on-fg:#fff; --tab-off:#5a6373; --tab-bg:#fff; --tab-line:transparent; --sk-pv:#e8890c; --sk-grid:#2b7be4; --sk-sell:#e8890c; --sk-batt:#17a673; --sk-idle:#e3e6ec; color-scheme: light; font-family: Manrope, "Segoe UI", Roboto, system-ui, sans-serif; }
     &D { --bg:#0d1411; --card:#18211d; --surface:#18211d; --line:rgba(255,255,255,0.08); --text:#e6eee9; --text2:#c9d6cf; --muted:#9db0a6; --muted2:#7c8f85; --accent:#2fb583; --green:#2fb583; --orange:#f0a030; --red:#ff7a6e; --input-bg:#26332d; --seg-bg:#26332d; --seg-active:#33433b; --pf-bg:#18211d; --tab-on:#2fb583; --tab-on-fg:#08241a; --tab-off:#9db0a6; --tab-bg:#18211d; --sk-pv:#f0a030; --sk-grid:#4d94f0; --sk-sell:#f0a030; --sk-batt:#2fb583; --sk-idle:#26332d; color-scheme: dark; }
@@ -476,10 +456,6 @@
     & .section-title { text-transform: none; font-size: 13.5px; font-weight: 700; letter-spacing: 0; color: var(--accent); padding-left: 8px; }
     & .bell, & .theme-seg { background: var(--card); }
     & .tabs { border-radius: 999px; }
-    & .tabs.bottom { border: none; border-radius: 999px; padding: 6px; background: var(--tab-bg); box-shadow: 0 6px 22px rgba(23,28,38,0.12); }
-    & .tabs.bottom::before { display: none; }
-    & .tabs.bottom .tab { border-radius: 999px; }
-    & .tabs.bottom .tab.active { background: var(--tab-on); color: var(--tab-on-fg); box-shadow: none; }
     & select, & input[type="time"], & input[type="number"] { border-radius: 14px; background: var(--input-bg); border: none; }
     & .toggle-switch, & .sw { accent-color: var(--accent); }
     & .sk-hero { background: #0b3b2c; border-radius: 32px; padding: 20px 22px; --text:#fff; --muted:#b9d9cb; --sk-idle:#1d5a46; --sk-batt:#5fe0a8; --sk-ring1:#5fe0a8; --sk-ring2:#5fe0a8; --card:#0b3b2c; color: #fff; }
@@ -487,10 +463,12 @@
     & .sk-hero .sk-sub, & .sk-hero .sk-note, & .sk-hero .sk-lbl { color: #b9d9cb; }
     & .sk-big { font-weight: 800; }
     & .sk-strip i { border-radius: 8px; }
+    & .tabs.side { border-radius: 30px; }
+    & .tabs.side .tab, & .tab-pill { border-radius: 999px; }
   `);
 
   const STYLES = `
-    :host { --bg:#000; --card:#1c1c1e; --surface:rgba(255,255,255,0.06); --line:rgba(255,255,255,0.10); --text:#fff; --text2:#e5e5ea; --muted:#8e8e93; --muted2:#6e6e73; --accent:#0a84ff; --green:#30d158; --orange:#ff9f0a; --red:#ff453a; --input-bg:#2c2c2e; --seg-bg:rgba(118,118,128,0.24); --seg-active:#636366; --shadow:none; --pf-bg:#1c1c1e; color-scheme: dark; }
+    :host { --bg:#0b0d11; --card:#151920; --surface:rgba(255,255,255,0.05); --line:#222834; --text:#fff; --text2:#e5e5ea; --muted:#8e8e93; --muted2:#6e6e73; --accent:#0a84ff; --green:#30d158; --orange:#ff9f0a; --red:#ff453a; --input-bg:#1d222c; --seg-bg:rgba(118,118,128,0.24); --seg-active:#636366; --shadow:none; --pf-bg:#151920; color-scheme: dark; }
     :host([data-theme="light"]) { --bg:#e4e4e9; --card:#f0f0f4; --surface:rgba(60,60,67,0.07); --line:rgba(60,60,67,0.12); --text:#1c1c1e; --text2:#3a3a3c; --muted:#6c6c70; --muted2:#8e8e93; --accent:#0a84ff; --green:#34c759; --orange:#ff9500; --red:#ff3b30; --input-bg:#e4e4e9; --seg-bg:rgba(118,118,128,0.14); --seg-active:#f7f7fa; --shadow:0 1px 2px rgba(0,0,0,0.05),0 6px 18px rgba(0,0,0,0.07); --pf-bg:#f0f0f4; color-scheme: light; }
     :host { display: block; background: var(--bg); color: var(--text); border-radius: 22px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; overflow-x: hidden; overflow-x: clip; }
     * { box-sizing: border-box; }
@@ -621,13 +599,12 @@
     .weather-tile .temp-min { font-size: 10px; color: var(--muted); margin-top: 0; font-weight: 600; }
     .weather-tile .pv { white-space: nowrap; font-size: 11px; color: #fbbf24; font-weight: 800; margin-top: 3px; display: flex; align-items: center; gap: 3px; }
 
-    .chart-card { background: var(--surface); border-radius: 20px; padding: 16px; min-width: 0; overflow: hidden; border: 1px solid var(--surface); backdrop-filter: blur(10px); }
+    .chart-card { background: var(--surface); border-radius: 20px; padding: 16px; min-width: 0; overflow: hidden; border: 1px solid var(--line); backdrop-filter: blur(10px); }
     .chart-card.full { grid-column: 1 / -1; }
     .chart-head { font-size: 14px; font-weight: 700; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
     .chart-head .sub { font-size: 12px; font-weight: 500; color: var(--muted); }
     .chart-card canvas { width: 100%; display: block; height: 260px; }
     #chartLoadCons { height: 300px; }
-    #chartForecast7d { height: 260px; }
     #chartHourlyFc, #chartHourlyToday { height: 200px; }
     :host { --hfc-today:#6ee7b7; --hfc-today-t:#a7f3d0; --hfc-up:#fbbf24; --hfc-down:#6ee7b7; }
     :host([data-theme="light"]) { --hfc-today:#059669; --hfc-today-t:#047857; --hfc-up:#b45309; --hfc-down:#047857; }
@@ -642,7 +619,6 @@
     .hfc-tbl .pk, .hfc-tbl .up { color: var(--hfc-up); }
     .hfc-tbl .td { color: var(--hfc-today-t); }
     .hfc-tbl .dn { color: var(--hfc-down); }
-    #chartPvProd24h { height: 280px; }
     .chart-box { position: relative; width: 100%; height: 420px; min-width: 0; overflow: hidden; }
     .chart-box canvas#historyChart { position: absolute; inset: 0; width: 100% !important; height: 100% !important; }
     .chart-head .time-selector { margin-bottom: 0; flex-wrap: wrap; }
@@ -703,6 +679,15 @@
     .set-search { width: 100%; box-sizing: border-box; margin: 6px 0; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--tab-line, rgba(128,128,128,.3)); background: var(--card-bg, rgba(128,128,128,.12)); color: var(--text); font: inherit; font-size: 14px; }
     .set-found .hub-item { padding: 10px 8px; } .set-found .hub-item small { display: block; }
     .set-flash { outline: 2px solid var(--accent, #0a84ff); outline-offset: 2px; border-radius: 6px; transition: outline-color .6s; }
+    .st-chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 2px 0 10px; }
+    .st-chip { background: var(--surface, transparent); border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font: inherit; font-size: 13px; padding: 7px 14px; cursor: pointer; transition: background .2s, color .2s, border-color .2s; }
+    .st-chip:hover { color: var(--text); border-color: var(--muted); }
+    .st-chip.active { background: var(--text); border-color: var(--text); color: var(--bg, #0b0d11); font-weight: 600; }
+    [data-tab-content="stats"][data-view="energy"] [data-tile="ch-energy"], [data-tab-content="stats"][data-view="energy"] [data-tile="ch-plan24"], [data-tab-content="stats"][data-view="energy"] [data-tile="ch-prices"],
+    [data-tab-content="stats"][data-view="energy"] [data-tile="ch-loadcons"], [data-tab-content="stats"][data-view="energy"] [data-tile^="ch-hourly"], [data-tab-content="stats"][data-view="energy"] [data-tile="st-models"], [data-tab-content="stats"][data-view="energy"] [data-tile="st-acc"] { display: none !important; }
+    [data-tab-content="stats"][data-view="power"] [data-tile="st-energy"], [data-tab-content="stats"][data-view="power"] [data-tile="ch-loadcons"], [data-tab-content="stats"][data-view="power"] [data-tile^="ch-hourly"], [data-tab-content="stats"][data-view="power"] [data-tile="st-models"], [data-tab-content="stats"][data-view="power"] [data-tile="st-acc"] { display: none !important; }
+    [data-tab-content="stats"][data-view="forecast"] [data-tile="st-energy"], [data-tab-content="stats"][data-view="forecast"] [data-tile="ch-energy"], [data-tab-content="stats"][data-view="forecast"] [data-tile="ch-plan24"], [data-tab-content="stats"][data-view="forecast"] [data-tile="ch-prices"] { display: none !important; }
+    .lc-scroll { overflow-x: auto; }
     .set-back { background: none; border: none; color: var(--accent, #0a84ff); font: inherit; font-size: 14px; padding: 6px 2px; cursor: pointer; }
     /* Plan: najpierw słowami; szybkie akcje i nadpisanie pod „Steruj ręcznie”, reszta pod „Pokaż wykresy” */
     [data-tab-content="charts"][data-view="words"] [data-tile^="ch-"]:not([data-tile="ch-words"]) { display: none !important; }
@@ -710,7 +695,7 @@
     [data-tab-content="charts"][data-view="charts"] [data-tile="ch-words"], [data-tab-content="charts"][data-view="charts"] [data-tile="ch-quick"], [data-tab-content="charts"][data-view="charts"] [data-tile="ch-override"] { display: none !important; }
     [data-tab-content="charts"]:not([data-view="manual"]):not([data-view="charts"]) #planBack { display: none; }
     [data-tab-content="bill"][data-sub="main"] #billExtraHome, [data-tab-content="bill"][data-sub="edit"] #billExtraHome { display: none; }
-    .app.simple .tab[data-tab="charts"], .app.simple .tab[data-tab="log"], .app.simple .tab[data-tab="dev"], .app.simple #hubTools { display: none !important; }
+    .app.simple .tab[data-tab="charts"], .app.simple .tab[data-tab="stats"], .app.simple .tab[data-tab="log"], .app.simple .tab[data-tab="dev"], .app.simple #hubTools { display: none !important; }
     .app.simple .weather-global { display: none; }
     .app.simple [data-tab-content="ems"] > :not(#simpleWrap) { display: none !important; }
     .section[data-tile^="ems-"] .section-title.collapsible { cursor: pointer; user-select: none; }
@@ -950,28 +935,94 @@
     @media (max-width: 335px) { .header .title .logo { height: 20px; } .hdr-r { gap: 2px; } .bell { width: 29px; } .theme-seg button { width: 24px; } .bell, .theme-seg button { font-size: 14px; } }
     .tabs { background: var(--seg-bg); border-radius: 14px; padding: 3px; }
     .tab { border-radius: 11px; color: var(--text2); font-weight: 600; }
-    /* pasek zakładek na dole: pływająca „wyspa” z pełnym tłem, ikony z podpisami, aktywna zakładka jako pastylka */
-    :host { --tab-on: #34d399; --tab-on-fg: #05261a; --tab-off: #c7c7cc; --tab-bg: #2c2c2e; --tab-line: #3a3a3c; --tab-bot: calc(env(safe-area-inset-bottom, 0px) * 0.35 + 6px); }
-    :host([data-theme="light"]) { --tab-on: #059669; --tab-on-fg: #fff; --tab-off: #3a3a3c; --tab-bg: #fff; --tab-line: rgba(60,60,67,0.18); }
-    .tabs.bottom { position: sticky; bottom: var(--tab-bot); z-index: 30; isolation: isolate; margin: 16px 0 -8px; padding: 5px; background: var(--tab-bg); border: 1px solid var(--tab-line); border-radius: 30px; box-shadow: 0 8px 24px rgba(0,0,0,0.35); overflow: visible; gap: 2px; justify-content: space-around; }
-    .tabs.bottom::before { content: ''; position: absolute; left: -14px; right: -14px; top: -28px; bottom: calc(-1 * var(--tab-bot) - 14px); z-index: -1; pointer-events: none; background: linear-gradient(180deg, transparent, var(--bg) 42%); }
-    .tabs.bottom .tab { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 7px 2px 6px; border-radius: 24px; background: transparent; box-shadow: none; color: var(--tab-off); position: relative; transition: background .2s, color .2s; }
-    .tabs.bottom .tab .ti { display: flex; position: relative; }
-    .tabs.bottom .tab .ti svg { width: 24px; height: 24px; }
-    .tabs.bottom .tab .tl { display: none; }
-    .tabs.bottom .tab .tls { display: block; font-size: 10px; font-weight: 600; line-height: 1.1; white-space: nowrap; }
-    .tabs.bottom .tab.active { background: var(--tab-on); color: var(--tab-on-fg); box-shadow: none; }
-    .tabs.bottom .tab.warn .ti::after { content: ''; position: absolute; top: -2px; right: -4px; width: 9px; height: 9px; border-radius: 50%; background: #ff453a; border: 2px solid var(--tab-bg); }
-    @media (min-width: 641px) {
-      .tabs.bottom { justify-content: center; gap: 4px; width: fit-content; max-width: 100%; margin-left: auto; margin-right: auto; }
-      .tabs.bottom .tab { flex: 0 0 auto; flex-direction: row; gap: 8px; padding: 9px 16px; }
-      .tabs.bottom .tab .tl { display: inline; font-size: 13px; font-weight: 600; }
-      .tabs.bottom .tab .tls { display: none; }
+    /* menu z boku: zwinięte do ikon, rozwija się po najechaniu (mysz), przyciskiem ☰ (dotyk) albo z klawiatury */
+    :host { --tab-on: linear-gradient(135deg, #ffc35c, #f5a623 55%, #c98410); --tab-on-fg: #17120a; --tab-off: #c9ced8; --tab-bg: #11141a; --tab-line: #222834; --rail: 68px; --rail-open: 220px; }
+    :host([data-theme="light"]) { --tab-on-fg: #17120a; --tab-off: #3a3a3c; --tab-bg: #fff; --tab-line: rgba(60,60,67,0.18); }
+    .app.with-side { display: grid; grid-template-columns: var(--rail) minmax(0, 1fr); grid-template-rows: repeat(59, auto) 1fr; column-gap: 12px; align-items: start; align-content: start; max-width: 1280px; }
+    .app.with-side > * { grid-column: 2; min-width: 0; }
+    .app.with-side > .tabs.side { grid-column: 1; grid-row: 1 / span 60; }
+    .tabs.side { position: sticky; top: 10px; z-index: 40; align-self: start; flex-direction: column; justify-content: flex-start; gap: 4px; width: var(--rail); max-height: calc(100vh - 24px); margin: 0; padding: 8px; background: var(--tab-bg); border: 1px solid var(--tab-line); border-radius: 22px; overflow-x: hidden; overflow-y: auto; transition: width .3s cubic-bezier(.2,.8,.2,1), box-shadow .3s; }
+    .tabs.side.open { width: var(--rail-open); box-shadow: 0 0 0 100vmax rgba(3,5,9,.5), 0 18px 44px rgba(0,0,0,.5) !important; }
+    .tabs.side .tab, .tabs.side .rail-btn { flex: 0 0 auto; display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 12px; width: 100%; min-width: 0; min-height: 44px; padding: 0 14px; border: none; border-radius: 14px; background: transparent; box-shadow: none; color: var(--tab-off); position: relative; z-index: 1; text-align: left; cursor: pointer; font: inherit; font-size: 14px; font-weight: 700; white-space: nowrap; overflow: visible; transition: background .2s, color .25s; }
+    .tabs.side .ti { display: flex; position: relative; flex: 0 0 22px; justify-content: center; }
+    .tabs.side .ti svg { width: 22px; height: 22px; }
+    .tabs.side .tl { display: block; opacity: 0; transform: translateX(-6px); transition: opacity .15s, transform .25s; overflow: hidden; text-overflow: ellipsis; }
+    .tabs.side .tls { display: none; }
+    .tabs.side.open .tl { opacity: 1; transform: none; transition-delay: .07s; }
+    .tabs.side .tab:hover:not(.active) { background: rgba(127,137,160,.16); }
+    .tabs.side .tab.active { background: var(--tab-on); color: var(--tab-on-fg); box-shadow: none; }
+    .tabs.side.pill-on .tab.active { background: transparent; }
+    .tabs.side .tab.warn .ti::after { content: ''; position: absolute; top: -3px; right: -5px; width: 9px; height: 9px; border-radius: 50%; background: #ff453a; border: 2px solid var(--tab-bg); }
+    .tabs.side .rail-btn { margin-bottom: 6px; color: var(--text); }
+    .tabs.side .rail-btn .ti { flex-basis: 22px; }
+    .tab-pill { position: absolute; left: 8px; right: 8px; top: 0; height: 0; border-radius: 14px; background: var(--tab-on); z-index: 0; opacity: 0; pointer-events: none; transition: transform .38s cubic-bezier(.3,1.3,.5,1), height .25s, opacity .2s; }
+    .tabs.side.pill-on .tab-pill { opacity: 1; }
+    .tabs:not(.side) .rail-btn, .tabs:not(.side) .tab-pill { display: none; }
+    @media (max-width: 640px) {
+      :host { --rail: 52px; --rail-open: 212px; }
+      .app.with-side { column-gap: 8px; padding-left: 6px; padding-right: 8px; }
+      .tabs.side { top: 6px; padding: 5px; border-radius: 18px; }
+      .tabs.side .tab, .tabs.side .rail-btn { padding: 0 9px; }
+      .tab-pill { left: 5px; right: 5px; }
+      /* telefon: nagłówek na całą szerokość, menu z boku zaczyna się pod nim */
+      .app.with-side > .header { grid-column: 1 / -1; grid-row: 1; }
+      .app.with-side > .tabs.side { grid-row: 2 / span 59; }
     }
-    .tabs:not(.bottom) .tab .tls { display: none; }
-    .tabs:not(.bottom) .tab .ti svg { width: 16px; height: 16px; vertical-align: -3px; }
-    .tabs:not(.bottom) .tab { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
-    .tabs:not(.bottom) .tab .ti { display: inline-flex; }
+    @media (max-width: 440px) {
+      :host { --rail: 44px; }
+      .app.with-side { column-gap: 5px; padding-left: 4px; padding-right: 6px; }
+      .tabs.side { padding: 3px; border-radius: 14px; }
+      .tabs.side .tab, .tabs.side .rail-btn { padding: 0 7px; }
+      .tabs.side.open .tab, .tabs.side.open .rail-btn { padding: 0 10px; }
+      .tab-pill { left: 3px; right: 3px; }
+      .app.with-side .chart-card { padding-left: 8px; padding-right: 8px; }
+    }
+    /* Wykresy → Energia (układ jak panel Energia w Home Assistant) */
+    .en-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+    .en-b { min-height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .en-b.on { background: var(--tab-on); color: var(--tab-on-fg); border-color: transparent; }
+    .en-arrow { min-width: 36px; padding: 0; font-size: 20px; line-height: 1; }
+    .en-label { flex: 1 1 96px; }
+    @media (max-width: 640px) { .en-b { padding: 0 9px; } .en-arrow { min-width: 32px; padding: 0; } .en-bar { gap: 4px; } }
+    .en-menu { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px; margin-bottom: 10px; }
+    .en-menu[hidden] { display: none; }
+    .en-presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; }
+    .en-presets button { min-height: 34px; border-radius: 9px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; font-size: 12.5px; cursor: pointer; }
+    .en-presets button.on { background: var(--tab-on); color: var(--tab-on-fg); border-color: transparent; font-weight: 700; }
+    .en-custom { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin-top: 10px; font-size: 12px; color: var(--muted); }
+    .en-custom label { display: flex; flex-direction: column; gap: 3px; flex: 1 1 110px; min-width: 0; }
+    .en-custom input { width: 100%; min-width: 0; box-sizing: border-box; min-height: 34px; border-radius: 9px; border: 1px solid var(--line); background: var(--input-bg); color: var(--text); font: inherit; padding: 0 6px; }
+    .en-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr)); gap: 10px; align-items: start; }
+    .en-body > .chart-empty, .en-body > .en-note { grid-column: 1 / -1; }
+    .en-body > .en-card { margin: 0; min-width: 0; }
+    .en-card[data-card="usage"], .en-card[data-card="devdetail"] { grid-column: 1 / -1; }
+    .en-chart { position: relative; width: 100%; }
+    .en-leg { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; font-size: 11.5px; color: var(--muted); }
+    .en-leg i, .en-tbl i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; }
+    .en-note { font-size: 12px; color: var(--muted); margin: 6px 0; line-height: 1.4; }
+    .en-tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .en-tbl th { text-align: right; font-weight: 500; color: var(--muted); padding: 4px 2px; }
+    .en-tbl td { text-align: right; padding: 7px 2px; border-top: 1px solid var(--line); white-space: nowrap; }
+    .en-tbl th:first-child, .en-tbl td:first-child { text-align: left; white-space: normal; }
+    .en-sum td { font-weight: 700; }
+    .en-dist, .en-sankey { display: block; width: 100%; height: auto; color: var(--text); }
+    .en-dist { max-width: 360px; margin: 0 auto; }
+    .en-sankey { max-width: 520px; margin: 0 auto; }
+    .en-gauges { display: grid; grid-template-columns: repeat(auto-fit, minmax(108px, 1fr)); gap: 8px; text-align: center; }
+    .en-gauge svg { width: 100%; max-width: 130px; height: auto; color: var(--text); }
+    .en-gt { font-size: 12.5px; font-weight: 700; margin-top: 4px; }
+    .en-gauge .en-note { font-size: 11px; margin: 2px 0 0; }
+    .tab-content.enter > * { animation: emsIn .45s cubic-bezier(.2,.8,.2,1) backwards; }
+    .tab-content.enter > *:nth-child(2) { animation-delay: .05s; }
+    .tab-content.enter > *:nth-child(3) { animation-delay: .1s; }
+    .tab-content.enter > *:nth-child(4) { animation-delay: .15s; }
+    .tab-content.enter > *:nth-child(n+5) { animation-delay: .2s; }
+    @keyframes emsIn { from { opacity: 0; transform: translateY(16px); } }
+    @media (prefers-reduced-motion: reduce) { .tabs.side, .tabs.side .tl, .tab-pill { transition: none; } .tab-content.enter > * { animation: none; } }
+    .tabs:not(.side) .tab .tls { display: none; }
+    .tabs:not(.side) .tab .ti svg { width: 16px; height: 16px; vertical-align: -3px; }
+    .tabs:not(.side) .tab { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+    .tabs:not(.side) .tab .ti { display: inline-flex; }
     .section-title { letter-spacing: 0.6px; font-weight: 600; }
     .chart-card, .soc-card, .weather-tile, .ds-item, .btn, .pf-wrapper { background: var(--card); border: none; box-shadow: var(--shadow); backdrop-filter: none; }
     .chart-card, .soc-card { border-radius: 26px; }
@@ -1075,12 +1126,8 @@
       this._lastWeatherFetch = 0;
       this._lastPriceTableKey = null;
       this._lastWeatherKey = null;
-      this._lastPvProdKey = null;
       this._lastLoadConsKey = null;
-      this._lastForecast7dKey = null;
       this._lastHourlyFcKey = null;
-      this._history24h = null;
-      this._lastHistoryFetch = 0;
       
       this._chartJsInstance = null;
       this._historyRange = '1D';
@@ -1110,14 +1157,12 @@
         this._startFlowLoop();
         this._safe(() => this._tipInit());
         this._fetchWeatherForecast();
-        setTimeout(() => this._fetchHistory24h(), 1500);
       }
       this._applyTheme();
       this._render();
 
       const now = Date.now();
       if (now - this._lastWeatherFetch > 15 * 60 * 1000) this._fetchWeatherForecast();
-      if (now - this._lastHistoryFetch > 5 * 60 * 1000) this._fetchHistory24h();
     }
 
     connectedCallback() {
@@ -1450,119 +1495,6 @@
       container.innerHTML = html;
     }
 
-    // ===== HISTORIA 24h (PV energy) =====
-    async _fetchHistory24h() {
-      if (!this._hass) return;
-      const now = new Date();
-      const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-      const pvEid = this._eid('sensor', 'energy_pv_today');
-      const candidates = [pvEid];
-      for (const fb of [this._inv('sensor', 'today_production')]) {
-        if (fb !== pvEid && this._hass.states[fb]) candidates.push(fb);
-      }
-      try {
-        const res = await this._hass.callWS({
-          type: 'history/history_during_period',
-          start_time: dayStart.toISOString(),
-          end_time: now.toISOString(),
-          entity_ids: candidates,
-          minimal_response: false,
-          no_attributes: true,
-          significant_changes_only: false,
-          include_start_time_state: true,
-        });
-        let chosenEid = pvEid;
-        let historyArr = (res && res[pvEid]) || [];
-        if (!historyArr.length) {
-          for (const c of candidates.slice(1)) {
-            const arr = (res && res[c]) || [];
-            if (arr.length) { chosenEid = c; historyArr = arr; break; }
-          }
-        }
-        this._history24h = { eid: chosenEid, dayStart, end: now, historyArr };
-        this._lastHistoryFetch = Date.now();
-        requestAnimationFrame(() => this._renderPvProductionChart());
-      } catch (e) {
-        console.warn('EMS history fetch error:', e);
-        this._lastHistoryFetch = Date.now() - 4 * 60 * 1000;
-      }
-    }
-
-    _processEnergyHistoryToHourly(historyArr, dayStart) {
-      if (!Array.isArray(historyArr)) return null;
-      const startMs = dayStart.getTime();
-      const samples = [];
-      for (const item of historyArr) {
-        if (!item) continue;
-        let ts = null;
-        if (typeof item.last_changed === 'string') ts = new Date(item.last_changed).getTime();
-        else if (typeof item.last_updated === 'string') ts = new Date(item.last_updated).getTime();
-        else if (typeof item.lc === 'number') ts = item.lc * 1000;
-        else if (typeof item.lu === 'number') ts = item.lu * 1000;
-        if (ts === null || isNaN(ts)) continue;
-        const val = parseFloat(item.state !== undefined ? item.state : item.s);
-        if (isNaN(val)) continue;
-        samples.push({ ts, val });
-      }
-      if (!samples.length) return new Array(24).fill(null);
-      samples.sort((a, b) => a.ts - b.ts);
-
-      const hourly = new Array(24).fill(null);
-      let last = null;
-      for (const smp of samples) {
-        if (last === null) { last = smp.val; if (smp.ts >= startMs) this._addHour(hourly, smp.ts, startMs, 0); continue; }
-        let delta;
-        if (smp.val >= last - 0.001) delta = Math.max(0, smp.val - last);
-        else delta = Math.max(0, smp.val);
-        last = smp.val;
-        if (smp.ts < startMs) continue;
-        if (delta > 100) continue;
-        this._addHour(hourly, smp.ts, startMs, delta);
-      }
-      return hourly;
-    }
-
-    _addHour(hourly, ts, startMs, delta) {
-      const idx = Math.floor((ts - startMs) / 3600000);
-      if (idx >= 0 && idx < 24) hourly[idx] = (hourly[idx] || 0) + delta;
-    }
-
-    _getPvForecastHourly() {
-      const pa = this._pvInt();
-      if (pa) return Array.isArray(pa.pv_hourly_today) ? pa.pv_hourly_today.map(v => (typeof v === 'number' && isFinite(v) ? v : null)) : null;
-      const candidates = [
-        'sensor.solcast_pv_forecast_forecast_today',
-        'sensor.solcast_pv_forecast_prognoza_na_dzisiaj',
-      ];
-      for (const eid of candidates) {
-        const st = this._hass.states[eid];
-        if (!st) continue;
-        const attrs = st.attributes || {};
-        const arr = attrs.detailedHourly || attrs.detailedForecast || attrs.forecast;
-        if (!Array.isArray(arr) || !arr.length) continue;
-        const today = this._todayKey();
-        const sums = new Array(24).fill(0);
-        const counts = new Array(24).fill(0);
-        for (const item of arr) {
-          const ps = item.period_start || item.datetime;
-          if (!ps) continue;
-          const dt = new Date(ps);
-          if (this._dateKey(dt) !== today) continue;
-          const h = dt.getHours();
-          if (h < 0 || h > 23) continue;
-          const val = item.pv_estimate ?? item.estimate ?? item.power ?? null;
-          if (val === null) continue;
-          const v = parseFloat(val);
-          if (isNaN(v)) continue;
-          sums[h] += v;
-          counts[h] += 1;
-        }
-        const hourly = sums.map((sm, h) => counts[h] ? sm / counts[h] : null);
-        if (hourly.some(v => v !== null)) return hourly;
-      }
-      return null;
-    }
-
     // ===== ZUŻYCIE DOMU =====
     _renderLoadConsumptionChart() {
       const canvas = this._el('chartLoadCons');
@@ -1583,7 +1515,11 @@
       const emptyMsg = canvas.parentElement && canvas.parentElement.querySelector('.chart-empty');
       if (emptyMsg) emptyMsg.remove();
 
-      const days = st.attributes.days;
+      const base = st.attributes.days;
+      const last = base.reduce((a, d) => (d && d.date > a ? d.date : a), '');
+      const next = (Array.isArray(st.attributes.forecast_7d) ? st.attributes.forecast_7d : []).filter((d) => d && d.date > last && typeof d.forecast === 'number')
+        .map((d) => ({ date: d.date, forecast: d.forecast, actual: null, label: new Date(d.date + 'T12:00:00').toLocaleDateString('pl-PL', { weekday: 'short' }).replace('.', '').toUpperCase() }));
+      const days = base.concat(next);
       const confidence = st.attributes.confidence_interval || null;
       const mape = st.attributes.mape_14d;
       const historyDays = Number(st.attributes.history_days) || 0;
@@ -1700,6 +1636,7 @@
 
     _drawLoadConsumptionChart(canvas, days, confidence) {
       const dpr = window.devicePixelRatio || 1;
+      canvas.style.minWidth = days.length > 3 ? (44 + days.length * 62) + 'px' : '';   // na telefonie wykres przewija się w bok
       const w = canvas.clientWidth || 400;
       const h = canvas.clientHeight || 300;
       if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
@@ -1752,9 +1689,9 @@
       ctx.fillText('kWh', 0, 0);
       ctx.restore();
 
-      const slotW = plotW / 3;
-      const barW = Math.min(slotW * 0.3, 64);
-      const gap = 8;
+      const slotW = plotW / Math.max(3, days.length);
+      const barW = Math.min(slotW * (days.length > 3 ? 0.4 : 0.3), 64);
+      const gap = days.length > 3 ? 3 : 8;
       const baseY = padT + plotH;
       const tipR = canvas._tipR = [];
 
@@ -1772,6 +1709,7 @@
         const hasActual = typeof d.actual === 'number';
         const hasForecast = typeof d.forecast === 'number';
         const isTomorrow = d.label === 'Jutro';
+        const later = !hasActual && d.label !== 'Jutro' && d.label !== 'Dziś' && d.label !== 'Wczoraj';
 
         if (isTomorrow && confidence && hasForecast) {
           const lowV = Math.max(0, confidence.low || 0);
@@ -1839,19 +1777,19 @@
         } else if (hasForecast) {
           const bh = Math.max(3, (d.forecast / maxV) * plotH);
           const grad = ctx.createLinearGradient(0, baseY - bh, 0, baseY);
-          grad.addColorStop(0, COLORS.tomorrow);
-          grad.addColorStop(1, COLORS.tomorrowDark);
+          grad.addColorStop(0, later ? COLORS.forecast : COLORS.tomorrow);
+          grad.addColorStop(1, later ? COLORS.forecastDark : COLORS.tomorrowDark);
           ctx.fillStyle = grad;
           this._roundRect(ctx, cx - barW / 2, baseY - bh, barW, bh, 6);
           ctx.fill();
-          ctx.fillStyle = COLORS.tomorrow;
+          ctx.fillStyle = later ? TC('text') : COLORS.tomorrow;
           ctx.font = 'bold 14px -apple-system, sans-serif';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'bottom';
           ctx.fillText(d.forecast.toFixed(1), cx, baseY - bh - 6);
         }
 
-        const mainLabel = d.label === 'Wczoraj' ? 'WCZORAJ' : d.label === 'Dziś' ? 'DZIŚ' : 'JUTRO';
+        const mainLabel = d.label === 'Wczoraj' ? 'WCZORAJ' : d.label === 'Dziś' ? 'DZIŚ' : d.label === 'Jutro' ? 'JUTRO' : String(d.label || '');
         ctx.fillStyle = isTomorrow ? COLORS.tomorrow : TC('text2');
         ctx.font = 'bold 12px -apple-system, sans-serif';
         ctx.textAlign = 'center';
@@ -1868,137 +1806,7 @@
           const rangeTxt = `${(confidence.low || 0).toFixed(1)}–${(confidence.high || 0).toFixed(1)}`;
           ctx.fillStyle = 'rgba(251,191,36,0.7)';
           ctx.font = '10px -apple-system, sans-serif';
-          ctx.fillText(`±${(confidence.sigma || 0).toFixed(1)}  (${rangeTxt})`, cx, baseY + 38);
-        }
-      });
-    }
-
-    // ===== PROGNOZA 7-DNIOWA =====
-    _renderForecast7dChart() {
-      const canvas = this._el('chartForecast7d');
-      if (!canvas) return;
-      const st = this._hass.states['sensor.bms_load_forecast'];
-      const forecast7d = st && st.attributes && Array.isArray(st.attributes.forecast_7d) ? st.attributes.forecast_7d : null;
-
-      if (!forecast7d || forecast7d.length === 0 || !forecast7d.some(d => typeof d.forecast === 'number')) {
-        const parent = canvas.parentElement;
-        if (parent && !parent.querySelector('.chart-empty')) {
-          canvas.style.display = 'none';
-          const m = document.createElement('div');
-          m.className = 'chart-empty';
-          m.textContent = 'Prognoza 7-dniowa będzie dostępna po zebraniu historii.';
-          parent.insertBefore(m, canvas.nextSibling);
-        }
-        return;
-      }
-      canvas.style.display = 'block';
-      const emptyMsg = canvas.parentElement && canvas.parentElement.querySelector('.chart-empty');
-      if (emptyMsg) emptyMsg.remove();
-
-      const key = JSON.stringify(forecast7d);
-      if (this._lastForecast7dKey === key) return;
-      this._lastForecast7dKey = key;
-
-      this._drawForecast7dChart(canvas, forecast7d);
-    }
-
-    _drawForecast7dChart(canvas, forecast7d) {
-      const dpr = window.devicePixelRatio || 1;
-      const w = canvas.clientWidth || 400;
-      const h = canvas.clientHeight || 260;
-      if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
-        canvas.width = Math.round(w * dpr);
-        canvas.height = Math.round(h * dpr);
-      }
-      const ctx = canvas.getContext('2d');
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, w, h);
-
-      const padL = 44, padR = 14, padT = 24, padB = 44;
-      const plotW = w - padL - padR;
-      const plotH = h - padT - padB;
-
-      const vals = forecast7d.filter(d => typeof d.forecast === 'number').map(d => d.forecast);
-      if (!vals.length) return;
-      let maxV = Math.max(...vals) * 1.2;
-      if (maxV <= 0) maxV = 1;
-
-      ctx.strokeStyle = TC('grid');
-      ctx.lineWidth = 1;
-      for (let g = 0; g <= 4; g++) {
-        const y = padT + (g / 4) * plotH;
-        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
-      }
-
-      ctx.fillStyle = TC('muted');
-      ctx.font = '10px -apple-system, sans-serif';
-      ctx.textAlign = 'right';
-      ctx.textBaseline = 'middle';
-      for (let g = 0; g <= 4; g++) {
-        const val = maxV - (g / 4) * maxV;
-        const y = padT + (g / 4) * plotH;
-        ctx.fillText(val.toFixed(0), padL - 6, y);
-      }
-
-      ctx.save();
-      ctx.translate(12, padT + plotH / 2);
-      ctx.rotate(-Math.PI / 2);
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillStyle = TC('muted');
-      ctx.font = 'bold 10px -apple-system, sans-serif';
-      ctx.fillText('kWh', 0, 0);
-      ctx.restore();
-
-      const n = forecast7d.length;
-      const slotW = plotW / n;
-      const barW = Math.min(slotW * 0.6, 48);
-      const baseY = padT + plotH;
-      const tomorrow = this._tomorrowKey();
-      const tipR = canvas._tipR = [];
-
-      forecast7d.forEach((d, i) => {
-        const cx = padL + (i + 0.5) * slotW;
-        const dateStr = d.date || '';
-        const isTomorrow = dateStr === tomorrow;
-        if (dateStr) {
-          const wdn = new Date(dateStr + 'T12:00:00').toLocaleDateString('pl-PL', { weekday: 'long' });
-          tipR.push({ x: padL + i * slotW, y: padT, w: slotW, h: plotH + padB, text: `${wdn} ${dateStr.slice(8, 10)}.${dateStr.slice(5, 7)}\nPrognoza: ${typeof d.forecast === 'number' ? d.forecast.toFixed(1).replace('.', ',') + ' kWh' : '—'}` });
-        }
-
-        if (typeof d.forecast === 'number' && d.forecast > 0) {
-          const bh = Math.max(3, (d.forecast / maxV) * plotH);
-          const grad = ctx.createLinearGradient(0, baseY - bh, 0, baseY);
-          if (isTomorrow) {
-            grad.addColorStop(0, COLORS.tomorrow);
-            grad.addColorStop(1, COLORS.tomorrowDark);
-          } else {
-            grad.addColorStop(0, COLORS.forecast);
-            grad.addColorStop(1, COLORS.forecastDark);
-          }
-          ctx.fillStyle = grad;
-          this._roundRect(ctx, cx - barW / 2, baseY - bh, barW, bh, 5);
-          ctx.fill();
-          ctx.fillStyle = isTomorrow ? COLORS.tomorrow : TC('text');
-          ctx.font = 'bold 12px -apple-system, sans-serif';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'bottom';
-          ctx.fillText(d.forecast.toFixed(1), cx, baseY - bh - 5);
-        }
-
-        const dd = dateStr ? new Date(dateStr + 'T12:00:00') : null;
-        if (dd) {
-          const weekday = dd.toLocaleDateString('pl-PL', { weekday: 'short' }).toUpperCase();
-          const dayNum = dd.getDate();
-          const month = dd.toLocaleDateString('pl-PL', { month: 'short' });
-          ctx.fillStyle = isTomorrow ? COLORS.tomorrow : TC('text2');
-          ctx.font = 'bold 12px -apple-system, sans-serif';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'top';
-          ctx.fillText(weekday, cx, baseY + 8);
-          ctx.fillStyle = TC('muted');
-          ctx.font = '10px -apple-system, sans-serif';
-          ctx.fillText(`${dayNum} ${month}`, cx, baseY + 24);
+          ctx.fillText(days.length > 3 ? rangeTxt : `±${(confidence.sigma || 0).toFixed(1)}  (${rangeTxt})`, cx, baseY + 38);
         }
       });
     }
@@ -2264,7 +2072,7 @@
     }
 
     // Tabela godzin pod wykresem (Wh). Układ zależy od szerokości i najdłuższej wartości, tak by nic się nie ucinało:
-    // 24 kolumny (pod słupkami) → 2 bloki po 12 → 3 bloki po 8; czcionka 11 → 10 → 9 px.
+    // 24 kolumny (pod słupkami) → 2 bloki po 12 → 3 bloki po 8 → 4 bloki po 6; czcionka 11 → 10 → 9 px.
     _renderHfcTable(el, tomorrow, today, nowHour, peakMax, w, fLabel) {
       const wh = (v) => Math.round(v * 100) * 10;
       const pad2 = (n) => String(n).padStart(2, '0');
@@ -2274,7 +2082,7 @@
       const roznica = today ? today.map((v, i) => (v === null || tomorrow[i] === null ? '' : sgn(wh(v) - wh(tomorrow[i])))) : null;
       const maxLen = Math.max(2, ...jutro.map(t => t.length), ...(dzis || []).map(t => t.length), ...(roznica || []).map(t => t.length));
       const labelW = 46, rightPad = 12;
-      const layouts = [[24, 11], [12, 11], [12, 10], [12, 9], [8, 10], [8, 9]];
+      const layouts = [[24, 11], [12, 11], [12, 10], [12, 9], [8, 10], [8, 9], [6, 9]];
       let lay = layouts[layouts.length - 1];
       for (const L of layouts) {
         if (maxLen * 0.62 * L[1] + 4 <= (w - labelW - rightPad) / L[0]) { lay = L; break; }
@@ -2296,316 +2104,6 @@
         html += `<div class="hfc-tbl" style="grid-template-columns:${labelW}px repeat(${per},minmax(0,1fr));font-size:${fs}px">${rows}</div>`;
       }
       el.innerHTML = html;
-    }
-
-    // ===== PRODUKCJA PV DZIŚ =====
-    // --- wybór przedziału wykresu produkcji PV: wczoraj / dziś / jutro / data / 7 / 30 dni
-    _pvSelGet() {
-      if (!this._pvSel) { let v = null; try { v = localStorage.getItem('bms_pv_sel'); } catch (e) { v = null; } this._pvSel = v && /^(today|yesterday|tomorrow|r7|r30|\d{4}-\d{2}-\d{2})$/.test(v) ? v : 'today'; }
-      return this._pvSel;
-    }
-    _pvDayOf(sel) {
-      const d = new Date(); d.setHours(12, 0, 0, 0);
-      if (sel === 'yesterday') d.setDate(d.getDate() - 1);
-      else if (sel === 'tomorrow') d.setDate(d.getDate() + 1);
-      else if (/^\d{4}-/.test(sel)) return sel;
-      const p = (n) => String(n).padStart(2, '0');
-      return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-    }
-    _pvSelSet(sel) {
-      this._pvSel = sel; this._lastPvProdKey = null;
-      try { localStorage.setItem('bms_pv_sel', sel); } catch (e) { /* storage niedostępny */ }
-      this._renderPvProductionChart();
-    }
-    _pvBarSync() {
-      const bar = this._el('pvRangeBar'); if (!bar) return;
-      const sel = this._pvSelGet();
-      if (!bar._bound) {
-        bar._bound = true;
-        bar.addEventListener('click', (ev) => {
-          const b = ev.target && ev.target.closest ? ev.target.closest('[data-pvr]') : null; if (!b) return;
-          const k = b.dataset.pvr, cur = this._pvSelGet();
-          if (k === '7' || k === '30') return this._pvSelSet('r' + k);
-          if (k === 'prev' || k === 'next') {
-            const step = k === 'prev' ? -1 : 1;
-            if (cur === 'r7' || cur === 'r30') return;   // zakres liczy się zawsze do wczoraj
-            const dd = new Date(this._pvDayOf(cur) + 'T12:00:00'); dd.setDate(dd.getDate() + step);
-            const p = (n) => String(n).padStart(2, '0');
-            const iso = `${dd.getFullYear()}-${p(dd.getMonth() + 1)}-${p(dd.getDate())}`;
-            const t = new Date(); t.setHours(12, 0, 0, 0); const lim = new Date(t); lim.setDate(lim.getDate() + 1);
-            if (dd > lim) return;
-            return this._pvSelSet(iso === this._pvDayOf('today') ? 'today' : iso === this._pvDayOf('yesterday') ? 'yesterday' : iso === this._pvDayOf('tomorrow') ? 'tomorrow' : iso);
-          }
-          this._pvSelSet(k);
-        });
-        const di = bar.querySelector('#pvDate');
-        if (di) di.addEventListener('change', () => { if (di.value) this._pvSelSet(di.value); });
-      }
-      const day = this._pvDayOf(sel);
-      bar.querySelectorAll('[data-pvr]').forEach((b) => {
-        const k = b.dataset.pvr;
-        const on = k === sel || (k === '7' && sel === 'r7') || (k === '30' && sel === 'r30');
-        b.style.opacity = on ? '1' : '.65'; b.style.outline = on ? '2px solid var(--accent,#60a5fa)' : 'none';
-      });
-      const di = bar.querySelector('#pvDate'); if (di && di.value !== (sel === 'r7' || sel === 'r30' ? '' : day)) di.value = (sel === 'r7' || sel === 'r30') ? '' : day;
-    }
-    _renderPvOther(sel) {
-      const canvas = this._el('chartPvProd24h'); if (!canvas || !this._hass) return;
-      const range = sel === 'r7' || sel === 'r30';
-      const key = range ? sel : this._pvDayOf(sel);
-      const title = this._el('pvProdTitle');
-      if (title) title.textContent = range ? `Produkcja PV — ostatnie ${sel === 'r7' ? 7 : 30} dni, rzeczywista vs prognoza (kWh/dzień)` : `Produkcja PV ${sel === 'yesterday' ? 'wczoraj' : sel === 'tomorrow' ? 'jutro' : key} — rzeczywista vs prognoza (kWh/h)`;
-      const cache = this._pvCache || (this._pvCache = {});
-      const cached = cache[key];
-      const fresh = cached && Date.now() - cached.at < 60000;
-      if (!fresh && !(this._pvFetching === key)) {
-        this._pvFetching = key;
-        const data = range ? { mode: 'range', days: sel === 'r7' ? 7 : 30 } : { mode: 'day', date: key };
-        Promise.resolve(this._hass.callWS({ type: 'call_service', domain: 'bms_komp_dec', service: 'pv_chart_get', service_data: data, return_response: true }))
-          .then((r) => { cache[key] = { at: Date.now(), res: (r && r.response !== undefined ? r.response : r) || {} }; })
-          .catch(() => { cache[key] = { at: Date.now(), res: { error: true } }; })
-          .then(() => { this._pvFetching = null; if (this._pvSelGet() === sel) this._renderPvOther(sel); });
-      }
-      const res = cached ? cached.res : null;
-      const sub = this._el('pvProdSub'), parent = canvas.parentElement;
-      const oldNote = parent && parent.querySelector('.chart-note'); if (oldNote) oldNote.remove();
-      const emp = parent && parent.querySelector('.chart-empty'); if (emp) emp.remove();
-      const showMsg = (txt) => { canvas.style.display = 'none'; const m = document.createElement('div'); m.className = 'chart-empty'; m.textContent = txt; parent.appendChild(m); };
-      if (!res) { if (sub) sub.textContent = 'ładowanie…'; return; }
-      if (res.error) { if (sub) sub.textContent = '—'; return showMsg('Nie udało się wczytać danych.'); }
-      const f1 = (v) => (typeof v === 'number' ? v.toFixed(1).replace('.', ',') : '—');
-      if (range) {
-        const rows = Array.isArray(res.rows) ? res.rows : [];
-        if (sub) sub.textContent = `Rzeczywista: ${f1(res.sum_act)} kWh · Prognoza: ${f1(res.sum_fc)} kWh` + (res.err_pct != null ? ` · błąd prognozy ${f1(res.err_pct)}%` : '');
-        if (!rows.some((r) => r.pv_act != null || r.pv_fc != null)) return showMsg('Brak zapisanych danych z tego okresu.');
-        canvas.style.display = 'block';
-        this._drawPvDailyChart(canvas, rows);
-        return;
-      }
-      if (sub) sub.textContent = [res.sum_act != null ? `Rzeczywista: ${f1(res.sum_act)} kWh` : null, res.sum_fc != null ? `Prognoza: ${f1(res.sum_fc)} kWh` : null].filter(Boolean).join(' · ') || '—';
-      if (!res.actual && !res.forecast) return showMsg(res.note || 'Brak danych z tego dnia.');
-      canvas.style.display = 'block';
-      this._drawPvProductionChart(canvas, res.actual || null, res.forecast || null, false);
-      if (res.note) { const n = document.createElement('div'); n.className = 'chart-note'; n.textContent = res.note; canvas.parentElement.insertBefore(n, canvas.nextSibling); }
-    }
-    _drawPvDailyChart(canvas, rows) {
-      const dpr = window.devicePixelRatio || 1, w = canvas.clientWidth || 400, h = canvas.clientHeight || 280;
-      if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) { canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); }
-      const ctx = canvas.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
-      const padL = 40, padR = 10, padT = 14, padB = 30, plotW = w - padL - padR, plotH = h - padT - padB, n = rows.length;
-      const vals = []; rows.forEach((r) => { if (typeof r.pv_act === 'number') vals.push(r.pv_act); if (typeof r.pv_fc === 'number') vals.push(r.pv_fc); });
-      const maxV = (Math.max(1, ...vals)) * 1.1;
-      ctx.strokeStyle = TC('grid'); ctx.lineWidth = 1;
-      for (let g = 0; g <= 4; g++) { const y = padT + (g / 4) * plotH; ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke(); }
-      ctx.fillStyle = TC('muted'); ctx.font = '10px -apple-system, sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-      for (let g = 0; g <= 4; g++) ctx.fillText((maxV - (g / 4) * maxV).toFixed(0), padL - 4, padT + (g / 4) * plotH);
-      const groupW = plotW / n, barW = Math.max(2, Math.min(18, groupW * 0.4)), baseY = padT + plotH;
-      const tipR = canvas._tipR = [];
-      rows.forEach((r, i) => {
-        const cx = padL + (i + 0.5) * groupW;
-        const bar = (v, x, c0, c1) => { if (typeof v !== 'number') return; const bh = Math.max(2, (v / maxV) * plotH); const gr = ctx.createLinearGradient(0, baseY - bh, 0, baseY); gr.addColorStop(0, c0); gr.addColorStop(1, c1); ctx.fillStyle = gr; this._roundRect(ctx, x, baseY - bh, barW, bh, 2); ctx.fill(); };
-        bar(r.pv_act, cx - barW - 1, COLORS.pv, '#d97706'); bar(r.pv_fc, cx + 1, 'rgba(96,165,250,0.75)', 'rgba(37,99,235,0.75)');
-        const fmt = (v) => (typeof v === 'number' ? v.toFixed(1).replace('.', ',') + ' kWh' : '—');
-        tipR.push({ x: padL + i * groupW, y: 0, w: groupW, h: h, text: [r.date, 'Wykonanie: ' + fmt(r.pv_act), 'Prognoza: ' + fmt(r.pv_fc)].join('\n') });
-      });
-      ctx.fillStyle = TC('muted'); ctx.font = '10px -apple-system, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-      const step = Math.max(1, Math.ceil(n / (w < 380 ? 5 : 8)));
-      rows.forEach((r, i) => { if (i % step === 0) ctx.fillText(r.date.slice(8, 10) + '.' + r.date.slice(5, 7), padL + (i + 0.5) * groupW, baseY + 6); });
-      ctx.font = '11px -apple-system, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; const lY = h - 7;
-      ctx.fillStyle = COLORS.pv; ctx.fillRect(padL, lY - 5, 10, 10); ctx.fillStyle = TC('text2'); ctx.fillText('rzeczywista', padL + 14, lY);
-      ctx.fillStyle = 'rgba(96,165,250,0.75)'; ctx.fillRect(padL + 100, lY - 5, 10, 10); ctx.fillStyle = TC('text2'); ctx.fillText('prognoza', padL + 114, lY);
-    }
-
-    _renderPvProductionChart() {
-      const canvas = this._el('chartPvProd24h');
-      if (canvas) {
-        this._pvBarSync();
-        const sel = this._pvSelGet();
-        if (sel !== 'today') { this._renderPvOther(sel); return; }
-        const tt = this._el('pvProdTitle'); if (tt) tt.textContent = 'Produkcja PV dziś — rzeczywista vs prognoza (kWh/h)';
-        canvas.style.display = '';
-      }
-      if (!canvas || !this._history24h) return;
-      const { dayStart, historyArr } = this._history24h;
-      const actual = this._processEnergyHistoryToHourly(historyArr || [], dayStart);
-      const forecast = this._getPvForecastHourly();
-
-      const actualSum = (actual || []).filter(v => v !== null).reduce((a, c) => a + c, 0);
-      const forecastSum = (forecast || []).filter(v => v !== null).reduce((a, c) => a + c, 0);
-      const actualHasAny = actual && actual.some(v => v !== null && v > 0);
-
-      const subEl = this._el('pvProdSub');
-      if (subEl) {
-        const parts = [];
-        if (actual) parts.push(`Rzeczywista: ${actualSum.toFixed(1)} kWh`);
-        if (forecast) parts.push(`Prognoza: ${forecastSum.toFixed(1)} kWh`);
-        subEl.textContent = parts.join(' · ') || '—';
-      }
-
-      const parent = canvas.parentElement;
-      let existingNote = parent && parent.querySelector('.chart-note');
-      if (existingNote) existingNote.remove();
-
-      if (!actualHasAny && forecastSum > 0.1 && parent) {
-        const sourceEid = this._inv('sensor', 'today_production');
-        const srcSt = this._hass.states[sourceEid];
-        const srcVal = srcSt ? parseFloat(srcSt.state) : NaN;
-        const ourSt = this._hass.states[this._eid('sensor', 'energy_pv_today')];
-        const ourVal = ourSt ? parseFloat(ourSt.state) : NaN;
-        let noteText = '';
-        if (!isNaN(srcVal) && srcVal > 0.1) {
-          noteText = `⚠️ Źródło (${sourceEid}) ma ${srcVal.toFixed(2)} kWh, ale historia pusta. `
-                   + `Sprawdź <code>recorder:</code> w configuration.yaml i czy encja jest rejestrowana.`;
-        } else if (!isNaN(ourVal) && ourVal > 0.1) {
-          noteText = `⚠️ Sensor EMS ma ${ourVal.toFixed(2)} kWh, ale historia pusta. `
-                   + `Prawdopodobnie recorder jeszcze nie zapisał próbek — poczekaj kilka minut.`;
-        } else {
-          noteText = `Brak rzeczywistej produkcji dziś (może być 0 kWh jeśli PV nie pracowało).`;
-        }
-        if (noteText) {
-          const note = document.createElement('div');
-          note.className = 'chart-note';
-          note.innerHTML = noteText;
-          canvas.parentElement.insertBefore(note, canvas.nextSibling);
-        }
-      }
-
-      const key = JSON.stringify({ a: actual, f: forecast });
-      if (this._lastPvProdKey === key) return;
-      this._lastPvProdKey = key;
-
-      if (!actualHasAny && !forecast) {
-        if (parent && !parent.querySelector('.chart-empty')) {
-          canvas.style.display = 'none';
-          const m = document.createElement('div');
-          m.className = 'chart-empty';
-          m.textContent = 'Brak danych — historia lub prognoza PV niedostępna.';
-          parent.appendChild(m);
-        }
-        return;
-      }
-      canvas.style.display = 'block';
-      const emptyMsg = canvas.parentElement && canvas.parentElement.querySelector('.chart-empty');
-      if (emptyMsg) emptyMsg.remove();
-
-      this._drawPvProductionChart(canvas, actual, forecast);
-    }
-
-    _drawPvProductionChart(canvas, actual, forecast, isToday = true) {
-      const dpr = window.devicePixelRatio || 1;
-      const w = canvas.clientWidth || 400;
-      const h = canvas.clientHeight || 280;
-      if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
-        canvas.width = Math.round(w * dpr);
-        canvas.height = Math.round(h * dpr);
-      }
-      const ctx = canvas.getContext('2d');
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, w, h);
-
-      const padL = 40, padR = 10, padT = 14, padB = 30;
-      const plotW = w - padL - padR;
-      const plotH = h - padT - padB;
-
-      const all = [];
-      for (let i = 0; i < 24; i++) {
-        if (actual && actual[i] !== null) all.push(actual[i]);
-        if (forecast && forecast[i] !== null) all.push(forecast[i]);
-      }
-      if (!all.length) return;
-      let maxV = Math.max(...all);
-      if (maxV <= 0) maxV = 1;
-      maxV = maxV * 1.1;
-
-      ctx.strokeStyle = TC('grid');
-      ctx.lineWidth = 1;
-      for (let g = 0; g <= 4; g++) {
-        const y = padT + (g / 4) * plotH;
-        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
-      }
-      ctx.fillStyle = TC('muted');
-      ctx.font = '10px -apple-system, sans-serif';
-      ctx.textAlign = 'right';
-      ctx.textBaseline = 'middle';
-      for (let g = 0; g <= 4; g++) {
-        const val = maxV - (g / 4) * maxV;
-        const y = padT + (g / 4) * plotH;
-        ctx.fillText(val.toFixed(1), padL - 4, y);
-      }
-
-      const groupW = plotW / 24;
-      const tipR = canvas._tipR = [];
-      for (let i = 0; i < 24; i++) {
-        const fmt = (v) => (typeof v === 'number' ? v.toFixed(2).replace('.', ',') + ' kWh' : '—');
-        const hh = (n) => String(n % 24).padStart(2, '0');
-        const lines = [`${hh(i)}:00–${hh(i + 1)}:00`, 'Wykonanie: ' + fmt(actual ? actual[i] : null), 'Prognoza: ' + fmt(forecast ? forecast[i] : null)];
-        tipR.push({ x: padL + i * groupW, y: 0, w: groupW, h: h, text: lines.join('\n') });
-      }
-      const barW = Math.max(4, groupW * 0.4);
-      const nowH = new Date().getHours();
-      const baseY = padT + plotH;
-      // etykiety wartości: na szerokim ekranie wszystkie niezerowe, na wąskim tylko wyższe słupki
-      const pvLabel = (v) => typeof v === 'number' && v >= 0.1 && (groupW >= 24 || v >= maxV * 0.4);
-
-      for (let i = 0; i < 24; i++) {
-        const cx = padL + (i + 0.5) * groupW;
-        if (actual && actual[i] !== null) {
-          const aH = Math.max(2, (actual[i] / maxV) * plotH);
-          const x = cx - barW - 1;
-          const grad = ctx.createLinearGradient(0, baseY - aH, 0, baseY);
-          if (isToday && i === nowH) {
-            grad.addColorStop(0, COLORS.tomorrow);
-            grad.addColorStop(1, COLORS.tomorrowDark);
-          } else {
-            grad.addColorStop(0, COLORS.pv);
-            grad.addColorStop(1, '#d97706');
-          }
-          ctx.fillStyle = grad;
-          this._roundRect(ctx, x, baseY - aH, barW, aH, 3);
-          ctx.fill();
-          if (pvLabel(actual[i])) {
-            ctx.fillStyle = COLORS.pv; ctx.font = 'bold 9px -apple-system, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
-            ctx.fillText(actual[i].toFixed(1), x + barW / 2, baseY - aH - 2);
-          }
-        }
-        if (forecast && forecast[i] !== null && forecast[i] > 0.01) {
-          const fH = Math.max(2, (forecast[i] / maxV) * plotH);
-          const x = cx + 1;
-          const grad = ctx.createLinearGradient(0, baseY - fH, 0, baseY);
-          grad.addColorStop(0, 'rgba(96,165,250,0.75)');
-          grad.addColorStop(1, 'rgba(37,99,235,0.75)');
-          ctx.fillStyle = grad;
-          this._roundRect(ctx, x, baseY - fH, barW, fH, 3);
-          ctx.fill();
-          if (pvLabel(forecast[i])) {
-            ctx.fillStyle = '#93c5fd'; ctx.font = 'bold 9px -apple-system, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
-            ctx.fillText(forecast[i].toFixed(1), x + barW / 2, baseY - fH - 2);
-          }
-        }
-      }
-
-      ctx.fillStyle = TC('muted');
-      ctx.font = '10px -apple-system, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'top';
-      const labelStep = w < 380 ? 6 : 3;
-      for (let i = 0; i < 24; i += labelStep) {
-        const cx = padL + (i + 0.5) * groupW;
-        ctx.fillText(String(i).padStart(2, '0'), cx, padT + plotH + 6);
-      }
-
-      ctx.font = '11px -apple-system, sans-serif';
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'middle';
-      const lY = h - 7;
-      ctx.fillStyle = COLORS.pv;
-      ctx.fillRect(padL, lY - 5, 10, 10);
-      ctx.fillStyle = TC('text2');
-      ctx.fillText('rzeczywista', padL + 14, lY);
-      ctx.fillStyle = 'rgba(96,165,250,0.75)';
-      ctx.fillRect(padL + 100, lY - 5, 10, 10);
-      ctx.fillStyle = TC('text2');
-      ctx.fillText('prognoza', padL + 114, lY);
     }
 
     // ===== TABELA CEN =====
@@ -2963,6 +2461,7 @@
         const sell = gridRaw.map(p => ({ x: p.x, y: p.y < 0 ? Math.abs(p.y) : 0 }));
 
         this._historyData = { pv, load, soc, price, sell };
+        this._historyAt = Date.now();
         this._renderHistoryChart();
 
       } catch (e) {
@@ -2997,6 +2496,15 @@
       canvas.style.display = 'block';
       const emptyMsg = canvas.parentElement && canvas.parentElement.querySelector('.chart-empty');
       if (emptyMsg) emptyMsg.remove();
+
+      const planDays = Array.isArray(this._pvAttrs().soc_history) ? this._pvAttrs().soc_history : [];
+      const planSoc = [];
+      planDays.forEach((d) => (d && Array.isArray(d.plan) ? d.plan : []).forEach((v, h) => {
+        if (typeof v !== 'number') return;
+        const t = new Date(d.date + 'T00:00:00'); t.setHours(h + 1);      // plan = SOC na koniec godziny
+        planSoc.push({ x: t.getTime(), y: v });
+      }));
+      planSoc.sort((a, b) => a.x - b.x);
 
       const maxPrice = Math.max(...(data.price || []).map(p => p.y), 0.01);
       const priceNormalized = (data.price || []).map(p => ({ x: p.x, y: (p.y / maxPrice) * 80 }));
@@ -3062,6 +2570,21 @@
             },
             {
               type: 'line',
+              label: 'PLAN SOC Z RANA (%)',
+              data: planSoc,
+              borderColor: '#9ca3af',
+              borderDash: [6, 4],
+              backgroundColor: 'transparent',
+              borderWidth: 1.5,
+              pointRadius: 0,
+              pointHoverRadius: 3,
+              fill: false,
+              yAxisID: 'yPercent',
+              tension: 0.3,
+              order: 2,
+            },
+            {
+              type: 'line',
               label: 'POZIOM MAGAZYNU (SOC %)',
               data: data.soc || [],
               borderColor: '#84cc16',
@@ -3099,7 +2622,7 @@
                     return `CENA SPRZEDAŻY: ${realVal.toFixed(3)} PLN/kWh`;
                   }
                   if (label.includes('SOC')) {
-                    return `SOC: ${val.toFixed(0)}%`;
+                    return `${label.startsWith('PLAN') ? 'Plan SOC' : 'SOC'}: ${val.toFixed(0)}%`;
                   }
                   return `${label}: ${val.toFixed(2)} kW`;
                 }
@@ -3160,57 +2683,6 @@
 
     // Wykres bilansu dziennego (wersja A): słupki z kwotą, daty pod spodem, linia „narastająco”.
     // Układ w HTML (stały rozmiar tekstu na telefonie i monitorze), linia w SVG rozciąganym na cały obszar.
-    _balanceSvg(days, note) {
-      const H = 150;
-      const pts = (Array.isArray(days) ? days : []).map(d => ({ date: String((d && d.date) || ''), v: parseFloat(d && d.net) }))
-        .filter(d => d.date && isFinite(d.v));
-      if (!pts.length) return '';
-      let run = 0;
-      pts.forEach(p => { run += p.v; p.cum = run; });
-      const n = pts.length;
-      const lo = Math.min(0, ...pts.map(p => Math.min(p.v, p.cum))), hi = Math.max(0, ...pts.map(p => Math.max(p.v, p.cum)));
-      const span = (hi - lo) || 1, pad = span * 0.14, y0 = lo - (lo < 0 ? pad : 0), y1 = hi + (hi > 0 ? pad : 0);
-      const Y = v => (y1 - v) / ((y1 - y0) || 1) * 100;                  // % od góry obszaru wykresu
-      const X = i => (i + 0.5) / n * 100;                                  // % od lewej
-      const zl = v => (v < 0 ? '−' : v > 0 ? '+' : '') + Math.abs(v).toFixed(2).replace('.', ',');
-      const ex = pts.reduce((a, p, i) => ({ mx: p.v > pts[a.mx].v ? i : a.mx, mn: p.v < pts[a.mn].v ? i : a.mn }), { mx: 0, mn: 0 });
-      const showVal = i => n <= 10 || i === ex.mx || i === ex.mn || i === n - 1;
-      const every = Math.max(1, Math.ceil(n / 10));
-      const bwPct = Math.min(60, 100 / n * 0.6);
-      const ticks = [y0, 0, y1].filter((v, i, a) => a.findIndex(w => Math.abs(w - v) < span * 0.15) === i);
-      const lab = 'position:absolute;transform:translateX(-50%);font-size:11px;color:var(--muted);white-space:nowrap;line-height:1;';
-      const grid = ticks.map(v => `<div style="position:absolute;left:0;right:0;top:${Y(v)}%;border-top:1px solid var(--muted);opacity:${Math.abs(v) < 1e-9 ? 0.55 : 0.18};"></div>`).join('');
-      const yl = ticks.map(v => `<div style="position:absolute;right:6px;top:${Y(v)}%;transform:translateY(-50%);font-size:11px;color:var(--muted);white-space:nowrap;">${zl(v)}</div>`).join('');
-      const bars = pts.map((p, i) => {
-        const yv = Y(p.v), yz = Y(0), top = Math.min(yv, yz), h = Math.max(0.8, Math.abs(yz - yv));
-        const col = p.v >= 0 ? '#34d399' : '#f87171';
-        const tip = `${this._esc(p.date)}: ${this._money(p.v)} · narastająco ${this._money(p.cum)}`;
-        const val = showVal(i) ? (p.v >= 0
-          ? `<div style="${lab}left:${X(i)}%;top:calc(${top}% - 15px);">${zl(p.v)}</div>`
-          : `<div style="${lab}left:${X(i)}%;top:calc(${top + h}% + 4px);">${zl(p.v)}</div>`) : '';
-        return `<div title="${tip}" style="position:absolute;left:${X(i)}%;width:min(${bwPct}%, 28px);transform:translateX(-50%);top:${top}%;height:${h}%;background:${col};border-radius:${p.v >= 0 ? '3px 3px 0 0' : '0 0 3px 3px'};"></div>${val}`;
-      }).join('');
-      const line = n > 1 ? `<svg viewBox="0 0 100 100" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;">
-          <polyline points="${pts.map((p, i) => `${X(i).toFixed(2)},${Y(p.cum).toFixed(2)}`).join(' ')}" fill="none" stroke="#60a5fa" stroke-width="2" stroke-dasharray="5 4" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>` : '';
-      const dates = pts.map((p, i) => {
-        if (!(i === n - 1 || (i % every === 0 && n - 1 - i >= every))) return '';   // bez nachodzenia na ostatnią datę
-        const dt = p.date.length >= 10 ? `${p.date.slice(8, 10)}.${p.date.slice(5, 7)}` : p.date;
-        return `<div style="${lab}left:${X(i)}%;top:4px;">${this._esc(dt)}</div>`;
-      }).join('');
-      const sq = c => `<span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${c};margin-right:4px;vertical-align:-1px;"></span>`;
-      const legend = `<div style="display:flex;gap:14px;flex-wrap:wrap;font-size:11px;color:var(--muted);margin-top:12px;">
-          <span>${sq('#34d399')}dzień na plus</span><span>${sq('#f87171')}dzień na minus</span>
-          <span><span style="display:inline-block;width:14px;border-top:2px dashed #60a5fa;margin-right:4px;vertical-align:3px;"></span>narastająco: <b>${this._money(run)}</b></span></div>`;
-      return `${legend}
-        <div class="bms-bal" role="img" aria-label="Bilans dzienny w zł, ${n} dni, narastająco ${this._money(run)}" style="display:flex;margin-top:8px;">
-          <div style="position:relative;width:52px;flex:none;height:${H}px;margin-top:16px;">${yl}</div>
-          <div style="flex:1;min-width:0;">
-            <div style="position:relative;height:${H}px;margin-top:16px;">${grid}${bars}${line}</div>
-            <div style="position:relative;height:20px;margin-top:4px;">${dates}</div>
-          </div>
-        </div>
-        ${note ? `<div style="font-size:11px;color:var(--muted);margin-top:2px;">${note}</div>` : ''}`;
-    }
 
     // ---------- Zakładka Zysk: słupki miesięcy, dziś i od początku, odnośniki ----------
     _logLevelColor(level) { return { ok: '#34d399', warn: '#fbbf24', error: '#f87171' }[level] || TC('muted'); }
@@ -3246,24 +2718,19 @@
       if (key === this._lastLogKey) return;
       this._lastLogKey = key;
 
-      const GOOD = '#05a374', BAD = '#e0453a';
       const NAMES = ['Styczeń', 'Luty', 'Marzec', 'Kwiecień', 'Maj', 'Czerwiec', 'Lipiec', 'Sierpień', 'Wrzesień', 'Październik', 'Listopad', 'Grudzień'];
       const SHORT = ['sty', 'lut', 'mar', 'kwi', 'maj', 'cze', 'lip', 'sie', 'wrz', 'paź', 'lis', 'gru'];
       const name = (m) => NAMES[Number(m.slice(5, 7)) - 1] + (m.slice(0, 4) === nowMonth.slice(0, 4) ? '' : ' ' + m.slice(0, 4));
       const money = (v) => `<span style="color:${this._moneyColor(v)}">${this._money(v)}</span>`;
-      const max = Math.max(1e-9, ...months.map((m) => Math.abs(m.net)));
       const col = (m) => {
-        const on = m === sel, neg = m.net < 0;
-        const h = Math.max(8, Math.round(Math.abs(m.net) / max * 96));
-        return `<button type="button" data-month="${m.month}" aria-pressed="${on}" aria-label="${name(m.month)} ${this._money(m.net)}" style="display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px;min-width:0;background:none;border:none;padding:0;cursor:pointer;font:inherit;color:${on ? 'var(--text)' : 'var(--muted)'};">
-          <span data-bar style="display:block;width:100%;height:${h}px;border-radius:6px;background:${neg ? BAD : GOOD};opacity:${on ? 1 : 0.38};"></span>
-          <span style="font-size:11px;font-weight:${on ? 700 : 500};">${SHORT[Number(m.month.slice(5, 7)) - 1]}</span></button>`;
+        const on = m === sel;
+        return `<button type="button" data-month="${m.month}" aria-pressed="${on}" aria-label="${name(m.month)} ${this._money(m.net)}" style="min-width:0;background:${on ? 'var(--surface)' : 'none'};border:1px solid ${on ? 'var(--muted)' : 'var(--line)'};border-radius:10px;padding:8px 2px;cursor:pointer;font:inherit;font-size:12px;font-weight:${on ? 700 : 500};color:${on ? 'var(--text)' : 'var(--muted)'};">${SHORT[Number(m.month.slice(5, 7)) - 1]}</button>`;
       };
       const monthsCard = sel
         ? `<div style="font-size:13px;color:var(--muted);">${name(sel.month)}: ${sel.net < 0 ? 'dopłacasz' : 'na plusie'}</div>
           <div style="font-size:46px;font-weight:700;line-height:1.15;margin:2px 0 14px;">${money(sel.net)}</div>
-          <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:8px;align-items:end;height:120px;">${months.map(col).join('')}</div>
-          <div style="font-size:11px;color:var(--muted);margin-top:10px;">Dotknij miesiąca. Zielony: na plusie, czerwony: dopłata.</div>`
+          <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:6px;">${months.map(col).join('')}</div>
+          <button type="button" data-zl="chart" data-ym="${sel.month}" style="display:flex;justify-content:space-between;align-items:center;width:100%;background:none;border:none;border-top:1px solid var(--line);color:var(--text);font:inherit;font-size:13px;text-align:left;padding:12px 2px 0;margin-top:12px;cursor:pointer;"><span>📈 Wykres tego miesiąca</span><span style="color:var(--muted);">›</span></button>`
         : `<div class="chart-empty">Bilans zacznie się liczyć od teraz — dane pojawią się po kilku minutach.</div>`;
       const sum = (label, s) => `<div class="chart-card" style="padding:12px 14px;min-width:0;">
           <div style="font-size:12px;color:var(--muted);">${label}</div>
@@ -3515,6 +2982,8 @@
       if (!j || typeof j !== 'object') return out;
       if (Array.isArray(j.hidden)) out.hidden = [...new Set(j.hidden.filter((id) => LAYOUT_HOME[id]))];
       if (j.order && typeof j.order === 'object') {
+        // układ sprzed 0.9.6.17: wykresy przeszły z „Planu” do „Wykresów” — stara lista kolejności Planu nie może ich tam ściągać z powrotem
+        if ((Number(j.v) || 0) < 3 && Array.isArray(j.order.charts)) j.order.charts = j.order.charts.filter((id) => !MOVED_TO_STATS.includes(id));
         out.place = this._layoutPlace(j.order);
         LAYOUT_TABS.forEach((g) => {
           const a = j.order[g.tab]; if (g.fixed || !Array.isArray(a)) return;
@@ -3535,7 +3004,7 @@
       });
       try {
         const empty = !L.hidden.length && !Object.keys(L.order).length;
-        if (empty) localStorage.removeItem(LAYOUT_KEY); else localStorage.setItem(LAYOUT_KEY, JSON.stringify({ v: 2, order: L.order, hidden: L.hidden }));
+        if (empty) localStorage.removeItem(LAYOUT_KEY); else localStorage.setItem(LAYOUT_KEY, JSON.stringify({ v: 3, order: L.order, hidden: L.hidden }));
       } catch (e) { /* storage niedostępny */ }
       PREFS.touch();
     }
@@ -3638,15 +3107,15 @@
       if (this._layEdit) this._layEditInject();
       this._planViewApply();
       // pokazany ponownie lub przeniesiony kafelek mógł być rysowany, gdy był niewidoczny (szerokość 0) — wymuś ponowne rysowanie
-      if (unhid || moved) { this._lastFlowKey = this._lastM3Key = this._lastLogKey = null; this._lastLoadConsKey = this._lastForecast7dKey = this._lastHourlyFcKey = this._lastPvProdKey = this._lastPriceTableKey = this._lastWeatherKey = null; }
+      if (unhid || moved) { this._lastFlowKey = this._lastM3Key = this._lastLogKey = null; this._lastLoadConsKey = this._lastHourlyFcKey = this._lastPriceTableKey = this._lastWeatherKey = null; }
       return moved;
     }
     // po zmianie układu: narysuj to, co trafiło na aktywną zakładkę (to samo, co przy wejściu na nią)
     _layRefreshTab() {
       if (this._tabNeeds('log')) { this._lastLogKey = null; this._safe(() => this._renderLogTab()); }
       if (this._tileOn('main-flow')) { if (!this._flowRaf) this._startFlowLoop(); } else this._stopFlowLoop();
-      if (this._tabNeeds('ems') || this._tabNeeds('charts')) this._safe(() => this._exEnsure());
-      if (this._tabNeeds('charts')) this._chartsEnter();
+      if (this._tabNeeds('ems') || this._tabNeeds('charts') || this._tabNeeds('stats')) this._safe(() => this._exEnsure());
+      if (this._tabNeeds('stats')) this._chartsEnter();
       this._render();
     }
     // wejście na zakładkę (kliknięcie w pasek): rysujemy to, czego potrzebują kafelki, które na niej leżą (własne i przeniesione)
@@ -3654,6 +3123,7 @@
       if (this._layEdit) this._layEditBar();
       if (tab === 'bill' && this._ex && this._ex.bill) this._ex.bill.sub = 'main';   // Rachunek zawsze zaczyna od paragonu
       if (tab === 'charts') this._planSub = 'words';                                 // Plan — od planu słowami
+      this._statsViewApply();
       this._safe(() => this._renderPlanWords());
       if (this._tabNeeds('log')) { this._lastLogKey = null; this._safe(() => this._renderLogTab()); }
       this._safe(() => this._renderMoved());
@@ -3661,20 +3131,39 @@
       this._safe(() => this._dgSyncTab());          // widoczność Serwisu i diagnostyki przy każdym wejściu w zakładkę
       if (tab === 'diag') this._safe(() => this._dgOpen());
       else if (this._dg) this._dgDestroyChart();
-      if (tab === 'ems' || tab === 'diag' || tab === 'charts' || this._tabNeeds('ems') || this._tabNeeds('charts')) this._safe(() => this._exEnsure());
+      if (tab === 'ems' || tab === 'diag' || tab === 'charts' || tab === 'stats' || this._tabNeeds('ems') || this._tabNeeds('charts') || this._tabNeeds('stats')) this._safe(() => this._exEnsure());
       if (tab === 'dev') this._safe(() => this._devEnsure());
       if (tab === 'fleet') this._safe(() => this._fleetEnsure());
       if (tab === 'models' || tab === 'bill' || tab === 'tools' || tab === 'monitor' || tab === 'pge' || tab === 'osd' || tab === 'outage' || tab === 'voice') this._safe(() => this._exEnsure());
-      if (this._tabNeeds('charts')) this._chartsEnter();
+      if (this._tabNeeds('stats')) this._chartsEnter();
     }
     _chartsEnter() {
-      this._lastLoadConsKey = null; this._lastForecast7dKey = null; this._lastHourlyFcKey = null; this._lastPvProdKey = null; this._lastPriceTableKey = null;
-      if (!this._history24h) this._fetchHistory24h();
-      if (!this._historyData) this._fetchHistoryData(this._historyRange);
+      this._lastLoadConsKey = null; this._lastHourlyFcKey = null; this._lastPriceTableKey = null;
+      if (!this._historyData || Date.now() - (this._historyAt || 0) > 300000) this._fetchHistoryData(this._historyRange);
       setTimeout(() => {
-        this._renderLoadConsumptionChart(); this._renderForecast7dChart(); this._renderHourlyForecastChart();
-        this._renderPvProductionChart(); this._renderPriceTable(); this._renderHistoryChart();
+        this._renderLoadConsumptionChart(); this._renderHourlyForecastChart(); this._renderPriceTable(); this._renderHistoryChart(); this._enEnsure();
       }, 100);
+    }
+    // ---------- zakładka „Wykresy”: trzy części (Energia / Przebiegi i ceny / Prognozy) ----------
+    _statsViewApply() {
+      const tc = this.shadowRoot && this.shadowRoot.querySelector('[data-tab-content="stats"]'); if (!tc) return;
+      const sub = STATS_SUBS.some((x) => x[0] === this._statsSub) ? this._statsSub : 'energy';
+      tc.setAttribute('data-view', sub);
+      tc.querySelectorAll('[data-stats-sub]').forEach((b) => { const on = b.dataset.statsSub === sub; b.classList.toggle('active', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+    }
+    // z Zysku i raportu miesięcznego: Wykresy → Energia z wybranym miesiącem (RRRR-MM)
+    _statsMonth(ym) {
+      const m = /^(\d{4})-(\d\d)$/.exec(String(ym || '')); if (!m) return;
+      const last = new Date(Number(m[1]), Number(m[2]), 0).getDate();
+      this._enShow(null, `${ym}-01`, `${ym}-${String(last).padStart(2, '0')}`);
+      this._statsGo('energy');
+    }
+    _statsGo(sub) {
+      this._statsSub = sub;
+      this._statsViewApply();
+      if (this._ex && this._ex.keys) this._ex.keys.plan = null;   // wykres rysowany w ukryciu miał zerową szerokość
+      if (this._activeTab !== 'stats') { const t = this.shadowRoot.querySelector('.tab[data-tab="stats"]'); if (t) t.click(); }
+      else { this._chartsEnter(); this._render(); }
     }
     // nowe ustawienia z konta (inne urządzenie): zastosuj motyw, styl i układ
     _prefsApplied() {
@@ -3900,15 +3389,15 @@
       }
       if (!changed || !this._rendered) return;
       // wykresy trzymają kolory w instancjach / cache — wymuś ponowne rysowanie
-      this._lastLoadConsKey = this._lastForecast7dKey = this._lastHourlyFcKey = this._lastPvProdKey = null;
+      this._lastLoadConsKey = this._lastHourlyFcKey = null;
       this._lastPriceTableKey = this._lastWeatherKey = this._lastLogKey = this._lastFlowKey = null;
       this._safe(() => {
         if (this._chartJsInstance) { this._chartJsInstance.destroy(); this._chartJsInstance = null; }
         this._render();
-        if (this._tabNeeds('charts')) {
-          this._renderLoadConsumptionChart(); this._renderForecast7dChart();
-          this._renderHourlyForecastChart(); this._renderPvProductionChart(); this._renderPriceTable();
+        if (this._tabNeeds('stats')) {
+          this._renderLoadConsumptionChart(); this._renderHourlyForecastChart(); this._renderPriceTable();
           if (this._historyData) this._renderHistoryChart();
+          if (this._ex && this._ex.keys) this._ex.keys.plan = null;
         }
         if (this._tabNeeds('log')) this._renderLogTab();
         this._renderMoved();
@@ -3939,9 +3428,12 @@
           </div>
         </div>
         <div class="edit-bar" id="editBar" role="region" aria-label="Edycja układu panelu" hidden></div>
-        <nav class="tabs bottom" id="tabsNav">
+        <nav class="tabs side" id="tabsNav" aria-label="Zakładki">
+          <button type="button" class="rail-btn" data-rail="toggle" aria-expanded="false" aria-label="Rozwiń menu" title="Menu"><span class="ti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></span><span class="tl">Komp-Dec</span></button>
+          <span class="tab-pill" aria-hidden="true"></span>
           <button class="tab active" data-tab="main" title="Główny" aria-label="Główny"><span class="ti">${TAB_SVG.main}</span><span class="tl">Główny</span><span class="tls">Główny</span></button>
-          <button class="tab" data-tab="charts" title="Plan i wykresy" aria-label="Plan i wykresy"><span class="ti">${TAB_SVG.charts}</span><span class="tl">Plan</span><span class="tls">Plan</span></button>
+          <button class="tab" data-tab="charts" title="Plan" aria-label="Plan"><span class="ti">${TAB_SVG.plan}</span><span class="tl">Plan</span><span class="tls">Plan</span></button>
+          <button class="tab" data-tab="stats" title="Wykresy" aria-label="Wykresy"><span class="ti">${TAB_SVG.charts}</span><span class="tl">Wykresy</span><span class="tls">Wykresy</span></button>
           <button class="tab" data-tab="log" title="Zysk" aria-label="Zysk"><span class="ti">${TAB_SVG.log}</span><span class="tl">Zysk</span><span class="tls">Zysk</span></button>
           <button class="tab" data-tab="settings" id="tabSettings" title="Ustawienia" aria-label="Ustawienia"><span class="ti">${TAB_SVG.diag}</span><span class="tl">Ustawienia</span><span class="tls">Ustaw.</span></button>
           <button class="tab sub" data-tab="ems" title="Ustawienia EMS (sprzedaż, ładowanie, harmonogram)" aria-label="EMS"><span class="ti">${TAB_SVG.ems}</span><span class="tl">EMS</span><span class="tls">EMS</span></button>
@@ -4006,10 +3498,6 @@
             <div class="section-title">⚡ Szybkie akcje</div>
             <div class="chart-card full" style="padding:4px 12px;"><div id="exQuickBox"><div class="chart-empty">Ładowanie…</div></div></div>
           </div>
-          <div class="section" data-tile="ch-plan24">
-            <div class="section-title">📈 Plan na najbliższe 24 h</div>
-            <div class="chart-card full" style="padding:14px 16px;"><div id="exPlanBox"><div class="chart-empty">Ładowanie planu…</div></div></div>
-          </div>
           <div class="section" data-tile="ch-hourly">
             <div class="section-title">🗓 Plan godzina po godzinie</div>
             <div class="chart-card full" style="padding:14px 16px;"><div id="exTblBox"><div class="chart-empty">Ładowanie…</div></div></div>
@@ -4018,18 +3506,20 @@
             <div class="section-title">🧭 Ręczne nadpisanie planu</div>
             <div class="chart-card full" style="padding:14px 16px;"><div id="exOvrBox"><div class="chart-empty">Ładowanie…</div></div></div>
           </div>
-          <div class="section" data-tile="ch-history7">
-            <div class="section-title">🔋 Historia poziomu baterii (7 dni)</div>
-            <div class="chart-card full" style="padding:14px 16px;"><div id="exHistBox"><div class="chart-empty">Ładowanie…</div></div></div>
-          </div>
           <div class="section" data-tile="ch-day">
             <div class="section-title">📅 Dzień wstecz</div>
             <div class="chart-card full" style="padding:14px 16px;"><div id="exDayBox"><div class="chart-empty">Ładowanie…</div></div></div>
           </div>
 
           
-          <div class="section" data-tile="ch-energy" style="margin-top:6px;">
-            <div class="section-title">Historia energii i cen</div>
+
+        </div>
+
+        <div class="tab-content" data-tab-content="stats" data-view="energy" style="display:none;">
+          <div class="st-chips" role="tablist" aria-label="Rodzaj wykresów"><button type="button" class="st-chip" role="tab" data-stats-sub="energy">Energia</button><button type="button" class="st-chip" role="tab" data-stats-sub="power">Przebiegi i ceny</button><button type="button" class="st-chip" role="tab" data-stats-sub="forecast">Prognozy</button></div>
+          <div class="section" data-tile="st-energy" style="margin-top:6px;"><div id="energyRoot"><div class="chart-empty">Ładowanie…</div></div></div>
+          <div class="section" data-tile="ch-energy">
+            <div class="section-title">Przebieg mocy, baterii i cen</div>
             <div class="chart-card full">
               <div class="chart-head">
                 <span>📈 Przebieg mocy, SOC i cen</span>
@@ -4047,27 +3537,30 @@
                 <span class="stat"><span class="dot" style="background:${COLORS.histLoad};"></span>ZUŻYCIE DOMU</span>
                 <span class="stat"><span class="dot" style="background:${COLORS.histSoc};"></span>POZIOM MAGAZYNU (SOC)</span>
                 <span class="stat"><span class="dot" style="background:${COLORS.histSell};"></span>SPRZEDAŻ DO SIECI</span>
+                <span class="stat"><span class="dot" style="background:#9ca3af;"></span>PLAN SOC Z RANA (dziś)</span>
                 <span class="stat"><span class="dot" style="background:#444; border:1px solid #666;"></span>DZIEŃ / NOC</span>
               </div>
             </div>
           </div>
-
-          <div class="section" data-tile="ch-loadcons">
-            <div class="section-title">Zużycie domu — wczoraj / dziś / jutro</div>
-            <div class="chart-card full">
-              <div class="chart-head"><span>🏠 Porównanie</span><span class="sub" id="loadConsSub">—</span></div>
-              <canvas id="chartLoadCons"></canvas>
-              <div class="chart-footer" style="border-top:0;margin-top:2px;padding-top:2px;"><span class="stat"><i class="dot" style="background:#34d399"></i>rzeczywiste</span><span class="stat"><i class="dot" style="background:#60a5fa"></i>prognoza wydana dzień wcześniej</span><span class="stat"><i class="dot" style="background:#ff9f0a"></i>tempo dnia (szacunek na koniec doby)</span><span class="stat"><i class="dot" style="background:#fbbf24"></i>jutro — prognoza i zakres</span></div>
-              <div class="chart-footer" id="loadConsFooter"></div>
-              <details class="lh-wrap"><summary>Ostatnie 14 dni: rzeczywiste vs prognoza</summary><div id="loadHistTable"></div></details>
+          <div class="section" data-tile="ch-plan24">
+            <div class="section-title">📈 Plan na najbliższe 24 h</div>
+            <div class="chart-card full" style="padding:14px 16px;"><div id="exPlanBox"><div class="chart-empty">Ładowanie planu…</div></div></div>
+          </div>
+          <div class="section" data-tile="ch-prices">
+            <div class="section-title">Ceny sprzedaży prądu — dziś vs jutro</div>
+            <div class="chart-card full" style="padding:14px 16px;">
+              <div id="priceTableHeader" class="price-header">Ceny sprzedaży > Teraz: -- PLN/kWh</div>
+              <div id="priceTableContainer"></div>
             </div>
           </div>
-          <div class="section" data-tile="ch-fc7d">
-            <div class="section-title">Prognoza 7-dniowa zużycia domu</div>
+          <div class="section" data-tile="ch-loadcons">
+            <div class="section-title">Zużycie domu — wczoraj, dziś i 7 dni</div>
             <div class="chart-card full">
-              <div class="chart-head"><span>📅 Najbliższe 7 dni</span><span class="sub">kWh / dzień</span></div>
-              <canvas id="chartForecast7d"></canvas>
-              <div class="chart-footer" style="border-top:0;margin-top:2px;padding-top:2px;"><span class="stat"><i class="dot" style="background:#60a5fa"></i>prognoza dnia</span><span class="stat"><i class="dot" style="background:#fbbf24"></i>dziś / jutro</span></div>
+              <div class="chart-head"><span>🏠 Rzeczywiste i prognoza</span><span class="sub" id="loadConsSub">—</span></div>
+              <div class="lc-scroll"><canvas id="chartLoadCons"></canvas></div>
+              <div class="chart-footer" style="border-top:0;margin-top:2px;padding-top:2px;"><span class="stat"><i class="dot" style="background:#34d399"></i>rzeczywiste</span><span class="stat"><i class="dot" style="background:#60a5fa"></i>prognoza wydana dzień wcześniej</span><span class="stat"><i class="dot" style="background:#ff9f0a"></i>tempo dnia (szacunek na koniec doby)</span><span class="stat"><i class="dot" style="background:#fbbf24"></i>jutro — prognoza i zakres</span><span class="stat"><i class="dot" style="background:#60a5fa"></i>kolejne dni — prognoza</span></div>
+              <div class="chart-footer" id="loadConsFooter"></div>
+              <details class="lh-wrap"><summary>Ostatnie 14 dni: rzeczywiste vs prognoza</summary><div id="loadHistTable"></div></details>
             </div>
           </div>
           <div class="section" data-tile="ch-hourly-today">
@@ -4088,29 +3581,13 @@
               <div id="hourlyFcTable" class="hfc-wrap" role="group" aria-label="Tabela godzin jutro: prognoza w Wh"></div>
             </div>
           </div>
-          <div class="section" data-tile="ch-pvprod">
-            <div class="section-title" id="pvProdTitle">Produkcja PV dziś — rzeczywista vs prognoza (kWh/h)</div>
-            <div class="chart-card full">
-              <div class="chart-head"><span>☀️ Produkcja PV</span><span class="sub" id="pvProdSub">—</span></div>
-              <div id="pvRangeBar" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:2px 0 8px;">
-                <button class="btn" data-pvr="prev" style="padding:5px 10px;" aria-label="Wcześniej">‹</button>
-                <button class="btn" data-pvr="yesterday" style="padding:5px 10px;">Wczoraj</button>
-                <button class="btn" data-pvr="today" style="padding:5px 10px;">Dziś</button>
-                <button class="btn" data-pvr="tomorrow" style="padding:5px 10px;">Jutro</button>
-                <button class="btn" data-pvr="7" style="padding:5px 10px;">7 dni</button>
-                <button class="btn" data-pvr="30" style="padding:5px 10px;">30 dni</button>
-                <input type="date" id="pvDate" aria-label="Wybierz dzień" style="padding:4px 6px;border-radius:8px;border:1px solid var(--border,#444);background:var(--surface,#222);color:inherit;" />
-                <button class="btn" data-pvr="next" style="padding:5px 10px;" aria-label="Później">›</button>
-              </div>
-              <canvas id="chartPvProd24h"></canvas>
-            </div>
+          <div class="section" data-tile="st-models">
+            <div class="section-title">Porównanie modeli zużycia — dziś godzina po godzinie</div>
+            <div class="chart-card full" style="padding:14px 16px;"><div id="statsModelsBox"><div class="chart-empty">Ładowanie…</div></div></div>
           </div>
-          <div class="section" data-tile="ch-prices">
-            <div class="section-title">Ceny sprzedaży prądu — dziś vs jutro</div>
-            <div class="chart-card full" style="padding:14px 16px;">
-              <div id="priceTableHeader" class="price-header">Ceny sprzedaży > Teraz: -- PLN/kWh</div>
-              <div id="priceTableContainer"></div>
-            </div>
+          <div class="section" data-tile="st-acc">
+            <div class="section-title">Zużycie domu — prognoza i wykonanie, 30 dni</div>
+            <div class="chart-card full" style="padding:14px 16px;"><div id="statsAccBox"><div class="chart-empty">Ładowanie…</div></div></div>
           </div>
         </div>
 
@@ -4379,13 +3856,20 @@
       wrap.addEventListener('click', (ev) => {
         const g = ev.target && ev.target.closest ? ev.target.closest('[data-pl],#planBack') : null; if (!g) return;
         if (g.id === 'planBack') { this._planGo('words'); return; }
+        if (g.dataset.pl === 'stats') { this._statsGo('power'); return; }
         this._planSub = g.dataset.pl;
         if (this._activeTab !== 'charts') { const t = wrap.querySelector('.tab[data-tab="charts"]'); if (t) t.click(); }
         this._planGo(g.dataset.pl);
       });
+      // Wykresy: przełącznik części (Energia / Przebiegi i ceny / Prognozy)
+      wrap.addEventListener('click', (ev) => {
+        const g = ev.target && ev.target.closest ? ev.target.closest('[data-stats-sub]') : null; if (!g) return;
+        this._statsGo(g.dataset.statsSub);
+      });
       // odnośniki z zakładki Zysk (także po przeniesieniu kafelka gdzie indziej)
       wrap.addEventListener('click', (ev) => {
         const g = ev.target && ev.target.closest ? ev.target.closest('[data-zl]') : null; if (!g) return;
+        if (g.dataset.zl === 'chart') { this._statsMonth(g.dataset.ym); return; }
         const go = g.dataset.zl, t = wrap.querySelector(`.tab[data-tab="${go === 'bill' ? 'bill' : 'tools'}"]`); if (!t) return;
         t.click();
         if (go === 'journal') setTimeout(() => { const j = this._el('journalBox'); if (j) try { j.closest('.section').scrollIntoView({ block: 'start' }); } catch (e) { /* bez przewijania */ } }, 150);
@@ -4436,6 +3920,7 @@
         if (!t) return;
         const n = t.dataset.modRetry; if (!MODULES[n]) return;
         MODULES[n].err = ''; MODULES[n].p = null;
+        if (n === 'energy') { const r = this._el('energyRoot'); if (r) { r.innerHTML = '<div class="chart-empty">Ładowanie…</div>'; delete r.dataset.built; } this._enTryAt = 0; this._safe(() => this._enEnsure()); return; }
         if (n === 'diag') this._safe(() => this._dgOpen());
         else if (n === 'devices') {
           const fleet = this._activeTab === 'fleet'; const r = this._el(fleet ? 'fleetRoot' : 'devRoot'); if (r) r.innerHTML = '';
@@ -4452,6 +3937,8 @@
           wrap.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b === btn || (subTab && b.dataset.tab === 'settings')));
           wrap.querySelectorAll('.tab-content').forEach(c => c.style.display = c.dataset.tabContent === tab ? '' : 'none');
           this._tabEnter(tab);
+          this._tabPillSync();
+          this._tabAnim(tab);
         });
       });
 
@@ -5090,9 +4577,7 @@
       this._safe(() => this._exRender());
       this._safe(() => this._renderWeather());
       this._safe(() => this._renderLoadConsumptionChart());
-      this._safe(() => this._renderForecast7dChart());
       this._safe(() => this._renderHourlyForecastChart());
-      this._safe(() => this._renderPvProductionChart());
       this._safe(() => this._renderPriceTable());
       this._safe(() => this._renderPlan());
       this._safe(() => this._renderInbox());
@@ -5106,6 +4591,7 @@
       if (this._activeTab === 'dev') this._safe(() => this._devTick());
       if (this._activeTab === 'fleet') this._safe(() => this._fleetTick());
       if (this._tabNeeds('log')) this._safe(() => this._renderLogTab());
+      if (this._tileOn('st-energy') && (this._activeTab !== 'stats' || (this._statsSub || 'energy') === 'energy')) this._safe(() => this._enEnsure());
       this._safe(() => this._renderMoved());
 
       const d = new Date();
@@ -5259,8 +4745,7 @@
     _planGo(view) {
       this._planSub = view; this._planViewApply();
       if (view === 'words') { this._renderPlanWords(); return; }
-      if (this._ex && this._ex.keys) this._ex.keys.plan = null;   // wykres rysowany w ukryciu miał zerową szerokość
-      this._chartsEnter(); this._safe(() => this._exEnsure());
+      this._safe(() => this._exEnsure());
     }
     _renderPlanWords() {
       this._planViewApply();
@@ -5327,7 +4812,7 @@
         const txt = props === 1 ? '1 zmianę w harmonogramie — jeszcze niezastosowaną' : props < 5 ? `${props} zmiany w harmonogramie — jeszcze niezastosowane` : `${props} zmian w harmonogramie — jeszcze niezastosowanych`;
         h += `<div style="font-size:12px;color:var(--muted);margin:0 2px 10px;">Plan zakłada ${txt}.</div>`;
       }
-      h += card(link('manual', 'Steruj ręcznie') + link('charts', 'Pokaż wykresy'), '0 16px');
+      h += card(link('manual', 'Steruj ręcznie') + link('charts', 'Godzina po godzinie i dzień wstecz') + link('stats', 'Pokaż wykresy'), '0 16px');
       box.innerHTML = h;
     }
 
@@ -5357,7 +4842,7 @@
         app.classList.toggle('simple', on);
         root.querySelectorAll('.tab[data-tab="ems"] .tl, .tab[data-tab="ems"] .tls').forEach((e) => { e.textContent = 'EMS'; });
         const sw = this._el('simpleWrap'); if (sw) sw.style.display = on ? '' : 'none';
-        if (on && ['charts', 'log', 'dev', 'tools'].includes(this._activeTab)) { const m = root.querySelector('.tab[data-tab="main"]'); if (m) m.click(); }
+        if (on && ['charts', 'stats', 'log', 'dev', 'tools'].includes(this._activeTab)) { const m = root.querySelector('.tab[data-tab="main"]'); if (m) m.click(); }
         if (!on && sw) { sw.innerHTML = ''; sw.dataset.k = ''; }
         this._applyLayout(); this._layRefreshTab();   // przeniesienia obowiązują tylko poza trybem prostym
       }
@@ -6186,7 +5671,7 @@
       this._placePop();
       if (!changed) return;
       const c = this._nodeHist && this._nodeHist[k];
-      if (c && Date.now() - c.t < 5 * 60000 && c.data) { this._renderPop(k); return; }
+      if (c && Date.now() - c.t < 5 * 60000 && new Date(c.t).getDate() === new Date().getDate() && c.data) { this._renderPop(k); return; }
       pop.innerHTML = `<div class="np-msg">Ładowanie historii…</div>`;
       this._fetchNodeHist(k).then(() => { if (this._popK === k) this._renderPop(k); });
     }
@@ -6246,7 +5731,8 @@
       const slot = this._nodeHist[k] = { t: Date.now(), data: null };
       if (!cfg || !cfg.eid) return;
       const now = new Date();
-      const start = new Date(now.getTime() - 24 * 3600000);
+      const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());      // tylko bieżący dzień
+      const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
       const ids = [cfg.eid].concat(cfg.socEid ? [cfg.socEid] : []);
       try {
         const res = await this._hass.callWS({
@@ -6255,7 +5741,9 @@
           entity_ids: ids, minimal_response: true, no_attributes: true,
           significant_changes_only: false, include_start_time_state: true,
         });
-        const N = 96, step = 15 * 60000, t0 = start.getTime();
+        const step = 15 * 60000, t0 = start.getTime();
+        const N = Math.round((end.getTime() - t0) / step);                              // 96 (92 / 100 przy zmianie czasu)
+        const nNow = Math.max(1, Math.min(N, Math.ceil((now.getTime() - t0) / step)));  // przedziały, które już się zaczęły
         const series = (eid, mul) => {
           const raw = (res && res[eid]) || [];
           const pts = raw.map(it => {
@@ -6264,9 +5752,9 @@
             return isNaN(ts) || isNaN(v) ? null : { ts, v: v * mul };
           }).filter(Boolean).sort((a, b) => a.ts - b.ts);
           if (!pts.length) return null;
-          const out = new Array(N).fill(null);
+          const out = new Array(nNow).fill(null);
           let i = 0, last = null;
-          for (let b = 0; b < N; b++) {
+          for (let b = 0; b < nNow; b++) {
             const lo = t0 + b * step, hi = lo + step;
             let sum = 0, n = 0;
             while (i < pts.length && pts[i].ts < hi) { if (pts[i].ts >= lo) { sum += pts[i].v; n++; } last = pts[i].v; i++; }
@@ -6276,7 +5764,7 @@
         };
         const unit = e => { const s = this._hass.states[e]; return s && s.attributes && s.attributes.unit_of_measurement === 'kW' ? 1000 : 1; };
         const p = series(cfg.eid, cfg.sign * unit(cfg.eid));
-        if (p) slot.data = { p, soc: cfg.socEid ? series(cfg.socEid, 1) : null, t0, step };
+        if (p) slot.data = { p, soc: cfg.socEid ? series(cfg.socEid, 1) : null, t0, step, N, now: now.getTime() };
       } catch (e) { console.warn('EMS node history error:', e); }
     }
 
@@ -6285,40 +5773,40 @@
       const cfg = this._nodeCfg(k);
       const slot = this._nodeHist && this._nodeHist[k];
       if (!pop || !cfg) return;
-      const head = (val) => `<div class="np-head"><span>${cfg.title} · ostatnie 24 h</span><span><b>${val}</b><button class="np-x" type="button" aria-label="Zamknij">×</button></span></div>`;
+      const head = (val) => `<div class="np-head"><span>${cfg.title} · dziś</span><span><b>${val}</b><button class="np-x" type="button" aria-label="Zamknij">×</button></span></div>`;
       if (!slot || !slot.data) {
         pop.innerHTML = head('') + `<div class="np-msg">${cfg.eid ? 'Brak historii (czy encja jest w recorderze?)' : 'Nie znaleziono encji mocy'}</div>` + this._detHtml(k);
         this._placePop();
         return;
       }
-      const { p, soc, t0, step } = slot.data;
-      const vals = p.map(v => v === null ? 0 : v);
+      const { p, soc, t0, step, N, now } = slot.data;
+      const real = p.map(v => v === null ? 0 : v);
+      const vals = real.length > 1 ? real : [real[0], real[0]];   // tuż po północy: jeden przedział też ma być widoczny
       const W = 300, H = 110, L = 4, R = 4, T = 6, B = 16, iw = W - L - R, ih = H - T - B;
       let mx = Math.max(0, ...vals), mn = Math.min(0, ...vals);
       if (mx - mn < 50) mx = mn + 50;
-      const X = i => L + iw * i / (vals.length - 1);
+      const X = i => L + iw * i / (N - 1);                        // oś obejmuje cały dzień, linia kończy się na „teraz”
       const Y = v => T + ih * (mx - v) / (mx - mn);
       const y0 = Y(0);
       const area = fn => `M${X(0).toFixed(1)} ${y0.toFixed(1)} ` + vals.map((v, i) => `L${X(i).toFixed(1)} ${Y(fn(v)).toFixed(1)}`).join(' ') + ` L${X(vals.length - 1).toFixed(1)} ${y0.toFixed(1)} Z`;
       const line = vals.map((v, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(v).toFixed(1)}`).join(' ');
       let socPath = '';
-      if (soc) socPath = `<path d="${soc.map((v, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${(T + ih * (1 - (v === null ? 0 : v) / 100)).toFixed(1)}`).join(' ')}" fill="none" stroke="var(--muted)" stroke-width="1.2" stroke-dasharray="3 3"/>`;
-      const hrs = 0.25;
-      const pos = vals.reduce((a, v) => a + (v > 0 ? v : 0), 0) * hrs / 1000;
-      const neg = -vals.reduce((a, v) => a + (v < 0 ? v : 0), 0) * hrs / 1000;
+      if (soc) socPath = `<path d="${(soc.length > 1 ? soc : [soc[0], soc[0]]).map((v, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${(T + ih * (1 - (v === null ? 0 : v) / 100)).toFixed(1)}`).join(' ')}" fill="none" stroke="var(--muted)" stroke-width="1.2" stroke-dasharray="3 3"/>`;
+      const hrs = i => Math.max(0, Math.min(step, now - (t0 + i * step))) / 3600000;   // ostatni przedział liczony tylko do teraz
+      const pos = real.reduce((a, v, i) => a + (v > 0 ? v * hrs(i) : 0), 0) / 1000;
+      const neg = -real.reduce((a, v, i) => a + (v < 0 ? v * hrs(i) : 0), 0) / 1000;
       const fk = x => x.toFixed(1).replace('.', ',') + ' kWh';
       const peak = Math.max(...vals), low = Math.min(...vals);
       const stats = cfg.nl
         ? `<span>${cfg.pl}: <b>${fk(pos)}</b></span><span>${cfg.nl}: <b>${fk(neg)}</b></span><span>szczyt: <b>${this._fmtW(Math.abs(Math.abs(peak) >= Math.abs(low) ? peak : low))}</b></span>`
         : `<span>energia: <b>${fk(pos)}</b></span><span>szczyt: <b>${this._fmtW(peak)}</b></span><span>średnio: <b>${this._fmtW(vals.reduce((a, v) => a + v, 0) / vals.length)}</b></span>`;
-      const t0d = new Date(t0);
-      const ticks = [0, 24, 48, 72, 95].map(i => {
-        const d = new Date(t0 + i * step);
-        return `<text class="np-tick" x="${X(i).toFixed(1)}" y="${H - 3}" text-anchor="${i === 0 ? 'start' : i === 95 ? 'end' : 'middle'}">${i === 95 ? 'teraz' : String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0')}</text>`;
+      const ticks = [0, 6, 12, 18, 24].map(h => {
+        const i = Math.min(N - 1, Math.round(h * 3600000 / step));
+        return `<text class="np-tick" x="${X(i).toFixed(1)}" y="${H - 3}" text-anchor="${h === 0 ? 'start' : h === 24 ? 'end' : 'middle'}">${String(h).padStart(2, '0')}:00</text>`;
       }).join('');
       const last = vals[vals.length - 1];
       pop.innerHTML = head(this._fmtW(last)) + `
-        <svg class="np-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Moc z ostatnich 24 godzin">
+        <svg class="np-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Moc dzisiaj od północy">
           <path class="np-area-p" d="${area(v => Math.max(0, v))}" fill="${cfg.pos}" fill-opacity="0.35"/>
           ${cfg.nl ? `<path class="np-area-n" d="${area(v => Math.min(0, v))}" fill="${cfg.neg}" fill-opacity="0.35"/>` : ''}
           <line class="np-zero" x1="${L}" x2="${W - R}" y1="${y0.toFixed(1)}" y2="${y0.toFixed(1)}"/>
@@ -6334,7 +5822,7 @@
       const move = e => {
         if (!this._popPinned) return;
         const rc = svg.getBoundingClientRect();
-        const i = Math.max(0, Math.min(vals.length - 1, Math.round(((e.clientX - rc.left) / rc.width * W - L) / iw * (vals.length - 1))));
+        const i = Math.max(0, Math.min(vals.length - 1, Math.round(((e.clientX - rc.left) / rc.width * W - L) / iw * (N - 1))));
         cur.style.display = ''; cur.setAttribute('x1', X(i)); cur.setAttribute('x2', X(i));
         const d = new Date(t0 + i * step);
         hv.textContent = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')} · ${this._fmtW(vals[i])}`;
@@ -6645,12 +6133,13 @@
   // =====================================================================
   // Wersja tego pliku (ustawiana skryptem pakującym z manifest.json). Każdy moduł niesie tę samą w install.version:
   // gdy się różnią, przeglądarka podała starą kopię modułu z pamięci podręcznej.
-  const CARD_VERSION = '0.9.6.16';
+  const CARD_VERSION = '0.9.6.17';
   const MOD_TIMEOUT_MS = 20000;
   const MODULES = {
     diag:   { file: 'bms-diag.js',   global: '__bmsDiagInstall',   contract: 1, label: 'Diagnostyki', p: null, ready: false, err: '', got: '' },
     extras: { file: 'bms-extras.js', global: '__bmsExtrasInstall', contract: 1, label: 'dodatków (plan 24 h, raport, kreator)', p: null, ready: false, err: '', got: '' },
     devices: { file: 'bms-devices.js', global: '__bmsDevicesInstall', contract: 1, label: 'Urządzeń', p: null, ready: false, err: '', got: '' },
+    energy: { file: 'bms-energy.js', global: '__bmsEnergyInstall', contract: 1, label: 'wykresów energii', p: null, ready: false, err: '', got: '' },
   };
   // Adres tego pliku (z parametrem ?v=wersja.mtime). Rdzeń bywa ładowany przez import() bez elementu <script>, a bufor
   // zasobów przeglądarki w długo otwartym Home Assistancie bywa pełny — wtedy adresu nie da się ustalić.
@@ -6737,6 +6226,7 @@
     return {
       main: mk('<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>'),
       charts: mk('<path d="M5 20V11"/><path d="M12 20V4"/><path d="M19 20v-6"/>'),
+      plan: mk('<rect x="4" y="5" width="16" height="16" rx="3"/><path d="M8 3v4M16 3v4M4 10h16M8 14h4M8 17h7"/>'),
       ems: mk('<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>'),
       log: mk('<circle cx="12" cy="12" r="9"/><path d="M9 9.5c0-1 1-1.5 3-1.5s3 .5 3 1.5-1 1.5-3 1.5-3 .5-3 1.5 1 1.5 3 1.5 3-.5 3-1.5"/><path d="M12 6v2M12 16v2"/>'),
       dev: mk('<path d="M9 2v5M15 2v5"/><path d="M6 7h12v4a6 6 0 0 1-12 0z"/><path d="M12 17v5"/>'),
@@ -6766,14 +6256,58 @@
       const hb = this._el('hubBill'); if (hb) hb.style.display = on ? '' : 'none';
       if (!on && this._activeTab === 'bill') { const m = this.shadowRoot && this.shadowRoot.querySelector('.tab[data-tab="main"]'); if (m) m.click(); }
     },
-    _tabsPosSync() {           // przełącznik z Ustawień → Tryby: pasek zakładek na górze zamiast na dole
+    _tabsPosSync() {           // menu z boku (domyślnie) albo poziomy pasek na górze (przełącznik w Ustawieniach → Tryby)
       const wrap = this.shadowRoot && this.shadowRoot.querySelector('.app');
       const nav = wrap && wrap.querySelector('#tabsNav'); if (!nav) return;
       const st = this._hass && this._hass.states[this._eid('switch', 'tabs_top')];
       const top = !!st && st.state === 'on';
-      nav.classList.toggle('bottom', !top);
-      if (top) { const pb = wrap.querySelector('#priceBar'); if (pb && nav.nextElementSibling !== pb) wrap.insertBefore(nav, pb); }
-      else if (wrap.lastElementChild !== nav) wrap.appendChild(nav);
+      nav.classList.toggle('side', !top);
+      wrap.classList.toggle('with-side', !top);
+      if (top) { const pb = wrap.querySelector('#priceBar'); if (pb && nav.nextElementSibling !== pb) wrap.insertBefore(nav, pb); this._railSet(false); }
+      else if (wrap.firstElementChild !== nav) wrap.insertBefore(nav, wrap.firstElementChild);
+      this._railBind(nav);
+      this._tabPillSync();
+    },
+    _railSet(open, pinned) {   // pinned = rozwinięte przyciskiem: stuknięcie obok tylko zwija menu
+      const nav = this.shadowRoot && this.shadowRoot.querySelector('#tabsNav'); if (!nav) return;
+      const on = !!open && nav.classList.contains('side');
+      nav.classList.toggle('open', on);
+      nav.dataset.pinned = on && pinned ? '1' : '';
+      const b = nav.querySelector('.rail-btn');
+      if (b) { b.setAttribute('aria-expanded', on ? 'true' : 'false'); b.setAttribute('aria-label', on ? 'Zwiń menu' : 'Rozwiń menu'); }
+    },
+    _railBind(nav) {
+      if (nav.dataset.bound) return;
+      nav.dataset.bound = '1';
+      let t = null;
+      const later = (open, ms) => { clearTimeout(t); t = setTimeout(() => this._railSet(open), ms); };
+      nav.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') later(true, 90); });
+      nav.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') later(false, 180); });
+      nav.addEventListener('focusin', (e) => { if (e.target.matches && e.target.matches(':focus-visible')) this._railSet(true); });
+      nav.addEventListener('focusout', (e) => { if (!nav.contains(e.relatedTarget) && !nav.matches(':hover')) this._railSet(false); });
+      nav.addEventListener('keydown', (e) => { if (e.key === 'Escape') this._railSet(false); });
+      nav.addEventListener('click', (e) => {
+        clearTimeout(t);
+        if (e.target.closest('[data-rail]')) this._railSet(!nav.dataset.pinned, true);
+        else if (e.target.closest('.tab') && (nav.dataset.pinned || !window.matchMedia('(hover: hover)').matches)) this._railSet(false);
+      });
+      this.shadowRoot.addEventListener('click', (e) => {
+        if (nav.dataset.pinned && !e.composedPath().includes(nav)) { e.preventDefault(); e.stopPropagation(); this._railSet(false); }
+      }, true);
+    },
+    _tabPillSync() {           // podświetlenie przesuwa się do wybranej zakładki
+      const nav = this.shadowRoot && this.shadowRoot.querySelector('#tabsNav'); if (!nav) return;
+      const pill = nav.querySelector('.tab-pill'); if (!pill) return;
+      const a = nav.classList.contains('side') ? [...nav.querySelectorAll('.tab.active')].find((x) => x.offsetHeight > 0) : null;
+      if (!a) { nav.classList.remove('pill-on'); return; }
+      pill.style.transform = `translateY(${a.offsetTop}px)`;
+      pill.style.height = a.offsetHeight + 'px';
+      nav.classList.add('pill-on');
+    },
+    _tabAnim(tab) {            // wejście kafelków po zmianie zakładki (klasa znika, żeby odświeżanie nie powtarzało animacji)
+      const c = this.shadowRoot && this.shadowRoot.querySelector(`.tab-content[data-tab-content="${tab}"]`); if (!c) return;
+      c.classList.remove('enter'); void c.offsetWidth; c.classList.add('enter');
+      clearTimeout(this._animT); this._animT = setTimeout(() => c.classList.remove('enter'), 900);
     },
     _setWarnSync() {           // zestaw z ustawionymi godzinami, ale wyłączonym przełącznikiem — okno nigdy nie wystartuje
       const root = this.shadowRoot, ems = root && root.querySelector('[data-tab-content="ems"]'); if (!ems || !this._hass) return;
@@ -6852,7 +6386,7 @@
 
   // Dodatki (bms-extras.js): plan 24 h, raport miesięczny, zdrowie baterii, kreator instalacji.
   // Placeholdery w karcie: #exPlanBox, #exWizBox (EMS), #exReportBox (Rachunek), #exHealthBox (Analizy i narzędzia).
-  const EX_BOXES = ['exPlanBox', 'exWizBox', 'exProfBox', 'exReportBox', 'exHealthBox', 'exWarrBox', 'exSavBox', 'exAccBox', 'exTblBox', 'exOvrBox', 'exHistBox', 'exSimBox', 'exGoalBox', 'exAdviceBox', 'exToolsBox'];  // exMainBox (ekran główny) celowo poza listą: ma własny pusty stan
+  const EX_BOXES = ['exPlanBox', 'exWizBox', 'exProfBox', 'exReportBox', 'exHealthBox', 'exWarrBox', 'exSavBox', 'exAccBox', 'exTblBox', 'exOvrBox', 'exSimBox', 'exGoalBox', 'exAdviceBox', 'exToolsBox'];  // exMainBox (ekran główny) celowo poza listą: ma własny pusty stan
   const EX_STUBS = {
     _exRender() { /* bez modułu nic do rysowania */ },
     _exFail() {
@@ -6902,6 +6436,23 @@
     },
   };
   Object.assign(BmsPanel.prototype, DEV_STUBS);
+  const EN_STUBS = {
+    _enRender() {},                              // nadpisywane przez bms-energy.js
+    _enShow(preset, start, end) { this._enPending = [preset, start, end]; },   // okres zapamiętany do czasu załadowania
+    _enEnsure() {
+      const root = this._el('energyRoot'); if (!root || !this._hass) return;
+      if (MODULES.energy.ready) { if (this._tileOn('st-energy')) this._enRender(); return; }
+      if (!this._tileOn('st-energy') || (MODULES.energy.err && Date.now() - (this._enTryAt || 0) < 30000)) return;
+      this._enTryAt = Date.now();
+      bmsLoadModule('energy').then((ok) => {
+        if (ok && this._enRender === EN_STUBS._enRender) { MODULES.energy.err = 'moduł załadowany, ale nie zainstalował wykresów'; ok = false; MODULES.energy.ready = false; }
+        const r = this._el('energyRoot'); if (!r) return;
+        if (!ok) { MODULES.energy.p = null; r.innerHTML = bmsModuleError('energy'); return; }
+        this._safe(() => this._enEnsure());
+      });
+    },
+  };
+  Object.assign(BmsPanel.prototype, EN_STUBS);
   // <<MODULES-END>>
 
   // ======================= MAŁA KARTA (bms-mini-card) =======================

@@ -1,6 +1,6 @@
 """Constants for EMS komp-dec integration."""
 DOMAIN = "bms_komp_dec"
-VERSION = "0.9.6.16"
+VERSION = "0.9.6.17"
 
 # Mapowanie encji źródłowych
 CONF_PV_POWER = "pv_power"
@@ -211,7 +211,7 @@ SWITCHES = [
     ("simple_mode", "Tryb prosty panelu (trzy pytania zamiast pełnych ustawień)", "mdi:school-outline", False),
     ("sell_enabled", "Sprzedawaj energię z baterii (wyłączone = plan nie sprzedaje)", "mdi:battery-arrow-down-outline", True),
     ("grid_charge_enabled", "Ładuj baterię z sieci w tanich godzinach (wyłączone = nigdy)", "mdi:power-plug-battery-outline", True),
-    ("tabs_top", "Pasek zakładek na górze (zamiast na dole)", "mdi:dock-top", False),
+    ("tabs_top", "Pasek zakładek na górze (zamiast menu z boku)", "mdi:dock-top", False),
     ("brand_test_mode", "Sofar i GoodWe: tryb próbny (komendy tylko w dzienniku)", "mdi:flask-outline", True),
 ]
 

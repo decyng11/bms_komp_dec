@@ -49,8 +49,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   const tb = await e.q(() => { const t = __el.shadowRoot.querySelector('#exTblBox'); return { rows: t.querySelectorAll('tbody tr').length, days: t.querySelectorAll('tr.day').length, acts: Array.from(t.querySelectorAll('.px-act')).map(x => x.textContent), tot: t.querySelector('tr.tot').textContent, peak: t.querySelectorAll('tr.peak').length }; });
   ok(tb.days === 2 && tb.rows === 9 && /Sprzedaj z baterii/.test(tb.acts.join()) && /Ładuj z PV/.test(tb.acts.join()), 'tabela planu: 6 godzin + 2 nagłówki dni + suma: ' + JSON.stringify(tb.acts));
   ok(/pobór 6,0 kWh/.test(tb.tot) && /4,20 zł/.test(tb.tot) && tb.peak === 2, 'tabela planu: suma i godziny szczytu: ' + tb.tot);
-  const hs = await e.q(() => { const h = __el.shadowRoot.querySelector('#exHistBox'); return { svg: !!h.querySelector('svg'), paths: h.querySelectorAll('path').length, bands: h.querySelectorAll('rect[fill^="rgba"]').length, tips: h.querySelectorAll('title').length }; });
-  ok(hs.svg && hs.paths === 2 && hs.bands === 6 && hs.tips === 72, 'historia SOC: SVG z linią, planem i 6 pasami okien: ' + JSON.stringify(hs));
+  ok(await e.q(() => !__el.shadowRoot.querySelector('#exHistBox')), 'Plan bez osobnej historii SOC (jest na wykresie przebiegów w zakładce Wykresy)');
 
   // ---- nadpisania
   let ov = await e.q(() => __el.shadowRoot.querySelectorAll('#exOvrBox [data-px-set]').length);

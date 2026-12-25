@@ -47,7 +47,10 @@ const click = async (e, sel) => { await e.q((s) => __el.shadowRoot.querySelector
   await click(e, '#planBack');
   ok(await vis(e, 'ch-words') && !(await vis(e, 'ch-quick')), '‹ Plan wraca');
   await click(e, '#planWords [data-pl="charts"]');
-  ok(await vis(e, 'ch-plan24') && await vis(e, 'ch-energy') && !(await vis(e, 'ch-quick')) && !(await vis(e, 'ch-words')), 'Pokaż wykresy: same wykresy');
+  ok(await vis(e, 'ch-hourly') && await vis(e, 'ch-day') && !(await vis(e, 'ch-quick')) && !(await vis(e, 'ch-words')), '„Godzina po godzinie i dzień wstecz”: tabela bez wykresów');
+  await click(e, '#planBack');
+  await click(e, '#planWords [data-pl="stats"]'); await sleep(700);
+  ok(await e.q(() => __el._activeTab === 'stats' && __el._statsSub === 'power' && ['ch-plan24', 'ch-energy'].every((t) => { const x = __el.shadowRoot.querySelector('[data-tab-content="stats"] [data-tile="' + t + '"]'); return !!x && x.getClientRects().length > 0; })), '„Pokaż wykresy” otwiera Wykresy → Przebiegi i ceny');
   ok(await e.q(() => { const c = __el.shadowRoot.querySelector('#exPlanCv'); return !!c && c.getBoundingClientRect().width > 200; }), 'wykres planu narysowany w pełnej szerokości');
   await tab(e, 'main'); await sleep(300); await tab(e, 'charts'); await sleep(900);
   ok(await vis(e, 'ch-words') && !(await vis(e, 'ch-plan24')), 'ponowne wejście zaczyna od planu słowami');

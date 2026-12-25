@@ -37,6 +37,9 @@ const DATA = () => ({
   await e.q(() => { window.__states['switch.bms_bill_tab'].state = 'on'; window.__el.hass = window.__mk(); });
   await sleep(1200);
   await tab(e, 'bill'); await sleep(2500); await billHist(e);
+  await e.q(() => __el.shadowRoot.querySelector('#billRoot [data-bl="chart"]').click()); await sleep(1200);
+  ok(await e.q(() => __el._activeTab === 'stats' && __el._statsSub === 'energy'), '„Wykres okresów” otwiera Wykresy → Energia');
+  await tab(e, 'bill'); await sleep(1200); await billHist(e);
   const txt = () => e.q(() => __el.shadowRoot.getElementById('billRoot').textContent.replace(/\s+/g, ' '));
   console.log(await e.q(() => JSON.stringify([__el._activeTab, __el.shadowRoot.getElementById("billRoot").innerHTML.length, __el._ex && __el._ex.bill && [__el._ex.bill.err, !!__el._ex.bill.data]])));
   let t = await txt();

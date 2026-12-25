@@ -8,7 +8,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     const e = await openCard(b, { admin, mobile: true });
     await sleep(600);
     const vis = await e.q(() => [...__el.shadowRoot.querySelectorAll('.tabs .tab')].filter((x) => getComputedStyle(x).display !== 'none').map((x) => x.dataset.tab));
-    ok(JSON.stringify(vis) === JSON.stringify(['main', 'charts', 'log', 'settings']), `pasek (${admin ? 'admin' : 'zwykły'}): ${JSON.stringify(vis)}`);
+    ok(JSON.stringify(vis) === JSON.stringify(['main', 'charts', 'stats', 'log', 'settings']), `pasek (${admin ? 'admin' : 'zwykły'}): ${JSON.stringify(vis)}`);
     await e.q(() => __el.shadowRoot.querySelector('.tab[data-tab="settings"]').click()); await sleep(300);
     const hub = await e.q(() => [...__el.shadowRoot.querySelectorAll('#setHub .hub-item')].filter((x) => x.style.display !== 'none').map((x) => x.dataset.hub));
     ok(hub.includes('ems') && hub.includes('dev') && hub.includes('look'), 'lista: EMS, Urządzenia, Wygląd ' + hub);

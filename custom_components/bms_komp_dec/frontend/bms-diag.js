@@ -94,12 +94,12 @@
   const SKINS_LABEL = { classic: 'Klasyczny', m3: 'Material 3', glass: 'Szkło', matrix: 'Matryca', space: 'Przestrzeń', comfort: 'Komfort', hero: 'Bohater' };
   const SKINS_SUB = {
     classic: 'dotychczasowy wygląd (domyślny)',
-    m3: 'Material Design 3: tonalne karty, pigułkowa nawigacja',
+    m3: 'Material Design 3: tonalne karty, pigułkowe menu',
     glass: 'półprzezroczyste, rozmyte karty na kolorowym tle, pływający szklany pasek zakładek',
     matrix: 'czerń lub papier, kwadratowe „piksele” zamiast linii, bursztynowy akcent, etykiety w czcionce monospace',
     space: 'duże szklane okno na tle zmierzchu; na szerokim ekranie pionowy pasek zakładek z boku',
-    comfort: 'duży nagłówek, bardzo zaokrąglone płaskie karty, niebieski akcent, płaski dolny pasek',
-    hero: 'ciemnozielona karta baterii z miętowym pierścieniem, białe zaokrąglone karty, zielony akcent, pigułkowy dolny pasek',
+    comfort: 'duży nagłówek, bardzo zaokrąglone płaskie karty, niebieski akcent, płaskie menu',
+    hero: 'ciemnozielona karta baterii z miętowym pierścieniem, białe zaokrąglone karty, zielony akcent, pigułkowe menu',
   };
   const dgEsc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const dgSleep = (ms) => new Promise(r => setTimeout(r, ms));
@@ -1371,7 +1371,7 @@
         sw: [
           ['vacation_mode', '🏖', 'Tryb urlopowy', 'Plan zakłada stałe, minimalne zużycie domu zamiast średniej z historii.'],
           ['notifications_enabled', '🔔', 'Powiadomienia', 'Niski SOC, alarm falownika, zmiana parametru po zapisie, brak cen RCE, brak łączności.'],
-          ['tabs_top', '⬆️', 'Pasek zakładek na górze', 'Domyślnie pasek zakładek (same ikony) jest przyklejony do dołu ekranu. Włącz, aby wrócić do paska na górze — u wszystkich użytkowników.'],
+          ['tabs_top', '⬆️', 'Pasek zakładek na górze', 'Domyślnie menu zakładek jest z lewej strony (zwinięte, rozwija się po najechaniu lub przyciskiem ☰). Włącz, aby wrócić do paska na górze — u wszystkich użytkowników.'],
           ['models_tab', '🧠', 'Zakładka Modele', 'Pokazuje w Ustawieniach zakładkę „Modele zużycia”: wybór modelu prognozy (klasyczny / uczący się lub automat) i porównanie ich trafności.'],
           ['battery_hold', '🔋', 'Wstrzymanie baterii', 'Gdy szkoda zużywać baterię (np. tani weekend przed drogim szczytem): plan zostawia ją na droższe godziny, a dom jedzie z sieci. Działa przez SOC programów Time of Use falownika; wymaga ich w falowniku. Wyłączone = falownik rozładowuje baterię jak zawsze.'],
           ['pv_ensemble', '🌤', 'Zespół prognoz PV', 'Średnia ważona prognoz z Solcast / Forecast.Solar / Open-Meteo; wagi z ich błędów z ostatnich 14 dni (min. 4 doby na źródło, min. 2 źródła). Wyłączone = jedno źródło, jak dotąd.'],
@@ -1776,7 +1776,7 @@
     _dgSec_look() {
       const cur = this._resolveSkin();
       const opt = (k, sub) => `<button class="dg-skin ${cur === k ? 'on' : ''}" data-act="skin" data-skin="${k}" aria-pressed="${cur === k}"><b>${dgEsc(SKINS_LABEL[k])}</b><span>${sub}</span></button>`;
-      return `<div class="dg-card"><h4>Styl wyglądu panelu</h4><div class="sub">Zmienia kolory, zaokrąglenia i dolny pasek zakładek. Układ i dane zostają takie same. Jasny / ciemny motyw przełączasz w nagłówku panelu — styl działa z oboma. ${dgEsc(this._prefsNote())}</div>
+      return `<div class="dg-card"><h4>Styl wyglądu panelu</h4><div class="sub">Zmienia kolory, zaokrąglenia i menu zakładek. Układ i dane zostają takie same. Jasny / ciemny motyw przełączasz w nagłówku panelu — styl działa z oboma. ${dgEsc(this._prefsNote())}</div>
         <div class="dg-skins">${Object.keys(SKINS_LABEL).map(k => opt(k, SKINS_SUB[k])).join('')}</div>
         <div class="sub" style="margin-top:10px;">Style „Szkło”, „Matryca”, „Przestrzeń” i „Komfort” to własne projekty inspirowane znanymi kierunkami wizualnymi — nie kopie cudzych interfejsów. Na ekranie głównym mają własny układ; w kartach Plan i Ustawienia zmieniają kolory, zaokrąglenia i pasek zakładek.</div></div>${this._dgLayoutCard()}`;
     },
@@ -1918,6 +1918,6 @@
 
   };
   install.contract = 1;
-  install.version = '0.9.6.16';
+  install.version = '0.9.6.17';
   window.__bmsDiagInstall = install;
 })();

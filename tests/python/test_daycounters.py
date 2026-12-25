@@ -98,5 +98,9 @@ check("restart HA po północy zachowuje punkt odniesienia", g2.update(L, 17.5, 
 g4 = CounterGuard(); g4.restore({L: {"day": "2026-12-20", "last": 4.0, "base": 2.0, "stale": None}})
 check("zapis ze starej wersji (bez punktu odniesienia) nadal działa", g4.update(L, 4.5, at_(20, 9, 0)) == 6.5, g4.state)
 
+# falownik odświeża licznik rzadziej, niż EMS go czyta: skok tuż po północy (10 s od ostatniego odczytu) to nadal wczorajszy licznik
+g, o = run([(19, 23, 59, 17.0), (20, 0, 0, 17.4), (20, 0, 5, 17.9), (20, 0, 20, 0.0), (20, 1, 0, 0.6)])
+check("skok licznika tuż po północy nie dolicza wczorajszej wartości", o[1:] == [0.4, 0.9, 0.9, 1.5], o)
+
 print(f"DAYCOUNTERS PASS={common.PASS} FAIL={common.FAIL}")
 sys.exit(1 if common.FAIL else 0)

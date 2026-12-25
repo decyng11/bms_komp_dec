@@ -28,7 +28,7 @@ let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m);
   await e.page.waitForFunction(() => typeof __el._dgSec_look === 'function', null, { timeout: 8000 });
   const html = await e.q(() => __el._dgSec_look());
   ok(/id="dgLayout"/.test(html) && /Układ panelu/.test(html), 'Wygląd: karta „Układ panelu”');
-  ok(['main', 'charts', 'ems', 'log', '\\*'].every(t => new RegExp('data-act="lay-tab" data-lt="' + t + '"').test(html)), 'Wygląd: zakładki do wyboru (Główny, Plan, EMS, Zysk i log, Wszystkie)');
+  ok(['main', 'charts', 'stats', 'ems', 'log', '\\*'].every(t => new RegExp('data-act="lay-tab" data-lt="' + t + '"').test(html)), 'Wygląd: zakładki do wyboru (Główny, Plan, Wykresy, EMS, Zysk i log, Wszystkie)');
   ok(/Ukryj/.test(html) && /Przesuń wyżej/.test(html) && /Przywróć/.test(html), 'Wygląd: przyciski przesuwania, ukrywania i przywracania');
   ok(/Alerty \(cena, próg falownika, status\) zawsze zostają widoczne/.test(html), 'Wygląd: informacja, że alerty zostają');
 
@@ -64,11 +64,11 @@ let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m);
   ok(/Układ panelu/.test(msg), 'wszystko ukryte: czytelny komunikat, jak przywrócić: ' + msg.slice(0, 60));
 
   // przywracanie jednej zakładki / całości
-  await e.q(() => __el._layoutMove('charts', 'ch-prices', -1));
+  await e.q(() => __el._layoutMove('charts', 'ch-day', -1));
   await e.q(() => __el._layoutReset('main'));
-  ok((await off()).length === 0 && (await ids('charts')).indexOf('ch-prices') === 12, 'reset zakładki Główny nie rusza układu zakładki Plan');
+  ok((await off()).length === 0 && (await ids('charts')).indexOf('ch-day') === 3, 'reset zakładki Główny nie rusza układu zakładki Plan');
   await e.q(() => __el._layoutReset());
-  ok((await ids('charts')).indexOf('ch-prices') === 13 && await e.q(() => localStorage.getItem('bms_panel_layout') === null), 'reset całości: wszystko domyślne, zapis usunięty');
+  ok((await ids('charts')).indexOf('ch-day') === 4 && await e.q(() => localStorage.getItem('bms_panel_layout') === null), 'reset całości: wszystko domyślne, zapis usunięty');
 
   // zakładka Zysk i log: kafelki powstają od nowa przy rysowaniu — układ musi przetrwać
   await e.q(() => { __el._layoutMove('log', 'log-links', -1); __el._layoutToggle('log-bilans'); });
@@ -100,14 +100,14 @@ let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m);
   const render = () => e.q(() => !!__el.shadowRoot.getElementById('dgLayout'));
   ok(await render(), 'karta układu w sekcji Wygląd po odblokowaniu');
   await e.q(() => __el.shadowRoot.querySelector('#dgLayout [data-act="lay-tab"][data-lt="charts"]').click());
-  ok(await e.q(() => __el.shadowRoot.querySelectorAll('#dgLayRows .dg-lay-row').length === 14), 'zakładka Plan: 14 wierszy');
-  await e.q(() => __el.shadowRoot.querySelector('#dgLayout [data-act="lay-down"][data-id="ch-plan24"]').click());
-  ok(JSON.stringify((await ids('charts')).slice(0, 4)) === '["ch-words","ch-quick","ch-hourly","ch-plan24"]', 'klik ↓: kafelek przesunięty na panelu');
-  ok(await e.q(() => document.activeElement === __el || __el.shadowRoot.activeElement && __el.shadowRoot.activeElement.dataset.id === 'ch-plan24'), 'fokus wraca na przycisk przesuniętego kafelka');
-  await e.q(() => __el.shadowRoot.querySelector('#dgLayout [data-act="lay-eye"][data-id="ch-pvprod"]').click());
-  ok((await off()).includes('ch-pvprod') && await e.q(() => __el.shadowRoot.querySelector('#dgLayout [data-tile-row="ch-pvprod"]').classList.contains('off')), 'klik „Ukryj”: kafelek znika z panelu, wiersz oznaczony');
+  ok(await e.q(() => __el.shadowRoot.querySelectorAll('#dgLayRows .dg-lay-row').length === 5), 'zakładka Plan: 5 wierszy');
+  await e.q(() => __el.shadowRoot.querySelector('#dgLayout [data-act="lay-down"][data-id="ch-hourly"]').click());
+  ok(JSON.stringify((await ids('charts')).slice(0, 4)) === '["ch-words","ch-quick","ch-override","ch-hourly"]', 'klik ↓: kafelek przesunięty na panelu');
+  ok(await e.q(() => document.activeElement === __el || __el.shadowRoot.activeElement && __el.shadowRoot.activeElement.dataset.id === 'ch-hourly'), 'fokus wraca na przycisk przesuniętego kafelka');
+  await e.q(() => __el.shadowRoot.querySelector('#dgLayout [data-act="lay-eye"][data-id="ch-day"]').click());
+  ok((await off()).includes('ch-day') && await e.q(() => __el.shadowRoot.querySelector('#dgLayout [data-tile-row="ch-day"]').classList.contains('off')), 'klik „Ukryj”: kafelek znika z panelu, wiersz oznaczony');
   await e.q(() => __el.shadowRoot.querySelector('#dgLayout [data-act="lay-reset-tab"]').click());
-  ok((await off()).length === 0 && (await ids('charts'))[2] === 'ch-plan24', 'klik „Przywróć tę zakładkę”');
+  ok((await off()).length === 0 && (await ids('charts'))[2] === 'ch-hourly', 'klik „Przywróć tę zakładkę”');
   await e.q(() => __el.shadowRoot.querySelector('#dgLayout [data-act="lay-tab"][data-lt="*"]').click());
   ok(await e.q(() => !__el.shadowRoot.querySelector('#dgLayout [data-act="lay-up"]')), 'Wszystkie zakładki: bez przycisków przesuwania');
   await e.q(() => __el.shadowRoot.querySelector('#dgLayout [data-act="lay-eye"][data-id="weather"]').click());
