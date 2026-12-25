@@ -219,7 +219,7 @@ def why_now(rt: Any, now: datetime) -> dict[str, Any]:
     elif selling:
         px = rt.sell_price()
         kind = "sell"
-        text = "Sprzedaję energię z baterii do sieci" + (f" (cena {px:.2f} zł/kWh)" if px is not None else "") + \
+        text = "Sprzedaję energię z baterii do sieci" + ((" (cena " + f"{px:.2f}".replace(".", ",") + " zł/kWh)") if px is not None else "") + \
                " — to najdroższe godziny, a plan zostawia rezerwę na noc."
     elif grid_chg:
         kind = "grid"

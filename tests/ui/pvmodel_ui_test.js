@@ -38,7 +38,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     __el._lastWeatherKey = null; __el._renderWeather();
   });
   const wx = await e.q(() => __el.shadowRoot.getElementById('weatherContainer').innerText.replace(/\s+/g, ' '));
-  ok(/4\.2 kWh/.test(wx) && /9\.0 kWh/.test(wx) && /7,4–10,6/.test(wx), 'kafelki: suma po korekcie i zakres: ' + wx);
+  ok(/4,2 kWh/.test(wx) && /9,0 kWh/.test(wx) && /7,4–10,6/.test(wx), 'kafelki: suma po korekcie i zakres: ' + wx);
   // starsza integracja (bez pv_daily): bez błędu
   await e.q(() => { delete __states['sensor.bms_reserve_soc'].attributes.pv_daily; __el.hass = __mk(); });
   ok(await e.q(() => __el._pvDayInfo(1)) === null && await e.q(() => __el._pvRange(1)) === '', 'bez pv_daily: brak błędu, brak zakresu');

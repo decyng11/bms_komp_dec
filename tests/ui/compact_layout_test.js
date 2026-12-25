@@ -33,7 +33,7 @@ const { chromium } = require('playwright'); const fs = require('fs'); const path
       warnInRow: !!bx.querySelector('#badge-sprzedaz-zablokowana'), dot: getComputedStyle(s2, '::before').content, hrs };
   });
   ok('kafelek pogody niższy niż 100 px', r.h < 100, r.h);
-  ok('kWh w jednej linii, bez emoji', r.pvH < 20 && r.pvTxt === '33.0 kWh', [r.pvH, r.pvTxt]);
+  ok('kWh w jednej linii, bez emoji', r.pvH < 20 && r.pvTxt === '33,0 kWh', [r.pvH, r.pvTxt]);
   ok('ikona (animowane SVG) i temperatura w jednym wierszu', r.rowOk);
   ok('ostrzeżenie o blokadzie ukryte, gdy brak blokady, widoczne po włączeniu', r.hidden0 === 'none' && r.shown === 'block', [r.hidden0, r.shown]);
   ok('ostrzeżenie poza rzędem chipów', !r.warnInRow);

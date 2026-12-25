@@ -32,7 +32,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     __el._lastWeatherKey = null; __el._renderWeather();
   });
   const wx = await e.q(() => __el.shadowRoot.getElementById('weatherContainer').innerText.replace(/\s+/g, ' '));
-  ok(/~2\.4 kWh szac\./.test(wx) && /8\.1 kWh/.test(wx) && !/~8\.1/.test(wx), 'kafelki: ~2.4 kWh szac. dla szacunku, zwykła wartość dla prognozy: ' + wx);
+  ok(/~2,4 kWh szac\./.test(wx) && /8,1 kWh/.test(wx) && !/~8,1/.test(wx), 'kafelki: ~2.4 kWh szac. dla szacunku, zwykła wartość dla prognozy: ' + wx);
   ok(/zapasowa: szacunek z ostatnich 5 dni/.test(await e.q(() => __el._pvSourceLabel())), 'podpis źródła prognozy');
   // „Plan zakłada” pokazuje źródło
   await tab(e, 'ems'); await sleep(900);

@@ -598,6 +598,31 @@
     .weather-tile .temp-max { font-size: 16px; font-weight: 800; }
     .weather-tile .temp-min { font-size: 10px; color: var(--muted); margin-top: 0; font-weight: 600; }
     .weather-tile .pv { white-space: nowrap; font-size: 11px; color: #fbbf24; font-weight: 800; margin-top: 3px; display: flex; align-items: center; gap: 3px; }
+    /* telefon: 5 dni równo na szerokość ekranu (reszta po przesunięciu palcem), ceny obok siebie */
+    @media (max-width: 500px) {
+      .price-bar { gap: 6px; margin-bottom: 8px; }
+      .price-pill { flex: 1 1 auto; text-align: center; padding: 7px 6px; font-size: 12px; }
+      .price-pill b { font-size: 14px; }
+      .weather-global { margin: 2px 0 8px; }
+      .weather-global .section-title { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+      .weather-global:has(.weather-tile:nth-child(6)) .section-title::after { content: 'przesuń ›'; font-size: 10px; font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--muted); white-space: nowrap; }
+      .weather-scroll { gap: 4px; padding: 2px 0 4px; scroll-snap-type: x mandatory; }
+      .weather-tile { flex: 0 0 calc((100% - 16px) / 5); min-width: 0; justify-content: flex-start; padding: 6px 0 5px; border-radius: 12px; scroll-snap-align: start; }
+      .weather-tile .wt-row { flex-direction: column; gap: 0; }
+      .weather-tile .wx { width: 28px; height: 28px; }
+      .weather-tile .temp-max { font-size: 15px; line-height: 1.15; }
+      .weather-tile .temp-min { line-height: 1.2; }
+      .weather-tile .pv { font-size: 10.5px; margin-top: 2px; letter-spacing: -.2px; }
+      .weather-tile .pv-rng { font-size: 9px; letter-spacing: -.2px; white-space: nowrap; }
+    }
+    @media (max-width: 380px) {
+      .weather-tile .pv { font-size: 10px; letter-spacing: -.3px; }
+    }
+    @media (max-width: 440px) { .price-pill .pp-ico { display: none; } }
+    @media (max-width: 350px) {
+      .weather-tile { flex-basis: calc((100% - 12px) / 4); }
+      .price-pill { font-size: 11.5px; }
+    }
 
     .chart-card { background: var(--surface); border-radius: 20px; padding: 16px; min-width: 0; overflow: hidden; border: 1px solid var(--line); backdrop-filter: blur(10px); }
     .chart-card.full { grid-column: 1 / -1; }
@@ -1488,7 +1513,7 @@
             <div class="day">${label}</div>
             <div class="wt-row"><div class="icon">${icon}</div><div class="temp-max">${maxT}</div></div>
             <div class="temp-min">min ${minT}</div>
-            ${pvVal !== null ? `<div class="pv"${this._pvTip(pvOffset)}>${((this._pvDayInfo(pvOffset) || {}).est === true ? '~' : '') + pvVal.toFixed(1)} kWh</div>${this._pvRange(pvOffset)}` : ''}
+            ${pvVal !== null ? `<div class="pv"${this._pvTip(pvOffset)}>${((this._pvDayInfo(pvOffset) || {}).est === true ? '~' : '') + pvVal.toFixed(1).replace('.', ',')} kWh</div>${this._pvRange(pvOffset)}` : ''}
           </div>
         `;
       }
@@ -4507,8 +4532,8 @@
       if (buy === null && sell === null) { el.style.display = 'none'; return; }
       const f = (v) => v === null ? '—' : this._fx(v, 2);
       el.style.display = '';
-      el.innerHTML = `<div class="price-pill buy" title="Aktualna cena kupna energii">🛒 Kupno <b>${f(buy)}</b> zł/kWh</div>`
-        + `<div class="price-pill sell${sell !== null && sell < 0 ? ' neg' : ''}" title="Aktualna cena sprzedaży (RCE)">💰 Sprzedaż <b>${f(sell)}</b> zł/kWh</div>`;
+      el.innerHTML = `<div class="price-pill buy" title="Aktualna cena kupna energii"><span class="pp-ico">🛒 </span>Kupno <b>${f(buy)}</b> zł/kWh</div>`
+        + `<div class="price-pill sell${sell !== null && sell < 0 ? ' neg' : ''}" title="Aktualna cena sprzedaży (RCE)"><span class="pp-ico">💰 </span>Sprzedaż <b>${f(sell)}</b> zł/kWh</div>`;
     }
     // Baner na górze: to, co wymaga reakcji (alarm falownika, dryf parametru po zapisie) oraz aktywne tryby specjalne.
     // Dane liczy integracja (sensor monitor_status), więc baner działa też po odświeżeniu strony i na każdym urządzeniu.

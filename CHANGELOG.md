@@ -13,6 +13,8 @@
 ## Zmiany
 - Usunięte powtórki: stary wykres produkcji PV, osobne wykresy 7 dni prognozy zużycia i 7 dni baterii, słupki w Zysku, w raporcie miesięcznym, w Rachunku i w Analizach (zamiast nich przyciski prowadzące do „Wykresów”).
 - Zakładka Plan zawiera plan i sterowanie, bez wykresów.
+- **Telefon:** pogoda z prognozą produkcji mieści 5 dni równo na szerokość ekranu (pozostałe po przesunięciu palcem), ceny kupna i sprzedaży stoją obok siebie.
+- Przecinek zamiast kropki w kWh pod pogodą i w cenie w opisie działania.
 
 ## Poprawki
 - **Liczniki „dziś” tuż po północy:** skok licznika falownika zaraz po północy nie dolicza już wczorajszej wartości.
