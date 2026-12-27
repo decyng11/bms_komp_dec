@@ -1,5 +1,5 @@
 /**
- * EMS Centrum Energii — moduł „Urządzenia” (dodatkowe odbiorniki z pomiarem W / kWh)
+ * EMS DecSpec EMS — moduł „Urządzenia” (dodatkowe odbiorniki z pomiarem W / kWh)
  * Ładowany na żądanie przez bms-panel.js (kontrakt modułu: 1). Nie dodawaj tego pliku do zasobów dashboardu ręcznie.
  * Dane liczy integracja (usługi devices_get / devices_set, sensor bms_devices); historia sprzed dodania urządzenia
  * jest uzupełniana ze statystyk długoterminowych Home Assistanta (dla encji z state_class).

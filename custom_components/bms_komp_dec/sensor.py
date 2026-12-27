@@ -1,4 +1,4 @@
-"""Sensors for EMS komp-dec."""
+"""Sensors for DecSpec EMS."""
 from __future__ import annotations
 
 from datetime import timedelta

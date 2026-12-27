@@ -1,5 +1,5 @@
 /**
- * EMS Centrum Energii — moduł dodatków (plan 24 h, raport, zdrowie baterii, kreator)
+ * EMS DecSpec EMS — moduł dodatków (plan 24 h, raport, zdrowie baterii, kreator)
  * Ładowany na żądanie przez bms-panel.js (kontrakt modułu: 1). Nie dodawaj tego pliku do zasobów dashboardu ręcznie.
  */
 (function () {
@@ -30,7 +30,7 @@
           ['Ładowanie z sieci poprawione', '„Kończ ładowanie z sieci po celu” bierze teraz cel trwającego okna, a nie ostatniego z planu. Na nowym serwerze bez prognozy zużycia EMS ładuje do ustawionego celu i nie proponuje sprzedaży z baterii. Po każdym oknie jedno zdanie, dlaczego nie naładowało do celu. Jeśli wyłączyłeś przełącznik „Kończ ładowanie z sieci po celu”, możesz go włączyć.'],
           ['Ceny 2027 i planowane wyłączenia', 'Nowe ceny gotowych taryf przełączają się same od 1.01.2027. Po włączeniu EMS sprawdza planowane wyłączenia prądu i pyta, czy przed nimi naładować baterię.'],
           ['Nowe alarmy i dzienniki', 'Zanik pojedynczej fazy, przeciążona faza, grzałka i duże zużycie pompy ciepła, licznik falownika, który stoi, oraz dziennik zaników prądu do reklamacji.'],
-          ['Karta na tablet i dzień wstecz', 'Nowa karta „Centrum Energii — tablet na ścianę” oraz w zakładce Plan przegląd wybranego dnia godzina po godzinie.'],
+          ['Karta na tablet i dzień wstecz', 'Nowa karta „DecSpec EMS — tablet na ścianę” oraz w zakładce Plan przegląd wybranego dnia godzina po godzinie.'],
           ['Więcej w Ustawieniach', 'Telefon do powiadomień z listy, pytania głosowe do Assist, licznik gwarancji baterii, miesięczne dane od operatora, kilka falowników i prostsze zakładki Zysk, Plan i Rachunek.'],
         ]
       },
@@ -2358,7 +2358,7 @@
 
       _exWizText() {
         const d = this._exS().wiz.data; if (!d) return '';
-        const out = [`EMS komp-dec ${d.version || ''} — raport konfiguracji`, ''];
+        const out = [`DecSpec EMS ${d.version || ''} — raport konfiguracji`, ''];
         (d.checks || []).forEach((c) => out.push(`[${String(c.status).toUpperCase()}] ${c.title}: ${c.detail}${c.fix ? ' → ' + c.fix : ''}`));
         out.push('', 'Komendy:');
         (d.commands || []).forEach((c) => {

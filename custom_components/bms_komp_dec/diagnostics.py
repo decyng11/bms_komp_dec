@@ -1,4 +1,4 @@
-"""Plik diagnostyczny (Ustawienia → Urządzenia i usługi → EMS komp-dec → ⋮ → Pobierz diagnostykę).
+"""Plik diagnostyczny (Ustawienia → Urządzenia i usługi → DecSpec EMS → ⋮ → Pobierz diagnostykę).
 
 Konfiguracja, stan działania, plan, wynik sprawdzenia i ostatnie wpisy dziennika — do wysłania przy zgłaszaniu
 problemu. Adres i numer seryjny falownika, usługa powiadomień, hasła i dane lokalizacji są ukryte."""
@@ -164,7 +164,7 @@ async def async_build_report(rt, log_lines: int = REPORT_LOG_LINES) -> dict[str,
         "selftest": selftest,
         "log": _safe(lambda: rt.log.last(max(1, int(log_lines))), []),
     }
-    lines = [f"EMS komp-dec {VERSION} — raport diagnostyczny {report['generated_at']}",
+    lines = [f"DecSpec EMS {VERSION} — raport diagnostyczny {report['generated_at']}",
              f"Falownik: {report['brand'] or '?'}", ""]
     sm = (selftest or {}).get("summary") or {}
     if sm:

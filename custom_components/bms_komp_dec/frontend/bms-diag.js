@@ -1,5 +1,5 @@
 /**
- * EMS Centrum Energii — moduł Diagnostyki
+ * EMS DecSpec EMS — moduł Diagnostyki
  * Ładowany na żądanie przez bms-panel.js (kontrakt modułu: 1). Nie dodawaj tego pliku do zasobów dashboardu ręcznie.
  */
 (function () {
@@ -880,7 +880,7 @@
     },
     async _dgClearLoadHist() {
       const eid = this._eid('button', 'wyczysc_historie_zuzycia'); const st = this._hass.states[eid];
-      if (!st || st.state === 'unavailable') { this._dgToast('Przycisk niedostępny — zaktualizuj integrację EMS komp-dec.', true); return; }
+      if (!st || st.state === 'unavailable') { this._dgToast('Przycisk niedostępny — zaktualizuj integrację DecSpec EMS.', true); return; }
       const id = await this._dgModal('Wyczyścić historię zużycia?',
         '<p class="dg-muted">Skasuje zebrane sumy dzienne, profile godzinowe, historię prognoz i sezonowość. Zbieranie zacznie się od zera: prognoza zużycia pojawi się po 5 pełnych dniach, profil godzinowy po 3. Do tego czasu planer pracuje bez prognozy zużycia. <b>Operacji nie da się cofnąć.</b></p>',
         [{ id: 'cancel', label: 'Anuluj', cls: 'sec' }, { id: 'ok', label: 'Wyczyść historię', cls: 'red' }], 'Rozumiem, że historia zużycia zostanie trwale skasowana.');
@@ -889,7 +889,7 @@
     },
     async _dgResetPvLearn() {
       const eid = this._eid('button', 'wyzeruj_korekte_pv'); const st = this._hass.states[eid];
-      if (!st || st.state === 'unavailable') { this._dgToast('Przycisk niedostępny — zaktualizuj integrację EMS komp-dec.', true); return; }
+      if (!st || st.state === 'unavailable') { this._dgToast('Przycisk niedostępny — zaktualizuj integrację DecSpec EMS.', true); return; }
       const id = await this._dgModal('Wyzerować naukę korekty prognozy PV?',
         '<p class="dg-muted">Skasuje zapamiętane prognozy PV z poprzednich dni, z których liczony jest współczynnik korekty. Korekta wróci do ×1 i zacznie uczyć się od nowa (potrzeba ok. 5 dni). Użyj po zmianie ustawień źródła prognozy (np. Solcast przełączony z wariantu pesymistycznego na środkowy) — inaczej stara korekta zawyżałaby nową prognozę. Produkcja z poprzednich dni zostaje.</p>',
         [{ id: 'cancel', label: 'Anuluj', cls: 'sec' }, { id: 'ok', label: 'Wyzeruj naukę', cls: 'red' }], 'Rozumiem, że korekta prognozy PV zacznie się uczyć od zera.');
@@ -1559,7 +1559,7 @@
       const d = this._dgStState().data; if (!d) return '';
       const ic = { ok: 'OK', warn: 'UWAGA', error: 'BŁĄD' };
       const sm = d.summary || {};
-      const lines = [`EMS komp-dec ${d.version || '?'} — autotest ${d.time || ''}`, `Wynik: ${sm.errors || 0} błędów, ${sm.warnings || 0} ostrzeżeń, ${sm.ok || 0} OK`];
+      const lines = [`DecSpec EMS ${d.version || '?'} — autotest ${d.time || ''}`, `Wynik: ${sm.errors || 0} błędów, ${sm.warnings || 0} ostrzeżeń, ${sm.ok || 0} OK`];
       (d.groups || []).forEach((g) => {
         lines.push('', `== ${g.name}`);
         (g.checks || []).forEach((c) => { lines.push(`[${ic[c.status] || c.status}] ${c.title}: ${c.detail}${c.fix && c.status !== 'ok' ? ` → ${c.fix}` : ''}`); });
@@ -1643,7 +1643,7 @@
         if (cur && !d.services.includes(cur)) items.push(`<option value="${dgEsc(cur)}" selected>${dgEsc(cur)} (nie istnieje)</option>`);
         phone = `<label for="dgNtPhone">Telefon:</label> <select data-nk="_global" data-nf="notify_service" id="dgNtPhone" style="max-width:100%;"><option value="" ${cur ? '' : 'selected'}>${opt ? `z konfiguracji integracji (${dgEsc(opt)})` : '— nie wybrano —'}</option>${items.join('')}</select>${cur || opt ? '' : ' <span class="dg-bad">powiadomienia trafiają tylko do HA</span>'}`;
       } else {
-        phone = `Telefon: ${svc ? `<b>${dgEsc(svc)}</b>` : '<span class="dg-bad">nie ustawiono usługi notify — powiadomienia trafiają tylko do HA</span> (EMS komp-dec → Konfiguruj → usługa powiadomień)'}`;
+        phone = `Telefon: ${svc ? `<b>${dgEsc(svc)}</b>` : '<span class="dg-bad">nie ustawiono usługi notify — powiadomienia trafiają tylko do HA</span> (DecSpec EMS → Konfiguruj → usługa powiadomień)'}`;
       }
       const head = `<div class="dg-card"><h4>🔔 Powiadomienia</h4>
         <div class="sub">Wybierz, co ma przychodzić, gdzie (telefon albo tylko Home Assistant) i jak często najwyżej. Ustawienia zapisują się w integracji — działają także przy zamkniętej karcie.</div>

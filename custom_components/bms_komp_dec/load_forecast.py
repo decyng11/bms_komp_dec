@@ -1,4 +1,4 @@
-"""Prognoza zużycia domu (dziennie, kWh) dla EMS komp-dec.
+"""Prognoza zużycia domu (dziennie, kWh) dla DecSpec EMS.
 
 v2 — wszystkie ulepszenia:
   • outliery MAD (3 × 1.4826 × MAD)

@@ -34,7 +34,7 @@ async def main():
     check("zapisano rezerwę 40 i włączono sprzedaż", ("number", "set_value", "number.bms_reserve_floor_soc", 40.0) in calls and ("switch", "turn_on", "switch.bms_sell_enabled", None) in calls, calls[-4:])
     check("tryb próbny nietknięty", not any(c_[2] == "switch.bms_brand_test_mode" for c_ in calls))
     # złe pliki
-    for bad, frag in (("{nie json", "JSON"), ({"format": "inny"}, "plik ustawień EMS"), ({"format": SIO.FORMAT, "schema": 9}, "nowszej")):
+    for bad, frag in (("{nie json", "JSON"), ({"format": "inny"}, "plik ustawień DecSpec EMS"), ({"format": SIO.FORMAT, "schema": 9}, "nowszej")):
         try:
             await rt.settings_import(bad, False); ok = False
         except ValueError as e:

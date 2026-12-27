@@ -1,5 +1,5 @@
 /**
- * EMS Centrum Energii - Integracja
+ * EMS DecSpec EMS - Integracja
  * Numer wersji: stała CARD_VERSION (niżej) — Układ: Pogoda -> Funkcje -> Sankey -> Bilans · zakładka Zysk
  */
 (function () {
@@ -983,6 +983,7 @@
     .header .title { font-size: clamp(22px, 5vw, 30px); font-weight: 700; letter-spacing: -0.6px; }
     .header .date { margin-top: 2px; }
     .header .title .logo { display: block; height: 40px; width: auto; }
+    :host([data-theme="light"]) { --logo-roof: #047857; }
     @media (max-width: 700px) { .header .title .logo { height: 34px; } }
     .hdr-r { display: flex; align-items: center; gap: 8px; flex: none; }
     .bell { position: relative; border: none; background: var(--seg-bg); color: var(--text); width: 40px; height: 36px; border-radius: 999px; cursor: pointer; font-size: 17px; line-height: 1; padding: 0; }
@@ -3583,7 +3584,7 @@
       wrap.innerHTML = `
         <div class="header">
           <div>
-            <div class="title" role="img" aria-label="Komp-Dec – Centrum Energii" title="Komp-Dec – Centrum Energii"><svg class="logo" viewBox="0 0 300 64" aria-hidden="true"><g transform="translate(0 2) scale(.6)"><path d="M50 10 L84 30 V70 L50 90 L16 70 V30 Z" fill="#0F6E56"/><path d="M36 36 V64 M36 36 L58 36 M36 50 L54 50 M36 64 L58 64" fill="none" stroke="#9FE1CB" stroke-width="7" stroke-linecap="round"/><path d="M70 40 L62 52 H68 L65 62 L76 49 H70 Z" fill="#EF9F27"/></g><text x="70" y="42" font-size="32" font-weight="500" fill="var(--text)">Komp-Dec</text></svg></div>
+            <div class="title" role="img" aria-label="DecSpec EMS" title="DecSpec EMS"><svg class="logo" viewBox="0 0 302 64" aria-hidden="true"><g transform="translate(-2 0) scale(.31)" fill="none" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"><path d="M32 86 L100 28 L168 86" stroke="var(--logo-roof, #34D399)"/><path d="M54 100 H102 C132 100 150 116 150 138 C150 160 132 176 102 176 H54 Z" stroke="var(--text)"/></g><path d="M65.7 44V39.8H69V23H65.7V18.8H76Q81.1 18.8 83.7 21.4Q86.4 23.9 86.4 29V33.8Q86.4 38.9 83.7 41.4Q81.1 44 76 44ZM73.7 39.7H76.1Q79 39.7 80.3 38.2Q81.6 36.7 81.6 33.9V28.9Q81.6 26.1 80.3 24.6Q79 23.1 76.1 23.1H73.7ZM98.6 44.5Q96 44.5 93.9 43.4Q91.9 42.2 90.8 40.2Q89.6 38.1 89.6 35.3V34.9Q89.6 32 90.7 30Q91.9 27.9 93.9 26.8Q95.9 25.6 98.6 25.6Q101.2 25.6 103.1 26.8Q105.1 28 106.2 30.1Q107.2 32.1 107.2 34.9V36.4H94.2Q94.3 38.2 95.6 39.4Q96.9 40.5 98.8 40.5Q100.7 40.5 101.6 39.7Q102.5 38.9 103 37.9L106.7 39.8Q106.2 40.8 105.2 41.9Q104.2 43 102.7 43.7Q101.1 44.5 98.6 44.5ZM94.3 33H102.6Q102.5 31.5 101.4 30.5Q100.3 29.6 98.5 29.6Q96.7 29.6 95.6 30.5Q94.5 31.5 94.3 33ZM119.7 44.5Q117.1 44.5 115 43.4Q112.9 42.3 111.6 40.3Q110.4 38.2 110.4 35.3V34.8Q110.4 31.9 111.6 29.9Q112.9 27.8 115 26.7Q117.1 25.6 119.7 25.6Q122.2 25.6 124 26.5Q125.9 27.4 127 29Q128.2 30.6 128.5 32.6L124.1 33.5Q124 32.4 123.5 31.5Q123 30.7 122 30.2Q121.1 29.7 119.8 29.7Q118.4 29.7 117.3 30.3Q116.2 30.9 115.6 32Q114.9 33.2 114.9 34.9V35.3Q114.9 36.9 115.6 38.1Q116.2 39.3 117.3 39.9Q118.4 40.5 119.8 40.5Q121.8 40.5 122.9 39.4Q123.9 38.3 124.2 36.6L128.6 37.7Q128.2 39.6 127 41.1Q125.9 42.7 124 43.6Q122.2 44.5 119.7 44.5ZM141 44.5Q138.1 44.5 135.8 43.5Q133.6 42.4 132.3 40.5Q131.1 38.5 131.1 35.8V34.8H135.7V35.8Q135.7 38.1 137.2 39.2Q138.6 40.3 141 40.3Q143.4 40.3 144.6 39.4Q145.8 38.4 145.8 36.9Q145.8 35.8 145.2 35.2Q144.6 34.5 143.5 34.1Q142.4 33.7 140.8 33.3L139.9 33.2Q137.3 32.6 135.5 31.7Q133.6 30.8 132.6 29.4Q131.6 27.9 131.6 25.6Q131.6 23.3 132.7 21.7Q133.8 20.1 135.8 19.2Q137.8 18.3 140.5 18.3Q143.2 18.3 145.3 19.2Q147.4 20.1 148.7 22Q149.9 23.8 149.9 26.5V27.6H145.2V26.5Q145.2 25.1 144.6 24.2Q144.1 23.3 143 22.9Q142 22.5 140.5 22.5Q138.4 22.5 137.3 23.3Q136.3 24.1 136.3 25.5Q136.3 26.4 136.8 27.1Q137.3 27.7 138.3 28.2Q139.2 28.6 140.8 28.9L141.6 29.1Q144.3 29.7 146.3 30.6Q148.3 31.5 149.4 32.9Q150.5 34.4 150.5 36.7Q150.5 39 149.3 40.8Q148.2 42.5 146 43.5Q143.9 44.5 141 44.5ZM154.2 51.2V26.1H158.6V28.3H159.3Q159.9 27.3 161.2 26.5Q162.5 25.6 164.9 25.6Q167.1 25.6 168.9 26.7Q170.7 27.8 171.9 29.8Q173 31.9 173 34.8V35.4Q173 38.3 171.9 40.3Q170.7 42.4 168.9 43.4Q167.1 44.5 164.9 44.5Q163.3 44.5 162.2 44.1Q161.1 43.7 160.4 43.2Q159.8 42.6 159.4 41.9H158.7V51.2ZM163.5 40.5Q165.7 40.5 167.1 39.2Q168.4 37.8 168.4 35.3V34.9Q168.4 32.3 167 30.9Q165.6 29.6 163.5 29.6Q161.5 29.6 160 30.9Q158.6 32.3 158.6 34.9V35.3Q158.6 37.8 160 39.2Q161.5 40.5 163.5 40.5ZM185.3 44.5Q182.6 44.5 180.6 43.4Q178.6 42.2 177.4 40.2Q176.3 38.1 176.3 35.3V34.9Q176.3 32 177.4 30Q178.5 27.9 180.5 26.8Q182.5 25.6 185.2 25.6Q187.8 25.6 189.8 26.8Q191.7 28 192.8 30.1Q193.9 32.1 193.9 34.9V36.4H180.9Q181 38.2 182.3 39.4Q183.6 40.5 185.4 40.5Q187.3 40.5 188.2 39.7Q189.1 38.9 189.6 37.9L193.3 39.8Q192.8 40.8 191.9 41.9Q190.9 43 189.3 43.7Q187.7 44.5 185.3 44.5ZM180.9 33H189.3Q189.1 31.5 188 30.5Q186.9 29.6 185.2 29.6Q183.3 29.6 182.3 30.5Q181.2 31.5 180.9 33ZM206.3 44.5Q203.7 44.5 201.6 43.4Q199.5 42.3 198.3 40.3Q197.1 38.2 197.1 35.3V34.8Q197.1 31.9 198.3 29.9Q199.5 27.8 201.6 26.7Q203.7 25.6 206.3 25.6Q208.9 25.6 210.7 26.5Q212.5 27.4 213.7 29Q214.8 30.6 215.2 32.6L210.8 33.5Q210.6 32.4 210.1 31.5Q209.6 30.7 208.7 30.2Q207.8 29.7 206.4 29.7Q205 29.7 203.9 30.3Q202.9 30.9 202.2 32Q201.6 33.2 201.6 34.9V35.3Q201.6 36.9 202.2 38.1Q202.9 39.3 203.9 39.9Q205 40.5 206.4 40.5Q208.5 40.5 209.5 39.4Q210.6 38.3 210.9 36.6L215.3 37.7Q214.8 39.6 213.7 41.1Q212.5 42.7 210.7 43.6Q208.9 44.5 206.3 44.5Z" fill="var(--text)"/><path d="M228.1 44V18.8H244V22.3H232V29.6H243V33.1H232V40.5H244.2V44ZM248.2 44V18.8H255.6L261.1 41.4H261.6L267.1 18.8H274.5V44H270.7V21.5H270.1L264.6 44H258.1L252.6 21.5H252V44ZM288.3 44.5Q285.4 44.5 283.2 43.5Q281 42.5 279.8 40.5Q278.6 38.6 278.6 35.8V34.9H282.4V35.8Q282.4 38.4 284 39.8Q285.6 41.1 288.3 41.1Q291 41.1 292.3 40Q293.7 38.8 293.7 37Q293.7 35.8 293.1 35.1Q292.4 34.3 291.2 33.9Q290 33.4 288.4 33L287.1 32.7Q284.6 32.1 282.9 31.3Q281.1 30.4 280.1 29Q279.1 27.6 279.1 25.4Q279.1 23.2 280.2 21.6Q281.3 20 283.3 19.2Q285.2 18.3 287.8 18.3Q290.5 18.3 292.5 19.2Q294.6 20.1 295.8 21.9Q297 23.6 297 26.3V27.6H293.1V26.3Q293.1 24.7 292.5 23.7Q291.8 22.7 290.6 22.2Q289.4 21.7 287.8 21.7Q285.5 21.7 284.3 22.7Q283 23.6 283 25.3Q283 26.5 283.5 27.2Q284.1 27.9 285.2 28.4Q286.3 28.9 287.9 29.2L289.2 29.6Q291.7 30.1 293.5 30.9Q295.4 31.8 296.5 33.2Q297.6 34.7 297.6 36.9Q297.6 39.2 296.4 40.9Q295.3 42.6 293.2 43.5Q291.1 44.5 288.3 44.5Z" fill="var(--muted)"/></svg></div>
             <div class="inst-name" id="instName" hidden></div>
             <div class="date" id="date"></div>
           </div>
@@ -3599,7 +3600,7 @@
         </div>
         <div class="edit-bar" id="editBar" role="region" aria-label="Edycja układu panelu" hidden></div>
         <nav class="tabs side" id="tabsNav" aria-label="Zakładki">
-          <button type="button" class="rail-btn" data-rail="toggle" aria-expanded="false" aria-label="Rozwiń menu" title="Menu"><span class="ti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></span><span class="tl">Komp-Dec</span></button>
+          <button type="button" class="rail-btn" data-rail="toggle" aria-expanded="false" aria-label="Rozwiń menu" title="Menu"><span class="ti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></span><span class="tl">DecSpec EMS</span></button>
           <span class="tab-pill" aria-hidden="true"></span>
           <button type="button" class="tab tab-home" id="tabHome" style="display:none;"><span class="ti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h6.5v6.5H4zM13.5 4H20v6.5h-6.5zM4 13.5h6.5V20H4zM13.5 13.5H20V20h-6.5z"/></svg></span><span class="tl"></span><span class="tls"></span></button>
           <button class="tab active" data-tab="main" title="Główny" aria-label="Główny"><span class="ti">${TAB_SVG.main}</span><span class="tl">Główny</span><span class="tls">Główny</span></button>
@@ -5133,7 +5134,7 @@
       w.dataset.k = key;
       w.innerHTML = `
         <div class="sm-card"><div class="sm-q">Jaką masz taryfę?</div><div class="sm-tariff">${tariff}</div>
-          <div class="sm-h">Kupno teraz ${fp(ra.price_buy)} · sprzedaż ${fp(ra.price_sell)}. EMS wykrył taryfę sam; zmienisz ją w konfiguracji integracji (Ustawienia → Urządzenia i usługi → EMS komp-dec → Konfiguruj).</div></div>
+          <div class="sm-h">Kupno teraz ${fp(ra.price_buy)} · sprzedaż ${fp(ra.price_sell)}. EMS wykrył taryfę sam; zmienisz ją w konfiguracji integracji (Ustawienia → Urządzenia i usługi → DecSpec EMS → Konfiguruj).</div></div>
         <div class="sm-card"><div class="sm-q">Sprzedawać energię z baterii w drogich godzinach?</div>
           <div class="sm-h">Tak: EMS sprzeda tylko tyle, ile opłaca się sprzedać, i zostawi rezerwę na noc. Nie: bateria służy wyłącznie domowi, a do sieci idzie sama nadwyżka z PV.</div>${seg('sell_enabled')}</div>
         <div class="sm-card"><div class="sm-q">Ładować baterię z sieci, gdy prąd jest tani?</div>
@@ -7220,11 +7221,11 @@
     return MINI_SHEET;
   };
   class BmsMini extends BmsPanel {
-    static getStubConfig() { return { title: 'Centrum Energii' }; }
+    static getStubConfig() { return { title: 'DecSpec EMS' }; }
     getCardSize() { return 6; }
     getGridOptions() { return { columns: 12, rows: 'auto', min_columns: 6 }; }
     setConfig(config) {
-      this._config = Object.assign({ title: 'Centrum Energii', show_flow: true, show_strip: true, show_summary: true }, config || {});
+      this._config = Object.assign({ title: 'DecSpec EMS', show_flow: true, show_strip: true, show_summary: true }, config || {});
       this._miniKey = null;
       if (this._hass && this.shadowRoot) this._miniDraw();
     }
@@ -7254,9 +7255,9 @@
     }
     _miniDraw() {
       const box = this.shadowRoot && this.shadowRoot.getElementById('miniBox'); if (!box || !this._hass) return;
-      const cfg = this._config || { title: 'Centrum Energii', show_flow: true, show_strip: true, show_summary: true };
+      const cfg = this._config || { title: 'DecSpec EMS', show_flow: true, show_strip: true, show_summary: true };
       if (!this._hass.states[this._eid('sensor', 'plan_view')] && !this._hass.states[this._eid('sensor', 'reserve_soc')] && !isFinite(this._num('soc', NaN))) {
-        const html = '<div class="chart-card mini"><div class="mini-empty">Brak danych EMS — sprawdź, czy integracja „EMS komp-dec” jest uruchomiona.</div></div>';
+        const html = '<div class="chart-card mini"><div class="mini-empty">Brak danych EMS — sprawdź, czy integracja „DecSpec EMS” jest uruchomiona.</div></div>';
         if (this._miniKey !== html) { this._miniKey = html; box.innerHTML = html; } return;
       }
       const o = this._flowNow(), m = this._homeModel(o), pvA = this._pvAttrs(), rows = Array.isArray(pvA.table) ? pvA.table : [];
@@ -7307,8 +7308,8 @@
         <div class="mini-leg"><span><b style="background:${cmap.grid}"></b>z sieci</span><span><b style="background:${cmap.sell}"></b>sprzedaż</span><span><b style="background:${cmap.pv}"></b>PV</span><span><b style="background:${cmap.home}"></b>bateria → dom</span><span>wysokość = planowany SOC · dziś: dotąd / prognoza na cały dzień</span></div>`;
       const sum = cfg.show_summary === false ? '' : (this._planSummaryHtml(rows) || '<div class="ps"><div class="ps-h">🧭 Co EMS planuje na najbliższe 24 h</div><div class="ps-n">Plan jeszcze nie jest policzony albo brakuje danych (SOC, prognozy).</div></div>');
       const sub = [m.battTxt, m.pace].filter(Boolean).join(' · ');
-      box.innerHTML = `<div class="chart-card mini" ${nav ? 'data-nav="1" role="link" tabindex="0"' : ''} aria-label="${E(cfg.title || 'Centrum Energii')}">
-        <div class="mini-h"><span class="mini-t">${E(cfg.title || 'Centrum Energii')}</span><span class="mini-sub">${E(sub)}</span></div>
+      box.innerHTML = `<div class="chart-card mini" ${nav ? 'data-nav="1" role="link" tabindex="0"' : ''} aria-label="${E(cfg.title || 'DecSpec EMS')}">
+        <div class="mini-h"><span class="mini-t">${E(cfg.title || 'DecSpec EMS')}</span><span class="mini-sub">${E(sub)}</span></div>
         ${flowSvg}${strip}${sum}</div>`;
     }
   }
@@ -7340,7 +7341,7 @@
       const d = this._whenData();
       const kwh = (v) => this._fx(Number(v) || 0, 1);
       let sub = '', body = '';
-      if (!d) body = '<div class="mini-empty">Brak danych EMS — sprawdź, czy integracja „EMS komp-dec” jest uruchomiona.</div>';
+      if (!d) body = '<div class="mini-empty">Brak danych EMS — sprawdź, czy integracja „DecSpec EMS” jest uruchomiona.</div>';
       else {
         const a = d.a;
         sub = d.stale ? 'dane nieaktualne' : `${Number(a.surplus_kw) >= 0.3 ? 'słońce +' + kwh(a.surplus_kw) + ' kW' : 'bez nadwyżki słońca'} · bateria ${kwh(a.spare_kwh)} kWh`;
@@ -7356,10 +7357,10 @@
   // ======================= WIDOK NA TABLET NA ŚCIANIE (bms-tablet-card) =======================
   // Na widok typu „panel”: duży poziom baterii, co EMS robi teraz i dziś (po jednym zdaniu), moce i co można włączyć.
   class BmsTablet extends BmsWhen {
-    static getStubConfig() { return { title: 'Centrum Energii' }; }
+    static getStubConfig() { return { title: 'DecSpec EMS' }; }
     getCardSize() { return 12; }
     getGridOptions() { return { columns: 'full', rows: 'auto' }; }
-    setConfig(config) { this._config = Object.assign({ title: 'Centrum Energii' }, config || {}); this._miniKey = null; if (this._hass && this.shadowRoot) this._miniDraw(); }
+    setConfig(config) { this._config = Object.assign({ title: 'DecSpec EMS' }, config || {}); this._miniKey = null; if (this._hass && this.shadowRoot) this._miniDraw(); }
     connectedCallback() { this._whenTimer = setInterval(() => { if (this._hass) this._miniDraw(); }, 10000); }   // zegar
     _tbFull() {
       try {
@@ -7373,12 +7374,12 @@
         this._tbInit = true;
         box.addEventListener('click', (ev) => { if (ev.target.closest && ev.target.closest('.tb-full')) { ev.stopPropagation(); this._tbFull(); } });
       }
-      const E = bmsEsc, title = String((this._config && this._config.title) || 'Centrum Energii');
+      const E = bmsEsc, title = String((this._config && this._config.title) || 'DecSpec EMS');
       const pv = this._hass.states[this._eid('sensor', 'plan_view')], pa = (pv && pv.attributes) || {}, d = this._whenData();
       const socRaw = this._num('soc', NaN), now = new Date(), two = (n) => String(n).padStart(2, '0');
       const kw = (w) => (Math.abs(w) < 1000 ? Math.round(Math.abs(w)) + ' W' : (Math.abs(w) / 1000).toFixed(1).replace('.', ',') + ' kW');
       let body;
-      if (!pv && !d && !isFinite(socRaw)) body = '<div class="chart-card mini"><div class="mini-empty">Brak danych EMS — sprawdź, czy integracja „EMS komp-dec” jest uruchomiona.</div></div>';
+      if (!pv && !d && !isFinite(socRaw)) body = '<div class="chart-card mini"><div class="mini-empty">Brak danych EMS — sprawdź, czy integracja „DecSpec EMS” jest uruchomiona.</div></div>';
       else {
         const o = this._flowNow(), m = this._homeModel(o), soc = isFinite(socRaw) ? Math.max(0, Math.min(100, socRaw)) : null;
         const c = 2 * Math.PI * 88, col = o.batt > m.TH ? 'var(--green)' : (o.batt < -m.TH ? 'var(--orange)' : 'var(--accent)');
@@ -7416,15 +7417,15 @@
     setTimeout(defineCards, 8000);                  // zapas: gdyby strona HA nazwała swój element inaczej
   } else defineCards();
   if (!window.customCards.some(c => c && c.type === 'bms-panel-card')) {
-    window.customCards.push({ type: 'bms-panel-card', name: 'Centrum Energii', description: 'EMS Panel', preview: true });
+    window.customCards.push({ type: 'bms-panel-card', name: 'DecSpec EMS', description: 'EMS Panel', preview: true });
   }
   if (!window.customCards.some(c => c && c.type === 'bms-mini-card')) {
-    window.customCards.push({ type: 'bms-mini-card', name: 'Centrum Energii — mała karta', description: 'Bateria, moce i plan EMS na najbliższe 24 h', preview: true });
+    window.customCards.push({ type: 'bms-mini-card', name: 'DecSpec EMS — mała karta', description: 'Bateria, moce i plan EMS na najbliższe 24 h', preview: true });
   }
   if (!window.customCards.some(c => c && c.type === 'bms-tablet-card')) {
-    window.customCards.push({ type: 'bms-tablet-card', name: 'Centrum Energii — tablet na ścianę', description: 'Duży widok: bateria, plan jednym zdaniem i co można teraz włączyć (na widok typu „panel”)', preview: false });
+    window.customCards.push({ type: 'bms-tablet-card', name: 'DecSpec EMS — tablet na ścianę', description: 'Duży widok: bateria, plan jednym zdaniem i co można teraz włączyć (na widok typu „panel”)', preview: false });
   }
   if (!window.customCards.some(c => c && c.type === 'bms-when-card')) {
-    window.customCards.push({ type: 'bms-when-card', name: 'Centrum Energii — kiedy włączyć', description: 'Dla domowników: czy teraz warto włączyć zmywarkę, pralkę lub suszarkę', preview: true });
+    window.customCards.push({ type: 'bms-when-card', name: 'DecSpec EMS — kiedy włączyć', description: 'Dla domowników: czy teraz warto włączyć zmywarkę, pralkę lub suszarkę', preview: true });
   }
 })();

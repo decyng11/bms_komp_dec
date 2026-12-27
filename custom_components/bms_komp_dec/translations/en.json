@@ -2,7 +2,7 @@
   "config": {
     "step": {
       "user": {
-        "title": "Add to EMS komp-dec",
+        "title": "Add to DecSpec EMS",
         "description": "What do you want to add?",
         "menu_options": {
           "wizard": "Wizard: inverter + planner in one go (recommended)",
@@ -13,7 +13,7 @@
         }
       },
       "bms": {
-        "title": "EMS komp-dec",
+        "title": "DecSpec EMS",
         "description": "Select the source entities. Empty = defaults.",
         "data": {
           "soc": "Battery SOC entity",
@@ -109,7 +109,7 @@
         }
       },
       "reconfigure": {
-        "title": "EMS komp-dec reconfiguration",
+        "title": "DecSpec EMS reconfiguration",
         "description": "Change entities and parameters. Saving reloads the integration (no need to remove it).",
         "data": {
           "soc": "Battery SOC entity",
@@ -176,7 +176,7 @@
         }
       },
       "wizard": {
-        "title": "EMS komp-dec wizard",
+        "title": "DecSpec EMS wizard",
         "description": "The wizard adds the inverter, waits for its entities to appear, matches them to the planner and saves everything. Writing to the inverter and auto-apply stay off until you enable them.",
         "data": {
           "connection": "Where should the inverter data come from?"
@@ -415,7 +415,7 @@
       }
     },
     "abort": {
-      "single_instance_allowed": "EMS komp-dec is already configured.",
+      "single_instance_allowed": "DecSpec EMS is already configured.",
       "reconfigure_successful": "Configuration saved, integration reloaded.",
       "unknown": "Unknown error.",
       "already_configured_device": "An inverter with this address is already added.",
@@ -447,7 +447,7 @@
   "options": {
     "step": {
       "init": {
-        "title": "EMS komp-dec settings",
+        "title": "DecSpec EMS settings",
         "description": "Change entities and parameters. Saving reloads the integration (no need to remove it).",
         "data": {
           "soc": "Battery SOC entity",

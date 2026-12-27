@@ -6,7 +6,7 @@ let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m);
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const ST = { version: '0.9.5', time: '2026-11-18T16:30:00+01:00', summary: { errors: 0, warnings: 0, ok: 1 }, commands: [],
   groups: [{ name: 'Falownik i połączenie', checks: [{ id: 'live_soc', title: 'SOC baterii', status: 'ok', detail: '80 %', fix: '' }] }] };
-const REP = { text: 'EMS komp-dec 0.9.5.5 — raport diagnostyczny 2026-11-18T17:00:00+01:00\nFalownik: deye\n\n== Auto-stosowanie\n"why": "przesunięcie o 6.0 h <img src=x onerror=window.__pwn=1>"\nbrama x.x.x.x',
+const REP = { text: 'DecSpec EMS 0.9.5.5 — raport diagnostyczny 2026-11-18T17:00:00+01:00\nFalownik: deye\n\n== Auto-stosowanie\n"why": "przesunięcie o 6.0 h <img src=x onerror=window.__pwn=1>"\nbrama x.x.x.x',
   filename: 'ems-raport-20261118-1700.txt', summary: { errors: 0, warnings: 0, log_lines: 12 } };
 
 async function setup(b, opts) {

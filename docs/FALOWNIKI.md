@@ -1,10 +1,10 @@
-# Falowniki w EMS komp-dec: jak dodać każdy z nich
+# Falowniki w DecSpec EMS: jak dodać każdy z nich
 
 Ten dokument powstaje z tych samych plików, z których korzysta formularz w programie.
 
 ## Wspólne kroki
 
-**Home Assistant:** Ustawienia → Urządzenia i usługi → Dodaj integrację → EMS komp-dec → „Falownik przez Wi-Fi: wybierz markę”. Przy pierwszej instalacji: „Kreator”.
+**Home Assistant:** Ustawienia → Urządzenia i usługi → Dodaj integrację → DecSpec EMS → „Falownik przez Wi-Fi: wybierz markę”. Przy pierwszej instalacji: „Kreator”.
 
 **Wersja bez Home Assistanta (Raspberry, Proxmox):** Ustawienia → Falownik i serwer → „1. Falownik”.
 

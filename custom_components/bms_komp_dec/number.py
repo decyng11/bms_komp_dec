@@ -1,4 +1,4 @@
-"""Numbers for EMS komp-dec."""
+"""Numbers for DecSpec EMS."""
 from __future__ import annotations
 
 from homeassistant.components.number import NumberEntity

@@ -80,7 +80,7 @@ def unpack(blob: bytes) -> dict[str, Any]:
     except (zlib.error, UnicodeDecodeError, json.JSONDecodeError) as err:
         raise ValueError("To nie jest kopia EMS albo plik jest uszkodzony") from err
     if not isinstance(data, dict) or data.get("format") != FORMAT or not isinstance(data.get("parts"), dict):
-        raise ValueError("To nie jest kopia EMS komp-dec")
+        raise ValueError("To nie jest kopia DecSpec EMS")
     if data.get("schema") != SCHEMA:
         raise ValueError("Kopia pochodzi z nowszej wersji EMS. Najpierw zaktualizuj integrację.")
     if data.get("sha256") != _digest(data["parts"]):

@@ -19,7 +19,7 @@ from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-PDF = os.path.join(HERE, "Instrukcja_EMS_komp-dec.pdf")
+PDF = os.path.join(HERE, "Instrukcja_DecSpec_EMS.pdf")
 BASE_PAGES = 14
 FONT_DIR = "/usr/share/fonts/truetype/dejavu"
 GREEN = colors.HexColor("#0b6e4f")
@@ -59,7 +59,7 @@ def footer(canvas, doc):
     canvas.line(20 * mm, 15 * mm, A4[0] - 20 * mm, 15 * mm)
     canvas.setFont("DejaVu", 8)
     canvas.setFillColor(MUTED)
-    canvas.drawString(20 * mm, 10.5 * mm, "EMS komp-dec · instrukcja użytkownika")
+    canvas.drawString(20 * mm, 10.5 * mm, "DecSpec EMS · instrukcja użytkownika")
     canvas.drawRightString(A4[0] - 20 * mm, 10.5 * mm, f"strona {BASE_PAGES + doc.page}")
     canvas.restoreState()
 
@@ -143,7 +143,7 @@ def story():
 def main() -> None:
     buf = io.BytesIO()
     doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=20 * mm, rightMargin=20 * mm, topMargin=18 * mm, bottomMargin=22 * mm,
-                            title="EMS komp-dec — instrukcja użytkownika", author="Komp-Dec")
+                            title="DecSpec EMS — instrukcja użytkownika", author="DecSpec EMS")
     doc.build(story(), onFirstPage=footer, onLaterPages=footer)
     base = PdfReader(PDF)
     out = PdfWriter()
@@ -152,7 +152,7 @@ def main() -> None:
     extra = PdfReader(io.BytesIO(buf.getvalue()))
     for page in extra.pages:
         out.add_page(page)
-    out.add_metadata({"/Title": "EMS komp-dec — instrukcja użytkownika", "/Author": "Komp-Dec"})
+    out.add_metadata({"/Title": "DecSpec EMS — instrukcja użytkownika", "/Author": "DecSpec EMS"})
     tmp = PDF + ".tmp"
     with open(tmp, "wb") as fh:
         out.write(fh)

@@ -1,4 +1,4 @@
-"""Config flow for EMS komp-dec."""
+"""Config flow for DecSpec EMS."""
 from __future__ import annotations
 
 import asyncio
@@ -616,7 +616,7 @@ class BmsConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             elif (e := validate_input(flat)):
                 errors = e
             if not errors:
-                return self.async_create_entry(title="EMS komp-dec", data=clean({**_STATIC_DEFAULTS, **flat}))
+                return self.async_create_entry(title="DecSpec EMS", data=clean({**_STATIC_DEFAULTS, **flat}))
             defaults = {**defaults, **flat}
         found = self._detect_solarman()
         if found:
@@ -641,7 +641,7 @@ class BmsConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             errors = validate_input(user_input)
             if not errors:
-                return self.async_create_entry(title="EMS komp-dec", data=clean(user_input))
+                return self.async_create_entry(title="DecSpec EMS", data=clean(user_input))
             defaults = {**defaults, **user_input}
 
         return self.async_show_form(

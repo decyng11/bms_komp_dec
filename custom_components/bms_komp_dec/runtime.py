@@ -1,4 +1,4 @@
-"""Rdzeń logiki EMS komp-dec.
+"""Rdzeń logiki DecSpec EMS.
 
 Zawiera: wykonywanie komend na falowniku (z odczytem zwrotnym), harmonogram (dni tygodnia,
 święta), zabezpieczenia sprzedaży, reakcję na niskie/ujemne ceny RCE, sprawdzanie

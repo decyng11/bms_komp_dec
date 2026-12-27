@@ -2,7 +2,7 @@
   "config": {
     "step": {
       "user": {
-        "title": "Dodaj do EMS komp-dec",
+        "title": "Dodaj do DecSpec EMS",
         "description": "Co chcesz dodać?",
         "menu_options": {
           "wizard": "Kreator: falownik + planer w jednym (zalecane)",
@@ -13,7 +13,7 @@
         }
       },
       "bms": {
-        "title": "EMS komp-dec",
+        "title": "DecSpec EMS",
         "description": "Podaj encje źródłowe. Puste = wartości domyślne.",
         "data": {
           "soc": "Encja SOC baterii",
@@ -109,7 +109,7 @@
         }
       },
       "reconfigure": {
-        "title": "Rekonfiguracja EMS komp-dec",
+        "title": "Rekonfiguracja DecSpec EMS",
         "description": "Zmień encje i parametry. Zmiana przeładuje integrację (bez usuwania).",
         "data": {
           "soc": "Encja SOC baterii",
@@ -176,7 +176,7 @@
         }
       },
       "wizard": {
-        "title": "Kreator EMS komp-dec",
+        "title": "Kreator DecSpec EMS",
         "description": "Kreator doda falownik, poczeka aż jego encje się pojawią, dopasuje je do planera i zapisze całość. Zapis do falownika i „Auto-stosowanie” zostają wyłączone, dopóki ich sam nie włączysz.",
         "data": {
           "connection": "Skąd mają pochodzić dane falownika?"
@@ -415,7 +415,7 @@
       }
     },
     "abort": {
-      "single_instance_allowed": "Integracja EMS komp-dec jest już skonfigurowana.",
+      "single_instance_allowed": "Integracja DecSpec EMS jest już skonfigurowana.",
       "reconfigure_successful": "Konfiguracja zapisana, integracja przeładowana.",
       "unknown": "Nieznany błąd.",
       "already_configured_device": "Falownik o tym adresie jest już dodany.",
@@ -447,7 +447,7 @@
   "options": {
     "step": {
       "init": {
-        "title": "Konfiguracja EMS komp-dec",
+        "title": "Konfiguracja DecSpec EMS",
         "description": "Zmień encje i parametry. Zmiana przeładuje integrację (bez usuwania).",
         "data": {
           "soc": "Encja SOC baterii",

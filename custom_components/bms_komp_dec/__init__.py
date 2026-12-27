@@ -1,4 +1,4 @@
-"""EMS komp-dec integration."""
+"""DecSpec EMS integration."""
 from __future__ import annotations
 
 import asyncio
@@ -268,7 +268,7 @@ def _as_bool(value: Any) -> bool | None:
 def _need_runtime(hass: HomeAssistant) -> BmsRuntime:
     rt = _get_runtime(hass)
     if rt is None:
-        raise HomeAssistantError("EMS komp-dec nie jest jeszcze uruchomiony")
+        raise HomeAssistantError("DecSpec EMS nie jest jeszcze uruchomiony")
     return rt
 
 
@@ -1111,6 +1111,8 @@ def _register_services(hass: HomeAssistant) -> None:
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if is_inverter_entry(entry):                 # falownik dodany bezpośrednio (bez ha-solarman)
         return await async_setup_inverter_entry(hass, entry)
+    if entry.title in ("EMS komp-dec", "BMS komp-dec"):          # nazwa sprzed 0.9.6.18; własnej nazwy użytkownika nie ruszamy
+        hass.config_entries.async_update_entry(entry, title="DecSpec EMS")
     _cleanup_legacy_entities(hass)
     entry.async_on_unload(flush_stores)          # pierwszy na liście = wykonany ostatni, gdy nic już nie zmienia stanu
 
@@ -1208,7 +1210,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         async_track_time_change(hass, _daily_suggest, hour=_SUGGEST_HOUR, minute=0, second=0)
     )
 
-    runtime.log.add("system", f"EMS komp-dec {VERSION} uruchomiony ({len(SCHEDULE_RULES)} reguł harmonogramu)")
+    runtime.log.add("system", f"DecSpec EMS {VERSION} uruchomiony ({len(SCHEDULE_RULES)} reguł harmonogramu)")
     return True
 
 

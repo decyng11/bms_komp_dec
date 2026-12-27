@@ -1,4 +1,4 @@
-"""Zastępniki dwóch zależności aiobmsble (plik EMS komp-dec, nie część oryginału).
+"""Zastępniki dwóch zależności aiobmsble (plik DecSpec EMS, nie część oryginału).
 
 Integracja nie może wymagać pakietów z pip: nieudana instalacja zatrzymałaby cały EMS, także bez baterii BMS.
 Home Assistant ma `bleak` i `bleak-retry-connector`; w wersji samodzielnej bywa sam `bleak` z Debiana.

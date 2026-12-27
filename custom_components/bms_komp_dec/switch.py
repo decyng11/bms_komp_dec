@@ -1,4 +1,4 @@
-"""Switches for EMS komp-dec."""
+"""Switches for DecSpec EMS."""
 from __future__ import annotations
 
 import logging

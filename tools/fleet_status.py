@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Zbiorczy status instalacji EMS komp-dec — Twojej i znajomych — na jednej stronie.
+"""Zbiorczy status instalacji DecSpec EMS — Twojej i znajomych — na jednej stronie.
 
 Narzędzie jest poza integracją (nie instaluje się go w Home Assistancie). Uruchamiasz je u siebie (komputer, serwer, Raspberry),
 a ono odpytuje po sieci (np. Tailscale) kolejne instalacje o dwa czujniki EMS i pokazuje: co u kogo „dziś nie działa”,
@@ -108,7 +108,7 @@ def _get_state(base: str, entity: str, token: str, timeout: float, opener=None) 
         if err.code in (401, 403):
             raise FetchError("token odrzucony (401/403) — sprawdź, czy token jest aktualny") from None
         if err.code == 404:
-            raise FetchError(f"brak encji {entity} (nie ma EMS komp-dec albo inna nazwa czujnika)") from None
+            raise FetchError(f"brak encji {entity} (nie ma DecSpec EMS albo inna nazwa czujnika)") from None
         raise FetchError(f"HTTP {err.code}") from None
     except urllib.error.URLError as err:
         raise FetchError(f"brak połączenia ({type(err.reason).__name__ if not isinstance(err.reason, str) else err.reason})") from None
@@ -186,7 +186,7 @@ def check_all(insts: list[dict[str, Any]], opener=None) -> list[dict[str, Any]]:
 # ------------------------------------------------------------------ widoki
 def render_text(results: list[dict[str, Any]]) -> str:
     rows = sorted(results, key=lambda r: STATUS_RANK.get(r["status"], 9))
-    lines = [f"Status instalacji EMS komp-dec — {datetime.now().strftime('%Y-%m-%d %H:%M')}", ""]
+    lines = [f"Status instalacji DecSpec EMS — {datetime.now().strftime('%Y-%m-%d %H:%M')}", ""]
     for r in rows:
         head = f"{STATUS_ICON.get(r['status'], '?')} {r['name']}"
         if r["status"] == "offline":
@@ -245,13 +245,13 @@ def render_html(results: list[dict[str, Any]]) -> str:
             ".card.ok{border-left-color:#30d158}.card.warn{border-left-color:#ff9f0a}.card.error{border-left-color:#ff453a}.card.info{border-left-color:#0a84ff}"
             ".card h2{font-size:16px;margin:0 0 6px}.card ul{margin:6px 0;padding-left:18px}.muted,.time{color:var(--mut);font-size:13px;margin:4px 0}"
             "</style></head><body>"
-            f"<h1>Status instalacji EMS komp-dec <span class=\"muted\">· {esc(now)}</span></h1>"
+            f"<h1>Status instalacji DecSpec EMS <span class=\"muted\">· {esc(now)}</span></h1>"
             f"<div class=\"grid\">{''.join(cards)}</div></body></html>")
 
 
 # ------------------------------------------------------------------ wejście
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="Zbiorczy status instalacji EMS komp-dec (tylko odczyt).")
+    ap = argparse.ArgumentParser(description="Zbiorczy status instalacji DecSpec EMS (tylko odczyt).")
     ap.add_argument("config", help="plik JSON z listą instalacji (nazwa, adres, token)")
     ap.add_argument("--html", metavar="PLIK", help="zapisz stronę HTML zamiast tabeli w terminalu")
     ap.add_argument("--json", action="store_true", help="wypisz wynik jako JSON")

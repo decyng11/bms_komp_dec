@@ -60,7 +60,7 @@ class _Base:
     @property
     def device_info(self) -> dict[str, Any]:
         if self._bid == "sum":
-            return {"identifiers": {(DOMAIN, "bat_sum")}, "name": "BMS razem", "manufacturer": "komp-dec", "model": "Suma baterii"}
+            return {"identifiers": {(DOMAIN, "bat_sum")}, "name": "BMS razem", "manufacturer": "DecSpec", "model": "Suma baterii"}
         b = self._mgr.bats.get(self._bid)
         i = b.info if b else {}
         out = {"identifiers": {(DOMAIN, f"bat_{self._bid}")}, "name": f"BMS {b.cfg['name'] if b else ''}".strip(), "manufacturer": i.get("maker") or "BMS",

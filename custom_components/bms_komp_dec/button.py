@@ -1,4 +1,4 @@
-"""Buttons for EMS komp-dec."""
+"""Buttons for DecSpec EMS."""
 from __future__ import annotations
 
 import logging

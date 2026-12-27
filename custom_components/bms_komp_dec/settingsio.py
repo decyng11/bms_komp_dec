@@ -45,7 +45,7 @@ def parse(data: Any) -> dict[str, Any]:
         except ValueError as err:
             raise ValueError("To nie jest poprawny plik JSON") from err
     if not isinstance(data, dict) or data.get("format") != FORMAT:
-        raise ValueError("To nie jest plik ustawień EMS komp-dec")
+        raise ValueError("To nie jest plik ustawień DecSpec EMS")
     if data.get("schema") != 1:
         raise ValueError("Plik pochodzi z nowszej wersji formatu — zaktualizuj integrację")
     if len(json.dumps(data)) > MAX_BYTES:

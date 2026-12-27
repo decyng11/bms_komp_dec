@@ -1,5 +1,5 @@
 /**
- * EMS Centrum Energii — moduł „Baterie BMS”: zakładka z bateriami (ogniwa, temperatury, stan), dodawanie i wykresy w zakładce Wykresy.
+ * EMS DecSpec EMS — moduł „Baterie BMS”: zakładka z bateriami (ogniwa, temperatury, stan), dodawanie i wykresy w zakładce Wykresy.
  * Ładowany na żądanie przez bms-panel.js (kontrakt modułu: 1). Nie dodawaj tego pliku do zasobów dashboardu ręcznie.
  * Dane liczy integracja (usługa bms_komp_dec.batteries). Panel niczego do baterii nie wysyła.
  */

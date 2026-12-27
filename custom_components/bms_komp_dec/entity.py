@@ -1,4 +1,4 @@
-"""Base entity for EMS komp-dec."""
+"""Base entity for DecSpec EMS."""
 from __future__ import annotations
 from homeassistant.helpers.entity import Entity
 

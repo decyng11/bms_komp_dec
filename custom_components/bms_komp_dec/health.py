@@ -243,7 +243,7 @@ def health_check(rt) -> dict[str, Any]:
         checks.append(_chk("direct_write", "Zapis do falownika", "error",
                            f"Falownik „{names}” (połączony bezpośrednio) ma wyłączony zapis — komendy i harmonogram EMS "
                            f"nie zmienią jego ustawień ({', '.join(e for e, _n in blocked)}).",
-                           "Ustawienia → Urządzenia i usługi → EMS komp-dec → wpis falownika → Konfiguruj → zaznacz „Zezwól na zapis do falownika”."))
+                           "Ustawienia → Urządzenia i usługi → DecSpec EMS → wpis falownika → Konfiguruj → zaznacz „Zezwól na zapis do falownika”."))
     # nazwy opcji select (Deye)
     for role, kinds in ((("work_mode", ("export", "zero")), ("tou_select", ("tou_off", "tou_on"))) if brand == brands.DEYE else ()):
         eid = rt.eid(role)
@@ -400,7 +400,7 @@ def health_check(rt) -> dict[str, Any]:
     miss = [k for k, _ in TIMES if hass.states.get(find_eid(hass, "time", k)) is None]
     checks.append(_chk("times", "Godziny harmonogramu", "ok" if not miss else "error",
                        "wszystkie encje czasu istnieją" if not miss else "brak: " + ", ".join(miss),
-                       "" if not miss else "Przeładuj integrację (Ustawienia → Urządzenia i usługi → EMS komp-dec → ⋮ → Przeładuj)."))
+                       "" if not miss else "Przeładuj integrację (Ustawienia → Urządzenia i usługi → DecSpec EMS → ⋮ → Przeładuj)."))
 
     # --- kolizja okien: ładowanie z sieci i sprzedaż z baterii nie mogą trwać jednocześnie
     try:

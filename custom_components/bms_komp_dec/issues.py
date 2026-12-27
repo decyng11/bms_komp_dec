@@ -123,7 +123,7 @@ def _write(rt, now: datetime) -> list[dict[str, Any]]:
     names = ", ".join(dict.fromkeys(n for _e, n in blocked))
     return [_issue("write_blocked", "error", "Zapis do falownika jest wyłączony",
                    f"Falownik „{names}” (połączony bezpośrednio) nie przyjmie komend EMS.",
-                   "Ustawienia → Urządzenia i usługi → EMS komp-dec → wpis falownika → Konfiguruj → zaznacz „Zezwól na zapis do falownika”.")]
+                   "Ustawienia → Urządzenia i usługi → DecSpec EMS → wpis falownika → Konfiguruj → zaznacz „Zezwól na zapis do falownika”.")]
 
 
 def _windows(rt, now: datetime) -> list[dict[str, Any]]:

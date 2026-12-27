@@ -24,7 +24,7 @@ async def main():
     out = await DG.async_build_report(rt)
     txt = out["text"]
     check("raport: struktura odpowiedzi (tekst, nazwa pliku, podsumowanie)", set(out) == {"text", "filename", "summary"} and out["filename"].startswith("ems-raport-") and out["filename"].endswith(".txt"), list(out))
-    check("raport: wersja integracji i nagłówek", f"EMS komp-dec {C.VERSION}" in txt and "raport diagnostyczny" in txt)
+    check("raport: wersja integracji i nagłówek", f"DecSpec EMS {C.VERSION}" in txt and "raport diagnostyczny" in txt)
     check("raport: sekcje plan / auto-stosowanie / ustawienia / konfiguracja / dziennik",
           all(h in txt for h in ("== Plan i propozycje", "== Auto-stosowanie", "== Ustawienia", "== Konfiguracja", "== Dziennik decyzji")), txt[:300])
     check("raport: powód odmowy auto-stosowania i historia są w raporcie", "przekracza limit 4 h" in txt and '"src": "daily"' in txt)

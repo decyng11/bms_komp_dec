@@ -1,6 +1,6 @@
 {
   "domain": "bms_komp_dec",
-  "name": "EMS komp-dec",
+  "name": "DecSpec EMS",
   "after_dependencies": [
     "bluetooth",
     "conversation",

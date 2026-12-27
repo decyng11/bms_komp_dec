@@ -1,4 +1,4 @@
-"""Constants for EMS komp-dec integration."""
+"""Constants for DecSpec EMS integration."""
 DOMAIN = "bms_komp_dec"
 VERSION = "0.9.6.18"
 

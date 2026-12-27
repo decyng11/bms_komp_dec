@@ -1,4 +1,4 @@
-"""Data coordinator for EMS komp-dec."""
+"""Data coordinator for DecSpec EMS."""
 from __future__ import annotations
 
 import logging

@@ -11,10 +11,10 @@ for p in sorted(D.glob("ems_*.yaml")):
 brands += yaml.safe_load((D / "marki.yaml").read_text(encoding="utf-8"))["marki"]
 brands.sort(key=lambda b: b["label"].lower())
 con = lambda b: {"transport": "modbus_tcp", "port": 502, "slave": 1, **(b.get("connect") or {})}  # noqa: E731
-out = ["# Falowniki w EMS komp-dec: jak dodać każdy z nich", "",
+out = ["# Falowniki w DecSpec EMS: jak dodać każdy z nich", "",
        "Ten dokument powstaje z tych samych plików, z których korzysta formularz w programie.", "",
        "## Wspólne kroki", "",
-       "**Home Assistant:** Ustawienia → Urządzenia i usługi → Dodaj integrację → EMS komp-dec → „Falownik przez Wi-Fi: wybierz markę”. Przy pierwszej instalacji: „Kreator”.", "",
+       "**Home Assistant:** Ustawienia → Urządzenia i usługi → Dodaj integrację → DecSpec EMS → „Falownik przez Wi-Fi: wybierz markę”. Przy pierwszej instalacji: „Kreator”.", "",
        "**Wersja bez Home Assistanta (Raspberry, Proxmox):** Ustawienia → Falownik i serwer → „1. Falownik”.", "",
        "1. Przygotuj falownik według opisu jego marki (niżej).",
        "2. Podaj adres IP i użyj rozpoznawania po adresie (w Home Assistant pozycja „Rozpoznaj sam po adresie IP”) albo wybierz markę z listy. Port, rodzaj połączenia i numer urządzenia wpiszą się same.",

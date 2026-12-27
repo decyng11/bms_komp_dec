@@ -1,4 +1,4 @@
-"""Time entities for EMS komp-dec."""
+"""Time entities for DecSpec EMS."""
 from __future__ import annotations
 from datetime import time as dt_time
 from homeassistant.components.time import TimeEntity

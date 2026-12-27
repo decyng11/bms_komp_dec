@@ -1,5 +1,5 @@
 /**
- * EMS Centrum Energii — moduł „Więcej”: kopia systemu, strażnik falownika (zmiany poza EMS, czarna skrzynka), słońce i chmury, rekordy.
+ * EMS DecSpec EMS — moduł „Więcej”: kopia systemu, strażnik falownika (zmiany poza EMS, czarna skrzynka), słońce i chmury, rekordy.
  * Ładowany na żądanie przez bms-panel.js (kontrakt modułu: 1). Nie dodawaj tego pliku do zasobów dashboardu ręcznie.
  * Dane i wszystkie decyzje liczy integracja (usługi backup_*, inverter_watch_*, blackbox_*, solar_sense_*, records_get).
  */

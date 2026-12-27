@@ -1,6 +1,7 @@
-# EMS komp-dec 0.9.6.18
+# DecSpec EMS 0.9.6.18
 
 ## Nowe
+- **Nowa nazwa: DecSpec EMS** (wcześniej EMS komp-dec) i nowe logo. Encje, karty i ustawienia mają te same identyfikatory, więc historia i automatyzacje działają dalej.
 - **Baterie BMS** (domyślnie ukryte; włączasz przełącznikiem w Ustawieniach): nowa zakładka z napięciem każdego ogniwa, różnicą ogniw, temperaturami, cyklami i alarmami prosto z baterii. Kilka baterii różnych marek naraz, stan łączny i osobny. **Tylko odczyt.** 56 rodzajów przez Bluetooth, 12 przez kabel USB lub konwerter RS485, a także baterie, które masz już w Home Assistancie. Instrukcja: docs/BATERIE-BMS.md.
 - **Baterie BMS: Gateway i Remote.** EMS stojący przy baterii czyta ją w tle i przekazuje do drugiego EMS przez MQTT. Po zerwaniu połączenia łączy się sam.
 - **Baterie BMS w Home Assistancie:** osobne urządzenie i encje dla każdej baterii, odświeżane co 3 s, z licznikami do panelu Energia. W Wykresach: stan, moc, różnica ogniw, temperatura oraz energia dzień po dniu i miesiącami.

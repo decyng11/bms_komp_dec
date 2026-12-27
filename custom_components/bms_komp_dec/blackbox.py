@@ -125,7 +125,7 @@ class BlackBox:
                 s = "'" + s
             return '"' + s.replace('"', '""') + '"' if any(c in s for c in ';"') else s
 
-        lines = [["Czarna skrzynka EMS komp-dec"], ["Wersja", e.get("version") or ""], ["Zdarzenie", e["title"]], ["Czas", hm(e["ts"], True)], []]
+        lines = [["Czarna skrzynka DecSpec EMS"], ["Wersja", e.get("version") or ""], ["Zdarzenie", e["title"]], ["Czas", hm(e["ts"], True)], []]
         lines += [["Zdarzenia"]] + [[hm(x["ts"]), x["title"], x["text"]] for x in e.get("events") or []] + [[]]
         lines += [["Odczyty"], ["Czas", *(c[1] for c in COLUMNS)]] + [[hm(r[0]), *r[1:]] for r in e["rows"]] + [[]]
         lines += [["Ustawienia falownika w chwili zdarzenia"]] + [[k, v] for k, v in (e.get("settings") or {}).items()] + [[]]

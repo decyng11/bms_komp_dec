@@ -9,5 +9,5 @@ albo wgraj oba pliki).
 
 Pliki pochodza z https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js oraz
 https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js
-i nie sa objete licencja BMS komp-dec - obowiazuje dla nich licencja MIT ich autorow (informacja
+i nie sa objete licencja DecSpec EMS - obowiazuje dla nich licencja MIT ich autorow (informacja
 o licencji jest w naglowku kazdego pliku).

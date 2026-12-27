@@ -1,4 +1,6 @@
-# EMS komp-dec
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg"><img src="assets/logo.svg" width="360" alt="DecSpec EMS"></picture></p>
+
+# DecSpec EMS
 
 Integracja Home Assistanta, która pilnuje, kiedy falownik Deye ma ładować baterię z sieci, kiedy ją oddawać i kiedy blokować ładowanie z paneli. Plan na najbliższą dobę powstaje z cen prądu, prognozy produkcji z paneli i tego, ile dom zwykle zużywa. Do tego jest karta na pulpit: przepływ energii na żywo, plan, bilans w złotych, powiadomienia i dodatkowe urządzenia.
 
@@ -29,11 +31,11 @@ Karta działa tak samo na telefonie, ma jasny i ciemny motyw. Styl wyglądu (Kla
 
 **Wygląd jest per użytkownik Home Assistant.** Styl, motyw (jasny / ciemny) i układ panelu zapisują się na koncie zalogowanego użytkownika HA (dane użytkownika HA — dla każdego, nie tylko administratora), więc ten sam wygląd widzisz na telefonie, tablecie i komputerze, a pozostali domownicy mają własny. Przeglądarka trzyma kopię na szybki start; nowszy zapis wygrywa, a zmianę z innego urządzenia panel pobiera po wejściu na stronę i po powrocie do karty. Pierwsze uruchomienie po aktualizacji wysyła na konto to, co masz już ustawione w tej przeglądarce. Dwóch użytkowników na jednej przeglądarce nie dziedziczy swoich wyglądów. Gdy konto jest niedostępne (np. bardzo stary HA albo chwilowy błąd), wygląd działa i zapisuje się lokalnie — okno 🎨 uczciwie to zaznacza.
 
-**Mała karta do dashboardu.** Obok pełnego panelu możesz dodać małą kartę `custom:bms-mini-card` (w wyborze kart: „Centrum Energii — mała karta”): bateria, moce, pasek planu na 24 h i opis, co EMS planuje na najbliższą dobę (ładowanie z sieci i z PV, sprzedaż, SOC, szacunkowy koszt).
+**Mała karta do dashboardu.** Obok pełnego panelu możesz dodać małą kartę `custom:bms-mini-card` (w wyborze kart: „DecSpec EMS — mała karta”): bateria, moce, pasek planu na 24 h i opis, co EMS planuje na najbliższą dobę (ładowanie z sieci i z PV, sprzedaż, SOC, szacunkowy koszt).
 
 ```yaml
 type: custom:bms-mini-card
-title: Centrum Energii        # opcjonalnie
+title: DecSpec EMS        # opcjonalnie
 navigation_path: /lovelace/ems  # opcjonalnie: klik otwiera ten widok
 show_flow: true               # moce PV / dom / sieć / bateria
 show_strip: true              # pasek planu 24 h
@@ -48,7 +50,7 @@ Plan na 24 godziny ładuje baterię z sieci w najtańszych godzinach, oddaje ją
 
 W zakładce EMS widać wykres planu (SOC, ceny kupna i sprzedaży godzina po godzinie, ładowanie, sprzedaż, szczyt taryfy), zmiany, które plan zakłada w harmonogramie, i przełączniki sprzedaży, ładowania z sieci oraz blokady ładowania z paneli. „Inteligentny harmonogram” po kliknięciu „Zaproponuj” pokazuje każdą decyzję z uzasadnieniem.
 
-<p align="center"><img src="assets/screens/ems_plan.png" width="680" alt="Zakładka EMS: plan na 24 godziny"></p>
+<p align="center"><img src="assets/screens/ems_plan.png" width="680" alt="Zakładka Plan"></p>
 
 Plan sprawdza też sprzedaż w oknach 3, 2 i 1 godziny, planuje mniejszą moc, gdy energii jest mało, i przy każdej zmianie decyzji zapisuje w dzienniku powód. Poprawnie przechodzi zmianę czasu (doby 23 h i 25 h).
 
@@ -68,7 +70,7 @@ Zużycie domu jest liczone z historii zbieranej od zera, osobno dla dni powszedn
 
 Obsługiwane są taryfy strefowe (np. G12w, z weekendami i świętami) oraz ceny dynamiczne godzinowe z RCE i Pstryka. Tabele cen sprzedaży i zakupu pokazują dziś i jutro, najtańsze i najdroższe godziny są zaznaczone kolorem. Ceny w planie są godzinowe.
 
-<p align="center"><img src="assets/screens/wykresy_ceny.png" width="680" alt="Ceny sprzedaży dziś i jutro"></p>
+<p align="center"><img src="assets/screens/wykresy_ceny.png" width="680" alt="Wykresy: przebiegi i ceny"></p>
 
 ## Dzwonek: propozycje i powiadomienia
 
@@ -84,7 +86,7 @@ Powiadomień jest ponad trzydzieści rodzajów (bateria, falownik, ceny i plan, 
 
 Zakładka „Zysk” to krótki przegląd: bilans dziś, w tym miesiącu i łącznie z wykresem z 14 dni, jedna kwota oszczędności za 30 dni (wobec domu z tym samym PV, ale bez baterii) i lista „Co EMS zrobił dziś”. „Rachunek za prąd” (Ustawienia) ma bieżący rachunek, cel miesięczny, godziny wg PGE i raport miesięczny z wykresem dni na plus i na minus. „Analizy i narzędzia” (Ustawienia) mają oszczędności za wybrany okres, symulację roczną i porównanie taryf, trafność prognoz, test zaniku sieci, ocenę rozbudowy, sprawność cyklu baterii z trendem z 7, 30 i 90 dni oraz dziennik decyzji. Funkcje automatyczne (reakcja na niskie i ujemne ceny, dynamiczna rezerwa SOC, auto-stosowanie propozycji z możliwością cofnięcia) i porady do ustawień są w „Ustawienia” → „EMS”. W symulacji rocznej widać licznik godzin z ujemną ceną sprzedaży i zakupu oraz ich koszt; jeśli „Samo PV” wychodzi drożej niż „Bez PV”, panel mówi, czy to wina ujemnych cen, czy błędnych cen w danych.
 
-<p align="center"><img src="assets/screens/zysk_raport.png" width="680" alt="Raport miesięczny i zdrowie baterii"></p>
+<p align="center"><img src="assets/screens/zysk_raport.png" width="680" alt="Zakładka Zysk"></p>
 
 ## Dodatkowe urządzenia
 
@@ -107,7 +109,7 @@ Integracja potrafi sama znaleźć w Home Assistancie liczniki kWh (pralka, pompa
 
 Parametry falownika, strefy czasowe, alarmy, kopie ustawień, tryby i kreator instalacji są w Diagnostyce (widocznej tylko dla administratorów Home Assistant, bez dodatkowego hasła). Autotest sprawdza na żywo dane z falownika, prognozę, ceny i urządzenia i daje raport do skopiowania. Ma też grupę „Auto-stosowanie” (czy działa, co czeka na zastosowanie i dlaczego) oraz historię ostatnich 20 prób: kiedy, skąd (na żywo, codzienna propozycja, ręcznie) i co zastosowano albo dlaczego nie. Przycisk „📨 Raport do zgłoszenia” zbiera w jednym kliknięciu wersję, ustawienia, plan, auto-stosowanie, autotest i dziennik, kopiuje je do schowka i pozwala pobrać jako .txt; adresy, numery seryjne, e-maile i usługa powiadomień są zamazane, a hasła nie trafiają do raportu. Problemy, które trwają dłużej (brak danych z falownika, brak ceny, brak prognozy), pojawiają się też w Ustawienia, Naprawy.
 
-Szczegółowa instrukcja obsługi z opisem każdej zakładki jest w pliku [Instrukcja_EMS_komp-dec.pdf](docs/Instrukcja_EMS_komp-dec.pdf).
+Szczegółowa instrukcja obsługi z opisem każdej zakładki jest w pliku [Instrukcja_DecSpec_EMS.pdf](docs/Instrukcja_DecSpec_EMS.pdf).
 
 ## Status kilku instalacji naraz (opcjonalnie)
 
@@ -123,7 +125,7 @@ Przez HACS, jeśli repozytorium jest publiczne (HACS nie pobiera z prywatnych):
 
 1. W HACS otwórz menu ⋮ i wybierz „Niestandardowe repozytoria”.
 2. Wklej adres tego repozytorium i jako typ wybierz „Integracja”.
-3. Znajdź „EMS komp-dec” i kliknij „Pobierz”.
+3. Znajdź „DecSpec EMS” i kliknij „Pobierz”.
 4. Zrestartuj Home Assistanta.
 
 Ręcznie, co działa także z prywatnego repozytorium:
@@ -134,10 +136,10 @@ Ręcznie, co działa także z prywatnego repozytorium:
 
 ## Pierwsze uruchomienie
 
-1. Wejdź w Ustawienia, Urządzenia i usługi, Dodaj integrację i wybierz „EMS komp-dec”.
+1. Wejdź w Ustawienia, Urządzenia i usługi, Dodaj integrację i wybierz „DecSpec EMS”.
 2. Wybierz „Kreator: falownik + planer w jednym”. Doda falownik (albo użyje tego z ha-solarman), poczeka na pierwsze odczyty i dopasuje encje. Przez pierwsze kilkadziesiąt sekund falownik może jeszcze nie odpowiadać, to normalne.
 3. Po instalacji zapis do falownika i automatyczne stosowanie planu są wyłączone. Włączasz je sam, kiedy będziesz gotowy. Przełącznik „Auto-stosowanie: tylko podgląd” pokazuje, co plan by zrobił, bez zapisu do falownika.
-4. Dodaj kartę na pulpit: tryb edycji, „Dodaj kartę”, „Centrum Energii” (typ `custom:bms-panel-card`). Zasób z kodem karty integracja dodaje sama.
+4. Dodaj kartę na pulpit: tryb edycji, „Dodaj kartę”, „DecSpec EMS” (typ `custom:bms-panel-card`). Zasób z kodem karty integracja dodaje sama.
 
 ## Aktualizacja
 
@@ -147,7 +149,7 @@ Co się zmieniło w kolejnych wersjach, jest w [CHANGELOG.md](CHANGELOG.md).
 
 ## Gdy coś nie działa
 
-Najprościej: w Ustawieniach, Autotest kliknij „📨 Raport do zgłoszenia” i wklej raport w zgłoszeniu. Możesz też uruchomić autotest i skopiować jego raport. Możesz też pobrać plik diagnostyczny: Ustawienia, Urządzenia i usługi, EMS komp-dec, menu ⋮, „Pobierz diagnostykę”. Adres i numer seryjny falownika oraz usługa powiadomień są w nim ukryte.
+Najprościej: w Ustawieniach, Autotest kliknij „📨 Raport do zgłoszenia” i wklej raport w zgłoszeniu. Możesz też uruchomić autotest i skopiować jego raport. Możesz też pobrać plik diagnostyczny: Ustawienia, Urządzenia i usługi, DecSpec EMS, menu ⋮, „Pobierz diagnostykę”. Adres i numer seryjny falownika oraz usługa powiadomień są w nim ukryte.
 
 ## Uwaga
 

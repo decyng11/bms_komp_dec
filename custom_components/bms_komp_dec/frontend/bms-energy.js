@@ -1,5 +1,5 @@
 /**
- * EMS Centrum Energii — moduł „Energia” w zakładce Wykresy (wykresy jak w panelu Energia Home Assistanta).
+ * EMS DecSpec EMS — moduł „Energia” w zakładce Wykresy (wykresy jak w panelu Energia Home Assistanta).
  * Ładowany na żądanie przez bms-panel.js (kontrakt modułu: 1). Nie dodawaj tego pliku do zasobów dashboardu ręcznie.
  *
  * Dane: ustawienia panelu Energia (energy/get_prefs) i statystyki długoterminowe recordera — te same, z których korzysta
