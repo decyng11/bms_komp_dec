@@ -13,7 +13,7 @@ from .notify_cfg import CATALOG
 
 INBOX_MAX = 60
 INBOX_DAYS = 14
-SKIP_KINDS = ("proposal",)
+SKIP_KINDS = ("proposal", "plan_decision")
 AUTO_READ_INFO_H = 6          # informacje (info/ok) przestają być „nieprzeczytane” same po tylu godzinach
 QUIET_LEVELS = ("info", "ok")  # te wpisy czytają się same szybko i po zamknięciu okna
 SEEN_LEVELS = ("info", "ok", "warn")   # po obejrzeniu (zamknięciu okna) ostrzeżenie też staje się przeczytane; błędy czekają

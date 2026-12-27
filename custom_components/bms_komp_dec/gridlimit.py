@@ -7,7 +7,7 @@ Dwa ustawienia (liczby w zakładce EMS, 0 = wyłączone, każdy ustawia własne 
   z sieci, a gdy jest zapas — przywraca go do sufitu (albo do wartości, którą użytkownik miał przed redukcją).
 
 Reaguje co ok. 10 s (falownik i licznik odświeżają się wolniej), więc krótki szczyt może się jeszcze zdarzyć.
-Działa tylko na Deye (encja „Battery Grid Charging Current”)."""
+Na Deye zmienia prąd (encja „Battery Grid Charging Current”), na falownikach z map moc polecenia („EMS Power Limit”) w trakcie ładowania z sieci."""
 from __future__ import annotations
 
 import logging
@@ -19,7 +19,7 @@ from homeassistant.util import dt as dt_util
 from . import brands
 from . import inverter_ctl as ictl
 from .const import CONF_BATTERY_CAPACITY_KWH, CONF_BATTERY_VOLTAGE, DEFAULT_BATTERY_CAPACITY_KWH
-from .helpers import number_value, state_float
+from .helpers import number_value, own_entity_ids, state_float
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -50,7 +50,7 @@ def inverter_number_eid(hass, cfg: dict[str, Any], tails: tuple[str, ...]) -> st
         if hass.states.get(eid) is not None:
             return eid
     try:
-        for eid in hass.states.async_entity_ids("number"):
+        for eid in own_entity_ids(hass, "number"):
             obj = eid.split(".", 1)[1]
             if any(obj == t or obj.endswith("_" + t) for t in tails):
                 return eid
@@ -156,6 +156,44 @@ class GridLimiter:
             rt.log.add("guard", f"Ochrona przyłącza: nie udało się przywrócić {eid}: {err}", "error")
         return False
 
+    async def _tick_map(self, now, limit_kw: float, gl: dict[str, Any]) -> None:
+        """Falownik z mapy: ta sama decyzja co dla Deye, tylko w jednostkach po 100 W zamiast w amperach (umowne 100 V)."""
+        rt, hass = self.rt, self.rt.hass
+        m = brands.map_mode(hass, rt.cfg)
+        eid = brands.role_eid(hass, rt.cfg, brands.MAPPED, "power")
+        cur = state_float(hass, eid) if eid else None
+        if not m or m[1] != brands.pick(hass, m[0], "import_ac") or cur is None or getattr(rt, "map_test", False):
+            gl.pop("map_w", None)
+            return
+        cap_w = brands.charge_power_w(hass, rt.optimizer.config)
+        data = rt.coordinator.data or {}
+        bp, p = data.get("battery_power"), rt.grid_power()
+        charging_w = float(bp) * int(rt.battery_sign()["sign"]) if isinstance(bp, (int, float)) else 0.0
+        want, why = plan_decision(cur / 100.0, cap_w / 100.0, cap_w / 100.0, p, charging_w, limit_kw, 100.0)
+        want_w = round(want) * 100.0
+        ts = now.timestamp() if hasattr(now, "timestamp") else dt_util.now().timestamp()
+        if why == "cannot":
+            if ts - self._last_note >= NOTE_GAP_S:
+                self._last_note = ts
+                await rt.monitor.notifier.send(
+                    "grid_limit", "⚡ EMS: pobór z sieci przekracza limit przyłącza",
+                    f"Pobór {(p or 0.0) / 1000.0:.1f} kW przy limicie {limit_kw:.1f} kW. Ładowanie jest już ograniczone do minimum, nadwyżkę powoduje zużycie domu.",
+                    key="grid_limit", level="warn")
+            return
+        if why == "hold" or abs(want_w - cur) < 100.0 or ts - self._last_write < MIN_WRITE_GAP_S:
+            return
+        self._last_write = ts
+        gl["map_w"] = want_w
+        try:
+            async with rt._lock:  # noqa: SLF001
+                await rt._call("number", eid, want_w)  # noqa: SLF001
+        except Exception as err:  # noqa: BLE001
+            gl.pop("map_w", None)
+            rt.log.add("guard", f"Ochrona przyłącza: nie udało się ustawić mocy ładowania {want_w:.0f} W: {err}", "error")
+            return
+        txt = {"reduce": f"pobór {(p or 0.0) / 1000.0:.1f} kW przekracza limit {limit_kw:.1f} kW", "restore": "jest zapas pod limitem"}.get(why, "ustawiona moc ładowania")
+        rt.log.add("guard", f"Ochrona przyłącza: moc ładowania z sieci {cur / 1000.0:.1f} → {want_w / 1000.0:.1f} kW ({txt})", "warn" if why == "reduce" else "info")
+
     async def tick(self, now) -> None:
         rt = self.rt
         hass = rt.hass
@@ -170,6 +208,9 @@ class GridLimiter:
                     return
             if gl:
                 gl.clear()
+            return
+        if rt.brand() == brands.MAPPED:
+            await self._tick_map(now, limit_kw, gl)
             return
         if rt.brand() != brands.DEYE:
             return

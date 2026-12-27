@@ -1,0 +1,38 @@
+ems_map: 1
+brand: SMA
+label: SMA Smart Energy (STP SE, SB SE) i Sunny Boy Storage
+models: Sunny Tripower Smart Energy 5.0–10.0, Sunny Boy Smart Energy 3.6–6.0, Sunny Boy Storage 3.7/5.0/6.0
+connect: {port: 502, slave: 3, span: 4}
+identify: {"H30051 u32": "^800[1-9]$"}
+guide:
+  - "Połącz falownik z domową siecią (LAN albo Wi-Fi)."
+  - "Na stronie falownika zaloguj się jako instalator: Parametry → Komunikacja zewnętrzna → Modbus → Serwer TCP → włączony, port 502, Unit-ID 3."
+  - "W Sunny Portal / ennexOS wyłącz „Ładowanie na podstawie prognozy”, bo sam zmienia pracę baterii."
+  - "Falownik musi mieć licznik (Sunny Home Manager 2.0 albo SMA Energy Meter), żeby podać moc sieci."
+notes:
+  - "Falownik nie podaje EMS progu, przy którym przestaje rozładowywać baterię. Wpisz go sam w ustawieniach EMS: „Próg odcięcia baterii w falowniku”."
+  - "EMS ponawia polecenie co 30 s. Gdy EMS zamilknie, falownik sam wróci do pracy normalnej po minucie."
+rare: {rc: H40189 u32, rd: H40191 u32}
+raw: {ba: H30843 s32 0.001, bv: H30851 u32 0.01}
+read:
+  soc: H30845 u32
+  battery_power: {any: ["= ba * bv", H30775 s32]}
+  grid_power: [I30865 s32, I30867 s32 -1]
+  pv_power: [H30773 s32, H30961 s32, H30967 s32]
+  import_total: H30581 u32 0.001
+  export_total: H30583 u32 0.001
+  battery_temperature: H30849 s32 0.1
+  battery_voltage: H30851 u32 0.01
+  battery_current: H30843 s32 0.001
+  grid_l1_voltage: H30783 u32 0.01
+  grid_l2_voltage: H30785 u32 0.01
+  grid_l3_voltage: H30787 u32 0.01
+control:
+  repeat: 30
+  limit: first(rc, 10000)
+  auto: ["!40236 = u32 2424", "!40793 = u32 0", "!40795 = u32 limit", "!40797 = u32 0", "!40799 = u32 first(rd, limit)", "!40801 = s32 0"]
+  import: ["!40236 = u32 2289", "!40793 = u32 w", "!40795 = u32 w", "!40797 = u32 0", "!40799 = u32 0", "!40801 = s32 0"]
+  export: ["!40236 = u32 2290", "!40793 = u32 0", "!40795 = u32 0", "!40797 = u32 min(w, first(rd, w))", "!40799 = u32 min(w, first(rd, w))", "!40801 = s32 0"]
+  block: ["!40236 = u32 2424", "!40793 = u32 0", "!40795 = u32 0", "!40797 = u32 0", "!40799 = u32 first(rd, limit)", "!40801 = s32 0"]
+  hold: ["!40236 = u32 2424", "!40793 = u32 0", "!40795 = u32 limit", "!40797 = u32 0", "!40799 = u32 0", "!40801 = s32 0"]
+sources: [evcc sma-hybrid i sma-sbs-modbus (MIT), OpenEMS edge.sma Sunny Boy Storage (rejestry)]

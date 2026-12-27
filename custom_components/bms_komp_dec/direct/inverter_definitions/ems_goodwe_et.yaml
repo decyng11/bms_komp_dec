@@ -1,0 +1,55 @@
+ems_map: 1
+brand: GoodWe
+label: GoodWe ET / EH / BT / BH / ESA (Modbus TCP)
+models: GW5K–30K-ET, EH, BT, BH, ESA; moduł WiFi/LAN Kit-20 albo gniazdo LAN
+connect: {port: 502, slave: 247, span: 6}
+identify: {"H35011 str5": "^GW"}
+also:
+  - {id: ems_goodwe_udp, label: "GoodWe ET / EH / BT / BH (starszy moduł Wi-Fi)", transport: goodwe_udp, port: 8899}
+guide:
+  - "Połącz falownik z domową siecią aplikacją SolarGo albo SEMS."
+  - "Nowszy moduł (WiFi/LAN Kit-20 lub gniazdo LAN): w aplikacji SolarGo → Ustawienia → Komunikacja włącz Modbus TCP, port 502."
+  - "Starszy moduł Wi-Fi: wybierz w EMS „GoodWe … (starszy moduł Wi-Fi)”. Nic nie trzeba włączać, moduł odpowiada na porcie 8899 (UDP)."
+  - "Tryb pracy falownika ustaw na „Ogólny” (General)."
+  - "W routerze zarezerwuj stały adres IP i wpisz go w EMS."
+notes:
+  - "„Blokada ładowania z PV” zatrzymuje baterię całkowicie: nie ładuje się i nie zasila domu, a nadwyżka PV idzie do sieci."
+  - "Tryby EMS wymagają nowszego oprogramowania falownika (ARM). Gdy EMS zgłosi, że falownik odrzucił polecenie, poproś serwis GoodWe o aktualizację."
+  - "Masz już w Home Assistant integrację GoodWe? Nie dodawaj falownika drugi raz, EMS umie sterować także przez nią."
+read:
+  soc: H37007 u16
+  battery_power: H35182 s32
+  grid_power: {any: [H36025 s32 -1, H35140 s16 -1]}
+  pv_power: [H35105 u32, H35109 u32, H35113 u32, H35117 u32]
+  pv_today: H35193 u32 0.1
+  export_today: H35199 u16 0.1
+  import_today: H35202 u16 0.1
+  load_today: H35205 u16 0.1
+  charge_today: H35208 u16 0.1
+  discharge_today: H35211 u16 0.1
+  battery_voltage: H35180 u16 0.1
+  battery_current: H35181 s16 0.1
+  battery_temperature: H37003 s16 0.1
+  temperature: H35174 s16 0.1
+  min_soc: "= 100 - dod"
+  grid_l1_voltage: H35121 u16 0.1
+  grid_l2_voltage: H35126 u16 0.1
+  grid_l3_voltage: H35131 u16 0.1
+  pv1_voltage: H35103 u16 0.1
+  pv1_current: H35104 u16 0.1
+  pv2_voltage: H35107 u16 0.1
+  pv2_current: H35108 u16 0.1
+rare: {rated: H35001 u16, dod: H45356 u16}
+control:
+  limit: first(rated, 10000)
+  state: {em: H47511 u16, pw: H47512 u16}
+  detect: {import: em == 2 and pw > 0, export: em == 5, block: em == 3, hold: em == 2 and pw == 0}
+  power: {import: pw, export: pw}
+  auto: ["6 47511 = u16 1", "47512 = u16 0"]
+  import: ["6 47511 = u16 2", "47512 = u16 w"]
+  export: ["6 47511 = u16 5", "47512 = u16 w"]
+  # tryb 3 „Discharge PV” oddaje z baterii tyle, ile wynosi moc EMS, dlatego moc musi być 0 i być zapisana przed trybem
+  block: ["47512 = u16 0", "6 47511 = u16 3"]
+  # tryb 2 „Charge PV” z mocą 0 ładuje tylko z PV, a dom bierze resztę z sieci
+  hold: ["47512 = u16 0", "6 47511 = u16 2"]
+sources: [goodwe (MIT), evcc goodwe-hybrid (MIT)]

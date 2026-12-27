@@ -284,12 +284,13 @@ class OutageWatch:
             st["notified"].append(item["key"])
             maybe = " (opis operatora nie mówi jednoznacznie, czy obejmuje Twój numer)" if item["uncertain"] else ""
             await self._notify("Planowane wyłączenie prądu",
-                               f"{self._when(item)} ({operator}){maybe}. Czy przygotować baterię? Otwórz panel EMS i wybierz.", item["key"])
+                               f"{self._when(item)} ({operator}){maybe}. Czy przygotować baterię? Wybierz w panelu EMS albo przyciskiem tutaj.", item["key"], ask=True)
         self.rt._save_state()  # noqa: SLF001
 
-    async def _notify(self, title: str, message: str, key: str) -> None:
+    async def _notify(self, title: str, message: str, key: str, ask: bool = False) -> None:
         try:
-            await self.rt.monitor.notifier.send(KIND, title, message, key=f"{KIND}:{key}", level="warn")
+            await self.rt.monitor.notifier.send(KIND, title, message, key=f"{KIND}:{key}", level="warn",
+                                                ask={"act": "outage", "data": {"key": key}, "yes": "Przygotuj baterię", "no": "Nie trzeba"} if ask else None)
         except Exception as err:  # noqa: BLE001
             _LOGGER.warning("EMS wyłączenia: powiadomienie nieudane: %s", err)
 
@@ -375,7 +376,7 @@ class OutageWatch:
 
     def _can_hold(self) -> bool:
         try:
-            return self.rt.brand() == brands.DEYE
+            return self.rt.brand() == brands.DEYE or brands.can_hold(self.rt.hass, self.rt.cfg)
         except Exception:  # noqa: BLE001
             return False
 

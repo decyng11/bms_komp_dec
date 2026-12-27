@@ -15,7 +15,10 @@ trybu ładowania i mocy nie ruszamy. Bezpieczniki:
 - bez odczytu napięcia sieci albo przy jego spadku (zanik sieci) → natychmiastowe przywrócenie;
 - nie działa, gdy TOU jest wyłączone, brakuje któregoś programu lub aktywny program ma włączone ładowanie z sieci/generatora;
 - koniec godzin wstrzymania, wyłączenie przełącznika, stary plan, SOC przy progu, limit czasu, restart → przywrócenie;
-- po VERIFY_AFTER_S sprawdzamy, czy bateria faktycznie stoi; jeśli nie — przywracamy i blokujemy tryb na 7 dni."""
+- po VERIFY_AFTER_S sprawdzamy, czy bateria faktycznie stoi; jeśli nie — przywracamy i blokujemy tryb na 7 dni.
+
+Falowniki innych marek (direct/maps.py) nie mają programów Time of Use: tam wstrzymanie to osobny tryb „No Discharge” (`_tick_map`)
+z tymi samymi bezpiecznikami. Włączamy go tylko z pracy normalnej (Auto) i do niej wracamy; każde inne polecenie EMS ma pierwszeństwo."""
 from __future__ import annotations
 
 import logging
@@ -134,6 +137,9 @@ MAX_ACC_GAP_S = 60.0         # dłuższa przerwa między tickami (restart, zawie
 VERIFY_AFTER_S = 60.0        # tyle po podniesieniu SOC programu sprawdzamy, czy bateria faktycznie przestała oddawać energię
 VERIFY_MIN_LOAD_W = 400.0    # przy mniejszym poborze domu nie da się ocenić (bateria i tak oddaje mało)
 VERIFY_MAX_DISCHARGE_W = 150.0   # bateria oddaje więcej niż tyle mimo podniesionego SOC programu → falownik ignoruje program
+MAP_VERIFY_AFTER_S = 120.0   # inne marki: moduły Wi-Fi odświeżają odczyty wolniej niż logger Deye
+MAP_RETRY_S = 600.0          # po odrzuconym zapisie nie próbujemy co kilka sekund
+MAP_PV_W = 300.0             # przy takiej nadwyżce PV falownik, którego „wstrzymanie” zatrzymuje też ładowanie, wraca do pracy normalnej
 BLOCK_S = 7 * 86400.0        # po wykryciu ignorowania limitu nie próbujemy wstrzymywać przez tydzień
 
 
@@ -235,6 +241,8 @@ class BatteryHold:
     def __init__(self, rt) -> None:
         self.rt = rt
         self._last_write = 0.0
+        self._pv_pause = False
+        self._dark = 0
 
     # --- odczyty
     def _grid_ok(self) -> tuple[bool, str]:
@@ -294,7 +302,7 @@ class BatteryHold:
     def _verify(self, st: dict, ts: float) -> str | None:
         """Po VERIFY_AFTER_S od podniesienia SOC programu sprawdza moc baterii. Zwraca powód zwolnienia, gdy falownik nie
         respektuje programu (bateria dalej oddaje energię do domu)."""
-        if st.get("verified") or ts - float(st.get("since") or ts) < VERIFY_AFTER_S:
+        if st.get("verified") or ts - float(st.get("since") or ts) < (MAP_VERIFY_AFTER_S if st.get("map") else VERIFY_AFTER_S):
             return None
         rt = self.rt
         data = rt.coordinator.data or {}
@@ -309,9 +317,10 @@ class BatteryHold:
         if discharge_w > VERIFY_MAX_DISCHARGE_W:
             rt.state["battery_hold_blocked"] = {"ts": ts, "w": round(discharge_w)}
             rt._save_state()  # noqa: SLF001
-            rt.log.add("guard", f"Wstrzymanie baterii nie działa na tym falowniku: po podniesieniu SOC programu Time of Use bateria "
-                                f"dalej oddaje {discharge_w:.0f} W (dom {float(load):.0f} W). Przywracam programy i wyłączam tryb na 7 dni.", "warn")
-            return "falownik nie respektuje SOC programu"
+            what, back = ("włączeniu trybu „No Discharge”", "Wracam do pracy normalnej") if st.get("map") else ("podniesieniu SOC programu Time of Use", "Przywracam programy")
+            rt.log.add("guard", f"Wstrzymanie baterii nie działa na tym falowniku: po {what} bateria "
+                                f"dalej oddaje {discharge_w:.0f} W (dom {float(load):.0f} W). {back} i wyłączam tryb na 7 dni.", "warn")
+            return "falownik nie wstrzymuje baterii" if st.get("map") else "falownik nie respektuje SOC programu"
         st["verified"] = True
         rt.log.add("guard", f"Wstrzymanie baterii potwierdzone: bateria oddaje {max(0.0, discharge_w):.0f} W przy domu {float(load):.0f} W.", "info")
         return None
@@ -372,10 +381,132 @@ class BatteryHold:
         base.update({"hold_hours": sorted(set(own) | set(extra)), "generated_at": loc.isoformat()})
         return base, True
 
+    # --- falowniki innych marek (mapy)
+    def _map_grid_ok(self, active: bool) -> tuple[bool, str]:
+        """Jak _grid_ok, ale marka bez odczytu napięcia sieci jest pilnowana po mocy: dom bierze prąd, a z sieci nic nie płynie = zanik."""
+        ok, why = self._grid_ok()
+        if ok or "brak odczytu" not in why:
+            self._dark = 0
+            return ok, why
+        data = self.rt.coordinator.data or {}
+        grid, load, pv = data.get("grid_power"), data.get("load_power"), data.get("pv_power") or 0.0
+        if not isinstance(grid, (int, float)) or not isinstance(load, (int, float)):
+            return False, "brak odczytu mocy sieci"
+        self._dark = self._dark + 1 if active and float(load) - float(pv) > 300.0 and abs(float(grid)) < 50.0 else 0
+        return (False, "z sieci nic nie płynie") if self._dark >= 6 else (True, "")      # 6 × 5 s: odczyt mógł być jeszcze sprzed wstrzymania
+
+    async def _map_set(self, eid: str, option: str | None, why: str) -> bool:
+        rt = self.rt
+        if option is None:
+            return False
+        try:
+            async with rt._lock:  # noqa: SLF001
+                await rt._call("select", eid, option)  # noqa: SLF001
+            return True
+        except Exception as err:  # noqa: BLE001
+            rt.log.add("guard", f"Wstrzymanie baterii: falownik nie przyjął trybu „{option}” ({why}): {err}", "error")
+            return False
+
+    async def _map_end(self, st: dict, why: str) -> None:
+        self.rt.log.add("guard", f"Wstrzymanie baterii zakończone ({why})", "info")
+        st.clear()
+        await self._persist()
+
+    async def _tick_map(self, now, st: dict, eid: str, mode: str | None) -> None:
+        rt, hass = self.rt, self.rt.hass
+        ts = now.timestamp() if hasattr(now, "timestamp") else dt_util.now().timestamp()
+        loc = dt_util.as_local(now) if hasattr(now, "replace") else dt_util.now()
+        hold, auto = brands.pick(hass, eid, "hold"), brands.pick(hass, eid, "auto")
+        active = bool(st.get("active"))
+        if mode is None or getattr(rt, "map_test", False):
+            return                                           # falownik milczy albo trwa test sterowania
+        test = rt.state.get("control_test")
+        if isinstance(test, dict) and test.get("running"):   # restart EMS przerwał test: falownik mógł zostać z jego poleceniem
+            if mode == auto or await self._map_set(eid, auto, "przerwany test"):
+                rt.state["control_test"] = {**test, "running": False, "ok": False, "detail": "przerwany przez ponowne uruchomienie EMS; falownik wrócił do pracy normalnej"}
+                await self._persist()
+            return
+        if hold is None:
+            return
+        if active and mode not in (hold, auto):
+            await self._map_end(st, f"ważniejsze polecenie: {mode}")
+            return
+        plan, forced = self._effective_plan(loc)
+        enabled = switch_on(hass, "battery_hold", False) or forced
+        if not enabled and not active:
+            return
+        ok_grid, grid_why = self._map_grid_ok(active)
+        soc, floor = rt.soc(), float((plan or {}).get("inverter_floor") or 0.0)
+        blk = rt.state.get("battery_hold_blocked")
+        data = rt.coordinator.data or {}
+        surplus = float(data.get("pv_power") or 0.0) - float(data.get("load_power") or 0.0)
+        idle = bool(brands.map_attr(hass, eid, "hold_idle"))
+        self._pv_pause = idle and surplus > (MAP_PV_W / 3 if self._pv_pause else MAP_PV_W)
+        why = None
+        if not ok_grid:
+            why = f"zabezpieczenie: {grid_why}"
+        elif not enabled:
+            why = "wyłączono tryb"
+        elif rt.brand_test_mode():
+            why = "tryb próbny falownika"
+        elif not hold_now(plan, loc):
+            why = "koniec godzin wstrzymania"
+        elif soc is None or soc <= floor + (1.0 if active else MIN_SOC_ABOVE_FLOOR):
+            why = "SOC przy progu falownika"
+        elif self._pv_pause:
+            why = "nadwyżka PV ładuje baterię"
+        elif active and ts - float(st.get("since") or ts) > MAX_HOLD_S:
+            why = "limit czasu"
+        elif isinstance(blk, dict) and ts - float(blk.get("ts") or 0.0) < BLOCK_S:
+            why = "falownik nie wstrzymuje baterii"
+        if active and mode == hold and not why:
+            if not forced or (switch_on(hass, "battery_hold", False) and hold_now(rt._plan, loc)):  # noqa: SLF001
+                self._account(st, ts, now)
+            else:
+                st["acc_ts"] = ts
+            why = self._verify(st, ts)
+        if why:
+            if not active:
+                return
+            if mode == hold:
+                if "zabezpieczenie" not in why and ts - self._last_write < MIN_WRITE_GAP_S:
+                    return
+                self._last_write = ts
+                if not await self._map_set(eid, auto, why):
+                    return                                   # spróbujemy ponownie; stan zostaje zapamiętany
+            await self._map_end(st, why)
+            return
+        if mode != auto or ts - self._last_write < MIN_WRITE_GAP_S:      # już wstrzymane albo falownik wykonuje ważniejsze polecenie
+            return
+        if active and int(st.get("rewrites", 0)) >= 3:       # coś wciąż przywraca pracę normalną: nie walczymy
+            rt.state["battery_hold_blocked"] = {"ts": ts, "w": 0}
+            await self._map_end(st, "falownik sam wraca do pracy normalnej")
+            return
+        if active:
+            st["rewrites"] = int(st.get("rewrites", 0)) + 1
+        else:
+            st.clear()
+            st.update({"active": True, "map": True, "since": ts, "verified": False, "rewrites": 0})
+        st["acc_ts"] = ts
+        self._last_write = ts
+        await self._persist()
+        if not await self._map_set(eid, hold, "wstrzymanie"):
+            self._last_write = ts + MAP_RETRY_S
+            st.clear()
+            await self._persist()
+            return
+        rt.log.add("guard", f"Wstrzymanie baterii: dom z sieci, bateria czeka (SOC {float(soc):.0f}%)", "info")
+
     async def tick(self, now) -> None:
         rt = self.rt
         hass = rt.hass
         st = rt.state.setdefault("battery_hold", {})
+        m = brands.map_mode(hass, rt.cfg)
+        if m is not None:
+            await self._tick_map(now, st, *m)
+            return
+        if st.get("map"):
+            return                                           # po starcie encja falownika z mapy jeszcze się nie pojawiła
         ts = now.timestamp() if hasattr(now, "timestamp") else dt_util.now().timestamp()
         loc = dt_util.as_local(now) if hasattr(now, "replace") else dt_util.now()
         active = bool(st.get("active"))
@@ -497,6 +628,12 @@ class BatteryHold:
     async def restore_on_start(self) -> None:
         """Po restarcie HA / ładowaniu integracji: jeśli stan mówi, że wstrzymywaliśmy — przywracamy programy."""
         st = self.rt.state.get("battery_hold") or {}
+        if st.get("map"):
+            m = brands.map_mode(self.rt.hass, self.rt.cfg)
+            if m and m[1] is not None and m[1] == brands.pick(self.rt.hass, m[0], "hold"):
+                if await self._map_set(m[0], brands.pick(self.rt.hass, m[0], "auto"), "restart integracji"):
+                    await self._map_end(st, "restart integracji")
+            return                                           # bez odczytu zostaje w stanie: dokończy tick
         if st.get("active") or st.get("progs"):
             st["stale"] = True
             self._orig_map(st)
@@ -510,6 +647,18 @@ def hold_report(rt) -> dict:
     out: dict[str, Any] = {"przełącznik": "włączony" if switch_on(hass, "battery_hold", False) else "wyłączony"}
     st = rt.state.get("battery_hold") or {}
     out["aktywne_teraz"] = bool(st.get("active"))
+    m = brands.map_mode(hass, rt.cfg)
+    if m is not None:
+        blk, plan = rt.state.get("battery_hold_blocked"), getattr(rt, "_plan", None) or {}
+        hrs = plan.get("hold_hours") or []
+        can = brands.can_hold(hass, rt.cfg)
+        out.update({"sposób": "tryb „No Discharge” falownika", "tryb_falownika": m[1], "dostępne": can,
+                    "plan_godziny_wstrzymania": {"liczba": len(hrs), "pierwsze": [str(h)[5:16] for h in hrs[:6]], "teraz": hold_now(plan, now)}})
+        if isinstance(blk, dict) and now.timestamp() - float(blk.get("ts") or 0.0) < BLOCK_S:
+            out["zablokowane_po_nieudanej_weryfikacji"] = blk
+        out["powód"] = ("falownik nie ma trybu wstrzymania" if not can else "tryb próbny falownika jest włączony" if rt.brand_test_mode()
+                        else "teraz plan nie wstrzymuje baterii" if not hold_now(plan, now) else None)
+        return out
     why = None
     try:
         info = read_programs(hass)

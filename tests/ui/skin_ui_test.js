@@ -89,7 +89,8 @@ let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m);
     ok(/rgba\(0, 0, 0, 0\)|transparent/.test(h.nodesBg), sk + ': zewnętrzna karta schematu przezroczysta (bez podwójnej ramki): ' + h.nodesBg);
   }
   ok(new Set(Object.values(palettes)).size === 4, 'cztery nowe style mają różne palety');
-  // Przestrzeń: menu z boku także na wąskim ekranie
+  // Przestrzeń: menu z boku (wybrane przez użytkownika) także na wąskim ekranie
+  await e.q(() => __el._navSet('side'));
   await e.q(() => __el._setSkin('space'));
   await e.page.waitForTimeout(300);
   const wide = await e.q(() => getComputedStyle(__el.shadowRoot.querySelector('.tabs.side')).flexDirection);

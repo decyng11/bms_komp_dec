@@ -27,7 +27,7 @@ const { chromium } = require('playwright'); const fs = require('fs');
   let r = await render({ enabled: true, fit: null, note: 'Brak dopasowania do Twojej taryfy: potrzeba co najmniej 3 dób.' });
   ok('włączone bez dopasowania: pokazuje powód', r && /Brak dopasowania/.test(r.text), r);
   r = await render({ enabled: true, fit: { quality: 'dobre', rmse: 0.0123, days: 9, a: 1.23, pairs: 200 }, is_buy_source: false, tomorrow_available: true });
-  ok('dopasowanie: jakość, błąd, liczba dób i wskazówka o sensorze', r && /dobre/.test(r.text) && /0\.012/.test(r.text) && /9 dób/.test(r.text) && /sensor\.bms_buy_rce/.test(r.text), r);
+  ok('dopasowanie: jakość, błąd, liczba dób i wskazówka o sensorze', r && /dobre/.test(r.text) && /0,012/.test(r.text) && /9 dób/.test(r.text) && /sensor\.bms_buy_rce/.test(r.text), r);
   r = await render({ enabled: true, fit: { quality: 'średnie', rmse: 0.09, days: 5, a: 1.2, pairs: 100 }, is_buy_source: true, tomorrow_available: false });
   ok('jako źródło zakupu, jutra jeszcze brak: informacja o publikacji PSE', r && /nie opublikowało/.test(r.text), r);
   r = await render({ enabled: true, fit: null, note: '<img src=x onerror=alert(1)>' });

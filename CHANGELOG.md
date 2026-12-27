@@ -1,3 +1,55 @@
+# EMS komp-dec 0.9.6.18
+
+## Nowe
+- **Baterie BMS** (domyślnie ukryte; włączasz przełącznikiem w Ustawieniach): nowa zakładka z napięciem każdego ogniwa, różnicą ogniw, temperaturami, cyklami i alarmami prosto z baterii. Kilka baterii różnych marek naraz, stan łączny i osobny. **Tylko odczyt.** 56 rodzajów przez Bluetooth, 12 przez kabel USB lub konwerter RS485, a także baterie, które masz już w Home Assistancie. Instrukcja: docs/BATERIE-BMS.md.
+- **Baterie BMS: Gateway i Remote.** EMS stojący przy baterii czyta ją w tle i przekazuje do drugiego EMS przez MQTT. Po zerwaniu połączenia łączy się sam.
+- **Baterie BMS w Home Assistancie:** osobne urządzenie i encje dla każdej baterii, odświeżane co 3 s, z licznikami do panelu Energia. W Wykresach: stan, moc, różnica ogniw, temperatura oraz energia dzień po dniu i miesiącami.
+- **Powiadomienia z BMS:** alarm baterii, gorąca lub zimna bateria, duża różnica ogniw, brak połączenia. Progi zmienisz w konfiguratorze.
+- **Trzy nowe kolorystyki:** „Bursztyn i żar”, „Fiolet i róż” oraz „Limonka i turkus”. Wybierasz je w Ustawienia → Wygląd panelu. Działają z każdym stylem, w jasnym i ciemnym motywie, a wybór zapisuje się na Twoim koncie.
+- **Menu na dole ekranu** na telefonie i tablecie: animowany pasek z zakładkami, który przy przewijaniu w dół zmniejsza się do ikon. Na komputerze menu zostaje z boku. Miejsce wybierasz w Ustawienia → Wygląd panelu: automatycznie, na dole, z boku albo na górze. Wybór zapisuje się na Twoim koncie i zastępuje dawny przełącznik „Pasek zakładek na górze”.
+- **Nowy ekran główny na telefonie:** schemat przepływu energii mieści się na pierwszym ekranie i ma większe napisy, „co robi EMS”, czas baterii i włączone funkcje są w jednej karcie, a poziom baterii i dzisiejsze saldo nie powtarzają się. Zamiast tabeli kwot, która się nie mieściła, jest przełącznik: dziś, wczoraj, tydzień, miesiąc, poprzedni miesiąc, rok. Na komputerze układ jest taki jak dotąd.
+- **Ustawienia → Falowniki** zamiast „Floty”. Kolejny falownik dodajesz w 4 krokach: EMS szuka go w sieci, pokazuje odczyty do sprawdzenia, pyta o baterię i nazwę. Czujników nie trzeba wybierać. Działa w Home Assistant, w wersji bez HA i przez chmurę. Dotychczasowe ustawienia floty przechodzą same.
+- **Przepływ energii dla 2–10 falowników:** wspólny schemat z sumami, każdy falownik osobno. Falowniki na jednej baterii są pokazane jako zestaw. Wspólny licznik jest liczony raz, a zużycie domu wychodzi z bilansu.
+- **Wykresy → Porównanie falowników:** produkcja z 7 i 30 dni, słabszy zaznaczony.
+- Dodatkowe falowniki są tylko do odczytu. EMS steruje jednym falownikiem, tak jak dotąd.
+- **Sterowanie kilkoma falownikami w trybie testów** (Ustawienia → Falowniki): EMS dzieli sprzedaż i ładowanie między zestawy i pokazuje w panelu oraz dzienniku, co zleciłby każdemu falownikowi. **Nic z tego nie jest wysyłane.** Pilnuje limitów przyłącza, nigdy nie łączy ładowania z sieci ze sprzedażą i zatrzymuje wszystkie zestawy, gdy któryś falownik nie odpowiada.
+- **17 nowych marek falowników przez Wi-Fi/LAN (21 profili)** z odczytem i sterowaniem baterią: Huawei, Sungrow, Sigenergy, FoxESS (H1, H3, H3 Pro/Smart), SolaX, GoodWe (także stary moduł Wi-Fi), Growatt (TL-XH, SPH), SolarEdge, Fronius, Kostal, SMA, Solis, Solinteg/M-TEC/Wattsonic/Sunways, SAJ H2, AlphaESS, Solplanet i Victron. EMS steruje nimi pięcioma poleceniami: praca normalna, wstrzymanie baterii, ładowanie z sieci, sprzedaż, blokada ładowania z PV.
+- **Dodawanie falownika po marce:** wybierasz markę z listy albo podajesz sam adres IP, a EMS rozpoznaje falownik. Port, numer i profil wpisują się same, obok jest instrukcja krok po kroku. Wszystkie instrukcje: docs/FALOWNIKI.md.
+- **Test sterowania falownikiem innej marki** (Diagnostyka → Zaawansowane): EMS po kolei sprzedaje, wstrzymuje, blokuje i ładuje z małą mocą, patrzy na moc baterii i pokazuje wynik krok po kroku. Na końcu wraca do pracy normalnej.
+- **Wstrzymanie baterii, przygotowanie do wyłączenia prądu, limit poboru z sieci i moc ładowania z sieci** działają też na nowych markach. Próg odcięcia baterii EMS czyta z falownika, jeśli marka go podaje.
+- Sterowanie nowymi markami startuje w trybie próbnym (polecenia tylko w dzienniku), a zapis do falownika jest wyłączony, dopóki sam go nie włączysz.
+- **Falownik Deye przez kabel USB-RS485** zamiast Wi-Fi: dodawanie falownika, kreator i „Konfiguruj” przy falowniku. EMS sam wykrywa prędkość i numer Modbus. Zmiana Wi-Fi → kabel zostawia te same encje i ich historię. Obsługuje wszystkie profile Deye z integracji. Po wyjęciu i włożeniu kabla łączy się sam.
+- **Przyciski w powiadomieniach** (aplikacja Home Assistant): zatwierdzenie planu, przygotowanie baterii przed wyłączeniem prądu, zmiana ostrożności PV i przywrócenie ustawień falownika. Działają tylko dla administratora, raz i przez 20 godzin.
+- **Kopia systemu** (Ustawienia → Kopia systemu): jeden plik pobierany w przeglądarce, z wyborem zawartości. Przywracanie pokazuje najpierw, co się zmieni. Hasła są osobną częścią, domyślnie odznaczoną.
+- **Strażnik falownika:** wiadomość, gdy ktoś zmieni ustawienia falownika poza EMS albo gdy falownik dostanie nowe oprogramowanie, z pytaniem o przywrócenie. Zabezpieczeń sieci i napięć baterii EMS nie przywraca.
+- **Czarna skrzynka:** odczyty z 15 minut przed awarią i 2 minut po niej, do pobrania dla serwisu.
+- **Wykresy → Słońce i chmury:** radar chmur na 2 godziny (domyślnie wyłączony) i mapa cieni, która uczy się z produkcji. Oba tylko do podglądu, dopóki nie włączysz „Uwzględniaj w planie”.
+- **Rekordy i serie** w zakładce Zysk.
+- **Chmura EMS** (Ustawienia → Chmura): połączenie z własnym serwerem dla wielu instalacji. Ten sam panel w internecie po zalogowaniu mailem, historia na serwerze i podpisane nowe wersje z przyciskiem „Zainstaluj”. Domyślnie wyłączone. Plan i sterowanie zostają w domu, a przerwa w działaniu chmury niczego nie zatrzymuje. W Home Assistant chmura widzi tylko EMS, falownik i urządzenia wskazane w EMS.
+- **Wersja bez Home Assistanta i chmura:** ustawienia z górnego paska są teraz w menu z boku: Ustawienia → Falownik i serwer. Wyszukiwarka ustawień też je znajduje.
+- Chmura dostaje opis instalacji dla serwisu (moc paneli, bateria, model falownika, okolica zaokrąglona do około 5 km), żeby wykrywać awarie i robić raporty.
+- Ceny dystrybucji na 2027: Energa G12 i G12w, E.ON (Stoen) G11, G12 i G12w, Tauron G13.
+
+## Poprawki
+- Prognoza PV na dziś w schemacie przepływu jest ta sama co w pogodzie i planie dnia (wcześniej były dwie różne liczby).
+- Style inne niż klasyczny: napisy w schemacie przepływu nie nachodzą na siebie i nie są ucięte.
+- Informacja, że bateria jest na progu odcięcia, pokazuje się także zaraz po otwarciu panelu.
+- Gdy sterowanemu falownikowi brakuje encji, EMS nie weźmie zastępczej z dodatkowego falownika.
+- Dwa falowniki z pustym numerem seryjnym nie łączą się już w Home Assistant w jedno urządzenie.
+- **GoodWe, także przez integrację Home Assistanta:** blokada ładowania z PV mogła zmusić baterię do oddawania energii do sieci. Moc w tym trybie jest teraz zerowa.
+- **Zmienione ustawienia nie giną po zaniku prądu:** trafiają na dysk po 10 sekundach, a nie dopiero po 15 minutach.
+- **Zmiany zrobione tuż przed zapisaniem ustawień EMS nie giną:** wszystko, co czekało na zapis, trafia na dysk, zanim EMS uruchomi się ponownie.
+- Zakończenie ładowania albo sprzedaży na nowych markach działa także wtedy, gdy włączony jest tryb próbny.
+- **„Błąd konfiguracji” zamiast panelu:** zdarzało się przy szybkim wczytaniu strony z pamięci przeglądarki. Karta czeka teraz na start strony Home Assistanta.
+- **Falownik bez połączenia:** po zmianie jego ustawień łączy się od razu, a nie dopiero przy następnej próbie Home Assistanta. Komunikat błędu pokazuje prawdziwą przyczynę.
+- Rozciągnięty wykres po przeniesieniu kafelka na inną zakładkę.
+- Menu z boku i pasek edycji nie wchodzą na górny pasek Home Assistanta (komputer i telefon).
+- Przepływ energii na telefonie: opis sieci z prognozą mieści się w dwóch wierszach.
+- Przecinki zamiast kropek na wykresach i w tabelach cen; oś wykresu zużycia bez powtórzonych liczb.
+- Czytelniejsze komunikaty u góry panelu w jasnym motywie; w stylu M3 podpisy pod paskiem baterii nie nachodzą na siebie.
+
+Sprawdzone testami, na testowym Home Assistant 2026.2 i w wersji bez HA na symulatorze falownika (także po symulowanym kablu). Nowe marki falowników sprawdzone tylko na symulatorach: każda przeszła cały scenariusz pracy EMS (tests/system), a rejestry porównano w co najmniej dwóch źródłach. Nie sprawdzone: prawdziwy falownik, prawdziwy kabel, przyciski na prawdziwym telefonie i dane satelitarne radaru na żywo.
+
 # EMS komp-dec 0.9.6.17
 
 ## Nowe

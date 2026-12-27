@@ -48,7 +48,7 @@ for m, mod in loaded.items():
 # --- wszystkie definicje: wczytanie parsera dla różnych parametrów (mod / mppt / faza / pack)
 from custom_components.bms_komp_dec.direct import const as C
 from custom_components.bms_komp_dec.direct.parser import ParameterParser
-files = sorted(p.name for p in (ROOT / "inverter_definitions").glob("*.yaml"))
+files = sorted(p.name for p in (ROOT / "inverter_definitions").glob("*.yaml") if not p.name.startswith("ems_") and p.name != "marki.yaml")      # mapy sprawdza test_maps.py
 check("30 plików definicji", len(files) == 30, len(files))
 async def load_all():
     stats = {}

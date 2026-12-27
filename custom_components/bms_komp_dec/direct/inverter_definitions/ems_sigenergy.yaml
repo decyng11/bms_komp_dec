@@ -1,0 +1,43 @@
+ems_map: 1
+brand: Sigenergy
+label: Sigenergy SigenStor
+models: SigenStor EC, Sigen Hybrid (1- i 3-fazowe), także z bramką Sigen Gateway
+connect: {port: 502, slave: 247, span: 6}
+identify: {"H30003@247 u16": "^\\d$"}
+guide:
+  - "Podłącz SigenStor do domowej sieci (Wi-Fi albo kabel)."
+  - "Modbus TCP włącza instalator w aplikacji mySigen na swoim koncie: instalacja → Ustawienia → Modbus TCP Server → włącz. Na koncie klienta tej opcji nie ma."
+  - "Poproś instalatora, żeby zostawił numer urządzenia instalacji 247 (domyślny)."
+  - "W routerze zarezerwuj stały adres IP i wpisz go w EMS."
+notes:
+  - "Podczas ładowania, sprzedaży i blokady EMS przejmuje sterowanie („Remote EMS”). W pracy normalnej oddaje je aplikacji Sigen."
+rare: {rated_c: H30068 u32, rated_d: H30070 u32}
+read:
+  soc: H30014 u16 0.1
+  battery_power: H30037 s32 -1
+  grid_power: H30005 s32
+  pv_power: H30035 s32
+  pv_today: H30272 u32 0.01
+  load_today: H30092 u32 0.01
+  pv_total: H30088 u64 0.01
+  import_total: H30216 u64 0.01
+  export_total: H30220 u64 0.01
+  charge_total: H30200 u64 0.01
+  discharge_total: H30204 u64 0.01
+  battery_soh: H30087 u16 0.1
+  battery_temperature: H30286 s16 0.1
+  min_soc: H40048 u16 0.1
+  grid_l1_voltage: H30298 u32 0.01
+  grid_l2_voltage: H30300 u32 0.01
+  grid_l3_voltage: H30302 u32 0.01
+control:
+  limit: first(rated_c, 10000)
+  state: {rem: H40029 u16, mode: H40031 u16, cl: H40032 u32, dl: H40034 u32}
+  detect: {import: rem == 1 and (mode == 3 or mode == 4), export: rem == 1 and (mode == 5 or mode == 6), block: rem == 1 and mode == 2 and cl < 100, hold: rem == 1 and mode == 2 and dl < 100}
+  power: {import: cl, export: dl}
+  auto: ["40029 = u16 0"]
+  import: ["40032 = u32 w", "40031 = u16 4", "40029 = u16 1"]
+  export: ["40034 = u32 w", "40031 = u16 5", "40029 = u16 1"]
+  block: ["40032 = u32 0", "40034 = u32 first(rated_d, limit)", "40031 = u16 2", "40029 = u16 1"]
+  hold: ["40032 = u32 first(rated_c, limit)", "40034 = u32 0", "40031 = u16 2", "40029 = u16 1"]
+sources: [Sigenergy-Local-Modbus (MIT), evcc sigenergy (MIT), Predbat inverter-sigenergy]

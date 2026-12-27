@@ -298,12 +298,25 @@ def flatten_match(user_input: dict) -> dict:
     return flat
 
 
+
+def cable_ports_text(ports: list[dict[str, str]]) -> str:
+    if ports:
+        return "Znalezione kable: " + "; ".join(p["label"] for p in ports) + "."
+    return ("Nie widzę żadnego kabla USB-RS485. Na maszynie wirtualnej (Proxmox) trzeba najpierw przekazać do niej urządzenie USB: "
+            "maszyna → Hardware → Add → USB Device.")
+
+async def _nothing():
+    return
+    yield
+
+
 class BmsConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     VERSION = 1
 
     def __init__(self) -> None:
         super().__init__()
         self._detected_brand: str = "custom"
+        self._picked: tuple[dict, str] | None = None      # (marka z katalogu, adres) wybrane w kroku „brand”
 
     @staticmethod
     def async_get_options_flow(config_entry):
@@ -317,8 +330,8 @@ class BmsConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     async def async_step_user(self, user_input=None):
         """Menu: EMS (planer; tylko jeden) albo falownik połączony bezpośrednio (może być kilka)."""
         if self._has_bms_entry():
-            return await self.async_step_inverter()
-        return self.async_show_menu(step_id="user", menu_options=["wizard", "bms", "inverter"])
+            return self.async_show_menu(step_id="user", menu_options=["brand", "cable", "inverter"])
+        return self.async_show_menu(step_id="user", menu_options=["wizard", "bms", "brand", "cable", "inverter"])
 
     async def async_step_inverter(self, user_input=None):
         """Falownik dodawany bezpośrednio (bez integracji ha-solarman): host, port, transport, profil."""
@@ -328,16 +341,100 @@ class BmsConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         """Kreator, krok 2: ten sam formularz falownika, ale po zatwierdzeniu czeka na encje i przechodzi do dopasowania."""
         return await self._inverter_form("wizard_inverter", user_input, wizard=True)
 
+    async def async_step_brand(self, user_input=None):
+        """Falownik przez Wi-Fi: marka z listy albo rozpoznanie po adresie, potem gotowy formularz z instrukcją."""
+        return await self._brand_form("brand", "found", user_input)
+
+    async def async_step_wizard_brand(self, user_input=None):
+        return await self._brand_form("wizard_brand", "wizard_found", user_input)
+
+    async def async_step_found(self, user_input=None):
+        return await self._inverter_form("found", user_input)
+
+    async def async_step_wizard_found(self, user_input=None):
+        return await self._inverter_form("wizard_found", user_input, wizard=True)
+
+    async def _brand_form(self, step_id: str, next_step: str, user_input):
+        from .direct.discovery import discover
+        from .direct.flow import brand_schema, find_brand
+        from .direct.maps import catalog
+        errors, host = {}, None
+        if user_input is not None:
+            host = str(user_input.get("host") or "").strip()
+            try:
+                picked, brands = await find_brand(self.hass, user_input.get("brand") or "auto", host)
+            except Exception as err:  # noqa: BLE001
+                _LOGGER.warning("EMS: rozpoznawanie falownika pod %s nieudane: %s", host, err)
+                picked, brands = None, await self.hass.async_add_executor_job(catalog)
+            if picked:
+                self._picked = (picked, host)
+                return await self._inverter_form(next_step, None, wizard=next_step == "wizard_found")
+            errors = {"base": "not_recognized"}
+        else:
+            brands = await self.hass.async_add_executor_job(catalog)
+            try:
+                async for found in await discover(self.hass):
+                    host = found["ip"]
+                    break
+            except Exception as err:  # noqa: BLE001
+                _LOGGER.debug("EMS: wyszukiwanie loggera Solarman nieudane: %s", err)
+        return self.async_show_form(step_id=step_id, data_schema=brand_schema(brands, host), errors=errors)
+
+    async def async_step_cable(self, user_input=None):
+        """Falownik podłączony kablem USB-RS485 zamiast przez Wi-Fi."""
+        return await self._cable_form("cable", user_input)
+
+    async def async_step_wizard_cable(self, user_input=None):
+        """Kreator, krok 2 dla kabla."""
+        return await self._cable_form("wizard_cable", user_input, wizard=True)
+
+    async def _cable_form(self, step_id: str, user_input, wizard: bool = False, extra_errors: dict | None = None):
+        from .direct.flow import CONF_NAME, cable_schema, creation_schema, data_schema, list_ports, remove_defaults, resolve_cable
+        from .direct.const import (CONF_ADDITIONAL_OPTIONS, CONF_ALLOW_WRITE, CONF_BAUD, CONF_HOST, CONF_KIND, CONF_LOOKUP_FILE,
+                                   CONF_TRANSPORT, DEFAULT_, KIND_INVERTER)
+        from .direct.serialrtu import port_key
+
+        inverters = [e for e in self._async_current_entries() if is_inverter_entry(e)]
+        taken_names = {e.title for e in inverters}
+        hosts = [str((e.options or {}).get(CONF_HOST, "")) for e in inverters]
+        taken_ports = await self.hass.async_add_executor_job(lambda: {port_key(h) for h in hosts if h.startswith("/")})
+        errors, shown = extra_errors or {}, user_input
+        if user_input is not None and not errors:
+            if user_input.get(CONF_NAME) in taken_names:
+                errors = {"base": "name_in_use"}
+            elif await self.hass.async_add_executor_job(port_key, str(user_input.get(CONF_HOST) or "").strip()) in taken_ports:
+                errors = {"base": "port_in_use"}
+            else:
+                full, errors = await resolve_cable(user_input)
+                if not errors:
+                    keys = (CONF_HOST, CONF_BAUD, CONF_TRANSPORT, CONF_LOOKUP_FILE, CONF_ALLOW_WRITE, CONF_ADDITIONAL_OPTIONS)
+                    options = remove_defaults({k: v for k, v in full.items() if k in keys})
+                    if wizard:
+                        return await self._wizard_add_inverter(user_input, user_input[CONF_NAME], options, form=self._cable_form, step_id="wizard_cable")
+                    return self.async_create_entry(title=user_input[CONF_NAME], data={CONF_KIND: KIND_INVERTER}, options=options)
+        ports = await self.hass.async_add_executor_job(list_ports)
+        if shown is None:
+            name, i = DEFAULT_[CONF_NAME], 1
+            while name in taken_names:
+                i += 1
+                name = f"{DEFAULT_[CONF_NAME]} {i}"
+            shown = {CONF_NAME: name}
+        schema = await data_schema(self.hass, creation_schema() | cable_schema(ports))
+        return self.async_show_form(step_id=step_id, data_schema=self.add_suggested_values_to_schema(schema, shown), errors=errors or {},
+                                    description_placeholders={"ports": cable_ports_text(ports)})
+
     async def _inverter_form(self, step_id: str, user_input, wizard: bool = False, extra_errors: dict | None = None):
         from .direct.discovery import discover
         from .direct.flow import (
-            CONF_NAME, configuration_schema, creation_schema, data_schema, remove_defaults, validate_connection,
+            CONF_NAME, brand_values, configuration_schema, creation_schema, data_schema, guide_text, remove_defaults, validate_connection,
         )
         from .direct.const import (
             CONF_ALLOW_WRITE, CONF_HOST, CONF_KIND, CONF_ADDITIONAL_OPTIONS, CONF_LOOKUP_FILE, CONF_PORT,
             CONF_TRANSPORT, DEFAULT_, KIND_INVERTER,
         )
 
+        picked = self._picked if step_id.endswith("found") else None
+        text = {"description_placeholders": {"brand": picked[0]["label"], "guide": guide_text(picked[0])}} if picked else {}
         inverters = [e for e in self._async_current_entries() if is_inverter_entry(e)]
         taken_names = {e.title for e in inverters}
         taken_hosts = {str((e.options or {}).get(CONF_HOST, "")) for e in inverters}
@@ -350,7 +447,7 @@ class BmsConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 name = f"{DEFAULT_[CONF_NAME]} {i}"
             ip = None
             try:
-                async for found in await discover(self.hass):
+                async for found in (await discover(self.hass)) if not picked else _nothing():
                     if found["ip"] not in taken_hosts:
                         ip = found["ip"]
                         break
@@ -359,9 +456,12 @@ class BmsConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             schema = await data_schema(self.hass, creation_schema() | configuration_schema())
             return self.async_show_form(
                 step_id=step_id,
-                data_schema=self.add_suggested_values_to_schema(schema, {CONF_NAME: name, CONF_HOST: ip}),
+                data_schema=self.add_suggested_values_to_schema(schema, {CONF_NAME: name, **(brand_values(*picked) if picked else {CONF_HOST: ip})}),
+                **text,
             )
 
+        if picked and user_input.get(CONF_LOOKUP_FILE) == picked[0]["profile"]:      # numer z ukrytej sekcji nie może zginąć
+            user_input = {**user_input, CONF_ADDITIONAL_OPTIONS: {"mb_slave_id": picked[0]["slave"], **(user_input.get(CONF_ADDITIONAL_OPTIONS) or {})}}
         if extra_errors:                       # ponowne pokazanie formularza po porażce kreatora (dane już sprawdzone)
             errors = extra_errors
         else:
@@ -376,11 +476,12 @@ class BmsConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 step_id=step_id,
                 data_schema=self.add_suggested_values_to_schema(schema, user_input),
                 errors=errors,
+                **text,
             )
         keys = (CONF_HOST, CONF_PORT, CONF_TRANSPORT, CONF_LOOKUP_FILE, CONF_ALLOW_WRITE, CONF_ADDITIONAL_OPTIONS)
         options = remove_defaults({k: v for k, v in user_input.items() if k in keys})
         if wizard:
-            return await self._wizard_add_inverter(user_input, user_input[CONF_NAME], options)
+            return await self._wizard_add_inverter(user_input, user_input[CONF_NAME], options, step_id=step_id)
         return self.async_create_entry(title=user_input[CONF_NAME], data={CONF_KIND: KIND_INVERTER}, options=options)
 
     async def async_step_import(self, import_data):
@@ -389,11 +490,13 @@ class BmsConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         name = str((import_data or {}).get("name") or "Inverter")
         options = dict((import_data or {}).get("options") or {})
         inverters = [e for e in self._async_current_entries() if is_inverter_entry(e)]
-        if str(options.get(CONF_HOST, "")) in {str((e.options or {}).get(CONF_HOST, "")) for e in inverters}:
+        key = lambda o: (str(o.get(CONF_HOST, "")), int(o.get("port") or 8899), int((o.get("additional_options") or {}).get("mb_slave_id") or 1))  # noqa: E731 — za jedną bramką może stać kilka falowników
+        if key(options) in {key(e.options or {}) for e in inverters}:
             return self.async_abort(reason="already_configured_device")
         if name in {e.title for e in inverters}:
             return self.async_abort(reason="name_in_use")
-        return self.async_create_entry(title=name, data={CONF_KIND: KIND_INVERTER}, options=options)
+        extra = {"extra": True} if (import_data or {}).get("extra") else {}      # dodatkowy falownik z ekranu „Falowniki”: tylko odczyt, nie dla planera
+        return self.async_create_entry(title=name, data={CONF_KIND: KIND_INVERTER, **extra}, options=options)
 
     # ----------------------------------------------------------- kreator „wszystko w jednym”
     async def async_step_wizard(self, user_input=None):
@@ -403,27 +506,30 @@ class BmsConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             if user_input.get("connection") == "solarman":
                 return await self.async_step_wizard_match()
-            return await self.async_step_wizard_inverter()
+            if user_input.get("connection") == "cable":
+                return await self.async_step_wizard_cable()
+            return await self.async_step_wizard_brand()
         return self.async_show_form(step_id="wizard", data_schema=vol.Schema({
             vol.Required("connection", default="direct"): selector.SelectSelector(selector.SelectSelectorConfig(
-                options=["direct", "solarman"], mode="list", translation_key="wizard_connection")),
+                options=["direct", "cable", "solarman"], mode="list", translation_key="wizard_connection")),
         }))
 
-    async def _wizard_add_inverter(self, user_input: dict, name: str, options: dict):
+    async def _wizard_add_inverter(self, user_input: dict, name: str, options: dict, form=None, step_id: str = "wizard_inverter"):
         """Dodaje wpis falownika, czeka aż się załaduje i jego encje będą widoczne; przy porażce sprząta po sobie."""
+        form = form or self._inverter_form
         result = await self.hass.config_entries.flow.async_init(
             DOMAIN, context={"source": config_entries.SOURCE_IMPORT}, data={"name": name, "options": options})
         if result.get("type") != "create_entry" or result.get("result") is None:
             reason = str(result.get("reason") or "unknown")
-            return await self._inverter_form("wizard_inverter", user_input, wizard=True,
-                                             extra_errors={"base": reason if reason in ("already_configured_device", "name_in_use") else "unknown"})
+            return await form(step_id, user_input, wizard=True,
+                              extra_errors={"base": reason if reason in ("already_configured_device", "name_in_use") else "unknown"})
         entry = result["result"]
         if not await self._wizard_wait(entry.entry_id):
             try:
                 await self.hass.config_entries.async_remove(entry.entry_id)    # bez porzuconego, niedziałającego wpisu
             except Exception as err:  # noqa: BLE001
                 _LOGGER.warning("EMS kreator: nie udało się usunąć nieudanego wpisu falownika: %s", err)
-            return await self._inverter_form("wizard_inverter", user_input, wizard=True, extra_errors={"base": "setup_failed"})
+            return await form(step_id, user_input, wizard=True, extra_errors={"base": "setup_failed"})
         if not await self._wizard_data_ready(WIZARD_DATA_WAIT):
             return await self.async_step_wizard_wait()
         return await self.async_step_wizard_match()
@@ -648,16 +754,77 @@ class InverterOptionsFlow(config_entries.OptionsFlow):
 
     async def async_step_init(self, user_input=None):
         # osobny step_id, żeby tłumaczenia nie myliły się z opcjami planera EMS (też „init”)
-        return await self.async_step_inverter(user_input)
+        return self.async_show_menu(step_id="connection", menu_options=["inverter", "cable"])
+
+    async def async_step_connection(self, user_input=None):
+        return await self.async_step_init()
+
+    async def async_step_cable(self, user_input=None):
+        """Połączenie kablem USB-RS485. Zmiana Wi-Fi → kabel zostawia ten sam wpis, więc encje i ich historia zostają."""
+        from .direct.const import CONF_ADDITIONAL_OPTIONS, CONF_BAUD, CONF_HOST, CONF_TRANSPORT
+        from .direct.flow import cable_schema, data_schema, list_ports, remove_defaults, resolve_cable
+        from .direct.serialrtu import TRANSPORT, port_key
+
+        opts = dict(self._entry.options or {})
+        on_cable = opts.get(CONF_TRANSPORT) == TRANSPORT
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            host = str(user_input.get(CONF_HOST) or "").strip()
+            others = [str((e.options or {}).get(CONF_HOST, "")) for e in self.hass.config_entries.async_entries(DOMAIN)
+                      if e.entry_id != self._entry.entry_id and is_inverter_entry(e)]
+            key, own, taken = await self.hass.async_add_executor_job(
+                lambda: (port_key(host), port_key(str(opts.get(CONF_HOST, ""))), {port_key(h) for h in others if h.startswith("/")}))
+            if key in taken:
+                errors = {"base": "port_in_use"}
+            else:
+                ours = on_cable and key == own and self._loaded()
+                slave = (user_input.get(CONF_ADDITIONAL_OPTIONS) or {}).get("mb_slave_id", 1)
+                same = (str(user_input.get(CONF_BAUD) or "auto") in ("auto", str(opts.get(CONF_BAUD, 9600)))
+                        and slave == (opts.get(CONF_ADDITIONAL_OPTIONS) or {}).get("mb_slave_id", 1))
+                if ours and not same:           # inna prędkość albo numer: zwolnij port, sprawdź naprawdę i wróć do działających ustawień
+                    await self.hass.config_entries.async_unload(self._entry.entry_id)
+                    try:
+                        full, errors = await resolve_cable(user_input)
+                    finally:
+                        await self.hass.config_entries.async_setup(self._entry.entry_id)
+                else:
+                    full, errors = await resolve_cable(user_input, current=opts if ours else None)
+                if not errors:
+                    return self._save(remove_defaults(full))
+        ports = await self.hass.async_add_executor_job(list_ports)
+        shown = user_input
+        if shown is None:
+            shown = {k: v for k, v in opts.items() if on_cable or k not in (CONF_HOST, CONF_TRANSPORT)}
+            if on_cable:
+                shown[CONF_BAUD] = str(opts.get(CONF_BAUD, 9600))
+            else:                                       # numer Modbus z loggera nie musi pasować do gniazda RS485
+                extra = {k: v for k, v in (opts.get(CONF_ADDITIONAL_OPTIONS) or {}).items() if k != "mb_slave_id"}
+                shown[CONF_ADDITIONAL_OPTIONS] = extra
+        schema = await data_schema(self.hass, cable_schema(ports))
+        return self.async_show_form(step_id="cable", data_schema=self.add_suggested_values_to_schema(schema, shown), errors=errors or {},
+                                    description_placeholders={"ports": cable_ports_text(ports)})
+
+    def _save(self, data: dict[str, Any]):
+        """Zapis opcji. Działający wpis przeładuje się sam; ten, który czeka na ponowną próbę, łączymy od razu, a nie po jej czasie."""
+        if not self._loaded():
+            asyncio.get_running_loop().call_later(0.5, self.hass.config_entries.async_schedule_reload, self._entry.entry_id)
+        return self.async_create_entry(title="", data=data)
+
+    def _loaded(self) -> bool:
+        state = getattr(self._entry, "state", None)
+        return getattr(state, "value", state) == "loaded"
 
     async def async_step_inverter(self, user_input=None):
         from .direct.flow import configuration_schema, data_schema, remove_defaults, validate_connection
 
         if user_input is None:
             schema = await data_schema(self.hass, configuration_schema())
+            shown = dict(self._entry.options or {})
+            if shown.get("transport") == "serial":      # było połączenie kablem: ścieżka portu nie jest adresem w sieci
+                shown = {k: v for k, v in shown.items() if k not in ("host", "transport", "baud")}
             return self.async_show_form(
                 step_id="inverter",
-                data_schema=self.add_suggested_values_to_schema(schema, self._entry.options),
+                data_schema=self.add_suggested_values_to_schema(schema, shown),
             )
         errors = await self.hass.async_add_executor_job(validate_connection, user_input)   # DNS poza pętlą zdarzeń
         if errors:
@@ -667,4 +834,4 @@ class InverterOptionsFlow(config_entries.OptionsFlow):
                 data_schema=self.add_suggested_values_to_schema(schema, user_input),
                 errors=errors,
             )
-        return self.async_create_entry(title="", data=remove_defaults(dict(user_input)))
+        return self._save(remove_defaults(dict(user_input)))

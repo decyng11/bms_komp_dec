@@ -1,0 +1,58 @@
+# Marki obsługiwane przez profile loggera (ha-solarman): dane połączenia i instrukcja do formularza. Nie jest to profil falownika.
+marki:
+  - id: deye
+    profile: Auto
+    brand: Deye
+    label: Deye (hybrydowe)
+    models: SUN-3…50K-SG (1- i 3-fazowe, LV i HV) z loggerem Solarman LSW-3 / LSE-3
+    connect: {transport: tcp, port: 8899, slave: 1}
+    guide:
+      - "Połącz logger (moduł Wi-Fi lub LAN w falowniku) z domową siecią aplikacją Deye Cloud albo Solarman."
+      - "W routerze znajdź logger (nazwa zwykle zaczyna się od „LSW” lub „WIFI”), zarezerwuj stały adres IP i wpisz go w EMS."
+      - "Profil zostaw „Auto”: EMS sam rozpozna model."
+      - "Gdy Wi-Fi zawodzi, użyj kabla USB-RS485 (Połączenie: kabel)."
+    notes:
+      - "Logger przyjmuje jedno połączenie naraz. Usuń albo wyłącz integrację ha-solarman dla tego falownika."
+  - id: sunsynk
+    profile: Auto
+    brand: Sunsynk
+    label: Sunsynk / Sol-Ark (to samo co Deye)
+    models: Sunsynk 3.6–16K, Sol-Ark 5–15K z loggerem Solarman (numer seryjny 17…, 21…, 23…, 27…)
+    connect: {transport: tcp, port: 8899, slave: 1}
+    guide:
+      - "Połącz logger z domową siecią aplikacją Sunsynk Connect albo Solarman."
+      - "W routerze zarezerwuj stały adres IP loggera i wpisz go w EMS. Profil zostaw „Auto”."
+      - "Moduł, który nie odpowiada na porcie 8899 (np. serii E47), nie ma połączenia lokalnego: użyj kabla USB-RS485."
+    notes: ["Logger przyjmuje jedno połączenie naraz."]
+  - id: sofar_g3
+    profile: sofar_g3hyd.yaml
+    brand: Sofar
+    label: Sofar HYD 5–20KTL-3PH i HYD 3–6K-EP (G3)
+    models: HYD 5…20KTL-3PH, HYD 3…6K-EP, PowerAll (ESI) z loggerem LSW-3 / LSE-3
+    connect: {transport: tcp, port: 8899, slave: 1}
+    guide:
+      - "Połącz logger z domową siecią aplikacją SolarMAN albo SOFAR Monitor."
+      - "Falownik musi mieć licznik albo przekładniki prądowe w punkcie przyłączenia."
+      - "W falowniku: Ustawienia zaawansowane → Protokół „RS485” z numerem 1."
+      - "W routerze zarezerwuj stały adres IP loggera i wpisz go w EMS."
+    notes: ["Do ładowania i sprzedaży EMS używa trybu pasywnego (Passive), a potem przywraca „Self Use”."]
+  - id: sofar_hyd_es
+    profile: sofar_hybrid.yaml
+    brand: Sofar
+    label: Sofar HYD 3–6K-ES i ME3000SP (starsze)
+    models: HYD 3000–6000-ES, ME3000SP z loggerem LSW-3
+    connect: {transport: tcp, port: 8899, slave: 1}
+    guide:
+      - "Połącz logger z domową siecią aplikacją SolarMAN."
+      - "W routerze zarezerwuj stały adres IP loggera i wpisz go w EMS."
+    notes: ["Do ładowania i sprzedaży EMS używa trybu „Timed”, a potem przywraca „Auto”."]
+  - id: azzurro
+    profile: sofar_g3hyd.yaml
+    brand: ZCS Azzurro
+    label: ZCS Azzurro 3PH HYD i 1PH HYD-ZSS-HP (to samo co Sofar G3)
+    models: 3PH HYD5000…20000-ZSS, 1PH HYD3000…6000-ZSS-HP z loggerem ZSM-WIFI (Solarman)
+    connect: {transport: tcp, port: 8899, slave: 1}
+    guide:
+      - "Połącz logger z domową siecią aplikacją Azzurro."
+      - "W routerze zarezerwuj stały adres IP loggera i wpisz go w EMS."
+    notes: ["Do ładowania i sprzedaży EMS używa trybu pasywnego (Passive), a potem przywraca „Self Use”."]

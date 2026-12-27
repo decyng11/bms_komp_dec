@@ -180,7 +180,7 @@ def health_check(rt) -> dict[str, Any]:
     from . import brands
     brand = brands.detect(hass, cfg)
     ctl = brands.control_entities(hass, cfg)
-    checks.append(_chk("brand", "Marka falownika (sterowanie)", "ok", brands.LABELS.get(brand, brand)))
+    checks.append(_chk("brand", "Marka falownika (sterowanie)", "ok", brands.label(hass, cfg, brand)))
     if brand != brands.DEYE:
         for role, eid in ctl.items():
             label = f"Sterowanie: {brands.ROLES[brand][role][1][0]}"
@@ -194,13 +194,13 @@ def health_check(rt) -> dict[str, Any]:
                 checks.append(_chk(f"ctl_{role}", label, "ok", f"{eid} = {st.state}"))
         mode = ctl.get("mode")
         if mode and hass.states.get(mode) is not None:
-            kinds = (("auto", "import_ac", "export_ac", "discharge_pv") if brand == brands.GOODWE
+            kinds = (("auto", "import_ac", "export_ac", "discharge_pv") if brand in (brands.GOODWE, brands.MAPPED)
                      else ("self_use", "passive") if brand == brands.SOFAR_G3 else ("auto", "timed"))
             bad = [k for k in kinds if brands.pick(hass, mode, k) is None]
             checks.append(_chk("opt_mode", f"Opcje {mode}", "error" if bad else "ok",
                                f"brak: {', '.join(bad)}" if bad else ", ".join(f"{k}→{brands.pick(hass, mode, k)}" for k in kinds)))
         test = switch_on(hass, "brand_test_mode", True)
-        checks.append(_chk("brand_test", "Tryb próbny (Sofar, GoodWe)", "warn" if test else "ok",
+        checks.append(_chk("brand_test", "Tryb próbny (falownik inny niż Deye)", "warn" if test else "ok",
                            "włączony — komendy trafiają tylko do dziennika jako „ustawiłbym …”" if test
                            else "wyłączony — EMS zapisuje ustawienia do falownika",
                            "Sprawdź w dzienniku, czy kroki komend są właściwe, i dopiero wtedy wyłącz switch.bms_brand_test_mode." if test else ""))

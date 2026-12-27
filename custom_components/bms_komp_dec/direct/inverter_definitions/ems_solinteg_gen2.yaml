@@ -1,0 +1,43 @@
+ems_map: 1
+brand: Solinteg
+label: Solinteg / M-TEC / Wattsonic / Sunways Gen2
+models: Solinteg MHT/MHS, M-TEC Energy Butler Gen2, Wattsonic Gen2, Sunways STH-KTL
+connect: {port: 502, slave: 247, span: 6, gap: 0.1}
+guide:
+  - "Połącz falownik z domową siecią (moduł Wi-Fi/LAN producenta)."
+  - "Modbus TCP: port 502, numer urządzenia 247. W części M-TEC Energy Butler jest to port 5743 i numer 252."
+  - "Gdy moduł nie odpowiada: konwerter RS485 → Wi-Fi/LAN na złącze RS485 falownika, 9600 b/s, 8N1, tryb „Modbus TCP”, port 502, numer 247."
+  - "Nie wiesz, czy masz Gen2 czy Gen3? Wybierz Gen3. Gdy EMS napisze, że to nie ten falownik, wybierz Gen2."
+notes:
+  - "Starsze Sunways STT/STH używają innych kodów sterowania. EMS je tylko odczytuje i powie o tym przy pierwszym poleceniu."
+  - "Podczas ładowania i sprzedaży EMS przełącza falownik na tryb „EMS BattCtrl”, a potem przywraca poprzedni."
+read:
+  soc: H43000 u16 0.01
+  battery_power: H40258 s32
+  grid_power: H11000 s32 -1
+  pv_power: H11028 u32
+  import_total: H41104 u32 0.1
+  export_total: H41102 u32 0.1
+  charge_total: H41108 u32 0.1
+  discharge_total: H41110 u32 0.1
+  pv_total: H41112 u32 0.1
+  grid_l1_power: H10994 s32 -1
+  grid_l2_power: H10996 s32 -1
+  grid_l3_power: H10998 s32 -1
+  grid_l1_voltage: H11009 u16 0.1
+  grid_l2_voltage: H11011 u16 0.1
+  grid_l3_voltage: H11013 u16 0.1
+  min_soc: H52503 u16 0.1
+control:
+  limit: 12000
+  needs: {if: "first(md, 257) >= 10", text: "ten falownik ma starszy protokół (Sunways STT/STH), w którym sterowanie baterią ma inne kody. EMS go tylko odczytuje."}
+  state: {md: H50000 u16, bt: H50207 s16, cl: H52601 u16, dl: H52603 u16}
+  keep: {md: 257, cl: 500, dl: 500}
+  detect: {import: md == 771 and bt < 0, export: md == 771 and bt > 0, block: cl < 1, hold: dl < 1}
+  power: {import: -bt * 10, export: bt * 10}
+  auto: ["6 50000 = u16 md_keep", "6 52601 = u16 cl_keep ; cl >= 0", "6 52603 = u16 dl_keep ; dl >= 0"]
+  import: ["6 52601 = u16 cl_keep ; cl >= 0", "6 50207 = s16 -w / 10", "6 50000 = u16 771"]
+  export: ["6 52603 = u16 dl_keep ; dl >= 0", "6 50207 = s16 w / 10", "6 50000 = u16 771"]
+  block: ["6 50000 = u16 md_keep", "6 52603 = u16 dl_keep ; dl >= 0", "6 52601 = u16 0"]
+  hold: ["6 50000 = u16 md_keep", "6 52601 = u16 cl_keep ; cl >= 0", "6 52603 = u16 0"]
+sources: [homeassistant-solax-modbus Solinteg (Apache-2.0), evcc solinteg (MIT), Solinteg MODBUS RTU Protocol 00.02]

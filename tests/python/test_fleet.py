@@ -86,7 +86,7 @@ def part_eval():
     v = dict(OK); v["sensor.b1_soc"] = {"v": 150.0, "s": "150"}
     check("SOC poza 0–100 odrzucony", F.evaluate(CFG, v)["clusters"][0]["batteries"][0]["soc"] is None)
     cfg4 = json.loads(json.dumps(CFG)); cfg4["batteries"][0]["capacity_kwh"] = 0; cfg4["batteries"][1]["capacity_kwh"] = 0
-    check("pojemność 0 → SOC klastra None, bez dzielenia przez zero", F.evaluate(cfg4, OK)["clusters"][0]["soc"] is None)
+    check("nieznane pojemności → zwykła średnia SOC zestawu i całości", F.evaluate(cfg4, OK)["clusters"][0]["soc"] == 72.0 and F.evaluate(cfg4, OK)["totals"]["soc"] == 66.8, F.evaluate(cfg4, OK)["totals"])
 
 
 part_sanitize()
@@ -100,7 +100,7 @@ from custom_components.bms_komp_dec import notify_cfg as N
 async def runtime_part():
     hass, c, opt, rt = build()
     at(2026, 11, 22, 10, 0)
-    check("fleet_get bez konfiguracji: puste sumy, limity", rt.fleet_get()["totals"]["inverters"] == 0 and rt.fleet_get()["limits"] == {"inverters": 10, "batteries": 30, "clusters": 10})
+    check("bez konfiguracji: sam falownik z planera, limity", rt.fleet_get()["totals"]["inverters"] == 1 and rt.fleet_get()["main"] == "f1" and rt.fleet_get()["limits"] == {"inverters": 10, "batteries": 30, "clusters": 10})
     cfg = rt.fleet_set(CFG)
     check("fleet_set zapisuje oczyszczoną konfigurację w stanie", rt.state["fleet"] == cfg and len(cfg["inverters"]) == 4)
     for eid, v in (("sensor.a_pv", 3000), ("sensor.b_pv", 2200), ("sensor.c_pv", 1.3), ("sensor.d_pv", 0.9)):
@@ -125,7 +125,7 @@ async def runtime_part():
     check("monitor: bez floty cisza i bez wyjątku", not [i for i in rt2.state.get("inbox", []) if i.get("kind") == "fleet_alert"])
     check("katalog: fleet_alert, priorytet 2, grupa istnieje", N.PRIORITY["fleet_alert"] == 2 and N.CATALOG["fleet_alert"][0] in N.GROUPS)
     rt.state["fleet"] = "śmieć"
-    check("śmieciowy stan floty nie psuje odczytu", rt.fleet_get()["totals"]["inverters"] == 0)
+    check("śmieciowy stan floty nie psuje odczytu", rt.fleet_get()["totals"]["inverters"] == 1)
 
 asyncio.run(runtime_part())
 print(f"FLEET(runtime) PASS={common.PASS} FAIL={common.FAIL}")

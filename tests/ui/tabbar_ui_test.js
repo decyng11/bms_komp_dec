@@ -9,7 +9,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     const tag = mobile ? 'telefon: ' : 'komputer: ';
     const e = await openCard(b, { mobile });
     await seed(e, { curve: curve() });
-    await sleep(400);
+    await e.q(() => __el._navSet('side')); await sleep(400);
     const nav = () => e.q(() => {
       const r = __el.shadowRoot, n = r.getElementById('tabsNav'), app = r.querySelector('.app'), rc = n.getBoundingClientRect();
       return { side: n.classList.contains('side'), open: n.classList.contains('open'), first: app.firstElementChild === n, width: rc.width, left: rc.left, appLeft: app.getBoundingClientRect().left,
@@ -42,14 +42,14 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
       ok(top >= 0 && top < 30, tag + 'przy przewinięciu menu zostaje w oknie (top=' + Math.round(top) + ')');
       await e.q(() => window.scrollTo(0, 0));
     }
-    // przełącznik: na górze
-    await e.q(() => { __states['switch.bms_tabs_top'] = { state: 'on', attributes: {}, last_updated: new Date().toISOString(), last_changed: new Date().toISOString() }; __el.hass = __mk(); });
+    // stary przełącznik „na górze” działa, dopóki użytkownik nie wybrał miejsca menu
+    await e.q(() => { try { localStorage.removeItem('bms_panel_nav'); } catch (x) {} __el._navMem = null; __states['switch.bms_tabs_top'] = { state: 'on', attributes: {}, last_updated: new Date().toISOString(), last_changed: new Date().toISOString() }; __el.hass = __mk(); });
     await sleep(500);
     const top = await e.q(() => { const r = __el.shadowRoot, n = r.getElementById('tabsNav'); return { side: n.classList.contains('side'), before: n.nextElementSibling && n.nextElementSibling.id, sw: document.documentElement.scrollWidth, vw: innerWidth }; });
     ok(!top.side && top.before === 'priceBar' && top.sw <= top.vw, tag + 'przełącznik „na górze”: pasek nad treścią (' + JSON.stringify(top) + ')');
     await e.q(() => { __states['switch.bms_tabs_top'].state = 'off'; __el.hass = __mk(); }); await sleep(500);
     i = await nav();
-    ok(i.side && i.first, tag + 'wyłączony → menu znów z boku');
+    ok(mobile ? !i.side && i.pos === 'sticky' : i.side && i.first, tag + 'wyłączony → układ automatyczny');
     ok(e.errs.length === 0, tag + 'brak błędów JS ' + JSON.stringify(e.errs));
     await e.page.context().close();
   }

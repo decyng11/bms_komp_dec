@@ -1,0 +1,624 @@
+{
+ "fleet": {
+  "config": {
+   "clusters": [
+    {
+     "id": "k1",
+     "name": "Zestaw A",
+     "meter": "sum"
+    },
+    {
+     "id": "k2",
+     "name": "Zestaw B",
+     "meter": "sum"
+    }
+   ],
+   "inverters": [
+    {
+     "id": "f1",
+     "name": "Falownik",
+     "cluster": "k1",
+     "role": "master",
+     "pv_eid": "sensor.inverter_pv_power",
+     "power_eid": "",
+     "temp_eid": "sensor.inverter_dc_temperature",
+     "mode_eid": "select.inverter_work_mode",
+     "grid_eid": "sensor.inverter_grid_power",
+     "load_eid": "sensor.inverter_load_power",
+     "day_eid": "sensor.inverter_today_production",
+     "fault_eid": "sensor.inverter_device_fault",
+     "batt_eid": "sensor.inverter_battery_power",
+     "kwp": 0.0,
+     "label": "Deye",
+     "entry": "9633c2758f50489988ab8b01233d8d51",
+     "meter": "",
+     "sign": -1
+    },
+    {
+     "id": "f2",
+     "name": "Dach zachód",
+     "cluster": "k1",
+     "role": "slave",
+     "pv_eid": "sensor.dach_zachod_pv_power",
+     "power_eid": "",
+     "temp_eid": "sensor.dach_zachod_dc_temperature",
+     "mode_eid": "select.dach_zachod_work_mode",
+     "grid_eid": "sensor.dach_zachod_grid_power",
+     "load_eid": "sensor.dach_zachod_load_power",
+     "day_eid": "sensor.dach_zachod_today_production",
+     "fault_eid": "sensor.dach_zachod_device_fault",
+     "batt_eid": "sensor.dach_zachod_battery_power",
+     "kwp": 7.2,
+     "label": "Deye",
+     "entry": "59c4def163334a6d81ffce7b406bc6f7",
+     "meter": "f1",
+     "sign": -1
+    },
+    {
+     "id": "f3",
+     "name": "Garaż",
+     "cluster": "k2",
+     "role": "master",
+     "pv_eid": "sensor.garaz_pv_power",
+     "power_eid": "",
+     "temp_eid": "sensor.garaz_dc_temperature",
+     "mode_eid": "select.garaz_work_mode",
+     "grid_eid": "sensor.garaz_grid_power",
+     "load_eid": "sensor.garaz_load_power",
+     "day_eid": "sensor.garaz_today_production",
+     "fault_eid": "sensor.garaz_device_fault",
+     "batt_eid": "sensor.garaz_battery_power",
+     "kwp": 8.0,
+     "label": "Deye",
+     "entry": "88b552e3cb5f4095987065d720d0abe6",
+     "meter": "",
+     "sign": -1
+    },
+    {
+     "id": "f4",
+     "name": "Stodoła",
+     "cluster": "k2",
+     "role": "slave",
+     "pv_eid": "sensor.stodola_pv_power",
+     "power_eid": "",
+     "temp_eid": "sensor.stodola_dc_temperature",
+     "mode_eid": "select.stodola_work_mode",
+     "grid_eid": "sensor.stodola_grid_power",
+     "load_eid": "sensor.stodola_load_power",
+     "day_eid": "sensor.stodola_today_production",
+     "fault_eid": "sensor.stodola_device_fault",
+     "batt_eid": "sensor.stodola_battery_power",
+     "kwp": 0.0,
+     "label": "Deye",
+     "entry": "e65068a9605f44fcb29c3325dd096104",
+     "meter": "f3",
+     "sign": -1
+    }
+   ],
+   "batteries": [
+    {
+     "id": "b1",
+     "name": "Bateria",
+     "cluster": "k1",
+     "capacity_kwh": 10.0,
+     "type": "LV",
+     "soc_eid": "sensor.inverter_battery",
+     "power_eid": "sensor.inverter_battery_power",
+     "temp_eid": "sensor.inverter_battery_temperature",
+     "sign": -1
+    },
+    {
+     "id": "b2",
+     "name": "Bateria — Garaż",
+     "cluster": "k2",
+     "capacity_kwh": 15.0,
+     "type": "LV",
+     "soc_eid": "sensor.garaz_battery",
+     "power_eid": "sensor.garaz_battery_power",
+     "temp_eid": "sensor.garaz_battery_temperature",
+     "sign": -1
+    }
+   ]
+  },
+  "main": "f1",
+  "clusters": [
+   {
+    "id": "k1",
+    "name": "Zestaw A",
+    "meter": "sum",
+    "pv_kw": 12.0,
+    "grid_kw": -5.9,
+    "load_kw": 3.4,
+    "battery_kw": -1.5,
+    "charge_kw": 2.7,
+    "today_kwh": 39.6,
+    "capacity_kwh": 10.0,
+    "soc": 80.0,
+    "inverters": [
+     {
+      "id": "f1",
+      "name": "Falownik",
+      "role": "master",
+      "entry": "9633c2758f50489988ab8b01233d8d51",
+      "meter": "",
+      "charge_kw": 1.5,
+      "power_kw": 6.2,
+      "temp_c": 41.0,
+      "mode": "Export First",
+      "online": true,
+      "grid_kw": -5.9,
+      "load_kw": 3.4,
+      "today_kwh": 20.5,
+      "kwp": 0.0,
+      "fault": null
+     },
+     {
+      "id": "f2",
+      "name": "Dach zachód",
+      "role": "slave",
+      "entry": "59c4def163334a6d81ffce7b406bc6f7",
+      "meter": "f1",
+      "charge_kw": 1.2,
+      "power_kw": 5.8,
+      "temp_c": 41.0,
+      "mode": "Export First",
+      "online": true,
+      "grid_kw": -5.9,
+      "load_kw": 0.1,
+      "today_kwh": 19.1,
+      "kwp": 7.2,
+      "fault": null
+     }
+    ],
+    "batteries": [
+     {
+      "id": "b1",
+      "name": "Bateria",
+      "type": "LV",
+      "capacity_kwh": 10.0,
+      "charge_kw": 1.5,
+      "soc": 80.0,
+      "power_kw": -1.5,
+      "temp_c": null
+     }
+    ],
+    "status": "ok"
+   },
+   {
+    "id": "k2",
+    "name": "Zestaw B",
+    "meter": "sum",
+    "pv_kw": 11.5,
+    "grid_kw": -2.0,
+    "load_kw": 2.0,
+    "battery_kw": -2.0,
+    "charge_kw": 3.4,
+    "today_kwh": 38.0,
+    "capacity_kwh": 15.0,
+    "soc": 68.0,
+    "inverters": [
+     {
+      "id": "f3",
+      "name": "Garaż",
+      "role": "master",
+      "entry": "88b552e3cb5f4095987065d720d0abe6",
+      "meter": "",
+      "charge_kw": 2.0,
+      "power_kw": 6.0,
+      "temp_c": 41.0,
+      "mode": "Export First",
+      "online": true,
+      "grid_kw": -2.0,
+      "load_kw": 2.0,
+      "today_kwh": 19.8,
+      "kwp": 8.0,
+      "fault": null
+     },
+     {
+      "id": "f4",
+      "name": "Stodoła",
+      "role": "slave",
+      "entry": "e65068a9605f44fcb29c3325dd096104",
+      "meter": "f3",
+      "charge_kw": 1.4,
+      "power_kw": 5.5,
+      "temp_c": 41.0,
+      "mode": "Export First",
+      "online": true,
+      "grid_kw": 0.0,
+      "load_kw": 0.0,
+      "today_kwh": 18.2,
+      "kwp": 0.0,
+      "fault": null
+     }
+    ],
+    "batteries": [
+     {
+      "id": "b2",
+      "name": "Bateria — Garaż",
+      "type": "LV",
+      "capacity_kwh": 15.0,
+      "charge_kw": 2.0,
+      "soc": 68.0,
+      "power_kw": -2.0,
+      "temp_c": null
+     }
+    ],
+    "status": "ok"
+   }
+  ],
+  "issues": [],
+  "totals": {
+   "clusters": 2,
+   "inverters": 4,
+   "batteries": 2,
+   "pv_kw": 23.5,
+   "capacity_kwh": 25.0,
+   "grid_kw": -7.9,
+   "load_kw": 9.5,
+   "charge_kw": 6.1,
+   "battery_kw": -3.5,
+   "today_kwh": 77.6,
+   "soc": 72.8,
+   "soc_spread": 12.0
+  },
+  "log": [],
+  "limits": {
+   "inverters": 10,
+   "batteries": 30,
+   "clusters": 10
+  },
+  "compare": {
+   "rows": [
+    {
+     "id": "f1",
+     "name": "Falownik",
+     "cluster": "k1",
+     "kwp": 0.0,
+     "d7": null,
+     "d30": null,
+     "days30": 0,
+     "weak": false,
+     "gap_pct": null
+    },
+    {
+     "id": "f2",
+     "name": "Dach zachód",
+     "cluster": "k1",
+     "kwp": 7.2,
+     "d7": null,
+     "d30": null,
+     "days30": 0,
+     "weak": false,
+     "gap_pct": null
+    },
+    {
+     "id": "f3",
+     "name": "Garaż",
+     "cluster": "k2",
+     "kwp": 8.0,
+     "d7": null,
+     "d30": null,
+     "days30": 0,
+     "weak": false,
+     "gap_pct": null
+    },
+    {
+     "id": "f4",
+     "name": "Stodoła",
+     "cluster": "k2",
+     "kwp": 0.0,
+     "d7": null,
+     "d30": null,
+     "days30": 0,
+     "weak": false,
+     "gap_pct": null
+    }
+   ],
+   "per_kwp": false,
+   "common_days": 0
+  },
+  "connections": {
+   "f1": {
+    "kind": "net",
+    "host": "127.0.0.1",
+    "state": "loaded",
+    "write": false
+   },
+   "f2": {
+    "kind": "net",
+    "host": "127.0.0.1",
+    "state": "loaded",
+    "write": false
+   },
+   "f3": {
+    "kind": "net",
+    "host": "127.0.0.1",
+    "state": "loaded",
+    "write": false
+   },
+   "f4": {
+    "kind": "net",
+    "host": "127.0.0.1",
+    "state": "loaded",
+    "write": false
+   }
+  },
+  "trial": {
+   "on": true,
+   "export_kw": 0.0,
+   "log": [
+    {
+     "ts": 1798293600,
+     "title": "Sprzedaż z baterii do sieci",
+     "text": "Zestaw A: sprzedaje 5,0 kW; Zestaw B: sprzedaje 5,4 kW"
+    },
+    {
+     "ts": 1798293540,
+     "title": "Ładowanie z sieci",
+     "text": "Zestaw A: ładuje się z sieci 3,0 kW; Zestaw B: ładuje się z sieci 7,2 kW"
+    },
+    {
+     "ts": 1798293510,
+     "title": "Sprzedaż z baterii do sieci",
+     "text": "Zestaw A: sprzedaje 5,0 kW"
+    }
+   ],
+   "kind": "sell",
+   "title": "Sprzedaż z baterii do sieci",
+   "wanted": "Sprzedaż z baterii do sieci",
+   "stop": "",
+   "sets": [
+    {
+     "id": "k1",
+     "name": "Zestaw A",
+     "action": "sell",
+     "label": "sprzedaje",
+     "w": 5000,
+     "why": "",
+     "soc": 80.0,
+     "real": true,
+     "inverters": [
+      {
+       "id": "f1",
+       "name": "Falownik",
+       "real": true,
+       "steps": [
+        {
+         "eid": "select.inverter_work_mode",
+         "name": "Inverter Work Mode",
+         "value": "Export First",
+         "now": "Export First"
+        },
+        {
+         "eid": "number.inverter_export_surplus_power",
+         "name": "Inverter Export Surplus Power",
+         "value": "5000 W",
+         "now": "0"
+        }
+       ],
+       "note": ""
+      },
+      {
+       "id": "f2",
+       "name": "Dach północ",
+       "real": false,
+       "steps": [],
+       "note": "Bez osobnego polecenia: ustawienia ma przejąć od głównego „Falownik”. Trzeba to sprawdzić na tym modelu."
+      }
+     ]
+    },
+    {
+     "id": "k2",
+     "name": "Zestaw B",
+     "action": "sell",
+     "label": "sprzedaje",
+     "w": 5400,
+     "why": "",
+     "soc": 68.0,
+     "real": false,
+     "inverters": [
+      {
+       "id": "f3",
+       "name": "Garaż",
+       "real": false,
+       "steps": [
+        {
+         "eid": "select.garaz_work_mode",
+         "name": "Garaż Work Mode",
+         "value": "Export First",
+         "now": "Export First"
+        },
+        {
+         "eid": "number.garaz_export_surplus_power",
+         "name": "Garaż Export Surplus Power",
+         "value": "5400 W",
+         "now": "0"
+        }
+       ],
+       "note": ""
+      },
+      {
+       "id": "f4",
+       "name": "Stodoła",
+       "real": false,
+       "steps": [],
+       "note": "Bez osobnego polecenia: ustawienia ma przejąć od głównego „Garaż”. Trzeba to sprawdzić na tym modelu."
+      }
+     ]
+    }
+   ],
+   "notes": [
+    "Zestawy stoją za różnymi licznikami. EMS zna limit przyłącza tylko dla licznika sterowanego falownika."
+   ],
+   "import_kw": 0.0,
+   "total_w": 10400
+  }
+ },
+ "scan": {
+  "found": [],
+  "others": [],
+  "ports": [],
+  "brands": [
+   {
+    "id": "deye",
+    "label": "Deye (hybrydowe)",
+    "models": "SUN-3…50K-SG (1- i 3-fazowe, LV i HV) z loggerem Solarman LSW-3 / LSE-3",
+    "guide": [
+     "Połącz logger (moduł Wi-Fi lub LAN w falowniku) z domową siecią aplikacją Deye Cloud albo Solarman.",
+     "W routerze znajdź logger (nazwa zwykle zaczyna się od „LSW” lub „WIFI”), zarezerwuj stały adres IP i wpisz go w EMS.",
+     "Profil zostaw „Auto”: EMS sam rozpozna model.",
+     "Gdy Wi-Fi zawodzi, użyj kabla USB-RS485 (Połączenie: kabel)."
+    ],
+    "notes": [
+     "Logger przyjmuje jedno połączenie naraz. Usuń albo wyłącz integrację ha-solarman dla tego falownika."
+    ],
+    "port": 8899,
+    "slave": 1
+   },
+   {
+    "id": "ems_huawei_sun2000",
+    "label": "Huawei SUN2000 z baterią LUNA2000",
+    "models": "SUN2000 KTL-L1 i M1/MAP0/MB0 (hybrydowe) z LUNA2000 i licznikiem DDSU666-H lub DTSU666-H, moduł SDongleA-05 (Wi-Fi/LAN)",
+    "guide": [
+     "Potrzebny jest moduł SDongleA-05 (WLAN-FE) podłączony do domowej sieci oraz licznik Huawei (Smart Power Sensor). Bez licznika falownik nie poda mocy sieci.",
+     "Zaktualizuj falownik i SDongle do najnowszego oprogramowania (robi to instalator albo aplikacja FusionSolar).",
+     "Modbus TCP włącza konto instalatora: aplikacja FusionSolar → Ja → Uruchamianie urządzenia → połącz się z falownikiem → zaloguj jako installer → Ustawienia → Konfiguracja komunikacji → Dongle ustawienia parametrów → Modbus TCP → „Włącz (bez ograniczeń)”.",
+     "W tym samym menu sprawdź numer urządzenia Modbus falownika (zwykle 1).",
+     "W routerze zarezerwuj stały adres IP dla SDongle i wpisz go w EMS."
+    ],
+    "notes": [
+     "SDongle przyjmuje jedno połączenie naraz. Wyłącz inne programy, które czytają falownik (np. evcc, inna integracja).",
+     "EMS włącza w falowniku „Ładowanie z sieci”, gdy pierwszy raz ładuje z sieci. Falownik może zacząć ładować dopiero po kilku–kilkunastu minutach."
+    ],
+    "port": 502,
+    "slave": 1
+   }
+  ],
+  "free": 6
+ },
+ "live": {
+  "inverters": [
+   {
+    "id": "f1",
+    "name": "Falownik",
+    "set": "k1",
+    "role": "master",
+    "main": true,
+    "pv_kw": 6.2,
+    "charge_kw": 1.5,
+    "soc": 80.0,
+    "today_kwh": 20.5,
+    "temp_c": 41.0,
+    "online": true,
+    "ref_kw": 6.2,
+    "pv_eid": "sensor.inverter_pv_power",
+    "batt_eid": "sensor.inverter_battery_power",
+    "sign": -1,
+    "load_eid": "sensor.inverter_load_power",
+    "grid_eid": "sensor.inverter_grid_power",
+    "weak": null,
+    "warn": false
+   },
+   {
+    "id": "f2",
+    "name": "Dach zachód",
+    "set": "k1",
+    "role": "slave",
+    "main": false,
+    "pv_kw": 5.8,
+    "charge_kw": 1.2,
+    "soc": 80.0,
+    "today_kwh": 19.1,
+    "temp_c": 41.0,
+    "online": true,
+    "ref_kw": 7.2,
+    "pv_eid": "sensor.dach_zachod_pv_power",
+    "batt_eid": "sensor.dach_zachod_battery_power",
+    "sign": -1,
+    "load_eid": "sensor.dach_zachod_load_power",
+    "grid_eid": "",
+    "weak": null,
+    "warn": false
+   },
+   {
+    "id": "f3",
+    "name": "Garaż",
+    "set": "k2",
+    "role": "master",
+    "main": false,
+    "pv_kw": 6.0,
+    "charge_kw": 2.0,
+    "soc": 68.0,
+    "today_kwh": 19.8,
+    "temp_c": 41.0,
+    "online": true,
+    "ref_kw": 8.0,
+    "pv_eid": "sensor.garaz_pv_power",
+    "batt_eid": "sensor.garaz_battery_power",
+    "sign": -1,
+    "load_eid": "sensor.garaz_load_power",
+    "grid_eid": "sensor.garaz_grid_power",
+    "weak": null,
+    "warn": false
+   },
+   {
+    "id": "f4",
+    "name": "Stodoła",
+    "set": "k2",
+    "role": "slave",
+    "main": false,
+    "pv_kw": 5.5,
+    "charge_kw": 1.4,
+    "soc": 68.0,
+    "today_kwh": 18.2,
+    "temp_c": 41.0,
+    "online": true,
+    "ref_kw": 5.5,
+    "pv_eid": "sensor.stodola_pv_power",
+    "batt_eid": "sensor.stodola_battery_power",
+    "sign": -1,
+    "load_eid": "sensor.stodola_load_power",
+    "grid_eid": "",
+    "weak": null,
+    "warn": false
+   }
+  ],
+  "sets": [
+   {
+    "id": "k1",
+    "name": "Zestaw A",
+    "soc": 80.0,
+    "charge_kw": 2.7,
+    "pv_kw": 12.0,
+    "battery": true,
+    "shared": true,
+    "warn": false
+   },
+   {
+    "id": "k2",
+    "name": "Zestaw B",
+    "soc": 68.0,
+    "charge_kw": 3.4,
+    "pv_kw": 11.5,
+    "battery": true,
+    "shared": true,
+    "warn": false
+   }
+  ],
+  "totals": {
+   "pv_kw": 23.5,
+   "grid_kw": -7.9,
+   "load_kw": 9.5,
+   "charge_kw": 6.1,
+   "soc": 72.8,
+   "today_kwh": 77.6,
+   "capacity_kwh": 25.0,
+   "capacity_known": true,
+   "one_meter": true
+  },
+  "alerts": [],
+  "friendly_name": "EMS Falowniki",
+  "icon": "mdi:solar-power-variant"
+ }
+}

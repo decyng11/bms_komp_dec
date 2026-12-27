@@ -30,14 +30,14 @@ const { chromium } = require('playwright'); const fs = require('fs');
   let r = await render({ price_sell: 0.47, prices_sell_today: sell, prices_sell_tomorrow: sellJ, prices_buy_today: buy, prices_buy_tomorrow: buyJ,
                          price_buy_source: 'sensor.pstryk_json_buy.prices_today', tariff_dynamic: true, tariff_peaks: '6-11,15-23' });
   ok('dynamiczna: dwie tabele', r.tables === 2, r.tables);
-  ok('dynamiczna: nagłówek z bieżącą ceną sprzedaży', r.header.includes('0.47'), r.header);
+  ok('dynamiczna: nagłówek z bieżącą ceną sprzedaży', r.header.includes('0,47'), r.header);
   // zakup: kolory odwrócone względem sprzedaży — najdroższa godzina czerwona, najtańsza zielona
   const buyHtml = r.html.slice(r.html.indexOf('Ceny zakupu'));
   const sellHtml = r.html.slice(0, r.html.indexOf('Ceny zakupu'));
-  ok('dynamiczna: najdroższy zakup 1.55 = czerwony', /price-min">1\.55</.test(buyHtml), buyHtml.slice(0, 200));
-  ok('dynamiczna: najtańszy zakup jutro 0.41 = zielony', /price-max">0\.41</.test(buyHtml));
-  ok('dynamiczna: sprzedaż bez zmian (najwyższa zielona)', /price-max">0\.53</.test(sellHtml) && /price-min">0\.30</.test(sellHtml), sellHtml.slice(0, 300));
-  ok('dynamiczna: w zakupie nie ma zielonej 1.55 ani czerwonej 0.41', !/price-max">1\.55</.test(buyHtml) && !/price-min">0\.41</.test(buyHtml));
+  ok('dynamiczna: najdroższy zakup 1.55 = czerwony', /price-min">1,55</.test(buyHtml), buyHtml.slice(0, 200));
+  ok('dynamiczna: najtańszy zakup jutro 0.41 = zielony', /price-max">0,41</.test(buyHtml));
+  ok('dynamiczna: sprzedaż bez zmian (najwyższa zielona)', /price-max">0,53</.test(sellHtml) && /price-min">0,30</.test(sellHtml), sellHtml.slice(0, 300));
+  ok('dynamiczna: w zakupie nie ma zielonej 1.55 ani czerwonej 0.41', !/price-max">1,55</.test(buyHtml) && !/price-min">0,41</.test(buyHtml));
   ok('dynamiczna: podpis źródła cen zakupu', r.text.includes('Ceny zakupu') && r.text.includes('pstryk_json_buy'), r.text.slice(0, 200));
   ok('dynamiczna: opis zasad wspomina taryfę dynamiczną', r.rules.includes('taryfie dynamicznej'));
 
@@ -49,7 +49,7 @@ const { chromium } = require('playwright'); const fs = require('fs');
 
   // 3. starszy backend (bez list w atrybutach) → dotychczasowy odczyt encji RCE
   r = await render({ price_sell: 0.33 }, { 'sensor.rce_pse_cena': [0.6, { prices: sell.map((v, h) => ({ start: `2026-11-04T${String(h).padStart(2, '0')}:00:00+01:00`, rce_pln: v })) }] });
-  ok('zgodność wstecz: tabela z encji RCE', r.tables === 1 && r.text.includes('0.53'), r.text.slice(0, 120));
+  ok('zgodność wstecz: tabela z encji RCE', r.tables === 1 && r.text.includes('0,53'), r.text.slice(0, 120));
 
   // 4. wstrzyknięcie HTML przez nazwę źródła (atrybut z innej integracji) — musi zostać tekstem
   r = await render({ prices_sell_today: sell, prices_buy_today: buy, price_buy_source: '<img src=x onerror="window.__pwn=1">', tariff_dynamic: true });
@@ -66,7 +66,7 @@ const { chromium } = require('playwright'); const fs = require('fs');
   n = await noteInfo();
   ok('encja nie wystawia jutra: ostrzeżenie (bez klasy wait) ze wskazówką o sensor.pstryk_json_buy', n && !/\bwait\b/.test(n.cls) && n.text.startsWith('ℹ️') && /sensor\.pstryk_json_buy/.test(n.text), n);
   r = await render({ ...base, prices_buy_tomorrow: buyJ, price_buy_tomorrow_state: 'ok', price_buy_tomorrow_note: 'stara notatka' });
-  ok('jutro jest: żadnego objaśnienia, nawet gdy backend przysłał starą notatkę', (await noteInfo()) === null && /price-max">0\.41</.test(r.html.slice(r.html.indexOf('Ceny zakupu'))), await noteInfo());
+  ok('jutro jest: żadnego objaśnienia, nawet gdy backend przysłał starą notatkę', (await noteInfo()) === null && /price-max">0,41</.test(r.html.slice(r.html.indexOf('Ceny zakupu'))), await noteInfo());
   r = await render({ ...base, prices_buy_tomorrow: null });
   ok('starszy backend (bez notatki): tak jak dotąd, bez objaśnienia', (await noteInfo()) === null && r.tables === 2);
   r = await render({ ...base, prices_buy_tomorrow: null, price_buy_tomorrow_state: 'missing', price_buy_tomorrow_note: '<img src=x onerror="window.__pwn2=1">' });

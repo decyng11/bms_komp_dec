@@ -1,0 +1,39 @@
+ems_map: 1
+brand: SAJ
+label: SAJ H2 / HS2 (także Ampere.StoragePro, EKD)
+models: H2-3…10K, HS2, Ampere.StoragePro, EKD-Solar; moduł eSolar AIO3 (Wi-Fi)
+connect: {port: 502, slave: 1, span: 6, gap: 0.1}
+guide:
+  - "Połącz moduł eSolar AIO3 z domową siecią aplikacją Elekeeper (eSAJ Home). Modbus TCP na porcie 502 jest w nim od razu otwarty."
+  - "W routerze znajdź urządzenie AIO3, zarezerwuj stały adres IP i wpisz go w EMS."
+  - "Gdy moduł nie odpowiada: konwerter RS485 → Wi-Fi/LAN na złącze RS485 falownika, 115200 b/s, 8N1, tryb „Modbus TCP”, port 502."
+notes:
+  - "Falownik nie podaje EMS progu, przy którym przestaje rozładowywać baterię. Wpisz go sam w ustawieniach EMS: „Próg odcięcia baterii w falowniku”."
+  - "AIO3 przyjmuje niewiele połączeń naraz. Wyłącz inne programy, które czytają falownik."
+  - "SAJ H1 ma inne rejestry sterowania, więc EMS go nie obsługuje."
+  - "Falownik nie wraca sam do pracy normalnej, gdy EMS zamilknie w trakcie ładowania albo sprzedaży. Pilnuje tego EMS po ponownym starcie."
+rare: {pn: H0x8F01 u16}
+raw: {soc1: H0xA00C u16 0.01, soc2: H0x406F u16 0.01}
+read:
+  soc: "= soc1 if first(soc1, 0) > 0 else soc2"
+  battery_power: H0x40A6 s16
+  grid_power: H0x40AD s16
+  pv_power: H0x40A5 s16
+  pv_total: H0x40C5 u32 0.01
+  discharge_total: H0x40D5 u32 0.01
+  import_total: H0x416D u32 0.01
+  grid_l1_voltage: H0x4031 u16 0.1
+  grid_l2_voltage: H0x4038 u16 0.1
+  grid_l3_voltage: H0x403F u16 0.1
+control:
+  limit: first(pn, 10000)
+  state: {am: H0x3647 u16, pe: H0x3636 u16, pc: H0x3639 u16, pd: H0x363A u16, cl: H0x364D u16, dl: H0x364E u16}
+  keep: {am: 0, cl: 1000, dl: 1000}
+  detect: {import: am == 3 and pe == 2, export: am == 3 and pe == 1, block: cl < 1, hold: dl < 1}
+  power: {import: pc * pn / 1000, export: pd * pn / 1000}
+  auto: ["6 0x3636 = u16 0", "6 0x3647 = u16 am_keep", "6 0x364D = u16 cl_keep ; cl >= 0", "6 0x364E = u16 dl_keep ; dl >= 0"]
+  import: ["6 0x364D = u16 cl_keep ; cl >= 0", "6 0x3637 = u16 min(1100, 1000 * w / pn)", "6 0x3639 = u16 min(1100, 1000 * w / pn)", "6 0x3636 = u16 2", "6 0x3647 = u16 3"]
+  export: ["6 0x364E = u16 dl_keep ; dl >= 0", "6 0x3638 = u16 min(1100, 1000 * w / pn)", "6 0x363A = u16 min(1100, 1000 * w / pn)", "6 0x3636 = u16 1", "6 0x3647 = u16 3"]
+  block: ["6 0x3636 = u16 0", "6 0x3647 = u16 am_keep", "6 0x364E = u16 dl_keep ; dl >= 0", "6 0x364D = u16 0"]
+  hold: ["6 0x3636 = u16 0", "6 0x3647 = u16 am_keep", "6 0x364D = u16 cl_keep ; cl >= 0", "6 0x364E = u16 0"]
+sources: [evcc saj-h2 (MIT), home-assistant-saj-h2-modbus (opis), Homey_SAJ_HS3 (opis), protokół SAJ H2]

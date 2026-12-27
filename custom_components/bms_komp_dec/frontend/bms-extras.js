@@ -9,6 +9,15 @@
     const BMS_INFO = { card: shared.version || '', url: shared.urlVersion || '' };
     // Co nowego po aktualizacji: pokazywane raz na przeglądarkę, po zmianie wersji karty. Dopisuj nową wersję na górze.
     const WHATS_NEW = {
+      '0.9.6.18': {
+        items: [
+          ['Nowy ekran na telefonie i menu na dole', 'Przepływ energii mieści się na pierwszym ekranie. Miejsce menu, styl i trzy nowe kolorystyki wybierzesz w Ustawienia → Wygląd panelu.'],
+          ['Baterie BMS', 'Ogniwa, temperatury i alarmy prosto z baterii: przez Bluetooth, kabel albo z Home Assistanta. Tylko odczyt. Włączysz to w Ustawieniach przełącznikiem „Baterie BMS”.'],
+          ['17 nowych marek falowników', 'Huawei, Sungrow, FoxESS, SolaX, GoodWe, Growatt i inne przez Wi-Fi albo sieć, z instrukcją przy każdej marce. Zapis jest wyłączony, a sterowanie zaczyna w trybie próbnym.'],
+          ['Kilka falowników', 'Ustawienia → Falowniki: dodawanie w 4 krokach i wspólny przepływ energii. Dodatkowe falowniki EMS tylko odczytuje.'],
+          ['Kopia systemu i chmura', 'Jeden plik z ustawieniami i historią do pobrania oraz połączenie z własnym serwerem dla wielu instalacji.'],
+        ]
+      },
       '0.9.6.17': {
         items: [
           ['Menu z boku', 'Zakładki są teraz z lewej strony. Menu rozwija się po najechaniu, a na telefonie przyciskiem ☰.'],
@@ -22,7 +31,7 @@
           ['Ceny 2027 i planowane wyłączenia', 'Nowe ceny gotowych taryf przełączają się same od 1.01.2027. Po włączeniu EMS sprawdza planowane wyłączenia prądu i pyta, czy przed nimi naładować baterię.'],
           ['Nowe alarmy i dzienniki', 'Zanik pojedynczej fazy, przeciążona faza, grzałka i duże zużycie pompy ciepła, licznik falownika, który stoi, oraz dziennik zaników prądu do reklamacji.'],
           ['Karta na tablet i dzień wstecz', 'Nowa karta „Centrum Energii — tablet na ścianę” oraz w zakładce Plan przegląd wybranego dnia godzina po godzinie.'],
-          ['Więcej w Ustawieniach', 'Telefon do powiadomień z listy, pytania głosowe do Assist, licznik gwarancji baterii, miesięczne dane od operatora, flota falowników w osobnej zakładce i prostsze zakładki Zysk, Plan i Rachunek.'],
+          ['Więcej w Ustawieniach', 'Telefon do powiadomień z listy, pytania głosowe do Assist, licznik gwarancji baterii, miesięczne dane od operatora, kilka falowników i prostsze zakładki Zysk, Plan i Rachunek.'],
         ]
       },
       '0.9.6.15': {
@@ -1411,6 +1420,7 @@
         const s = this._exS();
         const dpr = window.devicePixelRatio || 1;
         const w = cv.clientWidth || 360, h = cv.clientHeight || 250;
+        this._watchCanvas(cv, () => this._exPlanPaint(box, c));
         if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
         const ctx = cv.getContext('2d');
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1861,7 +1871,7 @@
         const adDone = (Array.isArray(d.advice_done) ? d.advice_done : []).filter((a) => a && typeof a === 'object' && typeof a.id === 'string');
         if (ad.length || adDone.length) {
           const adm = this._dgIsAdmin(), bdis = s.cbusy ? 'disabled' : '';
-          const abtn = (act, id, label, primary) => `<button class="btn" data-exi="${act}" data-aid="${exEsc(id)}" ${bdis} style="padding:5px 12px;font-size:12px;margin-top:4px;${primary ? 'background:var(--accent,#0a84ff);color:#fff;' : ''}">${label}</button>`;
+          const abtn = (act, id, label, primary) => `<button class="btn" data-exi="${act}" data-aid="${exEsc(id)}" ${bdis} style="padding:5px 12px;font-size:12px;margin-top:4px;${primary ? 'background:var(--accent,#0a84ff);color:var(--on-accent,#fff);' : ''}">${label}</button>`;
           parts.push(`<div data-role="advice" style="margin-bottom:8px;">${ad.map((a) => {
             const ap = a.apply && typeof a.apply === 'object' && typeof a.apply.to === 'number' ? a.apply : null;
             return `<div data-role="advice-item" style="font-size:12px;border-top:1px solid var(--border,rgba(128,128,128,.25));padding:4px 0;"><b>${exEsc(a.title)}</b><div style="color:var(--muted);">${exEsc(a.text || '')}</div>${ap ? (adm ? abtn('adv-apply', a.id, `Zastosuj: ${exEsc(ap.label || '')} ${exFmt(ap.to, 0)}%`, true) : '<div style="color:var(--muted);">Zmienić może administrator.</div>') : ''}</div>`;
@@ -1920,7 +1930,7 @@
         const msg = s.cmsg ? (s.cmsg.startsWith('ok:') ? `<div class="ex-chip ok" data-role="pv-caution-msg" style="display:block;border-radius:12px;padding:8px 12px;margin-bottom:8px;">${exEsc(s.cmsg.slice(3))}</div>`
           : `<div class="ex-chip bad" data-role="pv-caution-msg" style="display:block;border-radius:12px;padding:8px 12px;margin-bottom:8px;">Nie udało się: ${exEsc(s.cmsg.slice(4))}</div>`) : '';
         const dis = s.cbusy ? 'disabled' : '';
-        const btn = (a, label, primary) => `<button class="btn" data-exi="${a}" ${dis} style="padding:6px 14px;font-size:12px;${primary ? 'background:var(--accent,#0a84ff);color:#fff;' : ''}">${label}</button>`;
+        const btn = (a, label, primary) => `<button class="btn" data-exi="${a}" ${dis} style="padding:6px 14px;font-size:12px;${primary ? 'background:var(--accent,#0a84ff);color:var(--on-accent,#fff);' : ''}">${label}</button>`;
         let body = '';
         if (prop) {
           body = `<div class="ex-chip warn" data-role="pv-caution" style="display:block;border-radius:12px;padding:10px 12px;">
@@ -1955,7 +1965,7 @@
         }
         const sv = s.data.savings || {};
         const p = sv[s.period] || {};
-        const pills = EX_PERIODS.map(([k, l]) => `<button class="btn" data-exi="period" data-p="${k}" style="padding:5px 12px;font-size:12px;${s.period === k ? 'background:var(--accent,#0a84ff);color:#fff;' : ''}">${l}</button>`).join('');
+        const pills = EX_PERIODS.map(([k, l]) => `<button class="btn" data-exi="period" data-p="${k}" style="padding:5px 12px;font-size:12px;${s.period === k ? 'background:var(--accent,#0a84ff);color:var(--on-accent,#fff);' : ''}">${l}</button>`).join('');
         const col = (v) => (exNum(v) === null ? 'inherit' : (Number(v) >= 0 ? 'var(--green)' : 'var(--red)'));
         const cost = (v) => { const n = exNum(v); return n === null ? '—' : (n < 0 ? '−' : '') + Math.abs(n).toFixed(2).replace('.', ',') + ' zł'; };
         const zl = (v) => { const n = exNum(v); return n === null ? '—' : (n < 0 ? '−' : '') + exFmt(Math.abs(n), 2) + ' zł'; };
@@ -2096,7 +2106,7 @@
             + ((s.prev.skipped || []).length ? `<div style="color:var(--muted);">Pominięto nieznane lub błędne: ${exEsc(s.prev.skipped.slice(0, 8).join(', '))}.</div>` : '')
             + `<div style="margin-top:8px;"><button class="btn" data-bk="apply" ${dis}>Wczytaj</button> <button class="btn" data-bk="cancel">Anuluj</button></div></div>`;
         }
-        box.innerHTML = `<div style="color:var(--muted);font-size:13px;margin-bottom:8px;">Zapisz wszystkie ustawienia EMS do pliku albo wczytaj je z pliku (np. po przeinstalowaniu). Tryb próbny marki falownika nie jest przenoszony. ${adm ? '' : 'Tylko dla administratora.'}</div>`
+        box.innerHTML = `<div style="color:var(--muted);font-size:13px;margin-bottom:8px;">Zapisz wszystkie ustawienia EMS do pliku albo wczytaj je z pliku (np. po przeinstalowaniu). Tryb próbny marki falownika nie jest przenoszony. Historia, hasła i programy falownika: Ustawienia → Kopia systemu. ${adm ? '' : 'Tylko dla administratora.'}</div>`
           + `<div><button class="btn" data-bk="export" ${dis}>Pobierz plik</button> <button class="btn" data-bk="import" ${dis}>Wczytaj z pliku…</button>`
           + `<input type="file" accept="application/json,.json" data-bk="file" style="display:none"></div>` + msg + prev;
         if (!box.dataset.exBound) {
@@ -2939,6 +2949,6 @@
 
   };
   install.contract = 1;
-  install.version = '0.9.6.17';
+  install.version = '0.9.6.18';
   window.__bmsExtrasInstall = install;
 })();

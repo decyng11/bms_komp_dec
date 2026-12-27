@@ -18,6 +18,7 @@
     const esc = (v) => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const num = (v) => { const n = Number(v); return v === null || v === undefined || v === '' || !isFinite(n) ? null : n; };
     const nf = (v, d) => (num(v) === null ? '—' : Number(v).toLocaleString('pl-PL', { minimumFractionDigits: d, maximumFractionDigits: d }));
+    const enTick = (v) => Number(v).toLocaleString('pl-PL', { maximumFractionDigits: 3 });      // opis osi
     const kwh = (v, unit) => nf(v, Math.abs(Number(v) || 0) >= 100 ? 0 : (Math.abs(Number(v) || 0) >= 10 ? 1 : 2)) + ' ' + (unit || 'kWh');
     const zl = (v) => (num(v) === null ? '—' : (Number(v) < -0.004 ? '−' : '') + nf(Math.abs(v), 2) + ' zł');
     const pad = (n) => String(n).padStart(2, '0');
@@ -491,7 +492,7 @@
               callbacks: { title: (it) => (it.length ? bk[it[0].dataIndex].tip : ''), label: (c) => `${c.dataset.label}: ${nf(Math.abs(c.parsed.y), 2)} ${unit}` } } },
             scales: {
               x: { stacked: true, grid: { display: false }, ticks: { color: TC('muted'), maxRotation: 0, autoSkip: true, autoSkipPadding: 8, font: { size: 10 } } },
-              y: { stacked: true, grid: { color: TC('grid') }, ticks: { color: TC('muted'), font: { size: 10 }, callback: (v) => Math.round(Math.abs(v) * 100) / 100 } },
+              y: { stacked: true, grid: { color: TC('grid') }, ticks: { color: TC('muted'), font: { size: 10 }, callback: (v) => enTick(Math.abs(v)) } },
             },
           };
           return Object.assign(o, extra || {});
@@ -519,7 +520,7 @@
         if (prev) md.unshift(bar('Poprzedni okres', bk.map((b, i) => netOf(prev.money.rows[i])), 'rgba(148,148,148,.45)', 'prev'));
         const mo = opts('zł');
         mo.plugins.tooltip.callbacks.label = (c) => `${c.dataset.label}: ${zl(c.parsed.y)}`;
-        mo.scales.y.ticks.callback = (v) => Math.round(v * 100) / 100;
+        mo.scales.y.ticks.callback = (v) => enTick(v);
         make('money', { type: 'bar', data: { labels, datasets: md }, options: mo });
 
         ['gas', 'water'].forEach((k) => {
@@ -548,7 +549,7 @@
           const short = (k) => { const x = fromKey(String(k).slice(0, 10)); return x ? `${x.getDate()}.${pad(x.getMonth() + 1)}` : String(k); };
           make('bill', { type: 'bar', data: { labels: list.map((r) => short(r.start)), datasets: [{ label: 'Rachunek', data: list.map((r) => r3(r.total)), backgroundColor: list.map((r) => (r.fc ? 'rgba(72,143,194,.4)' : C.gridIn)), borderRadius: 4 }] },
             options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { title: (it) => (it.length ? `${short(list[it[0].dataIndex].start)} – ${short(list[it[0].dataIndex].end)}` : ''), label: (c) => zl(c.parsed.y) + (list[c.dataIndex].fc ? ' (prognoza)' : '') } } },
-              scales: { x: { grid: { display: false }, ticks: { color: TC('muted'), font: { size: 10 } } }, y: { grid: { color: TC('grid') }, ticks: { color: TC('muted') } } } } });
+              scales: { x: { grid: { display: false }, ticks: { color: TC('muted'), font: { size: 10 } } }, y: { grid: { color: TC('grid') }, ticks: { color: TC('muted'), callback: (v) => enTick(v) } } } } });
         }
       },
     });
@@ -562,6 +563,6 @@
     BmsPanel._enTest = { rangeFor, shifted, periodOf, rangeLabel, buckets, parsePrefs, split, summarise };
   };
   install.contract = 1;
-  install.version = '0.9.6.17';
+  install.version = '0.9.6.18';
   window.__bmsEnergyInstall = install;
 })();

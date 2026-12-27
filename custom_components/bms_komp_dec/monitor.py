@@ -27,6 +27,8 @@ from . import gridwatch
 from . import pvwatch
 from . import vtwatch
 from . import outagelog
+from . import blackbox
+from . import phoneactions
 from . import heatwatch
 from . import notify_cfg as ncfg
 from .const import CONF_BATTERY_TEMPERATURE, CONF_GRID_POWER, CONF_GRID_VOLTAGE_L1, CONF_GRID_VOLTAGE_L2, CONF_GRID_VOLTAGE_L3, CONF_PV_POWER, CONF_PV1_VOLTAGE, CONF_PV1_CURRENT, CONF_PV2_VOLTAGE, CONF_PV2_CURRENT, CONF_BATTERY_VOLTAGE, CONF_GRID_POWER_L1, CONF_GRID_POWER_L2, CONF_GRID_POWER_L3, CONF_BATTERY_CAPACITY_KWH, DEFAULT_BATTERY_CAPACITY_KWH
@@ -137,13 +139,20 @@ class Notifier:
         return ncfg.effective(self.rt.state.get("notify_cfg"))
 
     async def send(self, kind: str, title: str, message: str, *, key: str | None = None,
-                   cooldown_s: float = 0.0, level: str = "warn", force: bool = False, short: str | None = None) -> bool:
+                   cooldown_s: float = 0.0, level: str = "warn", force: bool = False, short: str | None = None,
+                   ask: dict[str, Any] | None = None) -> bool:
         """True, gdy powiadomienie faktycznie wysłano (nie wstrzymał go odstęp, konfigurator ani wyłącznik).
 
         Rodzaj z katalogu: włączenie, odstęp i kanał (telefon / tylko HA) z konfiguratora; w ciszy nocnej
-        na telefon trafiają tylko rodzaje oznaczone „przez ciszę nocną”. force=True (wiadomość testowa) pomija limity."""
+        na telefon trafiają tylko rodzaje oznaczone „przez ciszę nocną”. force=True (wiadomość testowa) pomija limity.
+        `ask` (patrz phoneactions.py) dodaje przyciski decyzji, gdy powiadomienia idą na aplikację Home Assistant."""
         rt = self.rt
         key = key or kind
+        if kind in blackbox.TRIGGERS and level in ("warn", "error"):       # także gdy powiadomienie jest wyłączone albo wstrzymane odstępem
+            try:
+                rt.blackbox.trip(kind, title, message)
+            except Exception as err:  # noqa: BLE001
+                _LOGGER.debug("EMS czarna skrzynka: %s", err)
         cfg = self.cfg()
         kc = ncfg.kind(cfg, kind)
         if not force and not kc.get("on", True):
@@ -181,7 +190,10 @@ class Notifier:
         quiet = not force and not kc.get("quiet_ok") and ncfg.in_quiet(cfg, loc.hour, loc.minute)
         if svc and kc.get("phone", True) and not quiet:
             try:
-                await rt.hass.services.async_call("notify", svc, {"title": title, "message": message})
+                data = {"title": title, "message": message}
+                if ask and phoneactions.supports(svc):
+                    data["data"] = rt.phone_actions.payload(ask, f"{NOTIFY_ID_PREFIX}{key}", title)
+                await rt.hass.services.async_call("notify", svc, data)
             except Exception as err:  # noqa: BLE001
                 rt.log.add("notify", f"Usługa notify.{svc} nie zadziałała: {err}", "error")
         return True
@@ -1057,7 +1069,8 @@ class Monitor:
         if not self._once("pv_caution", f"{iso[0]}-W{iso[1]:02d}:{prop['dir']}:{prop['to']:.0f}"):
             return
         await self.notifier.send("pv_caution", "☀️ EMS: propozycja zmiany ostrożności prognozy PV",
-                                 prop["text"] + " Zatwierdzisz to w panelu: Ustawienia → EMS → Porady do ustawień.", level="info")
+                                 prop["text"] + " Zatwierdzisz to w panelu: Ustawienia → EMS → Porady do ustawień.", level="info",
+                                 ask={"act": "pv_caution", "yes": "Zmień", "no": "Zostaw"})
 
     async def _bill_goal(self, now: datetime) -> None:
         """Rano: gdy ustawiono cel miesięczny i prognoza go przekracza (albo jest blisko), jedno ostrzeżenie na miesiąc i stan celu."""
@@ -1087,7 +1100,7 @@ class Monitor:
         token = f"{loc.date().isoformat()}:" + ",".join(sorted(i["id"] for i in issues))
         if not self._once("fleet", token):
             return
-        await self.notifier.send("fleet_alert", "🏭 EMS: flota — alarm", "\n".join("• " + i["text"] for i in issues[:8]), level="warn")
+        await self.notifier.send("fleet_alert", "🏭 EMS: falowniki — alarm", "\n".join("• " + i["text"] for i in issues[:8]), level="warn")
 
     @staticmethod
     def drift_text(days: list, last: int = 5, need: int = 4, tol: float = 0.25) -> str | None:

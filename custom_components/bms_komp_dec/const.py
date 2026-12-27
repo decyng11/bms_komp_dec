@@ -1,6 +1,6 @@
 """Constants for EMS komp-dec integration."""
 DOMAIN = "bms_komp_dec"
-VERSION = "0.9.6.17"
+VERSION = "0.9.6.18"
 
 # Mapowanie encji źródłowych
 CONF_PV_POWER = "pv_power"
@@ -193,6 +193,7 @@ SWITCHES = [
     ("notifications_enabled", "Powiadomienia EMS", "mdi:bell-ring", True),
     ("vacation_mode", "Tryb urlopowy (minimalne zużycie)", "mdi:palm-tree", False),
     ("auto_apply_dry_run", "Auto-stosowanie: tylko podgląd (bez zapisu)", "mdi:eye-check", False),
+    ("bms_tab", "Pokaż zakładkę Baterie BMS (ogniwa, temperatury, stan)", "mdi:battery-heart-variant", False),
     ("models_tab", "Pokaż zakładkę Modele (porównanie modeli zużycia)", "mdi:flask-outline", False),
     ("bill_tab", "Pokaż zakładkę Rachunek (prognoza rachunku za prąd)", "mdi:receipt-text-outline", True),
     ("load_model_learned", "Model zużycia „Uczący się” zamiast klasycznego (gdy gotowy)", "mdi:brain", False),
@@ -204,7 +205,7 @@ SWITCHES = [
     ("live_load_correction", "Korekta planu o bieżące zużycie domu", "mdi:home-lightning-bolt", True),
     ("day_lock", "Plan dnia zamrożony: okna ładowania i sprzedaży zmienia tylko o 23:00 (plan na następny dzień), w ciągu dnia nic nie przestawia", "mdi:lock-clock", True),
     ("load_price_caution", "Ostrożność zużycia z cen: plan liczy z zużyciem wyższym o margines wynikający z różnicy cen szczyt/noc (domyślnie wyłączone)", "mdi:shield-half-full", False),
-    ("battery_hold", "Wstrzymanie baterii, gdy szkoda jej zużywać (dom z sieci; przez SOC programów Time of Use)", "mdi:battery-lock", False),
+    ("battery_hold", "Wstrzymanie baterii, gdy szkoda jej zużywać (dom z sieci)", "mdi:battery-lock", False),
     ("sale_power_fit", "Obniżaj moc sprzedaży do zapasu energii", "mdi:flash-triangle", True),
     ("device_control", "Sterowanie urządzeniami (włączanie przełączników)", "mdi:power-socket-eu", False),
     ("hide_devices_tab", "Ukryj zakładkę Urządzenia w panelu", "mdi:eye-off-outline", False),
@@ -212,7 +213,7 @@ SWITCHES = [
     ("sell_enabled", "Sprzedawaj energię z baterii (wyłączone = plan nie sprzedaje)", "mdi:battery-arrow-down-outline", True),
     ("grid_charge_enabled", "Ładuj baterię z sieci w tanich godzinach (wyłączone = nigdy)", "mdi:power-plug-battery-outline", True),
     ("tabs_top", "Pasek zakładek na górze (zamiast menu z boku)", "mdi:dock-top", False),
-    ("brand_test_mode", "Sofar i GoodWe: tryb próbny (komendy tylko w dzienniku)", "mdi:flask-outline", True),
+    ("brand_test_mode", "Falownik inny niż Deye: tryb próbny (komendy tylko w dzienniku)", "mdi:flask-outline", True),
 ]
 
 WEEKDAY_SWITCH_KEYS = ["dzien_pn", "dzien_wt", "dzien_sr", "dzien_cz", "dzien_pt", "dzien_so", "dzien_nd"]
@@ -337,6 +338,7 @@ RUNTIME_SENSORS = [
     ("monthly_report", "EMS Raport miesięczny", "PLN", "mdi:file-chart"),
     ("monitor_status", "EMS Stan monitoringu", None, "mdi:shield-check"),
     ("devices", "EMS Urządzenia", None, "mdi:power-plug"),
+    ("inverters", "EMS Falowniki", None, "mdi:solar-power-variant"),
     ("home_advice", "EMS Kiedy włączyć", None, "mdi:washing-machine"),
     ("savings", "EMS Oszczędność (miesiąc, wobec braku baterii)", "PLN", "mdi:piggy-bank"),
     ("forecast_accuracy", "EMS Trafność prognozy PV (błąd 30 dni)", "%", "mdi:bullseye-arrow"),

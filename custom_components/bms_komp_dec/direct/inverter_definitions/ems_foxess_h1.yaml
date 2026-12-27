@@ -1,0 +1,44 @@
+ems_map: 1
+brand: FoxESS
+label: FoxESS H1 / AC1 / AIO-H1 (jednofazowy)
+models: H1-3.0-E … H1-6.0-E, AC1, AIO-H1; gniazdo LAN albo konwerter RS485 → Wi-Fi
+connect: {port: 502, slave: 247, span: 4, size: 60, gap: 0.05}
+identify: {"H30000 str16": "^(H1|AC1|AIO-H1)-"}
+guide:
+  - "Zaktualizuj falownik w aplikacji FoxCloud."
+  - "Podłącz gniazdo LAN falownika do routera. Moduł Wi-Fi FoxESS nie udostępnia Modbus."
+  - "Pełne sterowanie (także blokada ładowania) działa przez konwerter RS485 → Wi-Fi/LAN na zaciskach RS485, 9600 b/s, 8N1, tryb „Modbus TCP”, port 502. Przez samo gniazdo LAN część modeli pozwala tylko ładować i sprzedawać."
+  - "Numer urządzenia Modbus zostaw 247."
+notes:
+  - "Gdy EMS zamilknie, falownik sam wróci do swojego trybu po 90 s."
+read:
+  soc: H31024 s16
+  battery_power: H31022 s16
+  grid_power: H31014 s16 -1
+  pv_power: [H31002 s16, H31005 s16]
+  pv_today: H32002 u16 0.1
+  charge_today: H32005 u16 0.1
+  discharge_today: H32008 u16 0.1
+  export_today: H32011 u16 0.1
+  import_today: H32014 u16 0.1
+  battery_voltage: H31020 s16 0.1
+  battery_current: H31021 s16 0.1
+  grid_l1_voltage: H31006 s16 0.1
+  min_soc: H41011 u16
+  pv1_voltage: H31000 s16 0.1
+  pv1_current: H31001 s16 0.1
+  pv2_voltage: H31003 s16 0.1
+  pv2_current: H31004 s16 0.1
+control:
+  repeat: 30
+  limit: 6000
+  state: {rem: H44000 u16, pwr: H44002 s16, lim: H41007 u16, dlim: H41008 u16}
+  keep: {lim: 350, dlim: 350}
+  detect: {import: "(rem == 1 and pwr < 0) if first(rem, 9) < 9 else wanted == 1", export: "(rem == 1 and pwr > 0) if first(rem, 9) < 9 else wanted == 2", block: "first(lim, 99) < 5", hold: "first(dlim, 99) < 5"}
+  power: {import: -pwr, export: pwr}
+  auto: ["6 44000 = u16 0", "6 41007 = u16 lim_keep ; lim >= 0", "6 41008 = u16 dlim_keep ; dlim >= 0"]
+  import: ["6 41007 = u16 lim_keep ; lim >= 0", "6 44001 = u16 90", "!6 44000 = u16 1", "!6 44002 = s16 -w"]
+  export: ["6 41008 = u16 dlim_keep ; dlim >= 0", "6 44001 = u16 90", "!6 44000 = u16 1", "!6 44002 = s16 w"]
+  block: ["6 44000 = u16 0", "6 41008 = u16 dlim_keep ; dlim >= 0", "6 41007 = u16 0"]
+  hold: ["6 44000 = u16 0", "6 41007 = u16 lim_keep ; lim >= 0", "6 41008 = u16 0"]
+sources: [foxess_modbus (MIT), evcc fox-ess-h1 (MIT)]

@@ -1,0 +1,48 @@
+ems_map: 1
+brand: SolarEdge
+label: SolarEdge Home Hub / StorEdge
+models: SE…H i SE…K-RWS z baterią SolarEdge Home Battery / LG RESU i licznikiem SolarEdge
+connect: {port: 1502, slave: 1, wait: 0.5, span: 6}
+identify: {"H40004 str16": "SolarEdge"}
+guide:
+  - "Połącz falownik z domową siecią (LAN albo Wi-Fi)."
+  - "W aplikacji SetApp (konto instalatora) albo na stronie falownika: Site Communication → Modbus TCP → włącz, port 1502 (starsze: 502)."
+  - "Po włączeniu połącz EMS w ciągu 2 minut. Później port otwiera się tylko dla aktywnego połączenia, więc w razie kłopotów wyłącz i włącz Modbus TCP jeszcze raz."
+  - "Falownik musi mieć licznik energii SolarEdge, inaczej nie poda mocy sieci."
+notes:
+  - "Falownik przyjmuje tylko jedno połączenie Modbus TCP. Wyłącz inne programy, które go czytają."
+  - "Przy pierwszym poleceniu EMS przełącza sterowanie baterią na „Remote Control”. W pracy normalnej ustawia tam maksymalną autokonsumpcję."
+  - "Gdy EMS zamilknie, falownik sam wróci do autokonsumpcji po 3 minutach."
+rare: {mc: H0xE144 f32l, md: H0xE146 f32l}
+raw:
+  dcw: {any: [S103+31 s16 sf+32, S101+31 s16 sf+32, S102+31 s16 sf+32]}
+read:
+  battery_power: H0xE174 f32l -1
+  soc: H0xE184 f32l
+  pv_power: "= max(0, dcw - first(battery_power, 0))"
+  grid_power: {any: [S203+18 s16 sf+22 -1, S201+18 s16 sf+22 -1, S202+18 s16 sf+22 -1, S204+18 s16 sf+22 -1]}
+  import_total: {any: [S203+46 u32 sf+54 0.001, S201+46 u32 sf+54 0.001, S202+46 u32 sf+54 0.001]}
+  export_total: {any: [S203+38 u32 sf+54 0.001, S201+38 u32 sf+54 0.001, S202+38 u32 sf+54 0.001]}
+  charge_total: H0xE17A u64l 0.001
+  discharge_total: H0xE176 u64l 0.001
+  battery_voltage: H0xE170 f32l
+  battery_temperature: H0xE16C f32l
+  min_soc: H0xE008 f32l
+  grid_l1_voltage: {any: [S203+8 s16 sf+15, S201+8 s16 sf+15]}
+  grid_l2_voltage: S203+9 s16 sf+15
+  grid_l3_voltage: S203+10 s16 sf+15
+  grid_l1_power: {any: [S203+19 s16 sf+22 -1, S201+19 s16 sf+22 -1]}
+  grid_l2_power: S203+20 s16 sf+22 -1
+  grid_l3_power: S203+21 s16 sf+22 -1
+control:
+  repeat: 60
+  limit: first(mc, 5000)
+  state: {ctl: H0xE004 u16, cm: H0xE00D u16, cl: H0xE00E f32l, dl: H0xE010 f32l}
+  detect: {import: ctl == 4 and cm == 3, export: ctl == 4 and cm == 4, block: ctl == 4 and cm == 7 and cl < 50, hold: ctl == 4 and cm == 7 and dl < 50}
+  power: {import: cl, export: dl}
+  auto: ["0xE00E = f32l first(mc, limit) ; ctl == 4", "0xE010 = f32l first(md, limit) ; ctl == 4", "6 0xE00D = u16 7 ; ctl == 4"]
+  import: ["6 0xE004 = u16 4", "6 0xE005 = u16 1", "6 0xE00A = u16 7", "!0xE00B = u32l 180", "0xE010 = f32l 0", "0xE00E = f32l min(w, first(mc, w))", "!6 0xE00D = u16 3"]
+  export: ["6 0xE004 = u16 4", "6 0xE00A = u16 7", "!0xE00B = u32l 180", "0xE00E = f32l first(mc, limit)", "0xE010 = f32l min(w, first(md, w))", "!6 0xE00D = u16 4"]
+  block: ["6 0xE004 = u16 4", "6 0xE00A = u16 7", "!0xE00B = u32l 180", "0xE00E = f32l 0", "0xE010 = f32l first(md, limit)", "!6 0xE00D = u16 7"]
+  hold: ["6 0xE004 = u16 4", "6 0xE00A = u16 7", "!0xE00B = u32l 180", "0xE00E = f32l first(mc, limit)", "0xE010 = f32l 0", "!6 0xE00D = u16 7"]
+sources: [solaredge-modbus-multi (Apache-2.0), evcc solaredge-hybrid (MIT)]

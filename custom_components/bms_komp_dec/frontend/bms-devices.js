@@ -22,9 +22,44 @@
     const MONTHS = ['sty', 'lut', 'mar', 'kwi', 'maj', 'cze', 'lip', 'sie', 'wrz', 'paź', 'lis', 'gru'];
 
     const DV_CSS = `
+    .iv { max-width: 1160px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; padding-top: 4px; --ivl: #ffb52e; --ivs: rgba(242,169,31,.16); }
+    :host([data-theme="light"]) .iv { --ivl: #8a5a00; }
+    .iv h2, .iv h3, .iv p { margin: 0; } .iv button { font-family: inherit; cursor: pointer; } .iv button:disabled { opacity: .55; cursor: default; }
+    .iv button:focus-visible, .iv-i:focus-visible, .iv summary:focus-visible { outline: 2px solid var(--ivl); outline-offset: 2px; }
+    .iv-h { font-size: 24px; line-height: 1.2; font-weight: 800; color: var(--text); } .iv-h3 { font-size: 15px; font-weight: 700; color: var(--text); padding-top: 6px; }
+    .iv-p { font-size: 14px; line-height: 1.45; color: var(--muted); } .iv-n { font-size: 13px; line-height: 1.45; color: var(--muted); }
+    .iv-ok, .iv-info, .iv-al { padding: 12px 14px; border-radius: 14px; font-size: 14px; line-height: 1.45; color: var(--text); background: rgba(48,209,88,.16); }
+    .iv-info { background: rgba(10,132,255,.14); } .iv-al { background: rgba(255,120,70,.18); } .iv-al p + p { margin-top: 6px; }
+    .iv-sets { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 12px; align-items: start; }
+    .iv-card { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 14px 16px 6px; color: var(--text); }
+    .iv-sh { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; } .iv-sh h3 { font-size: 16px; font-weight: 700; } .iv-soc { font-size: 14px; font-weight: 700; color: var(--green, #30d158); }
+    .iv-card > .iv-n { margin: 3px 0 10px; }
+    .iv-row { width: 100%; min-height: 60px; display: flex; align-items: center; gap: 10px; padding: 8px 0; border: 0; border-top: 1px solid var(--line); background: transparent; color: var(--text); text-align: left; }
+    .iv-g { flex: 1; min-width: 0; } .iv-g b { display: block; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; } .iv-g small { display: block; margin-top: 3px; font-size: 12.5px; color: var(--muted); }
+    .iv-w, .iv-g small.iv-w { color: var(--orange, #ff9500); font-weight: 600; } .iv-v { font-size: 16px; font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; } .iv-a { color: var(--muted); font-size: 18px; }
+    .iv-btn { min-height: 50px; padding: 8px 22px; border: 0; border-radius: 16px; background: #ffb52e; color: #1a1206; font-size: 16px; font-weight: 700; width: 100%; }
+    .iv-lnk { min-height: 44px; padding: 0 4px; border: 0; background: transparent; color: var(--ivl); font-size: 14.5px; font-weight: 600; text-align: left; } .iv-del { color: var(--red, #ff453a); }
+    .iv-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; } .iv-links { display: flex; flex-wrap: wrap; gap: 2px 20px; }
+    .iv-bars { display: grid; gap: 6px; } .iv-bars i { height: 5px; border-radius: 3px; background: var(--line); } .iv-bars i.on { background: #ffb52e; }
+    .iv-opt { width: 100%; min-height: 60px; padding: 10px 14px; border: 2px solid var(--line); border-radius: 16px; background: var(--card); color: var(--text); text-align: left; }
+    .iv-opt b { display: block; font-size: 15px; font-weight: 700; overflow-wrap: anywhere; } .iv-opt small { display: block; margin-top: 3px; font-size: 13px; line-height: 1.35; color: var(--muted); overflow-wrap: anywhere; }
+    .iv-opt.on { border-color: #ffb52e; background: var(--ivs); } .iv-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 10px; } .iv-two .iv-opt { min-height: 48px; }
+    .iv-f { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); min-width: 0; } .iv-f small { font-size: 12.5px; }
+    .iv-i { width: 100%; height: 48px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--text); font: inherit; font-size: 16px; min-width: 0; }
+    .iv-i option { color: #1c1c1e; background: #fff; }
+    .iv-t { padding: 4px 16px; } .iv-t div { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 46px; border-bottom: 1px solid var(--line); } .iv-t div:last-child { border-bottom: 0; } .iv-t span { font-size: 14px; color: var(--muted); } .iv-t b { font-size: 15.5px; font-weight: 700; text-align: right; overflow-wrap: anywhere; }
+    .iv-log summary, .iv-adv summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-size: 14.5px; font-weight: 600; color: var(--text); } .iv-log { padding: 4px 16px; } .iv-log p { padding: 4px 0; } .iv-log ol { margin: 6px 0; padding-left: 20px; font-size: 14px; line-height: 1.5; }
+    .iv-adv summary { color: var(--ivl); }
+    .iv-cr { display: grid; grid-template-columns: minmax(70px, 26%) 1fr minmax(64px, auto); gap: 10px; align-items: center; min-height: 40px; color: var(--text); font-size: 14px; } .iv-cr span { font-weight: 600; overflow-wrap: anywhere; } .iv-cr small { display: block; font-size: 12px; font-weight: 500; color: var(--muted); } .iv-cr small.iv-w { color: var(--orange, #ff9500); font-weight: 600; } .iv-cr b { text-align: right; font-variant-numeric: tabular-nums; }
+    .iv-cb { height: 18px; border-radius: 6px; background: var(--surface); overflow: hidden; } .iv-cb i { display: block; height: 100%; border-radius: 6px; }
+    .iv-try { display: flex; flex-direction: column; gap: 10px; } .iv-tag { flex: none; padding: 4px 10px; border-radius: 999px; background: #ffb52e; color: #1c1c1e; font-size: 12.5px; font-weight: 700; } .iv-now { margin: 4px 0 0; font-size: 17px; font-weight: 700; color: var(--text); }
+    .iv-ts { padding-top: 10px; border-top: 1px solid var(--line); } .iv-ts .iv-sh span { font-size: 15px; font-weight: 700; color: var(--text); text-align: right; } .iv-ts .iv-t, .iv-ts .iv-t div:last-child { padding: 0; }
+    .iv-det summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-size: 14.5px; font-weight: 600; color: var(--ivl); } .iv-det summary::-webkit-details-marker { display: none; } .iv-det .iv-n { margin: 6px 0; } .iv-t b small { display: block; font-size: 12px; font-weight: 500; color: var(--muted); }
+    @media (min-width: 900px) { .iv-try { max-width: 720px; align-self: flex-start; width: 100%; } .iv-btn { width: auto; min-width: 220px; align-self: flex-start; } .iv-bars, .iv-f, .iv-opt, .iv-t, .iv-info, .iv-al, .iv-ok, .iv-two { max-width: 640px; } .iv-two .iv-opt, .iv-two .iv-f { max-width: none; } }
+
       .dv-bar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:10px; }
       .dv-pill { border:none; background:var(--surface); color:var(--text2); border-radius:999px; padding:6px 12px; font-size:12px; cursor:pointer; font-family:inherit; }
-      .dv-pill.on { background:var(--accent, #0a84ff); color:#fff; }
+      .dv-pill.on { background:var(--accent, #0a84ff); color:var(--on-accent,#fff); }
       .dv-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(170px, 1fr)); gap:10px; }
       .dv-tile { background:var(--surface); border-radius:14px; padding:10px 12px; cursor:pointer; border:2px solid transparent; }
       .dv-tile.sel { border-color:var(--accent, #0a84ff); }
@@ -45,7 +80,7 @@
       .dv-form input[type=text], .dv-form input[type=number], .dv-form select { background:var(--surface); color:var(--text); border:1px solid var(--line); border-radius:10px; padding:8px 10px; font-size:13px; font-family:inherit; }
       .dv-form .chk { flex-direction:row; align-items:center; gap:8px; color:var(--text2); }
       .dv-form .full { grid-column:1 / -1; }
-      .dv-btn { border:none; border-radius:10px; padding:8px 14px; font-size:13px; font-weight:600; cursor:pointer; font-family:inherit; background:var(--accent, #0a84ff); color:#fff; }
+      .dv-btn { border:none; border-radius:10px; padding:8px 14px; font-size:13px; font-weight:600; cursor:pointer; font-family:inherit; background:var(--accent, #0a84ff); color:var(--on-accent,#fff); }
       .dv-btn.sec { background:var(--surface); color:var(--text); }
       .dv-btn.bad { background:rgba(255,69,58,.18); color:var(--red); }
       .dv-heat { display:grid; gap:2px; font-size:10px; color:var(--muted); }
@@ -57,7 +92,7 @@
 
     Object.assign(BmsPanel.prototype, {
       _dvS() {
-        if (!this._dv) this._dv = { data: null, loading: false, err: '', range: '7d', sel: 'all', edit: null, msg: '', stats: {}, statsKey: '', fetchedAt: 0, fl: { data: null, edit: null, msg: '', err: '', open: {}, at: 0, loading: false } };
+        if (!this._dv) this._dv = { data: null, loading: false, err: '', range: '7d', sel: 'all', edit: null, msg: '', stats: {}, statsKey: '', fetchedAt: 0, iv: null };
         return this._dv;
       },
       _dvAdmin() { const u = this._hass && this._hass.user; return !!(u && u.is_admin); },
@@ -328,7 +363,7 @@
           <span class="dv-note" style="margin:0;">${dvEsc(s.msg || '')}</span></div>`;
         if (!devs.length) {
           root.innerHTML = `<div class="section"><div class="section-title">🔌 Urządzenia</div><div class="chart-card full" style="padding:14px 16px;">${head}
-            <div class="chart-empty">Nie dodano jeszcze żadnego urządzenia.${admin ? ' Kliknij „Wyszukaj urządzenia”, żeby znaleźć liczniki kWh w Home Assistant, albo „Dodaj urządzenie” i wskaż encję ręcznie.' : ' Urządzenia może dodać administrator.'}</div></div></div>` + this._flHtml();
+            <div class="chart-empty">Nie dodano jeszcze żadnego urządzenia.${admin ? ' Kliknij „Wyszukaj urządzenia”, żeby znaleźć liczniki kWh w Home Assistant, albo „Dodaj urządzenie” i wskaż encję ręcznie.' : ' Urządzenia może dodać administrator.'}</div></div></div>`;
           return;
         }
         const rooms = Array.from(new Set(devs.map((d) => d.room).filter(Boolean)));
@@ -443,201 +478,316 @@
           { notify_cycle: !!(c.default || {}).cycles, notify_anomaly: true, notify_hint: !!(c.default || {}).flexible });
       },
 
-      // ------------------------------------------------------------ flota: własna zakładka w Ustawieniach (etap 1: tylko odczyt)
+      // ------------------------------------------------------------ Ustawienia → Falowniki
+      // ================================================================= ekran „Falowniki”
       _fleetOpen() {
         this._dvCss();
-        const s = this._dvS();
         const root = this._el('fleetRoot'); if (!root) return;
-        if (!root.dataset.dvBound) { root.dataset.dvBound = '1'; root.addEventListener('click', (e) => this._dvClick(e)); }
-        if (!s.fl.data || Date.now() - s.fl.at > 30000) this._flLoad();
-        this._flRender();
+        const iv = this._ivS();
+        if (!root.dataset.dvBound) {
+          root.dataset.dvBound = '1';
+          root.addEventListener('click', (e) => this._dvClick(e));
+          root.addEventListener('input', (e) => this._ivInput(e));
+          root.addEventListener('change', (e) => { this._ivInput(e); if (e.target.dataset && e.target.dataset.ivr) this._ivRender(); });
+        }
+        const want = this._ivOpenId; this._ivOpenId = '';
+        const ready = !iv.data || Date.now() - iv.at > 10000 ? this._ivLoad() : Promise.resolve();
+        this._ivRender();
+        if (want) ready.then(() => { if (this._ivCfg(want).id) this._ivClick('iv-one', { dataset: { id: want } }); });      // wejście ze schematu przepływu
       },
       _fleetTick() {
-        const s = this._dvS();
-        if (this._activeTab !== 'fleet' || s.fl.edit || s.fl.disc) return;      // nie przerysowujemy formularza w trakcie edycji
-        if (Date.now() - s.fl.at > 30000 && !s.fl.loading) this._flLoad();
+        const iv = this._ivS();
+        if (this._activeTab !== 'fleet' || iv.view !== 'list') return;                     // nie przerysowujemy formularza w trakcie wpisywania
+        if (Date.now() - iv.at > 10000 && !iv.loading) this._ivLoad();
       },
-      _flRender() {
-        const root = this._el('fleetRoot'); if (!root) return;
-        const s = this._dvS(); const fl = s.fl;
-        if (fl.disc) { root.innerHTML = this._flDiscHtml(); return; }
-        if (fl.edit) { root.innerHTML = this._flEditor(); return; }
-        const html = this._flHtml();
-        root.innerHTML = html || `<div class="chart-empty">${fl.data ? 'Flota nie jest skonfigurowana — ustawia ją administrator.' : fl.err ? 'Nie udało się wczytać floty: ' + dvEsc(fl.err) : 'Wczytuję flotę…'}</div>`;
-      },
-      async _flLoad() {
-        const s = this._dvS(); const fl = s.fl;
-        fl.loading = true;
+      _ivS() { const s = this._dvS(); return s.iv || (s.iv = { view: 'list', data: null, at: 0, f: {} }); },
+      async _ivLoad() {
+        const iv = this._ivS(); iv.loading = true;
         try {
           const r = dvResp(await dvCall(this, 'fleet_get', {}));
-          fl.data = r && r.totals && r.limits && Array.isArray(r.clusters) ? r : null; fl.err = fl.data ? '' : 'nieznana odpowiedź';
-        } catch (e) { fl.data = null; fl.err = dvErr(e); }
-        fl.loading = false; fl.at = Date.now();
-        if (this._activeTab === 'fleet' && !fl.edit && !fl.disc) this._flRender();
+          iv.data = r && r.totals && r.config && Array.isArray(r.clusters) ? r : null; iv.err = iv.data ? '' : 'nieznana odpowiedź';
+        } catch (e) { iv.err = dvErr(e); }
+        iv.loading = false; iv.at = Date.now();
+        const typing = this.shadowRoot.activeElement && this.shadowRoot.activeElement.dataset && this.shadowRoot.activeElement.dataset.ivt;       // nie zabieramy pola spod palców
+        if (this._activeTab === 'fleet' && iv.view === 'list' && !typing) this._ivRender();
       },
-      _flHtml() {
-        const s = this._dvS(); const f = s.fl.data; const admin = this._dvAdmin();
-        const cfgN = f && f.totals ? f.totals.inverters + f.totals.batteries : 0;
-        if (!f || (!cfgN && !admin)) return '';
-        const tot = f.totals || {};
-        const tile = (l, v) => `<div class="dv-tile" style="cursor:default;"><div class="n">${dvEsc(l)}</div><div class="p">${dvEsc(v)}</div></div>`;
-        const kw = (v) => (v == null ? '—' : dvFmt(v, 2, ' kW')); const kwh = (v) => (v == null ? '—' : dvFmt(v, 1, ' kWh'));
-        const sec = (title, body) => `<div class="section"><div class="section-title">${title}</div><div class="chart-card full" style="padding:14px 16px;">${body}</div></div>`;
-        const head = `<div class="dv-bar">${admin ? '<button class="dv-btn sec" data-dv="fl-disc">🔍 Wyszukaj falowniki i baterie</button><button class="dv-btn sec" data-dv="fl-edit">⚙ Skonfiguruj flotę</button>' : ''}<span class="dv-note" style="margin:0;">${dvEsc(s.fl.msg || '')}</span></div>`;
-        if (!cfgN) {
-          return sec('🏭 Flota', `${head}<div class="chart-empty">Nie skonfigurowano floty. Kliknij „Wyszukaj falowniki i baterie” albo dodaj je ręcznie (do ${f.limits.inverters} falowników i ${f.limits.batteries} baterii). Flota tylko pokazuje odczyty i alarmy, niczego nie zapisuje do falowników.</div>`);
-        }
-        const tiles = `<div class="dv-grid" style="grid-template-columns:repeat(auto-fill,minmax(130px,1fr));">${tile('Klastry', tot.clusters)}${tile('Falowniki', tot.inverters)}${tile('Baterie', tot.batteries)}${tile('PV razem', dvFmt(tot.pv_kw, 1, ' kW'))}${tile('Sieć', kw(tot.grid_kw))}${tile('Dom', kw(tot.load_kw))}${tile('Baterie — moc', kw(tot.battery_kw))}${tile('Produkcja dziś', kwh(tot.today_kwh))}${tile('Pojemność', dvFmt(tot.capacity_kwh, 1, ' kWh'))}${tile('SOC (wg pojemności)', tot.soc == null ? '—' : dvFmt(tot.soc, 0, ' %'))}${tile('Rozrzut SOC klastrów', tot.soc_spread == null ? '—' : dvFmt(tot.soc_spread, 0, ' pkt'))}</div>`;
-        const issues = (f.issues || []).length ? `<div class="dv-note" style="color:var(--amber, #d98a00);">${f.issues.map((x) => '⚠ ' + dvEsc(x.text)).join('<br>')}</div>` : '';
-        const part = (label, v) => (v == null || v === '' ? '' : `, ${label} ${v}`);
-        const cl = (f.clusters || []).map((c) => {
-          const open = !!s.fl.open[c.id];
-          const inv = (c.inverters || []).map((i) => `<div class="dv-note" style="margin:4px 0;">⚡ ${dvEsc(i.name)} <small>(${dvEsc(i.role)})</small>: ${kw(i.power_kw)}${part('sieć', i.grid_kw == null ? null : kw(i.grid_kw))}${part('dom', i.load_kw == null ? null : kw(i.load_kw))}${part('dziś', i.today_kwh == null ? null : kwh(i.today_kwh))}${i.temp_c == null ? '' : ', ' + dvFmt(i.temp_c, 0, ' °C')}${i.mode ? ', tryb ' + dvEsc(i.mode) : ''}${i.online === false ? ' — brak odpowiedzi' : ''}${i.mismatch ? ' ⚠' : ''}${i.fault ? `<br><span style="color:var(--amber, #d98a00);">⚠ ${dvEsc(i.fault)}</span>` : ''}</div>`).join('');
-          const bat = (c.batteries || []).map((b) => `<div class="dv-note" style="margin:4px 0;">🔋 ${dvEsc(b.name)} <small>(${dvEsc(b.type)}, ${dvFmt(b.capacity_kwh, 1, ' kWh')})</small>: ${b.soc == null ? '—' : dvFmt(b.soc, 0, ' %')}${b.power_kw == null ? '' : ', ' + kw(b.power_kw)}${b.temp_c == null ? '' : ', ' + dvFmt(b.temp_c, 0, ' °C')}${b.outlier != null ? ' ⚠ odstaje' : ''}</div>`).join('');
-          return `<div style="border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin:6px 0;"><div style="cursor:pointer;" data-dv="fl-toggle" data-id="${dvEsc(c.id)}">${open ? '▾' : '▸'} <b>${dvEsc(c.name)}</b> ${c.status === 'warn' ? '⚠' : '✓'} — PV ${c.pv_kw == null ? '—' : dvFmt(c.pv_kw, 1, ' kW')}, SOC ${c.soc == null ? '—' : dvFmt(c.soc, 0, ' %')}, ${dvFmt(c.capacity_kwh, 1, ' kWh')}${part('sieć', c.grid_kw == null ? null : kw(c.grid_kw))}${part('dom', c.load_kw == null ? null : kw(c.load_kw))}${part('dziś', c.today_kwh == null ? null : kwh(c.today_kwh))}</div>${open ? inv + bat : ''}</div>`;
+      // dane dla zakładki „Wykresy” (porównanie falowników); null = jeszcze nie wczytane
+      _ivCompare() {
+        const iv = this._ivS();
+        if (!iv.loading && (!iv.data || Date.now() - iv.at > 600000)) this._ivLoad().then(() => this._safe(() => this._renderInvCompare()));
+        return iv.data;
+      },
+      // „Wykresy”: produkcja każdego falownika z 7 i 30 pełnych dni, słabszy zaznaczony
+      _renderInvCompare() {
+        this._dvCss();
+        const box = this._el('invCompare'); if (!box) return;
+        const d = this._ivCompare(); const c = d && d.compare;
+        const key = JSON.stringify([c, this._ivS().err, this._ivCmpDays]); if (box.dataset.k === key) return; box.dataset.k = key;
+        if (!box.dataset.b) { box.dataset.b = '1'; box.addEventListener('click', (e) => { const t = e.target.closest('[data-ivd]'); if (t) { this._ivCmpDays = +t.dataset.ivd; this._renderInvCompare(); } }); }
+        if (!d) { box.innerHTML = `<div class="chart-empty">${this._ivS().err ? 'Nie udało się wczytać: ' + dvEsc(this._ivS().err) : 'Wczytuję…'}</div>`; return; }
+        if (!c || c.error || !(c.rows || []).some((r) => r.d30 != null)) { box.innerHTML = `<div class="chart-empty">${dvEsc((c && c.error) || 'Porównanie pojawi się po pierwszej pełnej dobie z danymi.')}</div>`; return; }
+        const days = this._ivCmpDays === 7 ? 7 : 30; const f = (r) => { const v = days === 7 ? r.d7 : r.d30; return v == null ? null : c.per_kwp ? v / r.kwp : v; };
+        const max = Math.max(0.1, ...c.rows.map((r) => f(r) || 0)); const unit = c.per_kwp ? ' kWh na 1 kWp' : ' kWh';
+        const rows = c.rows.map((r) => { const v = f(r); return `<div class="iv-cr"><span>${dvEsc(r.name)}${r.days30 < days ? `<small>dane z ${dvEsc(r.days30)} dni</small>` : ''}</span><div class="iv-cb"><i style="width:${v == null ? 0 : Math.max(1, v / max * 100).toFixed(1)}%;background:${r.weak ? '#ff7a4d' : '#ffb52e'}"></i></div><b>${v == null ? '—' : dvFmt(v, 1, '')}${r.weak ? `<small class="iv-w">słabszy o ${dvEsc(r.gap_pct)}%</small>` : ''}</b></div>`; }).join('');
+        const how = c.common_days >= 3 ? `Słabszy to taki, który daje mniej niż 85% tego co pozostałe, po ${c.common_days} wspólnych dniach.${c.per_kwp ? '' : ' Wpisz przy falownikach moc paneli, a porównanie uwzględni różną wielkość instalacji.'} Różnicę może też dawać inny kierunek paneli albo cień.` : 'Słabszego wskażę po 3 wspólnych dniach z danymi.';
+        const b = (n, l) => `<button type="button" class="dv-pill${days === n ? ' on' : ''}" data-ivd="${n}" aria-pressed="${days === n}">${l}</button>`;
+        box.innerHTML = `<div class="iv" style="max-width:none"><div class="iv-top"><span class="iv-n">Produkcja w${unit}, bez dzisiaj</span><span style="display:flex;gap:6px">${b(7, '7 dni')}${b(30, '30 dni')}</span></div>${rows}<p class="iv-n">${how}</p></div>`;
+      },
+      _ivRender() {
+        const root = this._el('fleetRoot'); if (!root) return;
+        const iv = this._ivS();
+        const back = root.closest('[data-tab-content]'); const hub = back && back.querySelector('[data-hub-back]');
+        if (hub) hub.style.display = iv.view === 'list' ? '' : 'none';                      // w krokach działa własne „Wstecz”
+        root.innerHTML = '<div class="iv">' + (iv.view === 'step' ? this._ivStepHtml() : iv.view === 'one' ? this._ivOneHtml() : this._ivListHtml()) + '</div>';
+      },
+      _ivInvs() { const d = this._ivS().data; return d ? [].concat(...d.clusters.map((c) => c.inverters.map((i) => Object.assign({ cl: c }, i)))) : []; },
+      _ivCfg(id) { const d = this._ivS().data; return (d && d.config.inverters.find((x) => x.id === id)) || {}; },
+      _ivRole(i) { const d = this._ivS().data; const r = i.role === 'master' ? 'główny' : i.role === 'slave' ? 'podrzędny' : this._ivInvs().length > 1 ? 'samodzielny' : ''; return [this._ivCfg(i.id).label, r, i.id === d.main ? 'steruje nim EMS' : 'tylko odczyt'].filter(Boolean).join(', '); },
+      _ivKw(v, n) { return v == null ? '—' : dvFmt(v, n == null ? 1 : n, ' kW'); },
+      _ivListHtml() {
+        const iv = this._ivS(); const d = iv.data; const admin = this._dvAdmin();
+        const top = `<h2 class="iv-h">Falowniki</h2>${iv.msg ? `<p class="iv-ok" role="status">${dvEsc(iv.msg)}</p>` : ''}`;
+        if (!d) return top + `<p class="iv-p">${iv.err ? 'Nie udało się wczytać listy: ' + dvEsc(iv.err) : 'Wczytuję falowniki…'}</p>`;
+        const invs = this._ivInvs(); const many = invs.length > 1;
+        const sets = d.clusters.filter((c) => c.inverters.length).map((c) => {
+          const bat = (c.batteries || []).length ? (c.inverters.length > 1 ? 'Jedna wspólna bateria' : 'Własna bateria') : 'Bez baterii, same panele';
+          const rows = c.inverters.map((i) => `<button type="button" class="iv-row" data-dv="iv-one" data-id="${dvEsc(i.id)}"><span class="iv-g"><b>${dvEsc(i.name)}</b><small${i.online === false || i.fault || i.mismatch ? ' class="iv-w"' : ''}>${dvEsc(i.online === false ? 'nie odpowiada' : i.fault ? 'zgłasza błąd' : i.mismatch ? 'inny tryb niż główny' : this._ivRole(i))}</small></span><span class="iv-v">${this._ivKw(i.power_kw)}</span><span class="iv-a" aria-hidden="true">›</span></button>`).join('');
+          return `<section class="iv-card"><div class="iv-sh"><h3>${dvEsc(many ? c.name : 'Falownik')}</h3><span class="iv-soc">${c.soc == null || !(c.batteries || []).length ? '' : dvFmt(c.soc, 0, '%')}</span></div><p class="iv-n">${bat}</p>${rows}</section>`;
         }).join('');
-        return sec('🏭 Flota', `${head}${tiles}${issues}${cl}`) + this._flCompare(sec) + this._flLog(sec);
+        const main = invs.find((i) => i.id === d.main);
+        const note = main && many ? `<p class="iv-n">EMS steruje falownikiem „${dvEsc(main.name)}”. Z pozostałych tylko czyta dane.</p>` : !many ? '<p class="iv-n">Masz więcej falowników? Dodaj je, a zobaczysz ich wspólny przepływ energii, sumy i alarmy.</p>' : '';
+        const full = invs.length >= d.limits.inverters;
+        const add = admin ? `<button type="button" class="iv-btn" data-dv="iv-add" ${full ? 'disabled' : ''}>${full ? `Dodano już ${invs.length} falowników` : 'Dodaj falownik'}</button>` : '';
+        const issues = (d.issues || []).length ? `<div class="iv-al">${d.issues.map((x) => `<p>${dvEsc(x.text)}</p>`).join('')}</div>` : '';
+        return `${top}${issues}<div class="iv-sets">${sets || '<p class="iv-p">EMS nie zna jeszcze żadnego falownika.</p>'}</div>${add}${note}${this._ivTrialHtml(main)}${this._ivLogHtml()}`;
       },
-      _flCompare(sec) {
-        const c = (this._dvS().fl.data || {}).compare; if (!c) return '';
-        if (c.error) return sec('📊 Porównanie falowników', `<div class="dv-note" style="margin:0;">${dvEsc(c.error)}</div>`);
-        if (!(c.rows || []).length) return sec('📊 Porównanie falowników', '<div class="dv-note" style="margin:0;">Wskaż przy falownikach encję „produkcja dziś”, żeby porównać ich produkcję.</div>');
-        const kwh = (v) => (v == null ? '—' : dvFmt(v, 1, ''));
-        const rows = c.rows.map((r) => `<tr><td style="overflow-wrap:anywhere;">${dvEsc(r.name)}${r.days30 < 30 ? `<br><small style="color:var(--muted);">dane z ${dvEsc(r.days30)} dni</small>` : ''}${r.weak ? `<br><span style="color:var(--amber, #d98a00);">⚠ słabszy o ${dvEsc(r.gap_pct)} %</span>` : ''}</td><td class="r">${kwh(r.d7)}</td><td class="r">${kwh(r.d30)}</td>${c.per_kwp ? `<td class="r">${r.d30 == null ? '—' : dvFmt(r.d30 / r.kwp, 1, '')}</td>` : ''}</tr>`).join('');
-        const how = c.common_days >= 3 && c.rows.length > 1
-          ? `Słabszy = poniżej 85 % mediany pozostałych, liczone po ${dvEsc(c.common_days)} wspólnych dniach${c.per_kwp ? ' na 1 kWp paneli' : '. Wpisz moc paneli (kWp) każdego falownika, żeby porównanie było uczciwe przy różnych instalacjach'}. Różnicę może też dawać inny kierunek paneli albo cień.`
-          : 'Do wskazania słabszego potrzeba co najmniej dwóch falowników i 3 wspólnych dni z danymi.';
-        return sec('📊 Porównanie falowników', `<table class="dv-tbl"><thead><tr><th>Falownik (kWh)</th><th class="r">7 dni</th><th class="r">30 dni</th>${c.per_kwp ? '<th class="r">na kWp</th>' : ''}</tr></thead><tbody>${rows}</tbody></table><div class="dv-note" style="margin:8px 0 0;">${how}</div>`);
+      _ivDet(key, title, body) { const iv = this._ivS(); return `<details class="iv-det"${(iv.open || {})[key] ? ' open' : ''}><summary data-dv="iv-det" data-k="${dvEsc(key)}">${dvEsc(title)}</summary>${body}</details>`; },
+      _ivStepsHtml(i) {
+        const rows = (i.steps || []).map((x) => `<div><span>${dvEsc(x.name)}</span><b>${dvEsc(x.value)}${x.now && x.now !== x.value.split(' ')[0] && x.now !== x.value ? `<small>teraz: ${dvEsc(x.now)}</small>` : ''}</b></div>`).join('');
+        return `${rows ? `<div class="iv-t">${rows}</div>` : ''}${i.note ? `<p class="iv-n">${dvEsc(i.note)}</p>` : ''}`;
       },
-      _flLog(sec) {
-        const s = this._dvS(); const log = (s.fl.data || {}).log || [];
+      // sterowanie kilkoma falownikami: na razie tylko tryb testów, EMS pokazuje polecenia i niczego nie wysyła
+      _ivTrialHtml(main) {
+        const iv = this._ivS(); const t = (iv.data || {}).trial; if (!t) return ''; const admin = this._dvAdmin();
+        const head = `<div class="iv-sh"><h3>Sterowanie kilkoma falownikami</h3><span class="iv-tag">Tryb testów</span></div>`;
+        const toggle = admin ? `<button type="button" class="iv-lnk" data-dv="iv-try" data-v="${t.on ? '' : '1'}">${t.on ? 'Wyłącz tryb testów' : 'Włącz tryb testów'}</button>` : '';
+        if (!t.on) return `<section class="iv-card iv-try">${head}<p class="iv-n">Wyłączony. Po włączeniu EMS pokaże, co zleciłby każdemu falownikowi. Nic nie będzie wysyłane.</p>${toggle}</section>`;
+        const kw = (w) => dvFmt(w / 1000, 1, ' kW');
+        const sets = (t.sets || []).map((s) => `<div class="iv-ts"><div class="iv-sh"><b>${dvEsc(s.name)}</b><span>${dvEsc(s.label)}${s.w ? ' ' + kw(s.w) : ''}</span></div>${s.why ? `<p class="iv-n">${dvEsc(s.why)}</p>` : ''}${s.action === 'none' ? '' : this._ivDet('t_' + s.id, 'Polecenia dla falowników', s.inverters.map((i) => `<p class="iv-n"><b>${dvEsc(i.name)}</b>${i.real ? ', tym falownikiem EMS steruje już naprawdę według zwykłego planu' : ''}</p>${this._ivStepsHtml(i)}`).join(''))}</div>`).join('');
+        const when = (x) => { const d = new Date(x * 1000); const p = (n) => String(n).padStart(2, '0'); return `${p(d.getDate())}.${p(d.getMonth() + 1)} ${p(d.getHours())}:${p(d.getMinutes())}`; };
+        const log = (t.log || []).length ? this._ivDet('t_log', `Co EMS zleciłby wcześniej (${t.log.length})`, t.log.map((e) => `<p class="iv-n"><b>${when(e.ts)} ${dvEsc(e.title)}</b><br>${dvEsc(e.text)}</p>`).join('')) : '';
+        const lim = admin ? this._ivDet('t_lim', 'Ustawienia trybu testów', `${this._ivFld('Limit oddawania do sieci w kW', `<input class="iv-i" type="text" data-ivt="export_kw" value="${dvEsc(iv.expKw != null ? iv.expKw : t.export_kw ? String(t.export_kw).replace('.', ',') : '')}" placeholder="bez limitu" inputmode="decimal" autocomplete="off">`, 'Moc z umowy z operatorem, dla przyłącza sterowanego falownika.')}<p class="iv-n">Limit poboru z sieci: ${t.import_kw ? dvFmt(t.import_kw, 1, ' kW') : 'nieustawiony'} (z ustawień EMS).</p><div class="iv-top"><button type="button" class="iv-lnk" data-dv="iv-try-save">Zapisz limit</button>${toggle}</div>`) : '';
+        return `<section class="iv-card iv-try">${head}<p class="iv-info"><b>To tylko podgląd, nic z tego nie jest wysyłane.</b> EMS pokazuje, co zleciłby każdemu falownikowi.${main ? ` Naprawdę steruje, jak dotąd, tylko falownikiem „${dvEsc(main.name)}”.` : ''}</p>
+          <p class="iv-now">${dvEsc(t.stop ? 'EMS zatrzymałby teraz wszystkie zestawy' : 'EMS zleciłby teraz: ' + t.title.charAt(0).toLowerCase() + t.title.slice(1))}${!t.stop && t.total_w ? `, razem ${kw(t.total_w)}` : ''}</p>${t.stop ? `<p class="iv-al">${dvEsc(t.stop)}</p>` : ''}${sets}${(t.notes || []).map((n) => `<p class="iv-n">${dvEsc(n)}</p>`).join('')}${iv.tryErr ? `<p class="iv-al" role="alert">${dvEsc(iv.tryErr)}</p>` : ''}${log}${lim}</section>`;
+      },
+      _ivLogHtml() {
+        const iv = this._ivS(); const log = (iv.data || {}).log || []; if (!log.length) return '';
         const when = (t) => { const d = new Date(t * 1000); const p = (n) => String(n).padStart(2, '0'); return isNaN(d.getTime()) ? '—' : `${p(d.getDate())}.${p(d.getMonth() + 1)} ${p(d.getHours())}:${p(d.getMinutes())}`; };
-        if (!log.length) return sec('🕘 Historia alarmów', '<div class="dv-note" style="margin:0;">Nie zapisano jeszcze żadnego alarmu.</div>');
-        const shown = s.fl.allLog ? log : log.slice(0, 10);
-        const rows = shown.map((e) => `<div class="dv-note" style="margin:4px 0;">${e.end == null ? '<b style="color:var(--amber, #d98a00);">trwa</b>' : '✓'} ${when(e.start)}${e.end == null ? '' : ' – ' + when(e.end)}: ${dvEsc(e.text)}</div>`).join('');
-        const more = log.length > 10 ? `<button class="dv-btn sec" data-dv="fl-allog">${s.fl.allLog ? 'Pokaż mniej' : `Pokaż wszystkie (${log.length})`}</button>` : '';
-        return sec('🕘 Historia alarmów', rows + more);
+        const rows = log.slice(0, iv.allLog ? 50 : 8).map((e) => `<p class="iv-n">${e.end == null ? '<b class="iv-w">trwa</b> od ' + when(e.start) : when(e.start) + ' – ' + when(e.end)}: ${dvEsc(e.text)}</p>`).join('');
+        return `<details class="iv-card iv-log"${iv.logOpen ? ' open' : ''}><summary data-dv="iv-log">Historia alarmów (${log.length})</summary>${rows}${log.length > 8 && !iv.allLog ? '<button type="button" class="iv-lnk" data-dv="iv-alllog">Pokaż wszystkie</button>' : ''}</details>`;
       },
-      async _flDiscover() {
-        const s = this._dvS(); const fl = s.fl;
-        fl.disc = { loading: true }; this._flRender();
-        try {
-          const r = dvResp(await dvCall(this, 'fleet_discover', {}));
-          fl.disc = { inverters: (r && r.inverters) || [], batteries: (r && r.batteries) || [] };
-        } catch (e) { fl.disc = { inverters: [], batteries: [], err: dvErr(e) }; }
-        this._flRender();
+      // ---------------------------------------------------------------- dodawanie w 4 krokach (także zmiana adresu i baterii)
+      _ivStart(extra) {
+        const iv = this._ivS();
+        iv.view = 'step'; iv.step = 1; iv.err = ''; iv.msg = ''; iv.probe = null; iv.busy = '';
+        iv.f = Object.assign({ pick: '', brand: 'auto', host: '', port: '', slave: '', cable: '', battery: '', mate: '', lead: 'old', name: '', kwp: '', cap: '', meter: 'auto', replace: '' }, extra || {});
+        if (iv.f.stepOnly) iv.step = iv.f.stepOnly; else this._ivScan();
+        this._ivRender();
       },
-      _flDiscHtml() {
-        const d = this._dvS().fl.disc;
-        const eids = (x, keys) => keys.map((k) => x[k]).filter(Boolean).map(dvEsc).join(', ');
-        const row = (kind, x, i, icon, keys) => `<label style="display:flex;gap:8px;align-items:flex-start;margin:6px 0;cursor:pointer;"><input type="checkbox" checked data-fldisc="${kind}.${i}"><span style="min-width:0;">${icon} <b>${dvEsc(x.name)}</b><br><small style="color:var(--muted);overflow-wrap:anywhere;">${eids(x, keys)}</small></span></label>`;
-        let body;
-        if (d.loading) body = '<div class="chart-empty">Szukam falowników i baterii…</div>';
+      async _ivScan() {
+        const iv = this._ivS(); iv.scan = null; iv.scanErr = '';
+        try { iv.scan = dvResp(await dvCall(this, 'inverters_scan', {})) || {}; } catch (e) { iv.scan = {}; iv.scanErr = dvErr(e); }
+        const fresh = (iv.scan.found || []).filter((x) => !x.added);
+        if (!iv.f.pick && fresh.length) iv.f.pick = 'h:' + fresh[0].host;
+        if (iv.view === 'step' && iv.step === 1) this._ivRender();
+      },
+      _ivOpt(act, val, on, label, hint, off) { return `<button type="button" class="iv-opt${on ? ' on' : ''}" data-dv="${act}" data-v="${dvEsc(val)}" aria-pressed="${!!on}" ${off ? 'disabled' : ''}><b>${dvEsc(label)}</b>${hint ? `<small>${dvEsc(hint)}</small>` : ''}</button>`; },
+      _ivFld(label, html, hint) { return `<label class="iv-f"><span>${dvEsc(label)}</span>${html}${hint ? `<small>${dvEsc(hint)}</small>` : ''}</label>`; },
+      _ivTxt(k, ph, mode) { return `<input class="iv-i" type="text" data-iv="${k}" value="${dvEsc(this._ivS().f[k])}" placeholder="${dvEsc(ph || '')}" ${mode ? `inputmode="${mode}"` : ''} autocomplete="off" autocapitalize="off" spellcheck="false">`; },
+      _ivStepHtml() {
+        const iv = this._ivS(); const f = iv.f; const n = iv.step; const solo = !!f.stepOnly; const swap = !!f.replace;
+        const steps = solo ? 0 : swap ? 2 : 4;
+        const bars = steps ? `<div class="iv-bars" style="grid-template-columns:repeat(${steps},1fr)" aria-hidden="true">${Array.from({ length: steps }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</div>` : '';
+        const head = `<div class="iv-top"><button type="button" class="iv-lnk" data-dv="iv-back">‹ Wstecz</button>${steps ? `<span class="iv-n">Krok ${n} z ${steps}</span>` : ''}</div>${bars}`;
+        const body = [null, this._ivStep1, this._ivStep2, this._ivStep3, this._ivStep4][n].call(this);
+        const next = iv.busy || (solo ? 'Zapisz' : n === 1 ? 'Dalej' : n === 2 ? (swap ? 'Zgadza się, zapisz adres' : 'Zgadza się') : n === 3 ? 'Dalej' : 'Dodaj falownik');
+        const wait = n === 1 ? !f.pick || (f.pick === 'manual' && !String(f.host).trim()) : n === 3 ? !f.battery || (f.battery === 'shared' && !f.mate) : n === 4 ? !String(f.name).trim() : false;
+        return `${head}${body}${iv.err ? `<p class="iv-al" role="alert">${dvEsc(iv.err)}</p>` : ''}<button type="button" class="iv-btn iv-next" data-dv="iv-next" ${iv.busy || wait ? 'disabled' : ''}>${dvEsc(next)}</button>`;
+      },
+      _ivStep1() {
+        const iv = this._ivS(); const f = iv.f; const sc = iv.scan;
+        const found = sc ? (sc.found || []) : []; const other = sc && !f.replace ? (sc.others || []) : []; const ports = sc ? (sc.ports || []) : [];
+        const list = found.map((x) => this._ivOpt('iv-pick', 'h:' + x.host, f.pick === 'h:' + x.host, x.label, x.host + (x.added ? `, już dodany jako „${x.added}”` : ', nowy'), !!x.added)).join('')
+          + other.map((x) => this._ivOpt('iv-pick', 'o:' + x.id, f.pick === 'o:' + x.id, x.name, 'już jest w Home Assistant, EMS weźmie jego odczyty')).join('')
+          + ports.map((x) => this._ivOpt('iv-pick', 'c:' + x.path, f.pick === 'c:' + x.path, 'Kabel USB', x.label)).join('');
+        const b = ((sc && sc.brands) || []).find((x) => x.id === f.brand);
+        const needBrand = f.pick === 'manual' || f.pick.slice(0, 2) === 'h:' || f.pick.slice(0, 2) === 'c:';
+        const brands = `<select class="iv-i" data-iv="brand" data-ivr="1"><option value="auto">Rozpoznaj sam</option>${((sc && sc.brands) || []).map((x) => `<option value="${dvEsc(x.id)}" ${x.id === f.brand ? 'selected' : ''}>${dvEsc(x.label)}</option>`).join('')}</select>`;
+        const guide = b ? `<details class="iv-card iv-log" open><summary>Jak przygotować: ${dvEsc(b.label)}</summary><p class="iv-n">${dvEsc(b.models)}</p><ol>${(b.guide || []).map((g) => `<li>${dvEsc(g)}</li>`).join('')}</ol>${(b.notes || []).map((g) => `<p class="iv-n">${dvEsc(g)}</p>`).join('')}</details>` : '';
+        return `<h2 class="iv-h">${f.replace ? 'Gdzie jest teraz falownik?' : 'Który falownik dodać?'}</h2>
+          <p class="iv-p">${!sc ? 'Szukam w Twojej sieci…' : list ? 'Znalezione:' : 'Sam niczego nie znalazłem. Wybierz markę i wpisz adres falownika.'}</p>
+          ${iv.scanErr ? `<p class="iv-n">Wyszukiwanie: ${dvEsc(iv.scanErr)}</p>` : ''}${list}
+          ${list ? '<h3 class="iv-h3">Nie ma go na liście?</h3>' : ''}
+          ${this._ivFld('Marka', brands)}
+          ${this._ivFld('Adres w sieci', `<input class="iv-i" type="text" data-iv="host" value="${dvEsc(f.host)}" placeholder="np. 192.168.1.50" inputmode="decimal" autocomplete="off">`)}
+          ${guide}
+          ${needBrand ? `<details class="iv-adv"${f.port || f.slave ? ' open' : ''}><summary>Ustawienia zaawansowane</summary><div class="iv-two">${this._ivFld('Port', this._ivTxt('port', b ? String(b.port) : 'sam', 'numeric'))}${this._ivFld('Numer Modbus', this._ivTxt('slave', b ? String(b.slave) : '1', 'numeric'))}</div></details>` : ''}`;
+      },
+      _ivReads(v) {
+        const kw = (x) => this._ivKw(x, 2);
+        const grid = v.grid == null ? null : v.grid > 0.02 ? ['Pobór z sieci', kw(v.grid)] : v.grid < -0.02 ? ['Oddawanie do sieci', kw(-v.grid)] : ['Sieć', '0 kW'];
+        const bat = v.charge == null ? null : v.charge > 0.02 ? ['Ładowanie baterii', kw(v.charge)] : v.charge < -0.02 ? ['Rozładowanie baterii', kw(-v.charge)] : ['Moc baterii', '0 kW'];
+        return [['Moc paneli', kw(v.pv)], v.soc == null ? null : ['Bateria', dvFmt(v.soc, 0, '%')], bat, grid, v.today == null ? null : ['Produkcja dziś', dvFmt(v.today, 1, ' kWh')], v.temp == null ? null : ['Temperatura', dvFmt(v.temp, 0, ' °C')]].filter(Boolean);
+      },
+      _ivTable(rows) { return `<div class="iv-card iv-t">${rows.map(([a, b]) => `<div><span>${dvEsc(a)}</span><b>${dvEsc(b)}</b></div>`).join('')}</div>`; },
+      _ivStep2() {
+        const iv = this._ivS(); const p = iv.probe || { values: {} }; const twin = this._ivInvs().find((i) => i.id === p.same_meter);
+        return `<h2 class="iv-h">Czy te liczby się zgadzają?</h2><p class="iv-p">${dvEsc(p.label || 'Falownik')}. Porównaj z jego ekranem albo aplikacją. Czujniki EMS dobrał sam.</p>${this._ivTable(this._ivReads(p.values))}
+          ${twin ? `<p class="iv-info">Licznik sieci pokazuje to samo co „${dvEsc(twin.name)}”. EMS policzy go tylko raz.</p>` : ''}
+          <div class="iv-top"><button type="button" class="iv-lnk" data-dv="iv-again" ${iv.busy ? 'disabled' : ''}>Odczytaj jeszcze raz</button><button type="button" class="iv-lnk" data-dv="iv-wrong">Coś się nie zgadza</button></div>
+          ${iv.wrong ? '<p class="iv-info">Wróć i wybierz markę falownika z listy zamiast „Rozpoznaj sam”. Gdy znak albo liczba dalej się nie zgadza, nie dodawaj falownika, tylko zgłoś to razem z marką i modelem.</p>' : ''}`;
+      },
+      _ivStep3() {
+        const iv = this._ivS(); const f = iv.f; const self = f.id || ''; const all = this._ivInvs().filter((i) => i.id !== self);
+        const mates = all.map((i) => this._ivOpt('iv-mate', i.id, f.mate === i.id, i.name)).join('');
+        const mate = all.find((i) => i.id === f.mate); const lead = mate && all.find((i) => i.cl.id === mate.cl.id && i.role === 'master');
+        const who = f.battery !== 'shared' ? '' : `<h3 class="iv-h3">Z którym falownikiem?</h3><div class="iv-two">${mates}</div>${!mate ? '' : lead
+          ? `<p class="iv-info">Ten zestaw ma już główny falownik: „${dvEsc(lead.name)}”. ${self ? 'Ten' : 'Nowy'} będzie podrzędny.</p>`
+          : `<h3 class="iv-h3">Który jest główny (master)?</h3><div class="iv-two">${this._ivOpt('iv-lead', 'old', f.lead !== 'new', mate.name)}${this._ivOpt('iv-lead', 'new', f.lead === 'new', self ? (this._ivCfg(self).name || 'Ten') : 'Ten nowy')}</div><p class="iv-n">Znajdziesz to w falowniku, w ustawieniach pracy równoległej.</p>`}`;
+        return `<h2 class="iv-h">Jaką ma baterię?</h2>${all.length ? this._ivOpt('iv-bat', 'shared', f.battery === 'shared', 'Wspólną z innym falownikiem', 'Kilka falowników na jednej baterii') : ''}${this._ivOpt('iv-bat', 'own', f.battery === 'own', 'Własną', 'Żaden inny falownik z niej nie korzysta')}${this._ivOpt('iv-bat', 'none', f.battery === 'none', 'Nie ma baterii', 'Same panele')}${who}`;
+      },
+      _ivMeterSel(val, skip) {
+        const own = this._ivInvs().filter((i) => i.id !== skip && !i.meter);
+        return `<select class="iv-i" data-iv="meter">${own.map((i) => `<option value="${dvEsc(i.id)}" ${val === i.id ? 'selected' : ''}>wspólny z „${dvEsc(i.name)}”, liczony raz</option>`).join('')}<option value="" ${val ? '' : 'selected'}>osobny</option></select>`;
+      },
+      _ivMeterAuto() {
+        const iv = this._ivS(); const f = iv.f; const all = this._ivInvs();
+        const id = (iv.probe && iv.probe.same_meter) || (f.battery === 'shared' ? f.mate : ''); const x = all.find((i) => i.id === id);
+        return x ? x.meter || x.id : '';
+      },
+      _ivStep4() {
+        const iv = this._ivS(); const f = iv.f; const mate = this._ivInvs().find((i) => i.id === f.mate);
+        const lead = mate && this._ivInvs().some((i) => i.cl.id === mate.cl.id && i.role === 'master');
+        const role = f.battery !== 'shared' ? 'samodzielny' : !lead && f.lead === 'new' ? 'główny' : 'podrzędny';
+        return `<h2 class="iv-h">Nazwij go i gotowe</h2>${this._ivFld('Nazwa', this._ivTxt('name', 'np. Dach zachód'))}
+          <div class="iv-two">${this._ivFld('Moc paneli w kWp', this._ivTxt('kwp', 'np. 9,5', 'decimal'), 'można pominąć')}${f.battery === 'own' ? this._ivFld('Pojemność baterii w kWh', this._ivTxt('cap', 'np. 10', 'decimal'), 'można pominąć') : ''}</div>
+          ${this._ivFld('Licznik sieci', this._ivMeterSel(f.meter === 'auto' ? this._ivMeterAuto() : f.meter), 'Wspólny, gdy falowniki stoją za jednym licznikiem prądu.')}
+          ${this._ivTable([['Falownik', (iv.probe || {}).label || '—'], ['Bateria', f.battery === 'shared' ? `wspólna z „${mate ? mate.name : ''}”` : f.battery === 'own' ? 'własna' : 'brak'], ['Rola', role]])}
+          <p class="iv-n">EMS będzie tylko czytał dane z tego falownika. Niczego w nim nie zmieni.</p>`;
+      },
+      async _ivNext() {
+        const iv = this._ivS(); const f = iv.f; if (iv.busy) return;
+        const run = async (label, fn) => {
+          iv.busy = label; iv.err = ''; this._ivRender();
+          try { await fn(); } catch (e) { iv.err = dvErr(e); }
+          iv.busy = ''; this._ivRender();
+        };
+        if (iv.step === 1) {
+          const kind = f.pick.slice(0, 2); const val = f.pick.slice(2); const q = {};
+          if (kind === 'o:') q.other = val; else {
+            q.brand = f.brand; if (kind === 'c:') q.cable = val; else q.host = f.pick === 'manual' ? String(f.host).trim() : val;
+            if (String(f.port).trim()) q.port = f.port; if (String(f.slave).trim()) q.slave = f.slave;
+          }
+          if (f.replace) q.replace = f.replace;
+          await run('Łączę się z falownikiem…', async () => {
+            iv.probe = dvResp(await dvCall(this, 'inverters_probe', q)); iv.step = 2; iv.wrong = false; iv.q = q;
+            if (!iv.probe.has_battery && !f.battery) f.battery = 'none';
+            if (!f.name) f.name = kind === 'o:' ? iv.probe.label : '';
+          });
+        } else if (iv.step === 2 && f.replace) {
+          await run('Zapisuję…', async () => { await dvCall(this, 'inverters_edit', { id: f.replace, token: iv.probe.token }); await this._ivDone('Zapisano nowy adres falownika.'); });
+        } else if (iv.step === 2) { iv.step = 3; iv.err = ''; this._ivRender(); }
+        else if (iv.step === 3 && f.stepOnly) {
+          await run('Zapisuję…', async () => { await dvCall(this, 'inverters_edit', { id: f.id, battery: f.battery, mate: f.mate, lead: f.lead }); await this._ivDone('Zapisano układ baterii.'); });
+        } else if (iv.step === 3) { iv.step = 4; iv.err = ''; this._ivRender(); }
         else {
-          const n = d.inverters.length + d.batteries.length;
-          body = d.err ? `<div class="dv-note">Błąd wyszukiwania: ${dvEsc(d.err)}</div>` : !n ? '<div class="dv-note">Nie znaleziono nowych falowników ani baterii (te już dodane są pomijane). Możesz dodać je ręcznie.</div>'
-            : `<div class="dv-note">Zaznacz, co dodać. Baterię wspólną dla kilku falowników dodaj tylko raz. Nic nie zostanie zapisane, dopóki nie klikniesz „Zapisz” w formularzu.</div>
-               ${d.inverters.map((x, i) => row('inverters', x, i, '⚡', ['pv_eid', 'grid_eid', 'load_eid', 'day_eid', 'temp_eid', 'mode_eid', 'fault_eid'])).join('')}
-               ${d.batteries.map((x, i) => row('batteries', x, i, '🔋', ['soc_eid', 'power_eid', 'temp_eid'])).join('')}`;
-          body += `<div class="dv-bar" style="margin-top:12px;">${n ? '<button class="dv-btn" data-dv="fl-disc-add">➕ Dodaj zaznaczone</button>' : ''}<button class="dv-btn sec" data-dv="fl-disc-cancel">Anuluj</button></div>`;
+          await run('Dodaję… to może potrwać do minuty', async () => {
+            const r = dvResp(await dvCall(this, 'inverters_add', { token: iv.probe.token, name: f.name, battery: f.battery, mate: f.battery === 'shared' ? f.mate : '', lead: f.lead, kwp: f.kwp, capacity_kwh: f.cap, meter: f.meter }));
+            await this._ivDone(`Dodano „${r.name}”. Widać go już w przepływie energii.`);
+          });
         }
-        return `<div class="section"><div class="section-title">🏭 Flota — wyszukiwanie</div><div class="chart-card full" style="padding:14px 16px;">${body}</div></div>`;
       },
-      _flBlank() {
-        const f = this._dvS().fl.data;
-        const c = JSON.parse(JSON.stringify((f && f.config) || { clusters: [], inverters: [], batteries: [] }));
-        if (!c.clusters.length) c.clusters.push({ id: 'k1', name: 'Klaster 1', meter: 'sum' });
-        return c;
+      async _ivDone(msg) { const iv = this._ivS(); iv.view = 'list'; iv.msg = msg; await this._ivLoad(); this._lastFlowKey = null; this._lastM3Key = null; },
+      // ---------------------------------------------------------------- jeden falownik
+      _ivOneHtml() {
+        const iv = this._ivS(); const d = iv.data; const i = this._ivInvs().find((x) => x.id === iv.id); const admin = this._dvAdmin();
+        const head = '<div class="iv-top"><button type="button" class="iv-lnk" data-dv="iv-back">‹ Falowniki</button></div>';
+        if (!i) return head + '<p class="iv-p">Nie ma już tego falownika.</p>';
+        const f = iv.f; const main = i.id === d.main; const con = (d.connections || {})[i.id] || {}; const many = this._ivInvs().length > 1; const bat = i.cl.batteries || [];
+        const own = this._ivInvs().find((x) => x.id === i.meter);
+        const rows = this._ivReads({ pv: i.power_kw, soc: bat.length ? i.cl.soc : null, charge: i.charge_kw, grid: own ? null : i.grid_kw, today: i.today_kwh, temp: i.temp_c });
+        if (i.mode) rows.push(['Tryb', i.mode]);
+        if (many) rows.push(['Licznik sieci', own ? `wspólny z „${own.name}”` : 'mierzy sam']);
+        if (con.kind === 'net' || con.kind === 'cable') rows.push(['Połączenie', con.host], ['Zapis do falownika', main ? (con.write ? 'włączony' : 'wyłączony') : 'nie, tylko odczyt']);
+        else if (con.kind) rows.push(['Połączenie', 'inna integracja Home Assistanta']);
+        const form = !admin ? '' : `${this._ivFld('Nazwa', this._ivTxt('name'))}<div class="iv-two">${this._ivFld('Moc paneli w kWp', this._ivTxt('kwp', 'np. 9,5', 'decimal'))}${bat.length === 1 && !main ? this._ivFld('Pojemność baterii w kWh', this._ivTxt('cap', 'np. 10', 'decimal')) : ''}</div>${many && bat.length && !i.cl.inverters.some((x) => x.id === d.main) ? this._ivFld('Największa moc baterii zestawu w kW', this._ivTxt('pw', 'z mocy falownika', 'decimal'), 'Potrzebna w trybie testów. Puste pole: moc znamionowa falowników.') : ''}
+          ${many ? this._ivFld('Licznik sieci', this._ivMeterSel(f.meter, i.id)) : ''}
+          <button type="button" class="iv-btn" data-dv="iv-save" ${iv.busy ? 'disabled' : ''}>${dvEsc(iv.busy || 'Zapisz')}</button>
+          <div class="iv-links">${many ? '<button type="button" class="iv-lnk" data-dv="iv-battery">Zmień baterię lub zestaw</button>' : ''}${i.role === 'slave' ? '<button type="button" class="iv-lnk" data-dv="iv-lead-set">Ustaw jako główny w zestawie</button>' : ''}${!main && con.kind !== 'other' ? '<button type="button" class="iv-lnk" data-dv="iv-address">Zmień adres</button>' : ''}${!main ? `<button type="button" class="iv-lnk iv-del" data-dv="iv-del">${iv.sure ? 'Na pewno usunąć z EMS? Dotknij jeszcze raz' : 'Usuń z EMS'}</button>` : ''}</div>`;
+        return `${head}<h2 class="iv-h">${dvEsc(i.name)}</h2><p class="iv-p">${dvEsc(this._ivRole(i))}</p>${i.fault ? `<p class="iv-al">${dvEsc(i.fault)}</p>` : i.online === false ? '<p class="iv-al">Falownik nie odpowiada. Sprawdź zasilanie, sieć i adres.</p>' : ''}${this._ivTable(rows)}${iv.err ? `<p class="iv-al" role="alert">${dvEsc(iv.err)}</p>` : ''}${form}`;
       },
-      _flNew(kind, extra) {
-        const e = this._dvS().fl.edit; const lim = ((this._dvS().fl.data || {}).limits) || { inverters: 10, batteries: 30, clusters: 10 };
-        const arr = e[kind]; if (arr.length >= lim[kind]) return;
-        const p = kind === 'inverters' ? 'f' : 'b'; let n = arr.length + 1; while (arr.some((x) => x.id === p + n)) n++;
-        const base = kind === 'inverters'
-          ? { name: 'Falownik ' + (arr.length + 1), role: 'single', pv_eid: '', power_eid: '', temp_eid: '', mode_eid: '', grid_eid: '', load_eid: '', day_eid: '', fault_eid: '', kwp: 0 }
-          : { name: 'Bateria ' + (arr.length + 1), capacity_kwh: 5, type: 'LV', soc_eid: '', power_eid: '', temp_eid: '' };
-        arr.push(Object.assign(base, extra || {}, { id: p + n, cluster: e.clusters[0] ? e.clusters[0].id : '' }));
+      async _ivEdit(extra, msg) {
+        const iv = this._ivS(); if (iv.busy) return;
+        iv.busy = 'Zapisuję…'; iv.err = ''; this._ivRender();
+        try { await dvCall(this, 'inverters_edit', Object.assign({ id: iv.id }, extra)); iv.busy = ''; await this._ivDone(msg); } catch (e) { iv.err = dvErr(e); iv.busy = ''; }
+        this._ivRender();
       },
-      _flClick(a, t) {
-        const s = this._dvS(); const fl = s.fl;
-        if (a === 'fl-toggle') { fl.open[t.dataset.id] = !fl.open[t.dataset.id]; this._flRender(); return; }
-        if (a === 'fl-allog') { fl.allLog = !fl.allLog; this._flRender(); return; }
-        if (a === 'fl-edit') { fl.edit = this._flBlank(); this._flRender(); return; }
-        if (a === 'fl-cancel') { fl.edit = null; this._flRender(); return; }
-        if (a === 'fl-disc') { this._flCollect(); this._flDiscover(); return; }
-        if (a === 'fl-disc-cancel') { fl.disc = null; this._flRender(); return; }
-        if (a === 'fl-disc-add') {
-          const root = this._el('fleetRoot'); const d = fl.disc || {};
-          const picked = Array.from(root.querySelectorAll('[data-fldisc]')).filter((n) => n.checked).map((n) => n.dataset.fldisc.split('.'));
-          if (!fl.edit) fl.edit = this._flBlank();
-          // wyszukiwanie dobiera tylko encje — bez pojemności; 0 kWh nie udaje znanej wartości
-          picked.forEach(([kind, i]) => { const x = d[kind] && d[kind][+i]; if (x) this._flNew(kind, kind === 'batteries' ? Object.assign({ capacity_kwh: 0 }, x) : x); });
-          fl.disc = null; this._flRender(); return;
+      _ivInput(ev) {
+        const t = ev.target; if (t && t.dataset && t.dataset.ivt) { this._ivS().expKw = t.value; return; }
+        const k = t && t.dataset && t.dataset.iv; if (!k) return;
+        const iv = this._ivS(); iv.f[k] = t.value;
+        if (k === 'host') {                                                                  // wpisany adres = ręczny wybór
+          iv.f.pick = t.value.trim() ? 'manual' : ''; const root = this._el('fleetRoot');
+          root.querySelectorAll('.iv-opt.on').forEach((x) => { x.classList.remove('on'); x.setAttribute('aria-pressed', 'false'); });
         }
-        if (!fl.edit) return;
-        this._flCollect();
-        const lim = ((fl.data || {}).limits) || { inverters: 10, batteries: 30, clusters: 10 }; const e = fl.edit;
-        const nextId = (arr, p) => { let n = arr.length + 1; while (arr.some((x) => x.id === p + n)) n++; return p + n; };
-        if (a === 'fl-add-cl' && e.clusters.length < lim.clusters) e.clusters.push({ id: nextId(e.clusters, 'k'), name: 'Klaster ' + (e.clusters.length + 1), meter: 'sum' });
-        else if (a === 'fl-add-inv') this._flNew('inverters');
-        else if (a === 'fl-add-bat') this._flNew('batteries');
-        else if (a === 'fl-del') { const k = t.dataset.k; const i = +t.dataset.i; if (e[k]) e[k].splice(i, 1); }
-        else if (a === 'fl-save') { this._flSave(); return; }
-        this._flRender();
+        const next = this._el('fleetRoot').querySelector('[data-dv="iv-next"]');
+        if (next && !iv.busy && (k === 'host' || k === 'name')) next.disabled = iv.step === 1 ? !iv.f.pick : iv.step === 4 ? !iv.f.name.trim() : next.disabled;
       },
-      _flCollect() {
-        const root = this._el('fleetRoot'); const e = this._dvS().fl.edit; if (!root || !e) return;
-        root.querySelectorAll('[data-flf]').forEach((n) => {
-          const [k, i, f] = n.dataset.flf.split('.'); const it = e[k] && e[k][+i]; if (!it) return;
-          it[f] = f === 'capacity_kwh' || f === 'kwp' ? (parseFloat(String(n.value).replace(',', '.')) || 0) : n.value;
-        });
-      },
-      async _flSave() {
-        const s = this._dvS();
-        try {
-          s.fl.data = dvResp(await dvCall(this, 'fleet_set', { fleet: s.fl.edit })) || s.fl.data;
-          s.fl.edit = null; s.fl.msg = 'Zapisano konfigurację floty.';
-          this._flRender();
-          this._flLoad();                       // porównanie produkcji liczy się przy odczycie
-          return;
-        } catch (e) { s.fl.msg = 'Błąd zapisu: ' + dvErr(e); }
-        this._flRender();
-      },
-      _flEditor() {
-        const e = this._dvS().fl.edit; const lim = (this._dvS().fl.data || {}).limits || { inverters: 10, batteries: 30, clusters: 10 };
-        const css = 'width:100%;box-sizing:border-box;min-width:0;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:5px 6px;';
-        const fld = (label, html) => `<label style="display:flex;flex-direction:column;gap:2px;font-size:11px;color:var(--muted);min-width:0;">${label}${html}</label>`;
-        const inp = (k, i, f, v, list, ph) => `<input data-flf="${k}.${i}.${f}" value="${dvEsc(v == null ? '' : v)}" placeholder="${dvEsc(ph || '')}" ${list ? `list="${list}"` : ''} style="${css}">`;
-        const sel = (k, i, f, v, opts) => `<select data-flf="${k}.${i}.${f}" style="${css}">${opts.map(([o, l]) => `<option value="${dvEsc(o)}" ${o === v ? 'selected' : ''}>${dvEsc(l)}</option>`).join('')}</select>`;
-        const del = (k, i) => `<button class="dv-btn sec" data-dv="fl-del" data-k="${k}" data-i="${i}">🗑 Usuń</button>`;
-        const card = (k, i, x) => `<div style="border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:8px 0;"><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;align-items:end;">${x}${del(k, i)}</div></div>`;
-        const clOpts = e.clusters.map((c) => [c.id, c.name]);
-        const ids = (dom) => Object.keys((this._hass && this._hass.states) || {}).filter((id) => id.startsWith(dom + '.')).sort().map((id) => `<option value="${dvEsc(id)}"></option>`).join('');
-        const cls = e.clusters.map((c, i) => `<div style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0;align-items:end;"><div style="flex:1 1 150px;min-width:0;">${fld('Nazwa klastra', inp('clusters', i, 'name', c.name))}</div><div style="flex:1 1 170px;min-width:0;">${fld('Sieć i dom liczone', sel('clusters', i, 'meter', c.meter || 'sum', [['sum', 'jako suma falowników'], ['master', 'tylko z mastera']]))}</div>${e.clusters.length > 1 ? del('clusters', i) : ''}</div>`).join('');
-        const invs = e.inverters.map((x, i) => card('inverters', i, [
-          fld('⚡ Nazwa', inp('inverters', i, 'name', x.name)), fld('Klaster', sel('inverters', i, 'cluster', x.cluster, clOpts)),
-          fld('Rola', sel('inverters', i, 'role', x.role, [['single', 'single'], ['master', 'master'], ['slave', 'slave']])),
-          fld('Moc paneli (kWp)', inp('inverters', i, 'kwp', x.kwp || '', '', 'np. 6,5')),
-          ...[['pv_eid', 'Moc PV', 'fl-sensors'], ['power_eid', 'Moc falownika', 'fl-sensors'], ['grid_eid', 'Moc sieci', 'fl-sensors'], ['load_eid', 'Moc domu', 'fl-sensors'],
-              ['day_eid', 'Produkcja dziś', 'fl-sensors'], ['temp_eid', 'Temperatura', 'fl-sensors'], ['mode_eid', 'Tryb pracy', 'fl-selects'], ['fault_eid', 'Kod błędu', 'fl-sensors']]
-            .map(([f, l, list]) => fld(l, inp('inverters', i, f, x[f], list, list === 'fl-selects' ? 'select.…' : 'sensor.…')))].join(''))).join('');
-        const bats = e.batteries.map((x, i) => card('batteries', i, [
-          fld('🔋 Nazwa', inp('batteries', i, 'name', x.name)), fld('Klaster', sel('batteries', i, 'cluster', x.cluster, clOpts)),
-          fld('Typ', sel('batteries', i, 'type', x.type, [['LV', 'LV'], ['HV', 'HV']])), fld('Pojemność (kWh)', inp('batteries', i, 'capacity_kwh', x.capacity_kwh)),
-          fld('SOC', inp('batteries', i, 'soc_eid', x.soc_eid, 'fl-sensors', 'sensor.…')), fld('Moc', inp('batteries', i, 'power_eid', x.power_eid, 'fl-sensors', 'sensor.…')),
-          fld('Temperatura', inp('batteries', i, 'temp_eid', x.temp_eid, 'fl-sensors', 'sensor.…'))].join(''))).join('');
-        return `<div class="section"><div class="section-title">🏭 Flota — konfiguracja</div><div class="chart-card full" style="padding:14px 16px;">
-          <datalist id="fl-sensors">${ids('sensor')}</datalist><datalist id="fl-selects">${ids('select')}</datalist>
-          <div class="dv-note">Tylko odczyt — nic nie jest zapisywane do falowników. Falowniki pracujące razem daj do jednego klastra i ustaw jednego mastera. Jednostki (W/kW, Wh/kWh) przeliczają się same. „Sieć i dom”: wybierz „tylko z mastera”, jeśli master pokazuje już całość — inaczej wartości policzą się podwójnie (porównaj z licznikiem).</div>
-          <b>Klastry</b>${cls}<button class="dv-btn sec" data-dv="fl-add-cl" ${e.clusters.length >= lim.clusters ? 'disabled' : ''}>➕ Klaster</button>
-          <div style="margin-top:12px;"><b>Falowniki</b> (${e.inverters.length}/${lim.inverters})</div>${invs}<button class="dv-btn sec" data-dv="fl-add-inv" ${e.inverters.length >= lim.inverters ? 'disabled' : ''}>➕ Falownik</button>
-          <div style="margin-top:12px;"><b>Baterie</b> (${e.batteries.length}/${lim.batteries})</div>${bats}<button class="dv-btn sec" data-dv="fl-add-bat" ${e.batteries.length >= lim.batteries ? 'disabled' : ''}>➕ Bateria</button>
-          <div class="dv-bar" style="margin-top:12px;"><button class="dv-btn" data-dv="fl-save">💾 Zapisz</button><button class="dv-btn sec" data-dv="fl-disc">🔍 Wyszukaj</button><button class="dv-btn sec" data-dv="fl-cancel">Anuluj</button></div></div></div>`;
+      _ivClick(a, t) {
+        const iv = this._ivS(); const f = iv.f; const v = t.dataset.v; const up = () => window.scrollTo && this._safe(() => this._el('fleetRoot').scrollIntoView({ block: 'nearest' }));
+        if (a === 'iv-add') { this._ivStart(); up(); }
+        else if (a === 'iv-next') this._ivNext();
+        else if (a === 'iv-back') {
+          if (iv.busy) return;
+          iv.err = '';
+          if (iv.view === 'step' && !f.stepOnly && iv.step > 1) iv.step -= 1; else { iv.view = 'list'; this._ivLoad(); }
+          this._ivRender();
+        } else if (a === 'iv-pick') { f.pick = v; f.host = ''; iv.err = ''; this._ivRender(); }
+        else if (a === 'iv-again') { iv.step = 1; this._ivNext(); }
+        else if (a === 'iv-wrong') { iv.wrong = !iv.wrong; this._ivRender(); }
+        else if (a === 'iv-bat') { f.battery = v; const all = this._ivInvs().filter((i) => i.id !== f.id); if (v === 'shared' && !f.mate && all.length === 1) f.mate = all[0].id; this._ivRender(); }
+        else if (a === 'iv-mate') { f.mate = v; this._ivRender(); }
+        else if (a === 'iv-lead') { f.lead = v; this._ivRender(); }
+        else if (a === 'iv-one') {
+          const c = this._ivCfg(t.dataset.id); const inv = this._ivInvs().find((x) => x.id === t.dataset.id); const b = inv && inv.cl.batteries[0];
+          const num = (x) => (x ? String(x).replace('.', ',') : '');
+          Object.assign(iv, { view: 'one', id: t.dataset.id, err: '', msg: '', sure: false, busy: '', f: { name: c.name || '', kwp: num(c.kwp), cap: num(b && b.capacity_kwh), pw: num(((iv.data.config.batteries || []).find((x) => b && x.id === b.id) || {}).power_kw), meter: c.meter || '' } }); this._ivRender(); up();
+        } else if (a === 'iv-save') {
+          const inv = this._ivInvs().find((x) => x.id === iv.id); const q = { name: f.name, kwp: f.kwp, meter: f.meter };
+          if (inv && inv.id !== iv.data.main && inv.cl.batteries.length === 1) q.capacity_kwh = f.cap;
+          if (this._el('fleetRoot').querySelector('[data-iv="pw"]')) q.power_kw = f.pw;
+          this._ivEdit(q, 'Zapisano zmiany.');
+        } else if (a === 'iv-det') { iv.open = iv.open || {}; iv.open[t.dataset.k] = !iv.open[t.dataset.k]; }
+        else if (a === 'iv-try' || a === 'iv-try-save') {
+          const i = this._el('fleetRoot').querySelector('[data-ivt]'); iv.tryErr = '';
+          dvCall(this, 'inverters_trial', a === 'iv-try' ? { on: !!v } : { export_kw: i ? i.value : '' }).then(() => { iv.expKw = null; if (i) i.blur(); return this._ivLoad(); }).catch((e) => { iv.tryErr = dvErr(e); this._ivRender(); });
+        } else if (a === 'iv-lead-set') this._ivEdit({ lead_id: iv.id }, 'Zmieniono główny falownik w zestawie.');
+        else if (a === 'iv-battery') {                                                       // zaznaczone to, co jest teraz
+          const x = this._ivInvs().find((i) => i.id === iv.id); const mates = x ? x.cl.inverters.filter((i) => i.id !== iv.id) : []; const lead = mates.find((i) => i.role === 'master') || mates[0];
+          this._ivStart({ stepOnly: 3, id: iv.id, battery: !x || !x.cl.batteries.length ? 'none' : lead ? 'shared' : 'own', mate: lead ? lead.id : '', lead: x && x.role === 'master' ? 'new' : 'old' });
+        }
+        else if (a === 'iv-address') this._ivStart({ replace: iv.id });
+        else if (a === 'iv-del') {
+          if (!iv.sure) { iv.sure = true; this._ivRender(); return; }
+          iv.busy = 'Usuwam…'; this._ivRender();
+          dvCall(this, 'inverters_remove', { id: iv.id }).then(() => { iv.busy = ''; return this._ivDone('Usunięto falownik z EMS. W samym falowniku nic się nie zmieniło.'); }).catch((e) => { iv.busy = ''; iv.sure = false; iv.err = dvErr(e); }).then(() => this._ivRender());
+        } else if (a === 'iv-log') iv.logOpen = !iv.logOpen;
+        else if (a === 'iv-alllog') { iv.allLog = true; iv.logOpen = true; this._ivRender(); }
       },
       _dvClick(ev) {
         const t = ev.target && ev.target.closest ? ev.target.closest('[data-dv]') : null; if (!t) return;
         const s = this._dvS(); const a = t.dataset.dv;
-        if (a.indexOf('fl-') === 0) { this._flClick(a, t); return; }
+        if (a.indexOf('iv-') === 0) { this._ivClick(a, t); return; }
         if (a === 'range') { s.range = t.dataset.r; this._dvRender(); }
         else if (a === 'sel') { if (ev.target.closest('[data-dv="edit"]')) return; s.sel = s.sel === t.dataset.id ? 'all' : t.dataset.id; this._dvRender(); }
         else if (a === 'reload') { s.fetchedAt = 0; s.statsKey = ''; this._dvLoad(); }
@@ -817,6 +967,6 @@
     });
   };
   install.contract = 1;
-  install.version = '0.9.6.17';
+  install.version = '0.9.6.18';
   window.__bmsDevicesInstall = install;
 })();

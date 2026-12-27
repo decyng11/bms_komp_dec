@@ -132,6 +132,15 @@ def _direct_inverter_entry_ids(hass) -> set[str]:
         return set()
 
 
+def _extra_entry_ids(hass) -> set[str]:
+    """Wpisy dodatkowych falowników (ekran „Falowniki”): planer nie może ich wziąć za swój falownik."""
+    try:
+        from .const import DOMAIN
+        return {e.entry_id for e in hass.config_entries.async_entries(DOMAIN) if (e.data or {}).get("extra")}
+    except Exception:  # noqa: BLE001
+        return set()
+
+
 def _state_unit(hass, eid: str) -> str | None:
     """Jednostka z aktualnego stanu encji (None, gdy stanu albo jednostki nie ma)."""
     try:
@@ -142,14 +151,27 @@ def _state_unit(hass, eid: str) -> str | None:
         return None
 
 
+def _inverter_label(hass, eid: str) -> str | None:
+    """Nazwa falownika opisanego mapą (direct/maps.py); podaje ją jego encja trybu „EMS Mode”."""
+    if not eid.endswith("ems_mode"):
+        return None
+    try:
+        return (hass.states.get(eid).attributes or {}).get("inverter_label")
+    except AttributeError:
+        return None
+
+
 def collect_records(hass) -> list[dict]:
     """Encje z rejestru (platforma, translation_key, nazwa, urządzenie) — niezależnie od języka HA."""
     records: list[dict] = []
-    direct_ids = _direct_inverter_entry_ids(hass)
+    direct_ids, extra_ids, skipped = _direct_inverter_entry_ids(hass), _extra_entry_ids(hass), set()
     try:
         from homeassistant.helpers import entity_registry as er
         reg = er.async_get(hass)
         for ent in reg.entities.values():
+            if getattr(ent, "config_entry_id", None) in extra_ids:
+                skipped.add(ent.entity_id)
+                continue
             records.append({
                 "entity_id": ent.entity_id,
                 # falownik dodany bezpośrednio w tej integracji to dla planera to samo co ha-solarman
@@ -158,10 +180,11 @@ def collect_records(hass) -> list[dict]:
                 "name": getattr(ent, "original_name", None) or getattr(ent, "name", None),
                 "device_id": getattr(ent, "device_id", None),
                 "unit": _state_unit(hass, ent.entity_id),
+                "inverter": _inverter_label(hass, ent.entity_id),
             })
     except Exception:  # noqa: BLE001
         pass
-    known = {r["entity_id"] for r in records}
+    known = {r["entity_id"] for r in records} | skipped
     for eid in hass.states.async_entity_ids():          # encje bez wpisu w rejestrze (np. YAML)
         if eid not in known:
             records.append({"entity_id": eid, "platform": None, "translation_key": None,
@@ -185,6 +208,7 @@ def _match_role(records: list[dict], role: str, slugs: list[str]) -> str | None:
     return None
 
 
+MAPPED = "ems_map"           # wpis w SOLARMAN_DEFS wspólny dla wszystkich falowników opisanych mapą
 _THREE_PHASE_RE = _re.compile(r"(?:^|[_-])(?:p3|3p|3ph|r-3h|d3)(?:$|[_-])|3-faz", _re.I)
 
 
@@ -202,8 +226,11 @@ def detect_solarman(records: list[dict]) -> dict | None:
         groups["_"] = pool
     best = None
     for gid, recs in groups.items():
+        mapped = next((r["inverter"] for r in recs if r.get("inverter")), None)      # falownik z mapy: encje znane dokładnie, nie zgadujemy profilu
         n_ph = phase_count(detect_phase_roles(recs))      # liczba faz urządzenia — rozstrzyga remisy między definicjami 1- i 3-fazowymi
-        for brand, spec in SOLARMAN_DEFS.items():
+        for brand, spec in ({MAPPED: {**SOLARMAN_DEFS[MAPPED], "label": mapped}} if mapped else SOLARMAN_DEFS).items():
+            if brand == MAPPED and not mapped:
+                continue
             found: dict[str, str] = {}
             for role, slugs in spec["roles"].items():
                 eid = _match_role(recs, role, slugs)

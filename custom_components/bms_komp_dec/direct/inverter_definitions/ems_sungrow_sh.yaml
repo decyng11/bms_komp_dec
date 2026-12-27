@@ -1,0 +1,53 @@
+ems_map: 1
+brand: Sungrow
+label: Sungrow SH (hybrydowe)
+models: SH5.0–10RT, SH3.0–6.0RS, SH5–25T z baterią SBR/SBH; port LAN falownika albo moduł WiNet-S/S2 (Wi-Fi)
+connect: {port: 502, slave: 1, span: 6, gap: 0.05}
+identify: {"I4989 str10": "^[A-Z]\\d{6,}"}
+guide:
+  - "Najpewniejsze jest gniazdo LAN w samym falowniku (pod pokrywą, seria RT/RS): kabel do routera, Modbus działa od razu."
+  - "Przez Wi-Fi: moduł WiNet-S lub WiNet-S2 podłączony do domowej sieci, z najnowszym oprogramowaniem (starsze nie podaje mocy i naładowania baterii)."
+  - "W WiNet-S włącz port 502: wejdź przeglądarką na adres modułu (konto admin) → System → Port Parameter → Modbus → włącz „Modbus TCP 502 port”, szyfrowanie SSL wyłączone. W iSolarCloud ta sama opcja jest w ustawieniach komunikacji."
+  - "W routerze zarezerwuj stały adres IP i wpisz go w EMS."
+notes:
+  - "Gdy sterowanie przez WiNet-S nie działa, a odczyt tak, użyj gniazda LAN falownika: część wersji modułu nie przekazuje zapisów."
+  - "EMS nie może działać równocześnie z VPP ani z „External EMS” w iSolarCloud."
+rare: {rated_b: I5627 u16 100}
+raw: {brs: I13000 u16, bcur: I13020 s16 0.1, bp: I13021 s16}
+read:
+  soc: I13022 u16 0.1
+  battery_power: "= bp if bp < 0 else (-bp if (first(brs, 0) & 2) > 0 or first(bcur, 0) < 0 else bp)"
+  grid_power: I13009 s32l -1
+  pv_power: I5016 u32l
+  load_power: I13007 s32l
+  pv_today: I13001 u16 0.1
+  import_today: I13035 u16 0.1
+  export_today: I13044 u16 0.1
+  charge_today: I13039 u16 0.1
+  discharge_today: I13025 u16 0.1
+  battery_voltage: I13019 u16 0.1
+  battery_temperature: I13024 s16 0.1
+  battery_soh: I13023 u16 0.1
+  min_soc: H13058 u16 0.1
+  grid_l1_voltage: {any: [I5740 s16 0.1, I5018 u16 0.1]}
+  grid_l2_voltage: {any: [I5741 s16 0.1, I5019 u16 0.1]}
+  grid_l3_voltage: {any: [I5742 s16 0.1, I5020 u16 0.1]}
+  grid_l1_power: I5602 s32l
+  grid_l2_power: I5604 s32l
+  grid_l3_power: I5606 s32l
+  pv1_voltage: I5010 u16 0.1
+  pv1_current: I5011 u16 0.1
+  pv2_voltage: I5012 u16 0.1
+  pv2_current: I5013 u16 0.1
+control:
+  limit: first(rated_b, 10000)
+  state: {ems: H13049 u16, cmd: H13050 u16, fw: H13051 u16, lim: H33046 u16, dlim: H33047 u16}
+  keep: {lim: rated_b / 10, dlim: rated_b / 10}
+  detect: {import: ems == 2 and cmd == 0xAA, export: ems == 2 and cmd == 0xBB, block: lim < 5, hold: dlim < 5}
+  power: {import: fw, export: fw}
+  auto: ["6 13050 = u16 0xCC", "6 13049 = u16 0", "6 33046 = u16 lim_keep ; lim >= 0", "6 33047 = u16 dlim_keep ; dlim >= 0"]
+  import: ["6 33046 = u16 lim_keep ; lim >= 0", "6 13051 = u16 w", "6 13049 = u16 2", "6 13050 = u16 0xAA"]
+  export: ["6 33047 = u16 dlim_keep ; dlim >= 0", "6 13051 = u16 w", "6 13049 = u16 2", "6 13050 = u16 0xBB"]
+  block: ["6 13050 = u16 0xCC", "6 13049 = u16 0", "6 33047 = u16 dlim_keep ; dlim >= 0", "6 33046 = u16 1"]
+  hold: ["6 13050 = u16 0xCC", "6 13049 = u16 0", "6 33046 = u16 lim_keep ; lim >= 0", "6 33047 = u16 1"]
+sources: [evcc sungrow-hybrid (MIT), mkaiser Sungrow-SHx (MIT), protokół Sungrow TI_20251119 V1.1.11]

@@ -22,8 +22,8 @@ class LoggerSim:
         self.port = None
         self.drop_next = 0             # tyle najbliższych zapytań zostanie zignorowanych (brak odpowiedzi)
 
-    async def start(self):
-        self.server = await asyncio.start_server(self._client, "127.0.0.1", 0)
+    async def start(self, host="127.0.0.1"):
+        self.server = await asyncio.start_server(self._client, host, 0)
         self.port = self.server.sockets[0].getsockname()[1]
         return self
 

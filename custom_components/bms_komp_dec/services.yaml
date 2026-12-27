@@ -455,7 +455,7 @@ analysis_set:
 
 control_test:
   name: Testuj sterowanie falownikiem
-  description: Zmienia prąd ładowania o jeden krok, czeka na odczyt zwrotny i przywraca wartość (administrator).
+  description: Deye i Sofar - zmienia prąd ładowania o jeden krok i go przywraca. Inne marki - przez kilka minut wydaje krótkie polecenia z małą mocą i sprawdza, co robi bateria (administrator).
 
 settings_log_get:
   name: Dziennik zmian ustawień EMS
@@ -629,16 +629,144 @@ expand_estimate:
           mode: box
 
 fleet_get:
-  name: Flota — odczyt
-  description: Zwraca konfigurację floty (klastry, falowniki, baterie) oraz bieżące sumy, SOC ważony pojemnością i alarmy. Tylko odczyt.
+  name: Falowniki — odczyt
+  description: Zwraca listę falowników, zestawów i baterii oraz bieżące sumy, naładowanie i alarmy. Tylko odczyt.
 
 fleet_discover:
-  name: Flota — wyszukaj falowniki i baterie
-  description: Przegląda encje w Home Assistant i proponuje falowniki oraz baterie do floty. Tylko administrator. Nic nie zapisuje.
+  name: Falowniki — wyszukaj w encjach
+  description: Przegląda encje w Home Assistant i proponuje falowniki oraz baterie. Tylko administrator. Nic nie zapisuje.
+
+batteries:
+  name: Baterie BMS
+  description: Odczyt i ustawienia baterii BMS (Bluetooth, kabel, encje, inny EMS). Niczego nie zapisuje w baterii. Zmiany tylko dla administratora.
+  fields:
+    op:
+      name: Polecenie
+      description: live (bieżące dane), history (wykresy), scan, probe, add, edit, remove, pause, options.
+      example: live
+      selector: {text: {}}
+    id:
+      name: Bateria
+      description: Identyfikator baterii (z polecenia live).
+      selector: {text: {}}
+    src:
+      name: Sposób połączenia
+      description: ble, cable, ha albo mqtt.
+      selector: {text: {}}
+
+inverters_scan:
+  name: Falowniki — szukaj w sieci
+  description: Szuka falowników w sieci domowej, w innych integracjach i na kablach USB. Tylko administrator. Nic nie zapisuje.
+
+inverters_probe:
+  name: Falowniki — próbny odczyt
+  description: Łączy się z falownikiem i zwraca jego odczyty oraz token potrzebny do dodania (ważny 15 minut). Tylko administrator. Nic nie zapisuje w falowniku.
+  fields:
+    host:
+      name: Adres w sieci
+      example: 192.168.1.50
+      selector: {text: {}}
+    brand:
+      name: Marka
+      description: Skrót marki albo „auto”.
+      example: deye
+      selector: {text: {}}
+    cable:
+      name: Port kabla USB
+      selector: {text: {}}
+    port:
+      name: Port
+      selector: {number: {min: 1, max: 65535, mode: box}}
+    slave:
+      name: Numer Modbus
+      selector: {number: {min: 1, max: 255, mode: box}}
+    other:
+      name: Falownik z innej integracji
+      selector: {text: {}}
+    replace:
+      name: Id falownika, który dostaje nowy adres
+      selector: {text: {}}
+
+inverters_add:
+  name: Falowniki — dodaj
+  description: Dodaje sprawdzony falownik. EMS tylko czyta z niego dane i nigdy do niego nie pisze. Tylko administrator.
+  fields:
+    token:
+      name: Token z próbnego odczytu
+      required: true
+      selector: {text: {}}
+    name:
+      name: Nazwa
+      required: true
+      selector: {text: {}}
+    battery:
+      name: Bateria
+      required: true
+      selector:
+        select:
+          options:
+            - {value: shared, label: Wspólna z innym falownikiem}
+            - {value: own, label: Własna}
+            - {value: none, label: Brak}
+    mate:
+      name: Id falownika, z którym dzieli baterię
+      selector: {text: {}}
+    lead:
+      name: Który jest główny
+      selector:
+        select:
+          options:
+            - {value: old, label: Dotychczasowy}
+            - {value: new, label: Nowy}
+    kwp:
+      name: Moc paneli w kWp
+      selector: {text: {}}
+    capacity_kwh:
+      name: Pojemność baterii w kWh
+      selector: {text: {}}
+    meter:
+      name: Licznik sieci
+      description: Id falownika, z którym licznik jest wspólny. Puste pole oznacza osobny licznik.
+      selector: {text: {}}
+
+inverters_edit:
+  name: Falowniki — zmień
+  description: Zmienia nazwę, moc paneli, licznik, baterię, rolę albo adres dodanego falownika. Tylko administrator. Nie zmienia ustawień w falowniku.
+  fields:
+    id:
+      name: Id falownika
+      required: true
+      selector: {text: {}}
+    name:
+      name: Nazwa
+      selector: {text: {}}
+    kwp:
+      name: Moc paneli w kWp
+      selector: {text: {}}
+
+inverters_remove:
+  name: Falowniki — usuń
+  description: Usuwa dodatkowy falownik z EMS. Falownika, którym steruje EMS, nie da się usunąć. Tylko administrator. W samym falowniku nic się nie zmienia.
+  fields:
+    id:
+      name: Id falownika
+      required: true
+      selector: {text: {}}
+
+inverters_trial:
+  name: Falowniki — tryb testów
+  description: Włącza albo wyłącza obliczanie poleceń dla kilku falowników i ustawia limit oddawania do sieci. Nic nie jest wysyłane do falowników. Tylko administrator.
+  fields:
+    "on":
+      name: Włączony
+      selector: {boolean: {}}
+    export_kw:
+      name: Limit oddawania do sieci w kW (0 = brak limitu)
+      selector: {number: {min: 0, max: 1000, step: 0.1, mode: box}}
 
 fleet_set:
-  name: Flota — zapis konfiguracji
-  description: Zapisuje listę klastrów, falowników (do 10) i baterii (do 30). Tylko administrator. Nie zmienia ustawień falowników, służy do podglądu.
+  name: Falowniki — zapis listy
+  description: Zapisuje listę zestawów, falowników (do 10) i baterii (do 30). Tylko administrator. Nie zmienia ustawień falowników, służy do podglądu.
   fields:
     fleet:
       name: Konfiguracja
@@ -853,3 +981,149 @@ warranty_set:
           min: 0
           max: 10000
           step: 0.1
+
+inverter_watch_get:
+  name: "Falownik: zmiany poza EMS"
+  description: Ustawienia zmienione poza EMS i Home Assistantem, historia zmian i wersje oprogramowania falownika (administrator).
+
+inverter_watch_decide:
+  name: "Falownik: przywrócić zmienione ustawienia?"
+  description: Przywraca poprzednie wartości (tylko zwykłe ustawienia pracy) albo zostawia nowe. Administrator.
+  fields:
+    restore:
+      name: Przywrócić
+      required: true
+      selector:
+        boolean: {}
+
+solar_sense_get:
+  name: "Mapa cieni i radar chmur: podgląd"
+  description: Pozycje słońca, przy których panele są zasłonięte, prognoza produkcji na 2 godziny z ruchu chmur i trafność obu.
+
+solar_sense_set:
+  name: "Mapa cieni i radar chmur: ustawienia"
+  description: Włącza radar chmur oraz wpływ mapy i radaru na plan (domyślnie wyłączony). Administrator.
+  fields:
+    radar:
+      name: Radar chmur
+      description: Pobiera dane satelitarne z Open-Meteo dla przybliżonego położenia domu.
+      selector:
+        boolean: {}
+    shade_plan:
+      name: Mapa cieni w planie
+      selector:
+        boolean: {}
+    radar_plan:
+      name: Radar chmur w planie
+      selector:
+        boolean: {}
+    tilt:
+      name: Nachylenie paneli
+      selector:
+        number:
+          min: 0
+          max: 90
+          unit_of_measurement: "°"
+    azimuth:
+      name: Kierunek paneli (180 = południe)
+      selector:
+        number:
+          min: 0
+          max: 359
+          unit_of_measurement: "°"
+    reset_map:
+      name: Zacznij naukę mapy od nowa
+      selector:
+        boolean: {}
+
+backup_info:
+  name: "Kopia systemu: co można zapisać"
+  description: Lista części kopii i data ostatniej (administrator).
+
+backup_make:
+  name: "Kopia systemu: utwórz"
+  description: Zwraca plik kopii (base64) z wybranymi częściami. Administrator.
+  fields:
+    parts:
+      name: Części
+      description: "settings, config, energy, learning, devices, journal, inverter, secrets"
+      required: true
+      selector:
+        object: {}
+
+backup_check:
+  name: "Kopia systemu: sprawdź plik"
+  description: Pokazuje zawartość pliku i co by się zmieniło. Niczego nie zapisuje. Administrator.
+  fields:
+    data:
+      name: Plik (base64)
+      required: true
+      selector:
+        text: {}
+
+backup_restore:
+  name: "Kopia systemu: przywróć"
+  description: Przywraca wybrane części z pliku i przeładowuje integrację. Administrator.
+  fields:
+    data:
+      name: Plik (base64)
+      required: true
+      selector:
+        text: {}
+    parts:
+      name: Części
+      required: true
+      selector:
+        object: {}
+
+blackbox_get:
+  name: "Czarna skrzynka: lista zapisów"
+  description: Zapisy odczytów sprzed awarii (administrator).
+
+blackbox_action:
+  name: "Czarna skrzynka: zapisz, pobierz, usuń"
+  description: Zapisuje ostatnie 15 minut teraz, zwraca plik dla serwisu albo usuwa zapis. Administrator.
+  fields:
+    action:
+      name: Co zrobić
+      required: true
+      selector:
+        select:
+          options: [save, export, delete]
+    id:
+      name: Numer zapisu
+      selector:
+        number:
+          min: 0
+          max: 99999999999999
+          mode: box
+
+records_get:
+  name: "Rekordy i serie"
+  description: Najlepsze dni i serie z historii EMS.
+
+cloud_get:
+  name: "Chmura: stan"
+  description: Stan połączenia z chmurą EMS. Administrator.
+
+cloud_pair:
+  name: "Chmura: połącz"
+  description: Prosi chmurę o jednorazowy kod do wpisania na koncie. Administrator, tylko lokalnie.
+  fields:
+    url:
+      name: Adres chmury
+      required: true
+      selector:
+        text: {}
+    name:
+      name: Nazwa instalacji
+      selector:
+        text: {}
+
+cloud_unpair:
+  name: "Chmura: odłącz"
+  description: Kończy połączenie z chmurą. EMS działa dalej lokalnie. Administrator, tylko lokalnie.
+
+cloud_update:
+  name: "Chmura: zainstaluj nową wersję"
+  description: Pobiera podpisaną wersję z chmury, instaluje ją i uruchamia program ponownie. Administrator.

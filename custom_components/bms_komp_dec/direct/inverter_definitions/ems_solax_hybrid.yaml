@@ -1,0 +1,47 @@
+ems_map: 1
+brand: SolaX
+label: SolaX X1/X3 Hybrid G4 i nowsze (także Qcells Q.VOLT HYB-G3-3P)
+models: X1-Hybrid G4, X3-Hybrid G4, X3-IES, X3-Ultra, X1-VAST, Qcells Q.VOLT HYB-G3-3P; moduł Pocket WiFi 3.0 / WiFi+LAN
+connect: {port: 502, slave: 1, span: 4, wait: 0.5, gap: 0.2}
+identify: {"H7 str7": "solax|qcell"}
+guide:
+  - "Potrzebny jest moduł Pocket WiFi 3.0 (3.0-P) albo Pocket WiFi+LAN. Starszy Pocket LAN nie udostępnia Modbus."
+  - "Połącz moduł z domową siecią aplikacją SolaX Cloud i zaktualizuj moduł oraz falownik (robi to serwis SolaX na prośbę)."
+  - "Modbus TCP (port 502) działa po aktualizacji sam, nie trzeba go włączać."
+  - "Gdy moduł nie odpowiada: konwerter RS485 → Wi-Fi/LAN na złącze COM/RS485 falownika, 19200 b/s, 8N1, tryb „Modbus TCP”, port 502."
+  - "W routerze zarezerwuj stały adres IP i wpisz go w EMS."
+notes:
+  - "Podczas ładowania i sprzedaży EMS używa zdalnego sterowania (VPP) i ponawia je co 30 s. Gdy EMS zamilknie, falownik sam wróci do swojego trybu po minucie."
+  - "Starsze G2/G3 z wbudowanym LAN podają odczyty, ale nie mają zdalnego sterowania mocą, więc EMS nimi nie posteruje."
+rare: {msoc: H0x93 u16}
+read:
+  soc: I28 u16
+  battery_power: I22 s16 -1
+  grid_power: I70 s32l -1
+  pv_power: [I10 u16, I11 u16, I292 u16]
+  pv_today: I150 u16 0.1
+  charge_today: I35 u16 0.1
+  discharge_today: I32 u16 0.1
+  battery_voltage: I20 s16 0.1
+  battery_current: I21 s16 -0.1
+  battery_temperature: I24 s16
+  min_soc: "= msoc // 256"
+  grid_l1_voltage: {any: [I202 u16 0.1, I0 u16 0.1]}
+  grid_l2_voltage: I203 u16 0.1
+  grid_l3_voltage: I204 u16 0.1
+  pv1_voltage: I3 u16 0.1
+  pv1_current: I5 u16 0.1
+  pv2_voltage: I4 u16 0.1
+  pv2_current: I6 u16 0.1
+control:
+  repeat: 30
+  limit: 15000
+  state: {rc: I256 u16, um: H139 u16}
+  keep: {um: 0}
+  detect: {import: "first(rc, 1) == 1 and wanted == 1", export: "first(rc, 1) == 1 and wanted == 2", block: "um == 1 and first(um_keep, 0) != 1", hold: "first(rc, 7) >= 1 and wanted == 4"}
+  auto: ["!0x7C = u16 0, u16 0, s32l 0, s32l 0, u16 0, u16 0, u32l 0, s32l 0, u16 0 ; first(rc, 1) > 0 or wanted > 0", "!6 0x1F = u16 um_keep ; um != um_keep"]
+  import: ["!0x7C = u16 1, u16 1, s32l w, s32l 0, u16 60, u16 0, u32l 0, s32l 0, u16 0"]
+  export: ["!0x7C = u16 1, u16 1, s32l -w, s32l 0, u16 60, u16 0, u32l 0, s32l 0, u16 0"]
+  block: ["!0x7C = u16 0, u16 0, s32l 0, s32l 0, u16 0, u16 0, u32l 0, s32l 0, u16 0 ; first(rc, 1) > 0 or wanted > 0", "!6 0x1F = u16 1 ; um != 1"]
+  hold: ["!0x7C = u16 7, u16 1, s32l 0, s32l 0, u16 0, u16 0, u32l 0, s32l 0, u16 60, s32l 0"]
+sources: [homeassistant-solax-modbus (Apache-2.0), evcc solax (MIT), baza wiedzy SolaX „Remote control of Hybrid INV”]

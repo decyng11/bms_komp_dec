@@ -100,7 +100,8 @@ Integracja potrafi sama znaleźć w Home Assistancie liczniki kWh (pralka, pompa
 - Ochrona przyłącza (Deye): w zakładce EMS ustawiasz własny limit poboru z sieci (kW) i opcjonalnie sufit mocy ładowania z sieci. Gdy dom i ładowanie baterii go przekraczają, EMS zmniejsza prąd ładowania, a gdy jest zapas, przywraca go. Domyślnie wyłączone.
 - Blokada sprzedaży z baterii, gdy chwilowy import z sieci albo import z całego dnia jest za duży.
 - Tryb urlopowy, reakcja na niskie i ujemne ceny, zabezpieczenie przed niskim SOC.
-- Falowniki Sofar (G3 i hybrydowe) są obsługiwane eksperymentalnie: na start EMS tylko zapisuje w dzienniku, co by ustawił.
+- Inne marki niż Deye (Huawei, Sungrow, FoxESS, SolaX, GoodWe, Growatt, SolarEdge, Fronius, Kostal, SMA, Solis, Sigenergy, SAJ, AlphaESS, Victron, Sofar i inne) są obsługiwane eksperymentalnie: na start EMS tylko zapisuje w dzienniku, co by ustawił. Lista i instrukcje: docs/FALOWNIKI.md.
+- Baterie BMS (zakładka domyślnie ukryta, włączasz ją w Ustawieniach): odczyt ogniw, temperatur i alarmów przez Bluetooth, kabel, encje Home Assistanta albo drugi EMS. Tylko odczyt. Opis i lista baterii: [docs/BATERIE-BMS.md](docs/BATERIE-BMS.md).
 
 ## Ustawienia (dawniej Diagnostyka) i autotest
 

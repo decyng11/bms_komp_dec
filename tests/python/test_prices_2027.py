@@ -24,7 +24,11 @@ for key, want in (("pge_g11", (1.0902, 1.0902)), ("pge_g12", (1.2383, 0.6111)), 
                   ("energa_g11", (1.0942, 1.0942))):
     check(f"2027: {key}", pr(key, NEW) == want, pr(key, NEW))
 # ---------------- bez potwierdzonych stawek zostają dotychczasowe (nie zgadujemy)
-for key in ("energa_g12", "energa_g12w", "energa_g12r", "eon_g11", "eon_g12", "eon_g12w", "tauron_g13"):
+for key, want in (("energa_g12", (1.2386, 0.6237)), ("energa_g12w", (1.2924, 0.6497)), ("eon_g11", (1.0291, 1.0291)), ("eon_g12", (1.1067, 0.7363)),
+                  ("eon_g12w", (1.1459, 0.7953)), ("tauron_g13", (1.12, 0.6276))):
+    p = TP.get(key, NEW); check(f"2027 gotowe brutto: {key}", (p["peak"], p["off"]) == want, (p["peak"], p["off"]))
+    check(f"2026 bez zmian: {key}", TP.get(key, OLD) is TP.PRESETS[key])
+for key in ("energa_g12r",):
     check(f"2027 bez potwierdzenia: {key} bez zmian", pr(key, NEW) == pr(key, OLD), (pr(key, OLD), pr(key, NEW)))
 check("2027: ceny netto = brutto / 1,23", TP.prices_for({"tariff_preset": "pge_g12", "tariff_prices_gross": False}, NEW)["peak"] == round(1.2383 / 1.23, 4))
 # ---------------- taryfy dynamiczne: dystrybucja 2027

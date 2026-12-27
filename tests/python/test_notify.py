@@ -165,14 +165,14 @@ async def main():
     check("falownik nie potwierdził komendy", len(pn(hass, "bms_command_unconfirmed")) == 1)
     # auto-stosowanie i propozycja przez konfigurator
     hass, c, opt, rt = env()
-    setcfg(rt, {"proposal": {"phone": True}})
+    setcfg(rt, {"plan_decision": {"phone": True}})
     async def sug(): return {"proposals": {"bateria_sprzedaz_start": {"label": "Start", "current": "18:00", "proposed": "19:00", "skip": False}}}
     opt.suggest = sug
     await automation.async_daily_suggest(rt, hass, opt)
-    check("propozycja z 16:00 przez konfigurator (telefon włączony)", len(pn(hass, "bms_proposal")) == 1 and len(push(hass)) == 1)
+    check("propozycja z 16:00 przez konfigurator (telefon włączony)", len(pn(hass, "bms_plan_decision")) == 1 and len(push(hass)) == 1)
     hass, c, opt, rt = env()
     await automation.async_daily_suggest(rt, hass, opt := types.SimpleNamespace(suggest=sug))
-    check("propozycja: domyślnie tylko w HA (jak dotąd)", len(pn(hass, "bms_proposal")) == 1 and not push(hass))
+    check("plan do zatwierdzenia: domyślnie też na telefon", len(pn(hass, "bms_plan_decision")) == 1 and len(push(hass)) == 1)
 
     # ---------- 5. podsumowania
     hass, c, opt, rt = env()

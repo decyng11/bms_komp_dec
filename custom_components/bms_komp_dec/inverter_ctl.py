@@ -20,7 +20,7 @@ from .const import (
     CHARGE_CURRENT_EID, CONF_CHARGE_CURRENT, CONF_EXPORT_SURPLUS, CONF_TOU, CONF_WORK_MODE,
     EXPORT_SURPLUS_EID, NORMAL_CHARGE_CURRENT, TOU_EID, WORK_MODE_EID,
 )
-from .helpers import number_value, state_float
+from .helpers import number_value, own_entity_ids, state_float
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -89,7 +89,7 @@ def resolve(hass: HomeAssistant, cfg: dict[str, Any], role: str) -> str:
                     if _exists(hass, guess):
                         return guess
     try:
-        for eid in hass.states.async_entity_ids(dom):
+        for eid in own_entity_ids(hass, dom):
             _d, obj = _split(eid)
             if any(obj == t or obj.endswith("_" + t) for t in ROLE_TAILS[role]):
                 return eid

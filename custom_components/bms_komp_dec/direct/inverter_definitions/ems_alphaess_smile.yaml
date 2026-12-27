@@ -1,0 +1,41 @@
+ems_map: 1
+brand: AlphaESS
+label: AlphaESS SMILE
+models: SMILE5, SMILE-Hi, SMILE-G3, SMILE-T10, SMILE-B3, SMILE-M5; gniazdo LAN
+connect: {port: 502, slave: 85, span: 4}
+guide:
+  - "Podłącz AlphaESS kablem LAN do routera (Modbus TCP nie działa przez Wi-Fi producenta w każdym modelu; w razie kłopotów użyj kabla albo mostka Wi-Fi–LAN)."
+  - "W menu urządzenia albo u instalatora włącz Modbus TCP, port 502, numer urządzenia 85 (0x55)."
+  - "W aplikacji AlphaESS nic nie trzeba zmieniać. Okna ładowania i rezerwa zostają, jak były."
+  - "W routerze zarezerwuj stały adres IP i wpisz go w EMS."
+notes:
+  - "EMS ponawia polecenie co minutę. Gdy EMS zamilknie, AlphaESS sam wróci do pracy normalnej po 3 minutach."
+  - "Sprzedaż z baterii zatrzymuje się najpóźniej przy 10% naładowania."
+read:
+  soc: H258 u16 0.1
+  battery_power: H294 s16
+  grid_power: H33 s32
+  pv_power: [H161 s32, H1055 u32, H1059 u32, H1063 u32, H1067 u32, H1071 u32, H1075 u32]
+  pv_total: H1086 u32 0.1
+  import_total: H18 u32 0.01
+  export_total: H16 u32 0.01
+  charge_total: H288 u32 0.1
+  discharge_total: H290 u32 0.1
+  battery_voltage: H256 u16 0.1
+  battery_current: H257 s16 0.1
+  min_soc: H0x850 u16
+  grid_l1_voltage: H20 s16
+  grid_l2_voltage: H21 s16
+  grid_l3_voltage: H22 s16
+control:
+  repeat: 60
+  limit: 10000
+  state: {ds: H2176 u16, ap: H2177 s32, dm: H2181 u16}
+  detect: {import: ds == 1 and dm == 2 and ap < 32000, export: ds == 1 and dm == 2 and ap > 32000, block: ds == 1 and dm == 19, hold: ds == 1 and dm == 1}
+  power: {import: 32000 - ap, export: ap - 32000}
+  auto: ["2176 = u16 0"]
+  import: ["!2176 = u16 1", "!2177 = s32 32000 - w", "!2179 = s32 32000", "!2181 = u16 2", "!2182 = u16 250", "!2183 = u32 180", "!2185 = u16 255", "!2186 = u16 0", "!2176 = u16 1"]
+  export: ["!2176 = u16 1", "!2177 = s32 32000 + w", "!2179 = s32 32000", "!2181 = u16 2", "!2182 = u16 25", "!2183 = u32 180", "!2185 = u16 255", "!2186 = u16 0", "!2176 = u16 1"]
+  block: ["!2176 = u16 1", "!2177 = s32 32000", "!2179 = s32 32000", "!2181 = u16 19", "!2182 = u16 0", "!2183 = u32 180", "!2185 = u16 255", "!2186 = u16 0", "!2176 = u16 1"]
+  hold: ["!2176 = u16 1", "!2177 = s32 32000 - limit", "!2179 = s32 32000", "!2181 = u16 1", "!2182 = u16 0", "!2183 = u32 180", "!2185 = u16 255", "!2186 = u16 0", "!2176 = u16 1"]
+sources: [evcc alpha-ess-smile (MIT), AlphaESS Modbus/Server API Guide V1.0, ha-alphaess-modbus (opis)]

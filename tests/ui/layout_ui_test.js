@@ -76,7 +76,7 @@ let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m);
   await e.q(() => { __el._lastLogKey = null; __el.shadowRoot.querySelector('[data-tab="log"]').click(); });
   await e.page.waitForTimeout(500);
   const lg = await ids('log');
-  ok(lg.indexOf('log-links') === lg.indexOf('log-sums') - 1 && (await off()).includes('log-bilans'), 'log: kolejność i ukrycie przetrwały ponowne rysowanie: ' + JSON.stringify(lg));
+  ok(lg.indexOf('log-links') === lg.indexOf('log-records') - 1 && (await off()).includes('log-bilans'), 'log: kolejność i ukrycie przetrwały ponowne rysowanie: ' + JSON.stringify(lg));
   await e.q(() => { __el._lastLogKey = null; __el._renderLogTab(); });
   ok((await off()).includes('log-bilans'), 'log: ukrycie po kolejnym odświeżeniu');
   await e.q(() => __el._layoutReset());

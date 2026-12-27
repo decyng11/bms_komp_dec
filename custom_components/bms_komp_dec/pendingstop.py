@@ -125,7 +125,7 @@ class PendingStops:
                     continue
                 if ts - p["ts"] < (CONFIRM_WAIT_S if p["tries"] < FAST_TRIES else SLOW_WAIT_S):
                     continue
-            if rt.brand_test_mode():
+            if rt.only_logs(RETRY_CMD[slot]):
                 pend.pop(slot, None)
                 continue
             tries = p["tries"] + 1

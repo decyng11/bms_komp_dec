@@ -259,7 +259,7 @@
     .dg input[type=text], .dg input[type=password], .dg input[type=number], .dg input[type=time], .dg select, .dg input[type=search] { background:var(--input-bg); color:var(--text); border:1px solid var(--line); border-radius:10px; padding:8px 10px; font-size:14px; font-family:inherit; min-width:0; }
     .dg input.dirty, .dg select.dirty { border-color:var(--orange); box-shadow:0 0 0 2px rgba(255,159,10,.25); }
     .dg input:disabled, .dg select:disabled, .dg button:disabled { opacity:.45; cursor:not-allowed; }
-    .dg-btn { background:var(--accent); color:#fff; border:none; border-radius:10px; padding:8px 14px; font-weight:600; font-size:13px; cursor:pointer; font-family:inherit; }
+    .dg-btn { background:var(--accent); color:var(--on-accent,#fff); border:none; border-radius:10px; padding:8px 14px; font-weight:600; font-size:13px; cursor:pointer; font-family:inherit; }
     .dg-btn.sec { background:var(--seg-bg); color:var(--text); } .dg-btn.red { background:var(--red); } .dg-btn.green { background:var(--green); color:#04210c; } .dg-btn.sm { padding:5px 10px; font-size:12px; }
     .dg-bar { display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:9px 12px; border-radius:12px; background:rgba(255,159,10,.12); color:var(--orange); font-size:12.5px; margin-bottom:10px; }
     .dg-bar .sp { flex:1; }
@@ -272,7 +272,7 @@
       .dg-nav.more-r { -webkit-mask-image:linear-gradient(to right,#000 calc(100% - 34px),transparent); mask-image:linear-gradient(to right,#000 calc(100% - 34px),transparent); }
     }
     .dg-pill { flex:none; border:none; background:var(--surface); color:var(--text2); padding:8px 13px; border-radius:20px; font-weight:600; font-size:13px; cursor:pointer; font-family:inherit; }
-    .dg-pill.on { background:var(--accent); color:#fff; }
+    .dg-pill.on { background:var(--accent); color:var(--on-accent,#fff); }
     .dg-skins { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:10px; }
     .dg-skin { text-align:left; border:2px solid var(--line); background:var(--surface); color:var(--text); border-radius:16px; padding:14px; cursor:pointer; font-family:inherit; display:flex; flex-direction:column; gap:4px; }
     .dg-skin b { font-size:15px; } .dg-skin span { font-size:12px; color:var(--muted); }
@@ -306,7 +306,7 @@
     .dg-tl > div { display:flex; align-items:center; justify-content:center; font-size:11px; color:#fff; white-space:nowrap; overflow:hidden; border-right:1px solid rgba(0,0,0,.25); }
     .dg-tl .now { position:absolute; top:-3px; bottom:-3px; width:2px; background:var(--text); }
     .dg-ticks { display:flex; justify-content:space-between; font-size:10.5px; color:var(--muted); }
-    .dg-rangebar { display:flex; gap:4px; flex-wrap:wrap; margin-bottom:10px; } .dg-rangebar button { border:none; background:var(--seg-bg); color:var(--text2); border-radius:9px; padding:6px 12px; font-weight:600; font-size:12.5px; cursor:pointer; font-family:inherit; } .dg-rangebar button.on { background:var(--accent); color:#fff; }
+    .dg-rangebar { display:flex; gap:4px; flex-wrap:wrap; margin-bottom:10px; } .dg-rangebar button { border:none; background:var(--seg-bg); color:var(--text2); border-radius:9px; padding:6px 12px; font-weight:600; font-size:12.5px; cursor:pointer; font-family:inherit; } .dg-rangebar button.on { background:var(--accent); color:var(--on-accent,#fff); }
     .dg-chartbox { position:relative; height:360px; } .dg-sel { max-height:240px; overflow:auto; border:1px solid var(--line); border-radius:12px; padding:6px 10px; margin-top:8px; }
     .dg-sel label { display:flex; gap:8px; align-items:center; padding:3px 0; font-size:12.5px; cursor:pointer; } .dg-sel .u { color:var(--muted); font-size:11px; margin-left:auto; } .dg-sel .gh { font-size:11px; font-weight:700; color:var(--muted); margin-top:6px; text-transform:uppercase; }
     .dg-chips { display:flex; gap:6px; flex-wrap:wrap; margin:6px 0; } .dg-chip { border:1px solid var(--line); background:transparent; color:var(--text2); border-radius:16px; padding:4px 10px; font-size:12px; cursor:pointer; font-family:inherit; }
@@ -900,22 +900,50 @@
     _dgCtlCard() {
       const a = (this._pvAttrs && this._pvAttrs()) || {}; const r = a.control_test;
       let st = '<div class="sub">Test jeszcze nie był uruchomiony.</div>';
+      const map = this._dgMapInv();
       if (r && r.detail) {
         let when = ''; try { when = new Date(r.ts).toLocaleString('pl-PL'); } catch (e) { /* brak daty */ }
-        st = `<div class="${r.ok ? 'dg-ok' : 'dg-warn'}" id="dgCtlRes">${r.ok ? '✅' : '❌'} ${dgEsc(r.detail)}${when ? ` <span class="dg-muted">(${dgEsc(when)})</span>` : ''}</div>`;
+        const mark = (v) => v === true ? '✅' : v === false ? '❌' : '➖';
+        const steps = Array.isArray(r.steps) && r.steps.length ? `<div id="dgCtlSteps" style="margin-top:6px;display:grid;gap:4px;">${r.steps.map((s) => `<div>${mark(s.ok)} <b>${dgEsc(s.name)}</b>: ${dgEsc(s.text)}</div>`).join('')}</div>` : '';
+        st = r.running ? `<div class="sub" id="dgCtlRes">⏳ Test trwa. Nie wydawaj teraz innych poleceń falownikowi.</div>${steps}`
+          : `<div class="${r.ok ? 'dg-ok' : 'dg-warn'}" id="dgCtlRes">${r.ok ? '✅' : '❌'} ${dgEsc(r.detail)}${when ? ` <span class="dg-muted">(${dgEsc(when)})</span>` : ''}</div>${steps}`;
+      }
+      if (map) {
+        return `<div class="dg-card" id="dgCtlCard"><h4>Test sterowania falownikiem</h4><div class="sub">${dgEsc(map)}: EMS po kolei wyda krótkie polecenia z małą mocą (sprzedaż, wstrzymanie, blokada ładowania, ładowanie z sieci) i sprawdzi, czy bateria robi to, co trzeba. Na końcu zawsze przywraca pracę normalną. Trwa do 10 minut. Najlepiej, gdy bateria ma 30–90%.</div>
+          ${st}<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;"><button class="dg-btn" data-act="ctl-test"${r && r.running ? ' disabled' : ''}>🔧 Testuj sterowanie…</button></div></div>`;
       }
       return `<div class="dg-card" id="dgCtlCard"><h4>Test sterowania falownikiem</h4><div class="sub">Sprawdza całą drogę komendy: EMS → Home Assistant → falownik → odczyt zwrotny. Zmienia „maksymalny prąd ładowania baterii” o jeden krok (±1 A), czeka, aż falownik potwierdzi, i zawsze przywraca poprzednią wartość. Nie przełącza trybów pracy, nie rusza sprzedaży ani ładowania z sieci. Trwa do ~1 minuty.</div>
         ${st}<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;"><button class="dg-btn" data-act="ctl-test">🔧 Testuj sterowanie…</button></div></div>`;
     },
+    // nazwa falownika innej marki (z mapy) albo '' dla Deye i Sofara
+    _dgMapInv() {
+      const st = Object.values((this._hass && this._hass.states) || {}).find((x) => x.attributes && x.attributes.ems_control === 'map');
+      return st ? String(st.attributes.inverter_label || 'Falownik') : '';
+    },
+    // test trwa kilka minut w tle: odświeżamy kartę, aż przyjdzie wynik
+    _dgCtlWatch() {
+      clearInterval(this._dgCtlTimer);
+      let n = 0;
+      this._dgCtlTimer = setInterval(() => {
+        const r = ((this._pvAttrs && this._pvAttrs()) || {}).control_test || {};
+        n += 1;
+        const card = this.shadowRoot && this.shadowRoot.getElementById('dgCtlCard');
+        if (card) card.outerHTML = this._dgCtlCard();
+        if ((n > 6 && !r.running) || n > 180 || !card) clearInterval(this._dgCtlTimer);
+      }, 5000);
+    },
     async _dgCtlTest() {
+      const map = this._dgMapInv();
       const id = await this._dgModal('Przetestować sterowanie falownikiem?',
-        '<p class="dg-muted">EMS na chwilę zmieni prąd ładowania baterii o jeden krok i przywróci go. Najlepiej uruchamiać, gdy nic nie jest pilne. Test trwa do ~1 minuty.</p>',
+        map ? '<p class="dg-muted">EMS przez kilka minut będzie sterował falownikiem: na chwilę odda energię z baterii do sieci, wstrzyma ją i doładuje z sieci z małą mocą. Wymaga włączonego zapisu do falownika. Tryb próbny może zostać włączony.</p>'
+          : '<p class="dg-muted">EMS na chwilę zmieni prąd ładowania baterii o jeden krok i przywróci go. Najlepiej uruchamiać, gdy nic nie jest pilne. Test trwa do ~1 minuty.</p>',
         [{ id: 'cancel', label: 'Anuluj', cls: 'sec' }, { id: 'ok', label: 'Testuj', cls: '' }]);
       if (id !== 'ok') return;
       this._dgToast('Test trwa…');
       try {
         const res = await this._hass.callWS({ type: 'call_service', domain: 'bms_komp_dec', service: 'control_test', service_data: {}, return_response: true });
         const r = (res && res.response !== undefined) ? res.response : res;
+        if (r && r.running) { this._dgToast('⏳ Test trwa kilka minut, wynik pojawi się na karcie'); this._dgCtlWatch(); return; }
         this._dgToast(r && r.ok ? '✅ Sterowanie działa' : '❌ ' + ((r && r.detail) || 'test nieudany'), !(r && r.ok));
       } catch (e) { this._dgToast('❌ ' + (e && e.message ? e.message : e), true); }
       this._dgRenderSection();
@@ -1051,7 +1079,7 @@
     _dgSec_config() {
       const s = this._dgS(); const list = this._dgCfgEntities();
       if (!list.length) return `<div class="dg-card"><h4>Konfiguracja falownika</h4><p class="dg-muted">Nie znaleziono encji konfiguracji z prefiksem <b>${dgEsc(this._dgPrefix())}</b> (number/select/switch/time). Zmień prefiks w zakładce Zaawansowane.</p></div>`;
-      const chips = DG_GROUPS.filter(([k]) => list.some(c => c.g === k)).map(([k, l]) => `<button class="dg-chip" data-act="cfg-g" data-g="${k}" style="${s.cfgG === k ? 'background:var(--accent);color:#fff;' : ''}">${l}</button>`).join('');
+      const chips = DG_GROUPS.filter(([k]) => list.some(c => c.g === k)).map(([k, l]) => `<button class="dg-chip" data-act="cfg-g" data-g="${k}" style="${s.cfgG === k ? 'background:var(--accent);color:var(--on-accent,#fff);' : ''}">${l}</button>`).join('');
       const groups = DG_GROUPS.map(([k, l]) => { const rows = list.filter(c => c.g === k); if (!rows.length) return ''; return `<div class="dg-gwrap" data-g="${k}"><div class="dg-gtitle">${l}</div>${rows.map(c => this._dgRowHtml(c)).join('')}</div>`; }).join('');
       const cheat = `<details class="dg-card dg-cheat"><summary>📖 Co można ustawiać — ściągawka</summary>${DG_CHEAT.map(([t, x]) => `<div class="it"><b>${t}</b>${dgEsc(x)}</div>`).join('')}
         <div class="it"><b>ℹ️ Różne falowniki</b>Lista parametrów, nazwy i zakresy pochodzą z definicji integracji Solarman dla danego modelu (jednofazowe, trójfazowe niskonapięciowe i wysokonapięciowe mają różne zestawy). Panel pokazuje zakres z encji i nie pozwala wyjść poza niego, blokuje wartości ujemne i ostrzega przed nietypowymi skokami. Parametry, których nie rozpoznaje, traktuje jako ryzykowne. Oznaczenie <span class="dg-ver">✓ wg instrukcji</span> = opis potwierdzony w instrukcji Deye (seria SG01LP1); „opis ogólny” = sprawdź w instrukcji swojego modelu.</div>
@@ -1371,9 +1399,9 @@
         sw: [
           ['vacation_mode', '🏖', 'Tryb urlopowy', 'Plan zakłada stałe, minimalne zużycie domu zamiast średniej z historii.'],
           ['notifications_enabled', '🔔', 'Powiadomienia', 'Niski SOC, alarm falownika, zmiana parametru po zapisie, brak cen RCE, brak łączności.'],
-          ['tabs_top', '⬆️', 'Pasek zakładek na górze', 'Domyślnie menu zakładek jest z lewej strony (zwinięte, rozwija się po najechaniu lub przyciskiem ☰). Włącz, aby wrócić do paska na górze — u wszystkich użytkowników.'],
+          ['bms_tab', '🔋', 'Zakładka Baterie BMS', 'Pokazuje w menu zakładkę „Baterie BMS”: napięcia ogniw, temperatury i alarmy prosto z baterii (Bluetooth, kabel, Home Assistant albo drugi EMS). Tylko odczyt.'],
           ['models_tab', '🧠', 'Zakładka Modele', 'Pokazuje w Ustawieniach zakładkę „Modele zużycia”: wybór modelu prognozy (klasyczny / uczący się lub automat) i porównanie ich trafności.'],
-          ['battery_hold', '🔋', 'Wstrzymanie baterii', 'Gdy szkoda zużywać baterię (np. tani weekend przed drogim szczytem): plan zostawia ją na droższe godziny, a dom jedzie z sieci. Działa przez SOC programów Time of Use falownika; wymaga ich w falowniku. Wyłączone = falownik rozładowuje baterię jak zawsze.'],
+          ['battery_hold', '🔋', 'Wstrzymanie baterii', 'Gdy szkoda zużywać baterię (np. tani weekend przed drogim szczytem): plan zostawia ją na droższe godziny, a dom jedzie z sieci. Na Deye działa przez SOC programów Time of Use (muszą być w falowniku), na innych markach przez osobny tryb falownika. Wyłączone = falownik rozładowuje baterię jak zawsze.'],
           ['pv_ensemble', '🌤', 'Zespół prognoz PV', 'Średnia ważona prognoz z Solcast / Forecast.Solar / Open-Meteo; wagi z ich błędów z ostatnich 14 dni (min. 4 doby na źródło, min. 2 źródła). Wyłączone = jedno źródło, jak dotąd.'],
           ['bill_tab', '💰', 'Zakładka Rachunek', 'Pokazuje w Ustawieniach zakładkę „Rachunek”: prognoza i bieżący rachunek za prąd (taryfa, depozyt prosumenta, strefy). Wyłącz, aby ją schować.'],
           ['hide_devices_tab', '🙈', 'Ukryj zakładkę Urządzenia', 'Chowa całą zakładkę „Urządzenia” w panelu u wszystkich użytkowników (dane i sterowanie urządzeń działają dalej).'],
@@ -1792,6 +1820,7 @@
         const from = !cur.fixed && home !== cur.tab ? ` <small>(z: ${dgEsc(this._layTabLabel(home))})</small>` : '';
         const mt = cur.fixed || simple ? '' : `<select data-lay-move="${dgEsc(id)}" aria-label="Przenieś na zakładkę: ${nm}" title="Przenieś na inną zakładkę (na jej koniec)"><option value="">⇄ Przenieś…</option>${G.filter((x) => !x.fixed && x.tab !== cur.tab).map((x) => `<option value="${dgEsc(x.tab)}">${dgEsc(x.label)}${x.tab === home ? ' (domyślna)' : ''}</option>`).join('')}</select>`;
         const mv = cur.fixed ? '' : `<button class="dg-btn sec" data-act="lay-up" data-lt="${dgEsc(cur.tab)}" data-id="${dgEsc(id)}" aria-label="Przesuń wyżej: ${nm}" title="Wyżej" ${i === 0 ? 'disabled' : ''}>↑</button><button class="dg-btn sec" data-act="lay-down" data-lt="${dgEsc(cur.tab)}" data-id="${dgEsc(id)}" aria-label="Przesuń niżej: ${nm}" title="Niżej" ${i === ord.length - 1 ? 'disabled' : ''}>↓</button>`;
+        if (id === 'ch-bms' && !this._batOn()) return '';          // część wyłączonej zakładki „Baterie BMS”
         return `<div class="dg-lay-row ${off ? 'off' : ''}" data-tile-row="${dgEsc(id)}"><span class="dg-lay-i">${cur.fixed ? '•' : i + 1}</span><span class="dg-lay-n"><b>${nm}</b>${from}</span><span class="dg-lay-b">${mv}${mt}<button class="dg-btn ${off ? 'green' : 'sec'}" data-act="lay-eye" data-id="${dgEsc(id)}" aria-pressed="${!off}" aria-label="${off ? 'Pokaż' : 'Ukryj'}: ${nm}">${off ? '👁 Pokaż' : '🚫 Ukryj'}</button></span></div>`;
       }).join('');
       const hidN = st.hidden.size;
@@ -1918,6 +1947,6 @@
 
   };
   install.contract = 1;
-  install.version = '0.9.6.17';
+  install.version = '0.9.6.18';
   window.__bmsDiagInstall = install;
 })();

@@ -1,0 +1,49 @@
+ems_map: 1
+brand: FoxESS
+label: FoxESS H3 Pro / H3 Smart
+models: H3-Pro 15–30 kW, H3-5.0…15.0-Smart, P3, A-Tronix AX Plus; Wi-Fi/LAN falownika (Smart) albo konwerter RS485
+connect: {port: 502, slave: 247, span: 4, size: 60, gap: 0.05}
+identify: {"H30000 str16": "(Smart|Pro|^P3)"}
+guide:
+  - "Zaktualizuj falownik w aplikacji FoxCloud."
+  - "H3 Smart: połącz falownik z domową siecią (Wi-Fi lub LAN) i w aplikacji włącz Modbus TCP (Ustawienia → Komunikacja), port 502."
+  - "H3 Pro: konwerter RS485 → Wi-Fi/LAN (np. Elfin EW11, Waveshare) na zaciski RS485 falownika, 9600 b/s, 8N1, tryb „Modbus TCP”, port 502."
+  - "Numer urządzenia Modbus w falowniku zostaw 247."
+  - "W routerze zarezerwuj stały adres IP i wpisz go w EMS."
+notes:
+  - "Podczas zdalnego ładowania i sprzedaży EMS ponawia polecenie co 30 s. Gdy EMS zamilknie, falownik sam wróci do swojego trybu po 90 s."
+read:
+  soc: H37612 s16
+  battery_power: H39237 s32
+  grid_power: [H38816 s32 -0.1, H38818 s32 -0.1, H38820 s32 -0.1]
+  pv_power: [H39279 s32, H39281 s32, H39283 s32, H39285 s32, H39287 s32, H39289 s32]
+  pv_today: H39603 u32 0.01
+  charge_today: H39607 u32 0.01
+  discharge_today: H39611 u32 0.01
+  export_today: H39615 u32 0.01
+  import_today: H39619 u32 0.01
+  battery_voltage: H39227 u16 0.1
+  min_soc: H46611 u16
+  grid_l1_voltage: H39123 s16 0.1
+  grid_l2_voltage: H39124 s16 0.1
+  grid_l3_voltage: H39125 s16 0.1
+  grid_l1_power: H38816 s32 -0.1
+  grid_l2_power: H38818 s32 -0.1
+  grid_l3_power: H38820 s32 -0.1
+  pv1_voltage: H39070 s16 0.1
+  pv1_current: H39071 s16 0.01
+  pv2_voltage: H39072 s16 0.1
+  pv2_current: H39073 s16 0.01
+control:
+  repeat: 30
+  limit: 30000
+  state: {rem: H46001 u16, pwr: H46003 s32, lim: H46607 u16, dlim: H46608 u16}
+  keep: {lim: 500, dlim: 500}
+  detect: {import: "(rem == 1 and pwr < 0) if first(rem, 9) < 9 else wanted == 1", export: "(rem == 1 and pwr > 0) if first(rem, 9) < 9 else wanted == 2", block: "first(lim, 99) < 5", hold: "first(dlim, 99) < 5"}
+  power: {import: -pwr, export: pwr}
+  auto: ["6 46001 = u16 0", "6 46607 = u16 lim_keep ; lim >= 0", "6 46608 = u16 dlim_keep ; dlim >= 0"]
+  import: ["6 46607 = u16 lim_keep ; lim >= 0", "6 46002 = u16 90", "!6 46001 = u16 1", "!46003 = s32 -w"]
+  export: ["6 46608 = u16 dlim_keep ; dlim >= 0", "6 46002 = u16 90", "!6 46001 = u16 1", "!46003 = s32 w"]
+  block: ["6 46001 = u16 0", "6 46608 = u16 dlim_keep ; dlim >= 0", "6 46607 = u16 0"]
+  hold: ["6 46001 = u16 0", "6 46607 = u16 lim_keep ; lim >= 0", "6 46608 = u16 0"]
+sources: [foxess_modbus (MIT), evcc fox-ess-h3-smart (MIT)]

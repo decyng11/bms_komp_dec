@@ -1,0 +1,51 @@
+ems_map: 1
+brand: FoxESS
+label: FoxESS H3 (trójfazowy)
+models: H3-5.0-E … H3-12.0-E, AC3, AIO-H3; gniazdo LAN falownika albo konwerter RS485 → Wi-Fi
+connect: {port: 502, slave: 247, span: 4, size: 60, gap: 0.05}
+identify: {"H30000 str16": "^(AC3|AIO-H3|H3)-(?!.*(Pro|Smart))"}
+guide:
+  - "Zaktualizuj falownik (Master i Manager) w aplikacji FoxCloud. Sterowanie działa na oprogramowaniu Manager 1.20 lub nowszym."
+  - "Podłącz gniazdo LAN falownika do routera. Moduł Wi-Fi FoxESS nie udostępnia Modbus."
+  - "Gdy falownik nie ma gniazda LAN albo nie odpowiada: konwerter RS485 → Wi-Fi/LAN (np. Elfin EW11, Waveshare) na zaciski RS485 A/B falownika, 9600 b/s, 8N1, tryb „Modbus TCP”, port 502."
+  - "Numer urządzenia Modbus w falowniku zostaw 247."
+  - "W routerze zarezerwuj stały adres IP i wpisz go w EMS."
+notes:
+  - "Podczas zdalnego ładowania i sprzedaży EMS ponawia polecenie co 30 s. Gdy EMS zamilknie, falownik sam wróci do swojego trybu po 90 s."
+read:
+  soc: H31038 s16
+  battery_power: H31036 s16
+  grid_power: [H31026 s16 -1, H31027 s16 -1, H31028 s16 -1]
+  pv_power: [H31002 s16, H31005 s16]
+  pv_today: H32002 u16 0.1
+  charge_today: H32005 u16 0.1
+  discharge_today: H32008 u16 0.1
+  export_today: H32011 u16 0.1
+  import_today: H32014 u16 0.1
+  battery_voltage: H31034 s16 0.1
+  battery_current: H31035 s16 0.1
+  battery_temperature: H31037 s16 0.1
+  min_soc: H41011 u16
+  grid_l1_voltage: H31006 s16 0.1
+  grid_l2_voltage: H31007 s16 0.1
+  grid_l3_voltage: H31008 s16 0.1
+  grid_l1_power: H31026 s16 -1
+  grid_l2_power: H31027 s16 -1
+  grid_l3_power: H31028 s16 -1
+  pv1_voltage: H31000 s16 0.1
+  pv1_current: H31001 s16 0.1
+  pv2_voltage: H31003 s16 0.1
+  pv2_current: H31004 s16 0.1
+control: &fox
+  repeat: 30
+  limit: 12000
+  state: {rem: H44000 u16, pwr: H44002 s32, lim: H41007 u16, dlim: H41008 u16}
+  keep: {lim: 260, dlim: 260}
+  detect: {import: "(rem == 1 and pwr < 0) if first(rem, 9) < 9 else wanted == 1", export: "(rem == 1 and pwr > 0) if first(rem, 9) < 9 else wanted == 2", block: "first(lim, 99) < 5", hold: "first(dlim, 99) < 5"}
+  power: {import: -pwr, export: pwr}
+  auto: ["6 44000 = u16 0", "6 41007 = u16 lim_keep ; lim >= 0", "6 41008 = u16 dlim_keep ; dlim >= 0"]
+  import: ["6 41007 = u16 lim_keep ; lim >= 0", "6 44001 = u16 90", "!6 44000 = u16 1", "!44002 = s32 -w"]
+  export: ["6 41008 = u16 dlim_keep ; dlim >= 0", "6 44001 = u16 90", "!6 44000 = u16 1", "!44002 = s32 w"]
+  block: ["6 44000 = u16 0", "6 41008 = u16 dlim_keep ; dlim >= 0", "6 41007 = u16 0"]
+  hold: ["6 44000 = u16 0", "6 41007 = u16 lim_keep ; lim >= 0", "6 41008 = u16 0"]
+sources: [foxess_modbus (MIT), evcc fox-ess-h3 (MIT)]

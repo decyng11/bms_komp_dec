@@ -161,9 +161,11 @@ def build_device_info(entry_id, serial, mac, host, info, name):
             manufacturer = dev_man[0].capitalize()
             model = dev_man[1].upper()
 
+    if entry_id and not str(serial or "").strip("0 \0-"):                  # pusty numer (same zera) skleiłby w HA dwa różne falowniki w jedno urządzenie
+        serial = None
     device_info["identifiers"] = ({(DOMAIN, entry_id)} if entry_id else set()) | ({(DOMAIN, serial)} if serial else set())
     device_info["connections"] = {(CONNECTION_NETWORK_MAC, format_mac(mac))} if mac else set()
-    device_info["configuration_url"] = f"http://{host}" if host else None
+    device_info["configuration_url"] = f"http://{host}" if host and not host.startswith("/") else None
     device_info["manufacturer"] = manufacturer
     device_info["serial_number"] = serial
     device_info["model"] = model

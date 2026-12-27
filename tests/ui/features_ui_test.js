@@ -141,6 +141,16 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   wc = await e.q(() => window.__wsCalls);
   ok(wc.some(c => c[0] === 'control_test'), 'test sterowania: usługa wywołana po potwierdzeniu');
 
+  // ---- falownik innej marki: test w tle, wynik krok po kroku
+  await e.q(() => { const s = new Date().toISOString(); __states['select.inverter_ems_mode'] = { state: 'Auto', attributes: { ems_control: 'map', inverter_label: 'GoodWe ET / EH / BT / BH / ESA (Modbus TCP)' }, last_updated: s, last_changed: s }; __el.hass = __mk(); });
+  const steps = [{ name: 'Sprzedaż z baterii', ok: true, text: 'bateria oddaje 1,7 kW' }, { name: 'Wstrzymanie baterii', ok: false, text: 'bateria dalej zasila dom' }, { name: 'Blokada ładowania z PV', ok: null, text: 'nie da się teraz ocenić, bo nie ma nadwyżki PV (powtórz test w słoneczny dzień)' }];
+  const card = async (r) => { await setPv({ control_test: r }); await e.q(() => __el.shadowRoot.querySelector('[data-sec=modes]').click()); await e.q(() => __el.shadowRoot.querySelector('[data-sec=adv]').click()); await sleep(300); return e.q(() => { const c = __el.shadowRoot.getElementById('dgCtlCard'); return { t: c.textContent.replace(/\s+/g, ' '), off: c.querySelector('button').disabled, over: c.scrollWidth > c.clientWidth + 1 }; }); };
+  let mc = await card({ ok: null, running: true, detail: 'Test trwa…', steps: steps.slice(0, 1), ts: now() });
+  ok(/GoodWe ET/.test(mc.t) && /Test trwa/.test(mc.t) && /✅ Sprzedaż z baterii/.test(mc.t) && mc.off, 'falownik innej marki: test w toku pokazuje kroki i blokuje przycisk');
+  mc = await card({ ok: false, running: false, detail: 'nie działa: wstrzymanie baterii', steps, ts: now() });
+  ok(/❌ nie działa: wstrzymanie baterii/.test(mc.t) && /❌ Wstrzymanie baterii/.test(mc.t) && /➖ Blokada/.test(mc.t) && !mc.off && !mc.over, 'falownik innej marki: wynik krok po kroku: ' + mc.t.slice(0, 200));
+  if (process.env.SHOT) { await e.page.setViewportSize({ width: 390, height: 844 }); await sleep(500); await (await e.page.evaluateHandle(() => __el.shadowRoot.getElementById('dgCtlCard'))).screenshot({ path: process.env.SHOT }); }
+
   ok(e.errs.length === 0, 'brak błędów w konsoli: ' + e.errs.slice(0, 3).join(' | '));
   await b.close();
   console.log(fails ? `FAILS ${fails}` : 'ALL OK'); process.exit(fails ? 1 : 0);

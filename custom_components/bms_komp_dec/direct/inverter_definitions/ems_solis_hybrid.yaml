@@ -1,0 +1,51 @@
+ems_map: 1
+brand: Solis
+label: Solis RHI / S5 / S6 hybrydowe (sterowanie baterią)
+models: RHI-1P/3P, S5-EH1P, S5-EH3P, S6-EH1P, S6-EH3P, S6-EO1P, Axitec AXIhycon; moduł S2-WL-ST albo S3-WIFI-ST
+connect: {port: 502, slave: 1, span: 8, gap: 0.15, wait: 0.5}
+identify: {"I33000 u16": "^\\d{4,5}$"}
+also:
+  - {id: ems_solis_logger, label: "Solis hybrydowe przez logger Solarman (port 8899)", transport: tcp, port: 8899}
+guide:
+  - "Moduł S2-WL-ST: połącz go z domową siecią i zaktualizuj w SolisCloud. Na stronie modułu (adres modułu, konto admin) włącz tryb Modbus TCP, port 502."
+  - "Starszy moduł Wi-Fi (LSW/DLS, port 8899): wybierz w EMS „Solis hybrydowe przez logger Solarman”."
+  - "Inny moduł: konwerter RS485 → Wi-Fi/LAN na złącze COM falownika, 9600 b/s, 8N1, tryb „Modbus TCP”, port 502."
+  - "W falowniku: Tryb pracy „Self-Use”, „Allow Grid Charging” (ładowanie z sieci) włączone."
+  - "W SolisCloud wyłącz całkowicie „Solis AI” i „Smart Strategy”, bo same zmieniają ustawienia baterii."
+notes:
+  - "Na starszym oprogramowaniu modułu S2-WL-ST włączenie Modbus TCP odłącza go od SolisCloud."
+raw: {bp: I33149 s32, dir: I33135 u16, ic: I33134 s16 0.1}
+read:
+  soc: I33139 u16
+  battery_power: "= abs(bp) if dir == 1 else -abs(bp)"
+  grid_power: {any: [I33263 s32 -1, I33130 s32 -1]}
+  pv_power: I33057 u32
+  load_power: I33147 u16
+  pv_today: I33035 u16 0.1
+  charge_today: I33163 u16 0.1
+  discharge_today: I33167 u16 0.1
+  import_today: I33171 u16 0.1
+  export_today: I33175 u16 0.1
+  load_today: I33179 u16 0.1
+  battery_voltage: I33133 u16 0.1
+  battery_current: "= abs(ic) if dir == 1 else -abs(ic)"
+  min_soc: H43011 u16
+  grid_l1_voltage: I33251 u16 0.1
+  grid_l2_voltage: I33253 u16 0.1
+  grid_l3_voltage: I33255 u16 0.1
+  grid_l1_power: I33257 s32 -1
+  grid_l2_power: I33259 s32 -1
+  grid_l3_power: I33261 s32 -1
+control:
+  repeat: 60
+  limit: 10000
+  state: {rc: H43135 u16, cw: H43136 u16, dw: H43129 u16, tmo: H43282 u16, cl: H43117 u16, dl: H43118 u16}
+  keep: {cl: 1000, dl: 1000}
+  detect: {import: rc == 1, export: rc == 2, block: cl < 1, hold: dl < 1}
+  power: {import: cw * 10, export: dw * 10}
+  auto: ["6 43135 = u16 0", "6 43117 = u16 cl_keep ; cl >= 0", "6 43118 = u16 dl_keep ; dl >= 0"]
+  import: ["6 43117 = u16 cl_keep ; cl >= 0", "!6 43135 = u16 1", "!6 43136 = u16 w / 10", "!6 43282 = u16 5 ; tmo >= 0"]
+  export: ["6 43118 = u16 dl_keep ; dl >= 0", "!6 43135 = u16 2", "!6 43129 = u16 w / 10", "!6 43282 = u16 5 ; tmo >= 0"]
+  block: ["6 43135 = u16 0", "6 43118 = u16 dl_keep ; dl >= 0", "6 43117 = u16 0"]
+  hold: ["6 43135 = u16 0", "6 43117 = u16 cl_keep ; cl >= 0", "6 43118 = u16 0"]
+sources: [solis_modbus Pho3niX90 (MIT), homeassistant-solax-modbus Solis (Apache-2.0), evcc solis-hybrid-s (MIT)]

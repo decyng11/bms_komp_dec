@@ -51,7 +51,7 @@ def options() -> list[str]:
 
 
 # --- od 1.01.2027: (energia netto, składnik zmienny sieci netto) zł/kWh: szczyt, potem poza szczytem. Tylko taryfy z
-# potwierdzonymi stawkami; reszta (Energa G12/G12w/G12r, E.ON/Stoen, Tauron G13) zostaje przy cenach z 2026, bez zgadywania.
+# potwierdzonymi stawkami netto. Jakościowa 35,80 zł/MWh to stawka z taryf operatorów (35,24 z komunikatu URE to stawka PSE, przed stratami).
 _FEES_2027 = 0.0358 + 0.0064 + 0.00341          # jakościowa + OZE + kogeneracyjna, netto
 _NET_2027: dict[str, tuple[tuple[float, float], tuple[float, float] | None]] = {
     "pge_g11": ((0.4982, 0.3375), None),
@@ -67,6 +67,17 @@ _NET_2027: dict[str, tuple[tuple[float, float], tuple[float, float] | None]] = {
     "energa_g11": ((0.4968, 0.3422), None),
 }
 
+# od 1.01.2027 gotowe ceny brutto (szczyt, poza szczytem) z zestawienia vaspero.pl (odczyt 25.12.2026); te same dane co powyżej dają dla PGE,
+# Tauronu, Enei i Energi G11 identyczny wynik. G13: szczyt uśredniony jak w presecie (0,8926 i 1,4785 zł). Energa G12r: brak danych, zostaje 2026.
+_GROSS_2027: dict[str, tuple[float, float]] = {
+    "energa_g12": (1.2386, 0.6237),
+    "energa_g12w": (1.2924, 0.6497),
+    "eon_g11": (1.0291, 1.0291),
+    "eon_g12": (1.1067, 0.7363),
+    "eon_g12w": (1.1459, 0.7953),
+    "tauron_g13": (1.12, 0.6276),
+}
+
 
 def _gross(part: tuple[float, float]) -> float:
     return round((part[0] + AKCYZA + part[1] + _FEES_2027) * VAT, 4)
@@ -79,9 +90,11 @@ def _today() -> date:
 def get(key: str | None, day: date | None = None) -> dict | None:
     """Gotowa taryfa z cenami obowiązującymi w podanym dniu (domyślnie dziś)."""
     p = PRESETS.get(str(key or ""))
-    net = _NET_2027.get(str(key or ""))
-    if not p or not net or (day or _today()) < FROM_2027:
+    net, ready = _NET_2027.get(str(key or "")), _GROSS_2027.get(str(key or ""))
+    if not p or not (net or ready) or (day or _today()) < FROM_2027:
         return p
+    if ready:
+        return {**p, "peak": ready[0], "off": ready[1]}
     peak = _gross(net[0])
     return {**p, "peak": peak, "off": _gross(net[1]) if net[1] else peak}
 

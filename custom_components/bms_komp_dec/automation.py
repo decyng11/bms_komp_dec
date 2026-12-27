@@ -784,7 +784,11 @@ async def async_daily_suggest(runtime, hass: HomeAssistant, optimizer) -> None:
         lines += ["", "Cofnięcie: usługa bms_komp_dec.undo_auto_apply lub zakładka EMS."]
     else:
         runtime.log.add("auto", f"Nowa propozycja harmonogramu ({len(worthwhile)} zmian) — czeka na zatwierdzenie")
-        lines += ["", "Otwórz panel i dzwonek 🔔 → „Do decyzji”: Potwierdź albo Odrzuć."]
+        lines += ["", "Zatwierdź albo odrzuć: przyciskiem w powiadomieniu (aplikacja Home Assistant) lub w panelu, dzwonek 🔔 → „Do decyzji”."]
+        await runtime.monitor.notifier.send(
+            "plan_decision", "🤖 EMS: plan czeka na zatwierdzenie", "\n".join(lines), key="plan_decision", level="info",
+            ask={"act": "plan", "data": {"times": {k: p["proposed"] for k, p in proposals.items() if p in worthwhile}}})
+        return
 
     await runtime.monitor.notifier.send("proposal", "🤖 EMS: propozycja harmonogramu", "\n".join(lines),
                                         key="proposal", level="info")

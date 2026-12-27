@@ -8,6 +8,7 @@ from .const import *
 from .common import *
 from .provider import *
 from .pysolarman import Solarman
+from .serialrtu import TRANSPORT as SERIAL, SerialPortError, SerialRtu
 from .pysolarman.umodbus.functions import FUNCTION_CODE
 
 _LOGGER = getLogger(__name__)
@@ -45,16 +46,21 @@ class Device():
 
         self.endpoint: EndPointProvider | None = None
         self.profile: ProfileProvider | None = None
-        self.modbus: Solarman | None = None
+        self.modbus: Solarman | SerialRtu | None = None
         self.state = DeviceState()
         self.info = {}
 
     async def setup(self):
         try:
             self.endpoint = await EndPointProvider(self.config).init()
-            self.modbus = Solarman(*self.endpoint.connection)
+            self.modbus = (SerialRtu(self.config.host, self.config.baud, self.config.mb_slave_id) if self.config.transport == SERIAL
+                           else Solarman(*self.endpoint.connection))
             self.profile = await ProfileProvider(self.config, self.endpoint).init(self.get)
         except Exception as e:
+            if self.modbus:                 # nieudany start nie może zostawić zajętego portu ani jedynego połączenia loggera
+                await self.modbus.close()
+            if isinstance(e, SerialPortError):      # ma dwa argumenty: powód i opis dla użytkownika
+                raise SerialPortError(e.reason, f"{self.config.name}: {e}") from e
             raise type(e)(f"{"Timeout" if (x := isinstance(e, TimeoutError)) else "Error"} setuping {self.config.name}{"" if x else f": {strepr(e)}"}") from e
         else:
             self.state.update(True)
@@ -104,7 +110,7 @@ class Device():
         except Exception as e:
             if self.state.update(exception = e) or runtime == 0:
                 await self.modbus.close()
-                if self.profile.parser:
+                if self.profile and self.profile.parser:      # przy wykrywaniu profilu jeszcze go nie ma: nie zasłaniaj prawdziwego błędu
                     self.profile.parser.reset()
                 raise
             _LOGGER.debug(f"[{self.endpoint.host}] {"Timeout" if (x := isinstance(e, TimeoutError)) else "Error"} fetching {self.config.name} data{"" if x else f": {strepr(e)}"}")

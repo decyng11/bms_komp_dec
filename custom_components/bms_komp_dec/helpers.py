@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 import math
+import time
 from typing import Any, Callable
 
 from homeassistant.core import HomeAssistant
@@ -57,6 +58,46 @@ def state_float(hass: HomeAssistant, eid: str | None, default: float | None = No
     return val if math.isfinite(val) else default      # „nan”/„inf” z sensorów szablonowych
 
 
+OTHERS_KEY = "bms_komp_dec_others"            # hass.data: (encje falowników z innych integracji, encje falownika sterowanego)
+_FOREIGN: dict[int, tuple[float, frozenset[str]]] = {}
+_FOREIGN_S = 15.0
+
+
+def reset_foreign() -> None:
+    _FOREIGN.clear()
+
+
+def foreign_entities(hass: HomeAssistant) -> frozenset[str]:
+    """Encje dodatkowych falowników (tylko odczyt). Wyszukiwanie encji sterujących „po końcówce nazwy” nigdy nie może na nie trafić."""
+    key, now = id(hass), time.monotonic()
+    hit = _FOREIGN.get(key)
+    if hit and now - hit[0] < _FOREIGN_S:
+        return hit[1]
+    out: set[str] = set()
+    try:
+        from homeassistant.helpers import entity_registry as er
+        ents = list(er.async_get(hass).entities.values())
+        extra = {e.entry_id for e in hass.config_entries.async_entries(DOMAIN) if (e.data or {}).get("extra")}
+        others, mine = hass.data.get(OTHERS_KEY) or ((), ())
+        by_id = {e.entity_id: e for e in ents}
+        keep = {getattr(by_id.get(x), "device_id", None) for x in mine}
+        devs = {getattr(by_id.get(x), "device_id", None) for x in others} - keep - {None}
+        out = {e.entity_id for e in ents if getattr(e, "config_entry_id", None) in extra or getattr(e, "device_id", None) in devs}
+        out |= {x for x in others if x not in mine}
+        out -= set(mine)
+    except Exception:  # noqa: BLE001 — bez rejestru encji zachowanie jak przy jednym falowniku
+        pass
+    res = frozenset(out)
+    _FOREIGN[key] = (now, res)
+    return res
+
+
+def own_entity_ids(hass: HomeAssistant, domain: str) -> list[str]:
+    """Encje domeny bez tych, które należą do dodatkowych falowników."""
+    bad = foreign_entities(hass)
+    return [e for e in hass.states.async_entity_ids(domain) if e not in bad]
+
+
 def number_value(hass: HomeAssistant, key: str, default: float) -> float:
     val = state_float(hass, find_eid(hass, "number", key))
     return default if val is None else val
@@ -96,6 +137,9 @@ def normalize_price(value: float | None) -> float | None:
     return value / 1000.0 if abs(value) > 20 else value
 
 
+STORES: dict[str, "ThrottledStore"] = {}       # plik zapisu → obiekt, który go teraz używa
+
+
 class ThrottledStore:
     """Store z opóźnionym zapisem, który NIE przesuwa terminu przy każdym wywołaniu.
 
@@ -107,12 +151,17 @@ class ThrottledStore:
         self._store: Store = Store(hass, version, key)
         self._delay = delay
         self._pending = False
+        self.version = version
+        self._source: Callable[[], Any] | None = None      # skąd wziąć bieżące dane (kopia systemu)
+        self._frozen = False                               # po przywróceniu kopii: stary obiekt nie może nadpisać pliku
+        STORES[key] = self
 
     async def async_load(self) -> Any:
         return await self._store.async_load()
 
     def request_save(self, data_func: Callable[[], Any]) -> None:
-        if self._pending:
+        self._source = data_func
+        if self._pending or self._frozen:
             return
         self._pending = True
 
@@ -122,9 +171,33 @@ class ThrottledStore:
 
         self._store.async_delay_save(_wrapped, self._delay)
 
-    async def async_save_now(self, data: Any) -> None:
+    async def async_current(self) -> Any:
+        """Dane, które trafiłyby teraz na dysk (a bez zmian od startu: to, co na nim jest)."""
+        return self._source() if self._source is not None else await self._store.async_load()
+
+    async def async_replace(self, data: Any) -> None:
+        """Zapisuje dane z kopii i blokuje dalsze zapisy tego obiektu; nowe dane wczyta następny start integracji."""
+        self._frozen = True
         self._pending = False
         await self._store.async_save(data)
+
+    async def async_save_now(self, data: Any) -> None:
+        if self._frozen:
+            return
+        self._pending = False
+        await self._store.async_save(data)
+
+
+async def flush_stores() -> None:
+    """Przy wyładowaniu EMS (każda zmiana ustawień): zapisuje od razu to, co czekało na zapis. Bez tego zmiana sprzed kilkunastu
+    sekund ginęła, a spóźniony zapis starego obiektu nadpisywał plik już po ponownym starcie."""
+    for key, store in list(STORES.items()):
+        try:
+            if store._pending and store._source is not None:  # noqa: SLF001
+                await store.async_save_now(store._source())  # noqa: SLF001
+            store._frozen = True  # noqa: SLF001
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.warning("EMS: nie udało się zapisać %s przy wyładowaniu: %s", key, err)
 
 
 def entry_settings(entry) -> dict:

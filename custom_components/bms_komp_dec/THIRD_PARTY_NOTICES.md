@@ -104,3 +104,7 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## aiobmsble 1.0.0
+Copyright (c) 2024-present Patrick Loschmidt i współtwórcy, https://github.com/patman15/aiobmsble
+Licencja: Apache License 2.0. Pełna treść i lista zmian: `bmsbat/ble/LICENSE` i `bmsbat/ble/NOTICE.md`. Służy do odczytu baterii przez Bluetooth.

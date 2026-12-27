@@ -1,6 +1,7 @@
 """EMS komp-dec integration."""
 from __future__ import annotations
 
+import asyncio
 import logging
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -22,7 +23,7 @@ from .const import DOMAIN, PLATFORMS, SCHEDULER_DEFAULTS, VERSION
 from .coordinator import BmsCoordinator
 from .direct import async_setup_inverter_entry, async_unload_inverter_entry, is_inverter_entry
 from .health import health_check
-from .helpers import UID_PREFIX, entry_settings, number_value, switch_on
+from .helpers import UID_PREFIX, entry_settings, flush_stores, number_value, switch_on
 from . import inbox
 from . import outagelog
 from . import notify_cfg as ncfg
@@ -42,7 +43,7 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)  # konfiguracja tylko
 _JS_URL = f"/{DOMAIN}/bms-panel.js"
 _VENDOR_FILES = ("chart.umd.min.js", "chartjs-adapter-date-fns.bundle.min.js")
 # moduły karty ładowane na żądanie przez bms-panel.js (Diagnostyka, dodatki: plan 24 h / raport / kreator, Energia)
-_MODULE_FILES = ("bms-diag.js", "bms-extras.js", "bms-devices.js", "bms-energy.js")
+_MODULE_FILES = ("bms-diag.js", "bms-extras.js", "bms-devices.js", "bms-energy.js", "bms-more.js", "bms-bat.js")
 _SERVICES = (
     "test_schedule", "suggest_schedule", "apply_schedule_times", "undo_auto_apply", "auto_apply_now",
     "watch_write", "watch_status", "watch_clear", "health_check", "monthly_report", "get_plan",
@@ -50,8 +51,8 @@ _SERVICES = (
     "notify_settings_get", "notify_settings_set", "notify_test", "inbox_action", "log_clear", "devices_get", "devices_set", "devices_discover", "insights_get", "pv_chart_get", "self_test", "diagnostic_report",
     "override_set", "override_clear", "week_rule_set", "week_rule_delete", "plan_pause_set", "plan_pause_clear", "quick_set", "quick_clear", "analysis_get", "analysis_set", "control_test", "settings_log_get",
     "profiles_get", "profile_apply", "profile_revert", "profile_save", "profile_delete", "profile_schedule", "profile_schedule_clear", "pv_caution_apply", "pv_caution_revert", "pv_caution_dismiss", "advice_apply", "advice_revert", "settings_export", "settings_import",
-    "grid_outage_test", "expand_estimate", "fleet_get", "fleet_set", "fleet_discover", "energybill_get", "energybill_set", "energybill_reading", "energybill_backfill", "energybill_invoice", "forecast_scorecard",
-    "outage_watch_get", "outage_watch_set", "outage_decision", "outage_log_get", "day_history_get", "energy_dash_get", "warranty_set", "voice_set",
+    "grid_outage_test", "expand_estimate", "fleet_get", "fleet_set", "fleet_discover", "inverters_scan", "inverters_probe", "inverters_add", "inverters_edit", "inverters_remove", "inverters_trial", "batteries", "energybill_get", "energybill_set", "energybill_reading", "energybill_backfill", "energybill_invoice", "forecast_scorecard",
+    "outage_watch_get", "outage_watch_set", "outage_decision", "inverter_watch_get", "inverter_watch_decide", "solar_sense_get", "solar_sense_set", "backup_info", "backup_make", "backup_check", "backup_restore", "blackbox_get", "blackbox_action", "records_get", "cloud_get", "cloud_pair", "cloud_unpair", "cloud_update", "outage_log_get", "day_history_get", "energy_dash_get", "warranty_set", "voice_set",
 )
 _SUGGEST_HOUR = 16   # RCE na jutro jest publikowane po południu — wcześniej propozycja bazowała na starych danych
 
@@ -346,19 +347,62 @@ def _register_services(hass: HomeAssistant) -> None:
         rt = _need_runtime(hass)
         res = rt.fleet_get()
         res["compare"] = await rt.fleet_compare(dt_util.now())
+        try:
+            await _require_admin(hass, call)
+            res["connections"] = {i["id"]: rt.inverters.connection(i) for i in res["config"]["inverters"]}      # adresy tylko dla administratora
+        except Unauthorized:
+            pass
         return res
+
+    async def handle_inverters_scan(call):
+        await _require_admin(hass, call)
+        return await _need_runtime(hass).inverters.scan(cloud=bool(call.data.get("cloud")))
+
+    async def handle_inverters_probe(call):
+        await _require_admin(hass, call)
+        return await _need_runtime(hass).inverters.probe(dict(call.data))
+
+    async def handle_inverters_add(call):
+        await _require_admin(hass, call)
+        return await _need_runtime(hass).inverters.add(dict(call.data))
+
+    async def handle_inverters_edit(call):
+        await _require_admin(hass, call)
+        return await _need_runtime(hass).inverters.edit(dict(call.data))
+
+    async def handle_inverters_remove(call):
+        await _require_admin(hass, call)
+        return await _need_runtime(hass).inverters.remove(str(call.data.get("id") or ""))
+
+    async def handle_inverters_trial(call):
+        await _require_admin(hass, call)
+        rt = _need_runtime(hass)
+        try:
+            rt.fleet_trial.set(dict(call.data))
+        except ValueError as err:
+            raise HomeAssistantError(str(err)) from err
+        return {"ok": True}
+
+    async def handle_batteries(call):
+        data = dict(call.data)
+        if data.get("op", "live") not in ("live", "history"):
+            await _require_admin(hass, call)
+        try:
+            return await _need_runtime(hass).batteries.op(data)
+        except ValueError as err:
+            raise HomeAssistantError(str(err)) from err
 
     async def handle_fleet_discover(call):
         await _require_admin(hass, call)
         rt = _need_runtime(hass)
         from .discover import async_fleet_discover
-        return await async_fleet_discover(hass, fleet_mod.sanitize(rt.state.get("fleet")))
+        return await async_fleet_discover(hass, rt.fleet_cfg()[0])
 
     async def handle_fleet_set(call):
         await _require_admin(hass, call)
         rt = _need_runtime(hass)
         cfg = rt.fleet_set(call.data.get("fleet"))
-        rt.log.add("system", f"Zapisano konfigurację floty (klastry: {len(cfg['clusters'])}, falowniki: {len(cfg['inverters'])}, baterie: {len(cfg['batteries'])})", "ok")
+        rt.log.add("system", f"Zapisano konfigurację floty (zestawy: {len(cfg['clusters'])}, falowniki: {len(cfg['inverters'])}, baterie: {len(cfg['batteries'])})", "ok")
         return rt.fleet_get()
 
     async def handle_outage_test(call):
@@ -751,6 +795,125 @@ def _register_services(hass: HomeAssistant) -> None:
         await rt.outage_watch.tick(dt_util.now(), wait=False)
         return rt.outage_watch.view(dt_util.now())
 
+    async def handle_inverter_watch_get(call):
+        await _require_admin(hass, call)
+        return _need_runtime(hass).inv_watch.view()
+
+    async def handle_inverter_watch_decide(call):
+        await _require_admin(hass, call)           # „Przywróć” zapisuje do falownika
+        rt = _need_runtime(hass)
+        restore = call.data.get("restore")
+        if not isinstance(restore, bool):
+            raise HomeAssistantError("restore musi być tak/nie")
+        try:
+            text = await rt.inv_watch.decide(restore)
+        except ValueError as err:
+            raise HomeAssistantError(str(err)) from err
+        return {"text": text, **rt.inv_watch.view()}
+
+    async def handle_solar_get(call):
+        return _need_runtime(hass).solar.view()
+
+    async def handle_solar_set(call):
+        await _require_admin(hass, call)
+        rt = _need_runtime(hass)
+        if _as_bool(call.data.get("reset_map")):
+            rt.solar.reset_map()
+            rt.log.add("mode", "Mapa cieni: nauka od początku", "ok")
+        data = {k: call.data[k] for k in ("radar", "shade_plan", "radar_plan", "tilt", "azimuth") if k in call.data}
+        if data:
+            rt.solar.set_cfg(data)
+            rt._plan_ts = 0.0  # noqa: SLF001
+            rt.log.add("mode", "Mapa cieni i radar chmur: zmieniono ustawienia", "ok")
+            await rt.solar.tick(dt_util.now())
+        return rt.solar.view()
+
+    async def handle_backup_info(call):
+        await _require_admin(hass, call)
+        rt = _need_runtime(hass)
+        return {"parts": rt.backup.parts_view(), "last": rt.state.get("backup_last")}
+
+    def _backup_parts(call) -> list[str]:
+        parts = call.data.get("parts")
+        if not isinstance(parts, list) or not all(isinstance(p, str) for p in parts):
+            raise HomeAssistantError("parts: oczekiwano listy części kopii")
+        return parts
+
+    async def handle_backup_make(call):
+        await _require_admin(hass, call)
+        try:
+            return await _need_runtime(hass).backup.make(_backup_parts(call))
+        except ValueError as err:
+            raise HomeAssistantError(str(err)) from err
+
+    async def handle_backup_check(call):
+        await _require_admin(hass, call)
+        try:
+            return await _need_runtime(hass).backup.check(call.data.get("data"))
+        except ValueError as err:
+            raise HomeAssistantError(str(err)) from err
+
+    async def handle_backup_restore(call):
+        await _require_admin(hass, call)
+        rt = _need_runtime(hass)
+        try:
+            res = await rt.backup.restore(call.data.get("data"), _backup_parts(call))
+        except ValueError as err:
+            raise HomeAssistantError(str(err)) from err
+        if res["reload"]:
+            async def _finish() -> None:
+                await asyncio.sleep(1)             # odpowiedź zdąży dojść do panelu, zanim integracja się przeładuje
+                await rt.backup.finish(res)
+            hass.async_create_task(_finish())
+        return {k: res[k] for k in ("done", "notes", "reload")}
+
+    async def handle_blackbox_get(call):
+        await _require_admin(hass, call)
+        return {"items": _need_runtime(hass).blackbox.view()}
+
+    async def handle_blackbox_action(call):
+        """action: save (zapisz teraz), export (plik dla serwisu), delete."""
+        await _require_admin(hass, call)
+        rt = _need_runtime(hass)
+        act = call.data.get("action")
+        if act == "save":
+            rt.blackbox.trip("manual", "Zapis na żądanie", "Uruchomiony z panelu", manual=True)
+        elif act == "delete":
+            rt.blackbox.delete(call.data.get("id"))
+        elif act == "export":
+            try:
+                return rt.blackbox.export(call.data.get("id"))
+            except ValueError as err:
+                raise HomeAssistantError(str(err)) from err
+        else:
+            raise HomeAssistantError("action: save, export albo delete")
+        return {"items": rt.blackbox.view()}
+
+    async def handle_cloud_get(call):
+        await _require_admin(hass, call)
+        from .cloud import async_get_link
+        return (await async_get_link(hass)).view()
+
+    async def _cloud(call, do):
+        await _require_admin(hass, call)
+        from .cloud import async_get_link
+        try:
+            return await do(await async_get_link(hass))
+        except ValueError as err:
+            raise HomeAssistantError(str(err)) from err
+
+    async def handle_cloud_pair(call):             # na zewnątrz nic nie wychodzi, dopóki ktoś nie wpisze kodu na swoim koncie
+        return await _cloud(call, lambda link: link.pair(call.data.get("url"), call.data.get("name"), call.context.user_id))
+
+    async def handle_cloud_unpair(call):
+        return await _cloud(call, lambda link: link.unpair())
+
+    async def handle_cloud_update(call):
+        return await _cloud(call, lambda link: link.install())
+
+    async def handle_records_get(call):
+        return _need_runtime(hass).records()
+
     async def handle_warranty_set(call):
         await _require_admin(hass, call)
         rt = _need_runtime(hass)
@@ -830,8 +993,8 @@ def _register_services(hass: HomeAssistant) -> None:
     async def handle_control_test(call):
         await _require_admin(hass, call)
         rt = _need_runtime(hass)
-        from .ctltest import run as ctl_run
-        return await ctl_run(rt)
+        from .ctltest import start as ctl_start
+        return await ctl_start(rt)
 
     async def handle_settings_log_get(call):
         await _require_admin(hass, call)
@@ -870,6 +1033,21 @@ def _register_services(hass: HomeAssistant) -> None:
         ("warranty_set", handle_warranty_set, SupportsResponse.OPTIONAL),
         ("voice_set", handle_voice_set, SupportsResponse.OPTIONAL),
         ("outage_decision", handle_outage_decision, SupportsResponse.OPTIONAL),
+        ("solar_sense_get", handle_solar_get, SupportsResponse.ONLY),
+        ("solar_sense_set", handle_solar_set, SupportsResponse.OPTIONAL),
+        ("backup_info", handle_backup_info, SupportsResponse.ONLY),
+        ("backup_make", handle_backup_make, SupportsResponse.ONLY),
+        ("backup_check", handle_backup_check, SupportsResponse.ONLY),
+        ("backup_restore", handle_backup_restore, SupportsResponse.OPTIONAL),
+        ("blackbox_get", handle_blackbox_get, SupportsResponse.ONLY),
+        ("blackbox_action", handle_blackbox_action, SupportsResponse.OPTIONAL),
+        ("records_get", handle_records_get, SupportsResponse.ONLY),
+        ("cloud_get", handle_cloud_get, SupportsResponse.ONLY),
+        ("cloud_pair", handle_cloud_pair, SupportsResponse.OPTIONAL),
+        ("cloud_unpair", handle_cloud_unpair, SupportsResponse.OPTIONAL),
+        ("cloud_update", handle_cloud_update, SupportsResponse.OPTIONAL),
+        ("inverter_watch_get", handle_inverter_watch_get, SupportsResponse.ONLY),
+        ("inverter_watch_decide", handle_inverter_watch_decide, SupportsResponse.OPTIONAL),
         ("energybill_get", handle_energybill_get, SupportsResponse.ONLY),
         ("forecast_scorecard", handle_forecast_scorecard, SupportsResponse.ONLY),
         ("energybill_set", handle_energybill_set, SupportsResponse.ONLY),
@@ -912,6 +1090,13 @@ def _register_services(hass: HomeAssistant) -> None:
         ("fleet_get", handle_fleet_get, SupportsResponse.ONLY),
         ("fleet_set", handle_fleet_set, SupportsResponse.OPTIONAL),
         ("fleet_discover", handle_fleet_discover, SupportsResponse.ONLY),
+        ("inverters_scan", handle_inverters_scan, SupportsResponse.ONLY),
+        ("inverters_probe", handle_inverters_probe, SupportsResponse.ONLY),
+        ("batteries", handle_batteries, SupportsResponse.ONLY),
+        ("inverters_add", handle_inverters_add, SupportsResponse.OPTIONAL),
+        ("inverters_edit", handle_inverters_edit, SupportsResponse.OPTIONAL),
+        ("inverters_remove", handle_inverters_remove, SupportsResponse.OPTIONAL),
+        ("inverters_trial", handle_inverters_trial, SupportsResponse.OPTIONAL),
         ("expand_estimate", handle_expand, SupportsResponse.ONLY),
         ("get_plan", handle_plan, SupportsResponse.ONLY),
         ("diag_store_get_all", handle_diag_get_all, SupportsResponse.ONLY),
@@ -927,6 +1112,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if is_inverter_entry(entry):                 # falownik dodany bezpośrednio (bez ha-solarman)
         return await async_setup_inverter_entry(hass, entry)
     _cleanup_legacy_entities(hass)
+    entry.async_on_unload(flush_stores)          # pierwszy na liście = wykonany ostatni, gdy nic już nie zmienia stanu
 
     coordinator = BmsCoordinator(hass, entry)
     await coordinator.load_forecast.async_load()
@@ -960,10 +1146,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     entry.async_on_unload(coordinator.async_add_listener(runtime.on_coordinator_update))
     entry.async_on_unload(runtime.async_shutdown)
     entry.async_on_unload(runtime.start_settings_log())
+    entry.async_on_unload(runtime.phone_actions.start())
+    entry.async_on_unload(runtime.inv_watch.start())
 
     await _async_register_frontend(hass)
     pge_ws.register(hass, _get_runtime)      # logowanie do PGE i operatora z panelu (websocket, nie usługa)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    entry.async_on_unload(runtime.batteries.shutdown)
+    try:
+        await runtime.batteries.start()
+    except Exception as err:  # noqa: BLE001 — baterie BMS nie mogą zatrzymać EMS
+        _LOGGER.error("EMS baterie BMS (start): %s", err, exc_info=True)
 
     async def tick(now: datetime) -> None:
         optimizer.refresh_preset_prices()      # nowe ceny gotowej taryfy od dnia, w którym zaczynają obowiązywać
@@ -994,6 +1187,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     _register_services(hass)
 
+    try:
+        from .cloud import async_get_link
+        await async_get_link(hass)               # łącznik z chmurą: rusza tylko wtedy, gdy instalację połączono z kontem
+    except Exception as err:  # noqa: BLE001
+        _LOGGER.warning("EMS chmura (start): %s", err)
+
     async def _reload_on_change(hass_: HomeAssistant, changed: ConfigEntry) -> None:
         await hass_.config_entries.async_reload(changed.entry_id)
 
@@ -1018,6 +1217,11 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     if not is_inverter_entry(entry):
         await async_forget_pge(hass)
         await async_forget_osd(hass)
+        try:
+            from .cloud import async_get_link
+            await (await async_get_link(hass)).unpair()
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.debug("EMS chmura: odłączanie: %s", err)
         try:                                                    # zdania Assist bez integracji nie mają czego obsłużyć
             await hass.async_add_executor_job(voice.remove_sentences, voice.sentences_path(hass))
         except Exception as err:  # noqa: BLE001

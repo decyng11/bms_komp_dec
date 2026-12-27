@@ -1,0 +1,53 @@
+ems_map: 1
+brand: Fronius
+label: Fronius Symo/Primo GEN24 Plus i Verto Plus
+models: Symo GEN24 Plus, Primo GEN24 Plus, Verto Plus z baterią BYD/Fronius Reserva i licznikiem Fronius Smart Meter
+connect: {port: 502, slave: 1, span: 6}
+identify: {"H40004 str16": "Fronius"}
+guide:
+  - "Wejdź przeglądarką na adres falownika i zaloguj się jako technik (technician)."
+  - "Komunikacja → Modbus: włącz „Slave as Modbus TCP”, port 502, „Sterowanie falownikiem przez Modbus” (Inverter control via Modbus) włączone."
+  - "Adres licznika (Meter address) zostaw 200, typ modelu SunSpec „int + SF” albo „float” (EMS rozpozna oba)."
+  - "Zarządzanie energią: licznik w punkcie zasilania (feed-in point). Bateria: „Ładowanie z sieci publicznej” dozwolone."
+  - "W Solar.web wyłącz „Asystenta kosztów energii” (Energy Cost Assistant), bo sam zmienia pracę baterii."
+notes:
+  - "Fronius ogranicza moc w procentach mocy baterii, więc ustawiona moc jest zaokrąglana."
+rare: {wcm: S124+2 u16 sf+18, isf: S124+25 s16}
+raw:
+  n: S160+8 u16
+  m1: S160+21 u16 sf+4
+  m2: S160+41 u16 sf+4
+  m3: S160+61 u16 sf+4
+  m4: S160+81 u16 sf+4
+  m5: S160+101 u16 sf+4
+read:
+  soc: S124+8 u16 sf+22
+  min_soc: S124+7 u16 sf+21
+  battery_power: "= first(m5, 0) - first(m4, 0) if n >= 5 else first(m4, 0) - first(m3, 0)"
+  pv_power: "= first(m1, 0) + first(m2, 0) + (first(m3, 0) if n >= 5 or n == 3 else 0)"
+  grid_power: {any: [S203+18@200 s16 sf+22, S213+28@200 f32, S201+18@200 s16 sf+22, S211+28@200 f32]}
+  import_total: {any: [S203+46@200 u32 sf+54 0.001, S213+68@200 f32 0.001, S201+46@200 u32 sf+54 0.001, S211+68@200 f32 0.001]}
+  export_total: {any: [S203+38@200 u32 sf+54 0.001, S213+60@200 f32 0.001, S201+38@200 u32 sf+54 0.001, S211+60@200 f32 0.001]}
+  grid_l1_voltage: {any: [S203+8@200 s16 sf+15, S213+12@200 f32, S201+8@200 s16 sf+15, S211+12@200 f32]}
+  grid_l2_voltage: {any: [S203+9@200 s16 sf+15, S213+14@200 f32]}
+  grid_l3_voltage: {any: [S203+10@200 s16 sf+15, S213+16@200 f32]}
+  grid_l1_power: {any: [S203+19@200 s16 sf+22, S213+30@200 f32]}
+  grid_l2_power: {any: [S203+20@200 s16 sf+22, S213+32@200 f32]}
+  grid_l3_power: {any: [S203+21@200 s16 sf+22, S213+34@200 f32]}
+control:
+  limit: first(wcm, 10000)
+  repeat: 30
+  state: {sm: S124+5 u16, outr: S124+12 s16, inr: S124+13 s16}
+  # StorCtl_Mod: bit 0 włącza InWRte (ładowanie), bit 1 włącza OutWRte (rozładowanie); stawka z wyłączonym bitem nic nie znaczy
+  detect:
+    import: sm >= 2 and outr < 0
+    export: (sm == 1 or sm == 3) and inr < 0
+    block: (sm == 1 or sm == 3) and inr == 0
+    hold: sm >= 2 and outr == 0
+  power: {import: -outr * 10 ** isf * wcm / 100, export: -inr * 10 ** isf * wcm / 100}
+  auto: ["S124+5 = u16 0", "S124+12 = s16 100 * 10 ** -isf", "S124+13 = s16 100 * 10 ** -isf"]
+  import: ["S124+17 = u16 1", "!S124+13 = s16 100 * 10 ** -isf", "!S124+12 = s16 -min(100, 100 * w / wcm) * 10 ** -isf", "!S124+5 = u16 2"]
+  export: ["!S124+12 = s16 100 * 10 ** -isf", "!S124+13 = s16 -min(100, 100 * w / wcm) * 10 ** -isf", "!S124+5 = u16 1"]
+  block: ["!S124+12 = s16 100 * 10 ** -isf", "!S124+13 = s16 0", "!S124+5 = u16 1"]
+  hold: ["!S124+13 = s16 100 * 10 ** -isf", "!S124+12 = s16 0", "!S124+5 = u16 2"]
+sources: [fronius_modbus callifo i redpomodoro (Apache-2.0), evcc fronius-vertoplus (MIT), SunSpec 124/160/203/213]

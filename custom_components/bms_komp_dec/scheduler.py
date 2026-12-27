@@ -28,6 +28,7 @@ from .const import (
 from .reserve import compute_reserve
 from .batteryhold import plan_hold, programs_available, NO_CHARGE
 from .helpers import clean_forecast, find_eid, normalize_price, number_value, state_str, switch_on, wear_cost_per_kwh
+from . import brands
 from . import chargelearn
 from . import tariff_presets
 from .tariff import G12wTariff, get_profile, is_g12w_peak
@@ -1325,7 +1326,7 @@ class ScheduleOptimizer:
         try:
             if not switch_on(self.hass, "battery_hold", False):
                 return
-            if not programs_available(self.hass):
+            if not programs_available(self.hass) and not brands.can_hold(self.hass, self.config):
                 ctx["hold_reason"] = "Wstrzymanie baterii włączone, ale falownik nie ma kompletu programów Time of Use (sprawdź Raport diagnostyczny → Wstrzymanie baterii)."
                 return
             now = ctx["now"]

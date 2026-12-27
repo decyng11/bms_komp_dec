@@ -107,7 +107,7 @@ def suggested(form, key):
 # ---- 1. menu i pierwszy krok
 hass = fresh(); f = flow(hass)
 r = arun(f.async_step_user())
-check("menu: kreator, planer i falownik", r["type"] == "menu" and r["menu_options"] == ["wizard", "bms", "inverter"], r)
+check("menu: kreator, planer i falownik", r["type"] == "menu" and r["menu_options"] == ["wizard", "bms", "brand", "cable", "inverter"], r)
 r = arun(f.async_step_wizard())
 check("krok 1: formularz wyboru połączenia", r["type"] == "form" and r["step_id"] == "wizard" and "connection" in keys(r), r)
 hass = fresh(bms_entry=True)
@@ -118,7 +118,7 @@ check("kreator przy istniejącym planerze: odmowa", r["type"] == "abort" and r["
 hass = fresh(load_after=3)
 f = flow(hass)
 r = arun(f.async_step_wizard({"connection": "direct"}))
-check("krok 2: formularz falownika (wizard_inverter) z podpowiedzią IP", r["type"] == "form" and r["step_id"] == "wizard_inverter" and suggested(r, "host") == "192.168.1.50", r.get("step_id"))
+check("krok 2: wybór marki z podpowiedzią IP", r["type"] == "form" and r["step_id"] == "wizard_brand" and suggested(r, "host") == "192.168.1.50", r.get("step_id"))
 r = arun(f.async_step_wizard_inverter(dict(INV_INPUT)))
 check("po dodaniu falownika kreator przechodzi do dopasowania", r["type"] == "form" and r["step_id"] == "wizard_match", (r["type"], r.get("step_id"), r.get("errors")))
 check("falownik dodany jednym wpisem importu", len(ENV.created) == 1 and ENV.created[0][1] == {"source": "import"} and ENV.created[0][2]["options"]["host"] == "192.168.1.50", ENV.created)

@@ -1,0 +1,52 @@
+ems_map: 1
+brand: Huawei
+label: Huawei SUN2000 z baterią LUNA2000
+models: SUN2000 KTL-L1 i M1/MAP0/MB0 (hybrydowe) z LUNA2000 i licznikiem DDSU666-H lub DTSU666-H, moduł SDongleA-05 (Wi-Fi/LAN)
+connect: {port: 502, slave: 1, wait: 1.5, span: 4}
+identify: {"H30000 str15": "^SUN2000"}
+guide:
+  - "Potrzebny jest moduł SDongleA-05 (WLAN-FE) podłączony do domowej sieci oraz licznik Huawei (Smart Power Sensor). Bez licznika falownik nie poda mocy sieci."
+  - "Zaktualizuj falownik i SDongle do najnowszego oprogramowania (robi to instalator albo aplikacja FusionSolar)."
+  - "Modbus TCP włącza konto instalatora: aplikacja FusionSolar → Ja → Uruchamianie urządzenia → połącz się z falownikiem → zaloguj jako installer → Ustawienia → Konfiguracja komunikacji → Dongle ustawienia parametrów → Modbus TCP → „Włącz (bez ograniczeń)”."
+  - "W tym samym menu sprawdź numer urządzenia Modbus falownika (zwykle 1)."
+  - "W routerze zarezerwuj stały adres IP dla SDongle i wpisz go w EMS."
+notes:
+  - "SDongle przyjmuje jedno połączenie naraz. Wyłącz inne programy, które czytają falownik (np. evcc, inna integracja)."
+  - "EMS włącza w falowniku „Ładowanie z sieci”, gdy pierwszy raz ładuje z sieci. Falownik może zacząć ładować dopiero po kilku–kilkunastu minutach."
+rare: {rated_c: H37046 u32, rated_d: H37048 u32}
+read:
+  soc: H37760 u16 0.1
+  battery_power: H37765 s32 -1
+  grid_power: H37113 s32 -1
+  pv_power: H32064 s32
+  pv_total: H32108 u32 0.01
+  import_total: H37121 s32 0.01
+  export_total: H37119 s32 0.01
+  charge_today: H37784 u32 0.01
+  discharge_today: H37786 u32 0.01
+  battery_voltage: H37763 u16 0.1
+  battery_temperature: H37022 s16 0.1
+  min_soc: H47082 u16 0.1
+  grid_l1_voltage: H37101 s32 0.1
+  grid_l2_voltage: H37103 s32 0.1
+  grid_l3_voltage: H37105 s32 0.1
+  grid_l1_power: H37132 s32 -1
+  grid_l2_power: H37134 s32 -1
+  grid_l3_power: H37136 s32 -1
+  pv1_voltage: H32016 s16 0.1
+  pv1_current: H32017 s16 0.01
+  pv2_voltage: H32018 s16 0.1
+  pv2_current: H32019 s16 0.01
+control:
+  repeat: 60
+  limit: first(rated_c, 10000)
+  state: {cmd: H47100 u16, lim: H47075 u32, dlim: H47077 u32, fcw: H47247 u32, fdw: H47249 u32}
+  keep: {lim: rated_c, dlim: rated_d}
+  detect: {import: cmd == 1, export: cmd == 2, block: lim < 100, hold: dlim < 100}
+  power: {import: fcw, export: fdw}
+  auto: ["6 47100 = u16 0", "47075 = u32 lim_keep ; lim >= 0", "47077 = u32 dlim_keep ; dlim >= 0"]
+  import: ["47075 = u32 lim_keep ; lim >= 0", "6 47087 = u16 1", "47247 = u32 min(w, first(rated_c, w))", "6 47246 = u16 0", "6 47083 = u16 5", "!6 47100 = u16 1"]
+  export: ["47077 = u32 dlim_keep ; dlim >= 0", "47249 = u32 min(w, first(rated_d, w))", "6 47246 = u16 0", "6 47083 = u16 5", "!6 47100 = u16 2"]
+  block: ["6 47100 = u16 0", "47077 = u32 dlim_keep ; dlim >= 0", "47075 = u32 0"]
+  hold: ["6 47100 = u16 0", "47075 = u32 lim_keep ; lim >= 0", "47077 = u32 0"]
+sources: [evcc huawei-sun2000-hybrid (MIT), huawei-solar-lib (nazwy rejestrów)]

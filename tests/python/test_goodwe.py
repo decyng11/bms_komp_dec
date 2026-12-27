@@ -37,7 +37,7 @@ async def main():
     st = rt._steps("wlacz_ladowanie_siec")
     check("ładowanie z sieci: import_ac, potem moc 6000 W", st[-2:] == [("select", "select.goodwe_ems_mode", "import_ac"), ("number", "number.goodwe_ems_power_limit", 6000)], st)
     st = rt._steps("zablokuj_ladowanie")
-    check("blokada PV: discharge_pv, moc przycięta do zakresu encji (10000)", st[-2:] == [("select", "select.goodwe_ems_mode", "discharge_pv"), ("number", "number.goodwe_ems_power_limit", 10000)], st)
+    check("blokada PV: moc 0 przed trybem discharge_pv (inaczej GoodWe oddawałby z baterii do sieci)", st[-2:] == [("number", "number.goodwe_ems_power_limit", 0), ("select", "select.goodwe_ems_mode", "discharge_pv")], st)
     check("eksport PV z blokadą: jak blokada", rt._steps("eksport_pv_blokada") == rt._steps("zablokuj_ladowanie"))
     for k in ("nadwyzka_9700w", "przywroc_ladowanie", "odblokuj_ladowanie", "wylacz_ladowanie_siec"):
         check(f"{k}: auto", rt._steps(k) == [("select", "select.goodwe_ems_mode", "auto")], rt._steps(k))

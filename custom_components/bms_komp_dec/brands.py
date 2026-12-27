@@ -17,11 +17,15 @@ GoodWe (serie ET/EH i pokrewne, oficjalna integracja HA „goodwe” albo wersja
   • praca normalna → Auto (samokonsumpcja),
   • ładowanie z sieci → Import AC (ładowanie baterii z sieci z wysokim priorytetem), moc = moc ładowania,
   • sprzedaż z baterii → Export AC (sprzedaż do sieci z mocą EMS power, PV ma pierwszeństwo, bateria pokrywa braki),
-  • blokada ładowania z PV → Discharge PV (bateria tylko oddaje, nadwyżka PV nie ładuje jej).
+  • blokada ładowania z PV → Discharge PV z mocą 0 (bateria stoi, PV idzie do domu i sieci). W tym trybie „EMS power” to moc, z którą
+    bateria ODDAJE energię, więc każda większa wartość sprzedawałaby z baterii; dlatego moc idzie przed trybem.
 Tryby EMS wymagają nowszego oprogramowania falownika; na starszym nie ma ich na liście opcji i EMS zgłosi to w teście.
 
-Sterowanie Sofarem i GoodWe NIE było sprawdzone na prawdziwym falowniku. Dlatego dopóki włączony jest
-switch.bms_brand_test_mode (domyślnie włączony), komendy dla Sofara trafiają tylko do dziennika jako
+Falowniki opisane mapą (direct/maps.py: Huawei, Sungrow, Sigenergy, FoxESS, SolaX, Growatt, SolarEdge, Fronius, Kostal, SMA, Solis i inne):
+te same cztery tryby co GoodWe, a na rejestry danej marki zamienia je mapa. Tu najpierw idzie moc, potem tryb.
+
+Sterowanie Sofarem, GoodWe i falownikami z map NIE było sprawdzone na prawdziwym falowniku. Dlatego dopóki włączony jest
+switch.bms_brand_test_mode (domyślnie włączony), komendy dla tych marek trafiają tylko do dziennika jako
 „ustawiłbym …” i niczego nie zapisują.
 """
 from __future__ import annotations
@@ -32,14 +36,15 @@ from typing import Any
 from homeassistant.core import HomeAssistant
 
 from . import inverter_ctl as ictl
-from .helpers import number_value, state_float, state_str
+from .helpers import number_value, own_entity_ids, state_float, state_str
 
 DEYE = "deye"
 SOFAR_G3 = "sofar_g3"
 SOFAR_HYBRID = "sofar_hybrid"
 GOODWE = "goodwe"
+MAPPED = "map"
 LABELS = {DEYE: "Deye (i zgodne)", SOFAR_G3: "Sofar G3 (tryb pasywny)", SOFAR_HYBRID: "Sofar hybrydowy (Work Mode)",
-          GOODWE: "GoodWe (tryby EMS)"}
+          GOODWE: "GoodWe (tryby EMS)", MAPPED: "falownik innej marki (tryby EMS)"}
 
 # rola → (domena, końcówki nazwy encji)
 ROLES: dict[str, dict[str, tuple[str, tuple[str, ...]]]] = {
@@ -52,6 +57,10 @@ ROLES: dict[str, dict[str, tuple[str, tuple[str, ...]]]] = {
     GOODWE: {
         "mode": ("select", ("ems_mode",)),
         "power": ("number", ("ems_power_limit", "ems_power", "ems_power_set", "ems_power_setting")),
+    },
+    MAPPED: {
+        "mode": ("select", ("ems_mode",)),
+        "power": ("number", ("ems_power_limit",)),
     },
     SOFAR_HYBRID: {
         "mode": ("select", ("work_mode",)),
@@ -72,6 +81,7 @@ OPTIONS = {
     "import_ac": ("Import AC", "Charge Battery"),      # gdy firmware nie ma Import AC: wymuszone ładowanie (PV, brakującą część z sieci)
     "export_ac": ("Export AC",),
     "discharge_pv": ("Discharge PV",),
+    "hold": ("No Discharge",),                        # wstrzymanie baterii, tylko falowniki z map
 }
 _CACHE: dict[int, tuple[float, str]] = {}
 _CACHE_S = 60.0
@@ -86,6 +96,24 @@ def _opts(hass: HomeAssistant, eid: str | None) -> list[str]:
     return [_norm(o) for o in (ictl.options_of(hass, eid) or [])] if eid else []
 
 
+def brand_of(hass: HomeAssistant, eid: str | None) -> str | None:
+    """Marka po opcjach jednej encji trybu pracy; None, gdy nic z nich nie wynika."""
+    o = set(_opts(hass, eid))
+    if not o:
+        return None
+    if _is_mapped(hass, eid):
+        return MAPPED
+    if "import ac" in o or "export ac" in o or ("battery standby" in o and "auto" in o):
+        return GOODWE
+    if "passive" in o and "self use" in o:
+        return SOFAR_G3
+    if "auto" in o and ("timed" in o or "passive" in o):
+        return SOFAR_HYBRID
+    if any(x in o for x in ("zero export to load", "export first", "selling first", "zero export to ct")):
+        return DEYE
+    return None
+
+
 def detect(hass: HomeAssistant, cfg: dict[str, Any]) -> str:
     """Marka po opcjach encji trybu pracy (z konfiguracji albo wykrytej)."""
     key = id(hass)
@@ -96,28 +124,30 @@ def detect(hass: HomeAssistant, cfg: dict[str, Any]) -> str:
     brand = DEYE
     cands = [ictl.resolve(hass, cfg, "work_mode")]
     try:
-        cands += [e for e in hass.states.async_entity_ids("select")
+        cands += [e for e in own_entity_ids(hass, "select")
                   if e.endswith("_storage_control_mode") or e.endswith("_work_mode") or e.endswith("_ems_mode")]
     except Exception:  # noqa: BLE001
         pass
     for eid in dict.fromkeys(cands):
-        o = set(_opts(hass, eid))
-        if not o:
-            continue
-        if "import ac" in o or "export ac" in o or ("battery standby" in o and "auto" in o):
-            brand = GOODWE
-            break
-        if "passive" in o and "self use" in o:
-            brand = SOFAR_G3
-            break
-        if "auto" in o and ("timed" in o or "passive" in o):
-            brand = SOFAR_HYBRID
-            break
-        if any(x in o for x in ("zero export to load", "export first", "selling first", "zero export to ct")):
-            brand = DEYE
+        if (found := brand_of(hass, eid)) is not None:
+            brand = found
             break
     _CACHE[key] = (now, brand)
     return brand
+
+
+def _is_mapped(hass: HomeAssistant, eid: str | None) -> bool:
+    st = hass.states.get(eid) if eid else None
+    return st is not None and (st.attributes or {}).get("ems_control") == "map"
+
+
+def label(hass: HomeAssistant, cfg: dict[str, Any], brand: str) -> str:
+    """Nazwa marki dla użytkownika; przy falowniku z mapy podaje ją sama encja trybu."""
+    if brand == MAPPED:
+        st = hass.states.get(role_eid(hass, cfg, brand, "mode") or "")
+        if st is not None and (name := (st.attributes or {}).get("inverter_label")):
+            return str(name)
+    return LABELS.get(brand, brand)
 
 
 def reset_cache() -> None:
@@ -141,7 +171,7 @@ def role_eid(hass: HomeAssistant, cfg: dict[str, Any], brand: str, role: str) ->
         if hass.states.get(guess) is not None:
             return guess
     try:
-        for eid in hass.states.async_entity_ids(dom):
+        for eid in own_entity_ids(hass, dom):
             obj = eid.partition(".")[2]
             if any(obj == t or obj.endswith("_" + t) for t in tails):
                 return eid
@@ -214,7 +244,7 @@ def steps(hass: HomeAssistant, cfg: dict[str, Any], brand: str, key: str, *, sel
     def clamp(role: str, v: float) -> float:
         return _num(ictl.clamp_to_entity(hass, r[role], v))
 
-    if brand == GOODWE:
+    if brand in (GOODWE, MAPPED):
         need("mode", "power")
         normal = lambda: [("select", r["mode"], opt("auto"))]  # noqa: E731
 
@@ -225,15 +255,22 @@ def steps(hass: HomeAssistant, cfg: dict[str, Any], brand: str, key: str, *, sel
             return [("select", eid, g)] if eid and g and _norm(state_str(hass, eid) or "") != "general" else []
 
         def ems(kind: str, w: float) -> list[tuple[str, str, Any]]:
+            if brand == MAPPED:                  # moc jest pamiętana w EMS i wchodzi razem z trybem
+                return [("number", r["power"], clamp("power", w)), ("select", r["mode"], opt(kind))]
             # najpierw tryb pracy i tryb EMS, potem moc (po zmianie trybu falownik przyjmuje nową moc)
             return general() + [("select", r["mode"], opt(kind)), ("number", r["power"], clamp("power", w))]
+
+        def block() -> list[tuple[str, str, Any]]:
+            if brand == MAPPED:                  # moc nie ma tu znaczenia: mapa każdej marki sama ustawia bezpieczne wartości
+                return [("select", r["mode"], opt("discharge_pv"))]
+            return general() + [("number", r["power"], 0), ("select", r["mode"], opt("discharge_pv"))]
 
         table = {
             "sprzedaz_6000w": lambda: ems("export_ac", sell_w),
             "nadwyzka_9700w": normal,
-            "eksport_pv_blokada": lambda: ems("discharge_pv", discharge_w),
+            "eksport_pv_blokada": block,
             "przywroc_ladowanie": normal,
-            "zablokuj_ladowanie": lambda: ems("discharge_pv", discharge_w),
+            "zablokuj_ladowanie": block,
             "odblokuj_ladowanie": normal,
             "wlacz_ladowanie_siec": lambda: ems("import_ac", charge_w),
             "wylacz_ladowanie_siec": normal,
@@ -302,7 +339,7 @@ def state(hass: HomeAssistant, cfg: dict[str, Any], brand: str) -> dict[str, Any
     r = {role: role_eid(hass, cfg, brand, role) for role in ROLES[brand]}
     mode = state_str(hass, r.get("mode")) if r.get("mode") else None
     out = {"selling": False, "grid_charging": False, "pv_blocked": False, "charge_current": None, "mode": mode}
-    if brand == GOODWE:
+    if brand in (GOODWE, MAPPED):
         pw = _f(hass, r.get("power")) or 0
         out["selling"] = _mode_is(hass, r.get("mode"), "export_ac") and pw > 0
         out["grid_charging"] = _mode_is(hass, r.get("mode"), "import_ac") and pw > 0
@@ -328,7 +365,7 @@ def state(hass: HomeAssistant, cfg: dict[str, Any], brand: str) -> dict[str, Any
 
 def state_known(hass: HomeAssistant, cfg: dict[str, Any], brand: str, slot: str) -> bool:
     """Czy encje, z których state() czyta „slot” ("grid" / "sale" / "pv"), mają teraz odczyt."""
-    if brand == GOODWE:
+    if brand in (GOODWE, MAPPED):
         roles = ("mode",) if slot == "pv" else ("mode", "power")
     elif brand == SOFAR_G3:
         roles = ("mode", "bat_min", "bat_max")
@@ -351,6 +388,31 @@ def powers(hass: HomeAssistant, cfg: dict[str, Any]) -> tuple[float, float, floa
     return float(sell), chg, dis
 
 
+def map_mode(hass: HomeAssistant, cfg: dict[str, Any]) -> tuple[str, str | None] | None:
+    """(encja trybu, bieżący tryb) falownika z mapy albo None, gdy to inny falownik."""
+    if detect(hass, cfg) != MAPPED:
+        return None
+    eid = role_eid(hass, cfg, MAPPED, "mode")
+    return (eid, state_str(hass, eid)) if eid else None
+
+
+def map_attr(hass: HomeAssistant, eid: str, name: str) -> Any:
+    st = hass.states.get(eid)
+    return (st.attributes or {}).get(name) if st is not None else None
+
+
+def can_hold(hass: HomeAssistant, cfg: dict[str, Any]) -> bool:
+    """Czy falownik z mapy umie wstrzymać baterię (tryb „No Discharge”)."""
+    m = map_mode(hass, cfg)
+    return m is not None and pick(hass, m[0], "hold") is not None
+
+
+def charge_power_w(hass: HomeAssistant, cfg: dict[str, Any]) -> float:
+    """Moc ładowania z sieci [W] dla falownika bez prądu ładowania: maksimum z konfiguracji, a gdy ustawiono „Moc ładowania z sieci”, to ona."""
+    chg, cap_kw = powers(hass, cfg if isinstance(cfg, dict) else {})[1], number_value(hass, "grid_charge_power_kw", 0.0)
+    return min(chg, cap_kw * 1000.0) if cap_kw and cap_kw > 0 else chg
+
+
 def goodwe_export_limit(hass: HomeAssistant, cfg: dict[str, Any]) -> tuple[str, float] | None:
     """(encja, wartość W) limitu eksportu do sieci w GoodWe (number „grid export limit”), jeśli integracja go udostępnia."""
     mode = role_eid(hass, cfg, GOODWE, "mode")
@@ -358,7 +420,7 @@ def goodwe_export_limit(hass: HomeAssistant, cfg: dict[str, Any]) -> tuple[str, 
     tails = ("grid_export_limit", "export_limit")
     cands = [f"number.{prefix}_{t}" if prefix else f"number.{t}" for t in tails]
     try:
-        cands += [e for e in hass.states.async_entity_ids("number") if any(e.partition(".")[2].endswith(t) for t in tails)]
+        cands += [e for e in own_entity_ids(hass, "number") if any(e.partition(".")[2].endswith(t) for t in tails)]
     except Exception:  # noqa: BLE001
         pass
     for eid in cands:

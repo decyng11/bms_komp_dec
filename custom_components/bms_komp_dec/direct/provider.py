@@ -54,6 +54,10 @@ class ConfigurationProvider:
         return self._options.get(CONF_TRANSPORT, DEFAULT_[CONF_TRANSPORT])
 
     @cached_property
+    def baud(self) -> int:
+        return int(self._options.get(CONF_BAUD, DEFAULT_[CONF_BAUD]))
+
+    @cached_property
     def filename(self) -> str:
         return self._options.get(CONF_LOOKUP_FILE, DEFAULT_[CONF_LOOKUP_FILE])
 
@@ -96,6 +100,8 @@ class EndPointProvider:
 
     async def discover(self):
         """Odczytuje z rozgłoszenia UDP numer seryjny, MAC i adres loggera. Nie zmienia żadnych jego ustawień."""
+        if self.transport == "serial":      # kabel USB-RS485: loggera nie ma w ogóle
+            return
         try:
             # nazwa hosta → adres przez DNS w wątku roboczym (nie blokuje pętli zdarzeń HA)
             ip = await async_execute(lambda: getipaddress(self.host))

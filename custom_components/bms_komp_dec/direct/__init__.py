@@ -32,7 +32,11 @@ async def async_setup_inverter_entry(hass: HomeAssistant, entry: ConfigEntry) ->
     from .coordinator import Coordinator
 
     coordinator = Coordinator(hass, entry)
-    entry.runtime_data = await coordinator.init()
+    try:
+        entry.runtime_data = await coordinator.init()
+    except BaseException:
+        await coordinator.device.shutdown()     # zwalnia port kabla / połączenie loggera przed ponowną próbą HA
+        raise
     entry.async_on_unload(coordinator.async_shutdown)
     await hass.config_entries.async_forward_entry_setups(entry, DIRECT_PLATFORMS)
 

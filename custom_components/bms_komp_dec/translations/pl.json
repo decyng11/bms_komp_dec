@@ -7,7 +7,9 @@
         "menu_options": {
           "wizard": "Kreator: falownik + planer w jednym (zalecane)",
           "bms": "Planer EMS (steruje falownikiem przez jego encje)",
-          "inverter": "Falownik połączony bezpośrednio (eksperymentalne, bez ha-solarman)"
+          "inverter": "Falownik przez Wi-Fi: ustawienia ręczne",
+          "cable": "Falownik przez kabel USB-RS485",
+          "brand": "Falownik przez Wi-Fi: wybierz markę"
         }
       },
       "bms": {
@@ -272,6 +274,144 @@
       "wizard_wait": {
         "title": "Falownik jeszcze nie odpowiada",
         "description": "Falownik jest dodany i połączony, ale nie zwrócił jeszcze pierwszych odczytów (bateria, PV, sieć, dom). To normalne przez pierwsze kilkadziesiąt sekund. Kliknij „Zatwierdź”, żeby sprawdzić ponownie. Nic nie zostanie dodane drugi raz."
+      },
+      "cable": {
+        "title": "Falownik przez kabel USB-RS485",
+        "description": "Kabel łączy gniazdo RS485 (Modbus) falownika Deye z portem USB serwera. Prędkość i numer Modbus EMS wykryje sam. {ports}\n\nWtyczka RJ45 w Deye: styk 1 = B, styk 2 = A, styk 3 = masa. Nie wkładaj wtyczki do gniazda BMS baterii.\n\nJeśli ten falownik jest już dodany przez Wi-Fi, nie dodawaj go drugi raz: otwórz jego „Konfiguruj” i wybierz kabel.",
+        "data": {
+          "name": "Nazwa",
+          "host": "Port kabla",
+          "baud": "Prędkość",
+          "lookup_file": "Profil falownika",
+          "allow_write": "Zezwól na zapis do falownika"
+        },
+        "data_description": {
+          "host": "Wybierz kabel z listy. Nazwa z /dev/serial/by-id nie zmienia się po restarcie.",
+          "baud": "Zostaw „Wykryj”. Deye fabrycznie używa 9600.",
+          "allow_write": "Gdy wyłączone, integracja tylko czyta."
+        },
+        "sections": {
+          "additional_options": {
+            "name": "Opcje dodatkowe",
+            "description": "Zmieniaj tylko, jeśli profil tego wymaga (liczba wejść MPPT, faz, pakietów baterii…).",
+            "data": {
+              "mod": "Wariant profilu (mod)",
+              "mppt": "Liczba wejść MPPT",
+              "phase": "Liczba faz",
+              "pack": "Liczba pakietów baterii (-1 = wykryj)",
+              "battery_nominal_voltage": "Napięcie nominalne baterii (V)",
+              "battery_life_cycle_rating": "Żywotność baterii (liczba cykli)",
+              "mb_slave_id": "Adres Modbus (slave ID)"
+            }
+          }
+        }
+      },
+      "wizard_cable": {
+        "title": "Falownik przez kabel USB-RS485",
+        "description": "Kabel łączy gniazdo RS485 (Modbus) falownika Deye z portem USB serwera. Prędkość i numer Modbus EMS wykryje sam. {ports}\n\nWtyczka RJ45 w Deye: styk 1 = B, styk 2 = A, styk 3 = masa. Nie wkładaj wtyczki do gniazda BMS baterii.\n\nJeśli ten falownik jest już dodany przez Wi-Fi, nie dodawaj go drugi raz: otwórz jego „Konfiguruj” i wybierz kabel.",
+        "data": {
+          "name": "Nazwa",
+          "host": "Port kabla",
+          "baud": "Prędkość",
+          "lookup_file": "Profil falownika",
+          "allow_write": "Zezwól na zapis do falownika"
+        },
+        "data_description": {
+          "host": "Wybierz kabel z listy. Nazwa z /dev/serial/by-id nie zmienia się po restarcie.",
+          "baud": "Zostaw „Wykryj”. Deye fabrycznie używa 9600.",
+          "allow_write": "Gdy wyłączone, integracja tylko czyta."
+        },
+        "sections": {
+          "additional_options": {
+            "name": "Opcje dodatkowe",
+            "description": "Zmieniaj tylko, jeśli profil tego wymaga (liczba wejść MPPT, faz, pakietów baterii…).",
+            "data": {
+              "mod": "Wariant profilu (mod)",
+              "mppt": "Liczba wejść MPPT",
+              "phase": "Liczba faz",
+              "pack": "Liczba pakietów baterii (-1 = wykryj)",
+              "battery_nominal_voltage": "Napięcie nominalne baterii (V)",
+              "battery_life_cycle_rating": "Żywotność baterii (liczba cykli)",
+              "mb_slave_id": "Adres Modbus (slave ID)"
+            }
+          }
+        }
+      },
+      "brand": {
+        "title": "Falownik przez Wi-Fi",
+        "description": "Wybierz markę falownika albo zostaw „Rozpoznaj sam” i podaj jego adres IP z routera. Rozpoznawanie tylko czyta, niczego w falowniku nie zmienia.",
+        "data": {
+          "brand": "Marka",
+          "host": "Adres IP falownika lub modułu Wi-Fi"
+        }
+      },
+      "found": {
+        "title": "{brand}",
+        "description": "{guide}\n\nPort, rodzaj połączenia i numer urządzenia są już wpisane. Zapis do falownika jest wyłączony, dopóki sam go nie włączysz.",
+        "data": {
+          "name": "Nazwa",
+          "host": "Adres IP loggera lub nazwa hosta",
+          "port": "Port",
+          "transport": "Transport",
+          "lookup_file": "Profil falownika",
+          "allow_write": "Zezwól na zapis do falownika"
+        },
+        "data_description": {
+          "allow_write": "Gdy wyłączone, integracja tylko czyta. Włącz, aby encje number / select / switch / time mogły zapisywać do rejestrów falownika."
+        },
+        "sections": {
+          "additional_options": {
+            "name": "Opcje dodatkowe",
+            "description": "Zmieniaj tylko, jeśli profil tego wymaga (liczba wejść MPPT, faz, pakietów baterii…).",
+            "data": {
+              "mod": "Wariant profilu (mod)",
+              "mppt": "Liczba wejść MPPT",
+              "phase": "Liczba faz",
+              "pack": "Liczba pakietów baterii (-1 = wykryj)",
+              "battery_nominal_voltage": "Napięcie nominalne baterii (V)",
+              "battery_life_cycle_rating": "Żywotność baterii (liczba cykli)",
+              "mb_slave_id": "Adres Modbus (slave ID)"
+            }
+          }
+        }
+      },
+      "wizard_brand": {
+        "title": "Falownik przez Wi-Fi",
+        "description": "Wybierz markę falownika albo zostaw „Rozpoznaj sam” i podaj jego adres IP z routera. Rozpoznawanie tylko czyta, niczego w falowniku nie zmienia.",
+        "data": {
+          "brand": "Marka",
+          "host": "Adres IP falownika lub modułu Wi-Fi"
+        }
+      },
+      "wizard_found": {
+        "title": "{brand}",
+        "description": "{guide}\n\nPort, rodzaj połączenia i numer urządzenia są już wpisane. Zapis do falownika jest wyłączony, dopóki sam go nie włączysz.",
+        "data": {
+          "name": "Nazwa",
+          "host": "Adres IP loggera lub nazwa hosta",
+          "port": "Port",
+          "transport": "Transport",
+          "lookup_file": "Profil falownika",
+          "allow_write": "Zezwól na zapis do falownika"
+        },
+        "data_description": {
+          "allow_write": "Gdy wyłączone, integracja tylko czyta. Włącz, aby encje number / select / switch / time mogły zapisywać do rejestrów falownika."
+        },
+        "sections": {
+          "additional_options": {
+            "name": "Opcje dodatkowe",
+            "description": "Zmieniaj tylko, jeśli profil tego wymaga (liczba wejść MPPT, faz, pakietów baterii…).",
+            "data": {
+              "mod": "Wariant profilu (mod)",
+              "mppt": "Liczba wejść MPPT",
+              "phase": "Liczba faz",
+              "pack": "Liczba pakietów baterii (-1 = wykryj)",
+              "battery_nominal_voltage": "Napięcie nominalne baterii (V)",
+              "battery_life_cycle_rating": "Żywotność baterii (liczba cykli)",
+              "mb_slave_id": "Adres Modbus (slave ID)"
+            }
+          }
+        }
       }
     },
     "abort": {
@@ -294,7 +434,14 @@
       "core_missing": "Brakuje głównych encji (SOC, moc PV, zużycia, baterii, sieci). Wybierz je w formularzu.",
       "entities_missing": "Wybrane encje nie istnieją w Home Assistant: {problems}",
       "wrong_type": "Encje mają zły typ lub jednostkę: {problems}",
-      "no_data": "Falownik nadal nie zwraca danych. Sprawdź adres IP loggera i port, poczekaj chwilę i zatwierdź ponownie."
+      "no_data": "Falownik nadal nie zwraca danych. Sprawdź adres IP loggera i port, poczekaj chwilę i zatwierdź ponownie.",
+      "port_missing": "Nie ma takiego portu. Sprawdź, czy kabel jest włożony i widoczny w systemie.",
+      "port_denied": "Brak uprawnień do portu kabla.",
+      "port_busy": "Port kabla jest zajęty przez inny program.",
+      "port_failed": "To urządzenie nie działa jako port szeregowy.",
+      "port_in_use": "Ten kabel jest już używany przez inny falownik w EMS.",
+      "no_reply": "Falownik nie odpowiada na kablu. Sprawdź gniazdo RS485, zamień przewody A i B oraz upewnij się, że w menu Deye numer Modbus SN to 1, a nie 0.",
+      "not_recognized": "Pod tym adresem nie rozpoznałem falownika. Sprawdź adres i to, czy Modbus TCP jest włączony, albo wybierz markę z listy: zobaczysz instrukcję krok po kroku."
     }
   },
   "options": {
@@ -394,6 +541,44 @@
             }
           }
         }
+      },
+      "connection": {
+        "title": "Połączenie z falownikiem",
+        "description": "Zmiana sposobu połączenia nie usuwa encji ani historii.",
+        "menu_options": {
+          "inverter": "Wi-Fi / sieć (logger Solarman, Modbus TCP)",
+          "cable": "Kabel USB-RS485"
+        }
+      },
+      "cable": {
+        "title": "Falownik przez kabel USB-RS485",
+        "description": "Kabel łączy gniazdo RS485 (Modbus) falownika Deye z portem USB serwera. Prędkość i numer Modbus EMS wykryje sam. {ports}\n\nWtyczka RJ45 w Deye: styk 1 = B, styk 2 = A, styk 3 = masa. Nie wkładaj wtyczki do gniazda BMS baterii.\n\nJeśli ten falownik jest już dodany przez Wi-Fi, nie dodawaj go drugi raz: otwórz jego „Konfiguruj” i wybierz kabel.",
+        "data": {
+          "host": "Port kabla",
+          "baud": "Prędkość",
+          "lookup_file": "Profil falownika",
+          "allow_write": "Zezwól na zapis do falownika"
+        },
+        "data_description": {
+          "host": "Wybierz kabel z listy. Nazwa z /dev/serial/by-id nie zmienia się po restarcie.",
+          "baud": "Zostaw „Wykryj”. Deye fabrycznie używa 9600.",
+          "allow_write": "Gdy wyłączone, integracja tylko czyta."
+        },
+        "sections": {
+          "additional_options": {
+            "name": "Opcje dodatkowe",
+            "description": "Zmieniaj tylko, jeśli profil tego wymaga (liczba wejść MPPT, faz, pakietów baterii…).",
+            "data": {
+              "mod": "Wariant profilu (mod)",
+              "mppt": "Liczba wejść MPPT",
+              "phase": "Liczba faz",
+              "pack": "Liczba pakietów baterii (-1 = wykryj)",
+              "battery_nominal_voltage": "Napięcie nominalne baterii (V)",
+              "battery_life_cycle_rating": "Żywotność baterii (liczba cykli)",
+              "mb_slave_id": "Adres Modbus (slave ID)"
+            }
+          }
+        }
       }
     },
     "error": {
@@ -409,7 +594,14 @@
       "core_missing": "Brakuje głównych encji (SOC, moc PV, zużycia, baterii, sieci). Wybierz je w formularzu.",
       "entities_missing": "Wybrane encje nie istnieją w Home Assistant: {problems}",
       "wrong_type": "Encje mają zły typ lub jednostkę: {problems}",
-      "no_data": "Falownik nadal nie zwraca danych. Sprawdź adres IP loggera i port, poczekaj chwilę i zatwierdź ponownie."
+      "no_data": "Falownik nadal nie zwraca danych. Sprawdź adres IP loggera i port, poczekaj chwilę i zatwierdź ponownie.",
+      "port_missing": "Nie ma takiego portu. Sprawdź, czy kabel jest włożony i widoczny w systemie.",
+      "port_denied": "Brak uprawnień do portu kabla.",
+      "port_busy": "Port kabla jest zajęty przez inny program.",
+      "port_failed": "To urządzenie nie działa jako port szeregowy.",
+      "port_in_use": "Ten kabel jest już używany przez inny falownik w EMS.",
+      "no_reply": "Falownik nie odpowiada na kablu. Sprawdź gniazdo RS485, zamień przewody A i B oraz upewnij się, że w menu Deye numer Modbus SN to 1, a nie 0.",
+      "not_recognized": "Pod tym adresem nie rozpoznałem falownika. Sprawdź adres i to, czy Modbus TCP jest włączony, albo wybierz markę z listy: zobaczysz instrukcję krok po kroku."
     }
   },
   "selector": {
@@ -417,7 +609,8 @@
       "options": {
         "tcp": "Solarman V5 (TCP)",
         "modbus_tcp": "Modbus TCP",
-        "modbus_rtu": "Modbus RTU przez TCP"
+        "modbus_rtu": "Modbus RTU przez TCP",
+        "goodwe_udp": "GoodWe Wi-Fi (UDP 8899)"
       }
     },
     "tariff_mode": {
@@ -430,7 +623,8 @@
     "wizard_connection": {
       "options": {
         "direct": "Połączenie bezpośrednie z loggerem Solarman (kreator doda falownik)",
-        "solarman": "Mam już falownik w integracji ha-solarman (użyj jej encji)"
+        "solarman": "Mam już falownik w integracji ha-solarman (użyj jej encji)",
+        "cable": "Kabel USB-RS485 do gniazda RS485 falownika"
       }
     },
     "tariff_preset": {
@@ -469,6 +663,18 @@
       "options": {
         "preset": "Ceny z gotowej taryfy (dynamiczne i sprzedaż RCE z PSE, bez encji)",
         "entity": "Ceny z moich encji (z gotowej taryfy tylko godziny stref)"
+      }
+    },
+    "baud": {
+      "options": {
+        "auto": "Wykryj",
+        "9600": "9600 b/s",
+        "19200": "19200 b/s",
+        "38400": "38400 b/s",
+        "57600": "57600 b/s",
+        "115200": "115200 b/s",
+        "4800": "4800 b/s",
+        "2400": "2400 b/s"
       }
     }
   },

@@ -37,6 +37,10 @@ async def _async_setup_bms_entry(hass, entry, async_add_entities):
     entities.append(BmsLoadForecastSensor(coordinator))
     entities.extend(BmsRuntimeSensor(coordinator, k, n, u, i) for k, n, u, i in RUNTIME_SENSORS)
     async_add_entities(entities)
+    rt = getattr(coordinator, "runtime", None)
+    if rt is not None:
+        from .bmsbat.entities import build_sensors
+        rt.batteries.attach("sensor", build_sensors, async_add_entities)
 
 
 def _r3(v):
@@ -142,7 +146,7 @@ class BmsRuntimeSensor(BmsBaseEntity, SensorEntity):
         "price_buy_tomorrow_state", "price_buy_tomorrow_note", "prices_buy_tomorrow_est", "price_buy_tomorrow_est_note",
         "pv_forecast_source", "pv_hourly_today", "pv_hourly_tomorrow", "pv_daily", "pv_sources", "pv_fallback", "assumptions",
         "prices_today", "prices_tomorrow", "rce_today", "rce_tomorrow",
-        "devices", "power_total", "advice", "godziny", "accuracy", "table", "yesterday", "pause", "quick", "overrides", "week_rules", "soc_history", "why", "control_test", "issues", "reviews", "outage", "voice", "warranty", "charge_learn",
+        "devices", "inverters", "sets", "totals", "alerts", "power_total", "advice", "godziny", "accuracy", "table", "yesterday", "pause", "quick", "overrides", "week_rules", "soc_history", "why", "control_test", "issues", "reviews", "outage", "inverter_changes", "voice", "warranty", "charge_learn",
     })
 
     def __init__(self, coordinator, key, name, unit, icon):
@@ -208,6 +212,8 @@ class BmsRuntimeSensor(BmsBaseEntity, SensorEntity):
             return len(st.get("alarms_active") or {}) + (1 if st.get("low_soc_active") else 0)
         if self._key == "devices":
             return len(rt.devices.devices)
+        if self._key == "inverters":
+            return rt.fleet_live()["count"]
         if self._key == "home_advice":
             adv = rt.home_advice()
             return None if adv is None else sum(1 for i in adv["items"] if i["state"] == "now")
@@ -430,6 +436,7 @@ class BmsRuntimeSensor(BmsBaseEntity, SensorEntity):
                 "fault_note": FAULT_NOTE,
                 "vacation_since": st.get("vacation_since"),
                 "outage": rt.outage_watch.banner(dt_util.now()),
+                "inverter_changes": rt.inv_watch.banner(),
                 "voice": rt.voice_view(),
                 "watches": rt.watch.list(),
                 "accuracy": acc.summary(st.get("accuracy") or []),
@@ -446,6 +453,9 @@ class BmsRuntimeSensor(BmsBaseEntity, SensorEntity):
         if self._key == "devices":
             live = rt.devices.live()
             return {"devices": live, "power_total": round(sum(x["power"] or 0.0 for x in live), 1)}
+        if self._key == "inverters":
+            live = rt.fleet_live()
+            return {k: live[k] for k in ("inverters", "sets", "totals", "alerts")}
         if self._key == "savings":
             sv = rt.insights.savings()
             return {"today_vs_nobat": sv["today"]["vs_nobat"], "today_vs_simple": sv["today"]["vs_simple"],

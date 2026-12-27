@@ -1,0 +1,47 @@
+ems_map: 1
+brand: Growatt
+label: Growatt MIN / MOD / MID TL-XH
+models: MIN 2500–6000TL-XH(2), MOD 3–15KTL3-XH, MID XH z baterią APX/ARK; moduł ShineWiLan-X2 albo konwerter RS485
+connect: {port: 502, slave: 1, span: 6, gap: 0.1}
+guide:
+  - "Potrzebny jest moduł ShineWiLan-X2 (ma Modbus TCP na porcie 502). Zwykły ShineWiFi-X działa tylko z oprogramowaniem 3.1.1.1 lub nowszym (port 502 albo 1502)."
+  - "Bez tego modułu: konwerter RS485 → Wi-Fi/LAN na złącze RS485 falownika, 9600 b/s, 8N1, tryb „Modbus TCP”, port 502."
+  - "Połącz moduł z domową siecią aplikacją ShinePhone, numer urządzenia zostaw 1."
+  - "Poproś instalatora o najnowsze oprogramowanie falownika: sterowanie wymaga protokołu VPP 2.0."
+notes:
+  - "„Blokada ładowania z PV” zatrzymuje baterię całkowicie: nie ładuje się i nie zasila domu, a nadwyżka PV idzie do sieci."
+  - "Gdy EMS zamilknie, falownik sam wróci do pracy normalnej po 5 minutach."
+rare: {vpp: H30099 u16, pn: H30016 u32 0.1, pb: H30026 u32 0.1, s67: H3067 u16, s37: H3037 u16}
+read:
+  soc: I3171 u16
+  battery_power: [I3178 u32 0.1, I3180 u32 -0.1]
+  grid_power: [I3041 u32 0.1, I3043 u32 -0.1]
+  pv_power: [I3005 u32 0.1, I3009 u32 0.1, I3013 u32 0.1, I3017 u32 0.1]
+  load_power: I3045 u32 0.1
+  pv_total: I3053 u32 0.1
+  import_today: I3067 u32 0.1
+  export_today: I3071 u32 0.1
+  charge_today: I3129 u32 0.1
+  discharge_today: I3125 u32 0.1
+  min_soc: "= s67 if first(s67, 0) >= 5 else s37"
+  grid_l1_voltage: I3026 u16 0.1
+  grid_l2_voltage: I3030 u16 0.1
+  grid_l3_voltage: I3034 u16 0.1
+  pv1_voltage: I3003 u16 0.1
+  pv1_current: I3004 u16 0.1
+  pv2_voltage: I3007 u16 0.1
+  pv2_current: I3008 u16 0.1
+control:
+  repeat: 60
+  hold_idle: true
+  limit: first(pb, pn, 10000)
+  needs: {if: "first(vpp, 0) >= 200", text: "ten falownik ma starsze oprogramowanie bez zdalnego sterowania (VPP). Poproś instalatora o aktualizację Growatt. Odczyty działają bez zmian."}
+  state: {rc: H30407 u16, pc: H30409 s16}
+  detect: {import: rc == 1 and pc > 0, export: rc == 1 and pc < 0, block: rc == 1 and pc == 0 and wanted != 4, hold: rc == 1 and pc == 0 and wanted == 4}
+  power: {import: "pc * first(pn, 10000) / 100", export: "-pc * first(pn, 10000) / 100"}
+  auto: ["6 30407 = u16 0"]
+  import: ["6 30100 = u16 1", "6 30410 = u16 1", "!6 30408 = u16 5", "!6 30409 = s16 max(1, min(100, 100 * w / first(pn, 10000)))", "!6 30407 = u16 1"]
+  export: ["6 30100 = u16 1", "!6 30408 = u16 5", "!6 30409 = s16 -max(1, min(100, 100 * w / first(pn, 10000)))", "!6 30407 = u16 1"]
+  block: &idle ["6 30100 = u16 1", "!6 30408 = u16 5", "!6 30409 = s16 0", "!6 30407 = u16 1"]
+  hold: *idle
+sources: [homeassistant-solax-modbus Growatt (Apache-2.0), evcc growatt-hybrid-tlxh (MIT), Growatt VPP Protocol V2.01/V2.03]

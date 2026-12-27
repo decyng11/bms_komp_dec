@@ -54,7 +54,7 @@ class Coord:
 
 async def read_profile_test():
     """Dla każdego z 30 profili: wartości proste (1 rejestr, bez lookup/walidacji) muszą wyjść = surowa × skala."""
-    files = sorted(__import__("pathlib").Path(ROOT).glob("*.yaml"))
+    files = sorted(p for p in __import__("pathlib").Path(ROOT).glob("*.yaml") if not p.name.startswith("ems_") and p.name != "marki.yaml")      # mapy: test_maps.py
     total_checked = 0; problems = []
     for f in files:
         sim = await LoggerSim().start()

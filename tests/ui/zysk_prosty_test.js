@@ -54,7 +54,7 @@ const hub = async (e, k) => { await tab(e, 'settings'); await q(e, (k) => __el.s
 
   // ---- Zysk: trzy kafelki, mieści się bez długiego przewijania
   const tiles = await q(e, () => [...__el.shadowRoot.querySelectorAll('[data-tab-content="log"] [data-tile]')].map(t => t.dataset.tile));
-  ok(JSON.stringify(tiles) === JSON.stringify(['log-bilans', 'log-sums', 'log-links']), 'Zysk: trzy kafelki ' + JSON.stringify(tiles));
+  ok(JSON.stringify(tiles) === JSON.stringify(['log-bilans', 'log-sums', 'log-records', 'log-links']), 'Zysk: cztery kafelki ' + JSON.stringify(tiles));
   const h = await q(e, () => Math.round(__el.shadowRoot.querySelector('#logTabBody').getBoundingClientRect().height));
   ok(h > 250 && h < 700, 'Zysk na telefonie: wysokość ' + h + ' px (< 700)');
   const card = async () => (await q(e, () => __el.shadowRoot.querySelector('[data-tile="log-bilans"]').innerText)).replace(/\s+/g, ' ');
@@ -153,7 +153,7 @@ const hub = async (e, k) => { await tab(e, 'settings'); await q(e, (k) => __el.s
   const old = await setup(b, { admin: false }, INS, () => { localStorage.setItem('bms_panel_layout', JSON.stringify({ v: 2, order: { log: ['log-sim', 'log-bilans', 'log-auto', 'log-today'] }, hidden: ['log-accuracy'] })); });
   await tab(old, 'log'); await sleep(900);
   const ot = await q(old, () => [...__el.shadowRoot.querySelectorAll('[data-tab-content="log"] [data-tile]')].map(t => t.dataset.tile));
-  ok(ot.length === 3 && ot.includes('log-bilans'), 'stary układ: trzy kafelki ' + JSON.stringify(ot));
+  ok(ot.length === 4 && ot.includes('log-bilans'), 'stary układ: cztery kafelki ' + JSON.stringify(ot));
   await hub(old, 'tools'); await hub(old, 'ems');
   ok(old.errs.length === 0, 'bez admina brak błędów JS ' + JSON.stringify(old.errs));
 

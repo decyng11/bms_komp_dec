@@ -97,7 +97,7 @@ class BmsControlTestButton(BmsBaseEntity, ButtonEntity):
         runtime = getattr(self._coordinator, "runtime", None)
         if runtime is None:
             raise HomeAssistantError("EMS nie jest jeszcze gotowy — spróbuj za chwilę.")
-        from .ctltest import run as ctl_run
-        res = await ctl_run(runtime)
-        if not res.get("ok"):
+        from .ctltest import start as ctl_start
+        res = await ctl_start(runtime)
+        if res.get("ok") is False:
             raise HomeAssistantError("Test sterowania: " + str(res.get("detail")))

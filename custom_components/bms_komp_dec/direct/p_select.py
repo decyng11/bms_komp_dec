@@ -11,6 +11,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from .const import *
 from .common import *
 from .entity import SolarmanEntity, SolarmanWritableEntity, Coordinator
+from .mapentity import MapModeSelect
 
 _LOGGER = getLogger(__name__)
 
@@ -18,6 +19,10 @@ _PLATFORM = "select"
 
 async def async_setup_entry(_: HomeAssistant, config_entry: ConfigEntry[Coordinator], async_add_entities: AddEntitiesCallback) -> bool:
     _LOGGER.debug(f"async_setup_entry: {config_entry.options}")
+
+    if getattr(config_entry.runtime_data.device, "control", None):       # falownik opisany mapą (maps.py)
+        async_add_entities([MapModeSelect(config_entry.runtime_data).init()])
+        return True
 
     async_add_entities([SolarmanSelectEntity(config_entry.runtime_data, d).init() for d in config_entry.runtime_data.device.profile.parser.get_entity_descriptions(_PLATFORM)])
 

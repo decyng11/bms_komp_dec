@@ -2,10 +2,12 @@
   "domain": "bms_komp_dec",
   "name": "EMS komp-dec",
   "after_dependencies": [
+    "bluetooth",
     "conversation",
     "energy",
     "forecast_solar",
-    "intent"
+    "intent",
+    "mqtt"
   ],
   "codeowners": [
     "@decyng11"
@@ -23,5 +25,5 @@
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/decyng11/bms_komp_dec/issues",
   "requirements": [],
-  "version": "0.9.6.17"
+  "version": "0.9.6.18"
 }

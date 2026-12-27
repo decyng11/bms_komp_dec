@@ -110,22 +110,22 @@
   // Kafelek to element z atrybutem data-tile w szablonie. Zmiana układu tylko przestawia / chowa istniejące elementy —
   // nie zmienia danych ani sterowania. Alerty (cena, próg falownika, status, „dlaczego”) nie są kafelkami i zawsze zostają.
   const LOOK_SKIN_SUB = { classic: 'dotychczasowy wygląd (domyślny)', m3: 'tonalne karty, pigułkowe menu', glass: 'rozmyte szklane karty, pływające menu', matrix: 'czerń lub papier, kwadratowe piksele, bursztyn',
-    space: 'duże szklane okno, szklane menu z boku', comfort: 'duży nagłówek, bardzo zaokrąglone płaskie karty', hero: 'ciemnozielona karta baterii, białe karty, zielony akcent' };
+    space: 'duże szklane okno, szklane menu', comfort: 'duży nagłówek, bardzo zaokrąglone płaskie karty', hero: 'ciemnozielona karta baterii, białe karty, zielony akcent' };
   const LAYOUT_KEY = 'bms_panel_layout';
   const LAYOUT_TABS = [
     { tab: 'main', label: 'Główny', tiles: [['main-active', 'Aktywne funkcje'], ['main-flow', 'Schemat przepływu mocy (dom)'], ['main-plan', 'Plan dnia']] },
     { tab: 'charts', label: 'Plan', tiles: [['ch-words', 'Plan słowami'], ['ch-quick', 'Szybkie akcje'], ['ch-hourly', 'Plan godzina po godzinie'], ['ch-override', 'Ręczne nadpisanie planu'], ['ch-day', 'Dzień wstecz']] },
-    { tab: 'stats', label: 'Wykresy', tiles: [['st-energy', 'Energia (jak w Home Assistant)'], ['ch-energy', 'Przebieg mocy, baterii i cen'], ['ch-plan24', 'Plan na najbliższe 24 h'], ['ch-prices', 'Ceny sprzedaży prądu — dziś vs jutro'],
-      ['ch-loadcons', 'Zużycie domu — wczoraj, dziś i 7 dni'], ['ch-hourly-today', 'Profil godzinowy dziś'], ['ch-hourly-tomorrow', 'Profil godzinowy jutra'], ['st-models', 'Porównanie modeli zużycia dziś'], ['st-acc', 'Zużycie: prognoza i wykonanie']] },
+    { tab: 'stats', label: 'Wykresy', tiles: [['st-energy', 'Energia (jak w Home Assistant)'], ['st-inv', 'Porównanie falowników'], ['ch-energy', 'Przebieg mocy, baterii i cen'], ['ch-plan24', 'Plan na najbliższe 24 h'], ['ch-prices', 'Ceny sprzedaży prądu — dziś vs jutro'],
+      ['ch-loadcons', 'Zużycie domu — wczoraj, dziś i 7 dni'], ['ch-hourly-today', 'Profil godzinowy dziś'], ['ch-hourly-tomorrow', 'Profil godzinowy jutra'], ['st-models', 'Porównanie modeli zużycia dziś'], ['ch-radar', 'Radar chmur'], ['ch-shade', 'Mapa cieni'], ['ch-bms', 'Baterie BMS: stan, moc, ogniwa, temperatura'], ['st-acc', 'Zużycie: prognoza i wykonanie']] },
     { tab: 'ems', label: 'EMS', tiles: [['ems-profiles', 'Profile pracy'], ['ems-backup', 'Kopia ustawień'], ['ems-schedule', 'Inteligentny harmonogram'], ['ems-sell', 'Przełączniki sprzedaży'], ['ems-pvblock', 'Blokada ładowania PV'], ['ems-export', 'Eksport z PV i blokada ładowania'],
       ['ems-gridpower', 'Moc ładowania z sieci i ochrona przyłącza'], ['ems-gridcharge', 'Ładowanie z sieci'], ['ems-auto', 'Funkcje automatyczne'], ['ems-advice', 'Porady do ustawień']] },
-    { tab: 'log', label: 'Zysk', tiles: [['log-bilans', 'Bilans miesięcy'], ['log-sums', 'Dzisiaj i od początku'], ['log-links', 'Rachunek i analizy']] },
+    { tab: 'log', label: 'Zysk', tiles: [['log-bilans', 'Bilans miesięcy'], ['log-sums', 'Dzisiaj i od początku'], ['log-records', 'Rekordy i serie'], ['log-links', 'Rachunek i analizy']] },
     { tab: '*', label: 'Wszystkie zakładki', fixed: true, tiles: [['weather', 'Pogoda i prognoza PV (7 dni)']] },
   ];
   const LAYOUT_HOME = {}, LAYOUT_LABEL = {};
   const MOVED_TO_STATS = ['ch-plan24', 'ch-energy', 'ch-loadcons', 'ch-hourly-today', 'ch-hourly-tomorrow', 'ch-prices'];   // od 0.9.6.17
   // części zakładki „Wykresy” (przełącznik u góry)
-  const STATS_SUBS = [['energy', 'Energia', ['st-energy']], ['power', 'Przebiegi i ceny', ['ch-energy', 'ch-plan24', 'ch-prices']], ['forecast', 'Prognozy', ['ch-loadcons', 'ch-hourly-today', 'ch-hourly-tomorrow', 'st-models', 'st-acc']]];
+  const STATS_SUBS = [['energy', 'Energia', ['st-energy', 'st-inv']], ['power', 'Przebiegi i ceny', ['ch-energy', 'ch-plan24', 'ch-prices']], ['forecast', 'Prognozy', ['ch-loadcons', 'ch-hourly-today', 'ch-hourly-tomorrow', 'st-models', 'st-acc']], ['sun', 'Słońce i chmury', ['ch-radar', 'ch-shade']], ['bms', 'Baterie BMS', ['ch-bms']]];
   LAYOUT_TABS.forEach((g) => g.tiles.forEach((t) => { LAYOUT_HOME[t[0]] = g.tab; LAYOUT_LABEL[t[0]] = t[1]; }));
   // ---- Wygląd per użytkownik Home Assistant: styl, motyw i układ podążają za kontem (dane użytkownika HA, komendy websocket
   // frontend/get_user_data i frontend/set_user_data — dostępne dla każdego zalogowanego użytkownika, nie tylko administratora).
@@ -133,6 +133,8 @@
   // starszy HA albo błąd połączenia → wygląd zapisuje się tylko w tej przeglądarce, bez komunikatów. Przeglądarka współdzielona
   // przez dwóch użytkowników nie dziedziczy wyglądu poprzedniego: po zmianie konta lokalny cache jest czyszczony i ściągany od nowa.
   const PREFS_KEY = 'bms_komp_dec_prefs', PREFS_META = 'bms_panel_prefs_meta';
+  const NAV_KEY = 'bms_panel_nav', NAV_POS = [['auto', '✨ Automatycznie'], ['bottom', '⬇️ Na dole'], ['side', '⬅️ Z boku'], ['top', '⬆️ Na górze']];
+  const navOk = (v) => (NAV_POS.some((x) => x[0] === v) ? v : null);
   const PREFS = {
     subs: new Set(), hass: null, uid: '', off: false, bad: false, busy: false, last: 0, timer: null, fails: 0,
     active() { return !!(this.uid && !this.off && !this.bad); },
@@ -141,16 +143,18 @@
     read() {
       const g = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
       let layout = null; try { layout = JSON.parse(g(LAYOUT_KEY) || 'null'); } catch (e) { layout = null; }
-      const skin = g(SKIN_KEY), theme = g(THEME_KEY);
-      return { v: 1, skin: Object.prototype.hasOwnProperty.call(SKINS, skin) ? skin : null, theme: theme === 'light' || theme === 'dark' ? theme : null, layout: layout && typeof layout === 'object' ? layout : null };
+      const skin = g(SKIN_KEY), theme = g(THEME_KEY), nav = navOk(g(NAV_KEY)), pal = palOk(g(PAL_KEY));
+      return { v: 1, skin: Object.prototype.hasOwnProperty.call(SKINS, skin) ? skin : null, theme: theme === 'light' || theme === 'dark' ? theme : null, layout: layout && typeof layout === 'object' ? layout : null, ...(nav ? { nav } : {}), ...(pal ? { pal } : {}) };
     },
     write(p) {
       const set = (k, v) => { try { if (v === null || v === undefined) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* storage niedostępny */ } };
       set(SKIN_KEY, p && Object.prototype.hasOwnProperty.call(SKINS, p.skin) ? p.skin : null);
       set(THEME_KEY, p && (p.theme === 'light' || p.theme === 'dark') ? p.theme : null);
+      set(PAL_KEY, p ? palOk(p.pal) : null);
+      set(NAV_KEY, p ? navOk(p.nav) : null);
       set(LAYOUT_KEY, p && p.layout && typeof p.layout === 'object' && !Array.isArray(p.layout) ? JSON.stringify(p.layout) : null);
     },
-    has(p) { return !!(p.skin || p.theme || p.layout); },
+    has(p) { return !!(p.skin || p.theme || p.layout || p.nav || p.pal); },
     // wywoływane przy każdym nowym obiekcie hass; synchronizacja startuje raz na użytkownika
     attach(card, hass) {
       const fresh = !this.subs.has(card); this.subs.add(card);
@@ -200,6 +204,29 @@
     },
   };
   try { document.addEventListener('visibilitychange', () => { if (!document.hidden) PREFS.pull(false); }); } catch (e) { /* brak dokumentu */ }
+  // ---- Kolorystyka (niezależna od stylu i motywu): zmienia tło, karty, akcent i menu. Kolory o znaczeniu (PV, sieć, alarm) zostają.
+  // Każda ma wersję ciemną i jasną; kolejno: tło, karta, pole, linia, tekst, tekst 2, wygaszony, bardzo wygaszony, akcent, tekst na akcencie, menu, aktywna zakładka, jej tekst, drugi kolor, plakietka „Bohatera”
+  const PAL_DEF = {
+    ember: { name: 'Bursztyn i żar', sw: ['#0C0906', '#231A12', '#FFB23F', '#FF5A36'],
+      dark: ['#0C0906', '#231A12', '#30241a', '#43342a', '#fff8f0', '#eaded2', '#b3a496', '#978878', '#FFB23F', '#1c0d04', '#1a130d', 'linear-gradient(135deg,#FFB23F,#FF5A36)', '#1c0d04', '#FF5A36', '#4a2410'],
+      light: ['#f6efe7', '#fffaf4', '#efe4d8', '#e2d3c3', '#231A12', '#4a3a2c', '#756657', '#877766', '#9a5200', '#ffffff', '#fffaf4', 'linear-gradient(135deg,#FFB23F,#FF5A36)', '#1c0d04', '#d63d1a', '#4a2410'] },
+    violet: { name: 'Fiolet i róż', sw: ['#F2F0FA', '#1B1830', '#7B5CFF', '#FF7EB3'],
+      dark: ['#1B1830', '#272344', '#332e57', '#3f3968', '#F2F0FA', '#dcd8ee', '#a9a4c8', '#8e88b0', '#a893ff', '#1B1830', '#211d3b', 'linear-gradient(135deg,#7B5CFF,#6645f0)', '#ffffff', '#FF7EB3', '#3a2a8c'],
+      light: ['#F2F0FA', '#ffffff', '#e8e4f5', '#dbd6ec', '#1B1830', '#3a3558', '#676283', '#7d789a', '#6B4BF2', '#ffffff', '#ffffff', 'linear-gradient(135deg,#7B5CFF,#6645f0)', '#ffffff', '#d63384', '#3a2a8c'] },
+    lime: { name: 'Limonka i turkus', sw: ['#0A0C0A', '#1C2420', '#C8FF4D', '#2DE2C4'],
+      dark: ['#0A0C0A', '#1C2420', '#26302b', '#36433c', '#f4faf5', '#d8e2db', '#a0aea5', '#84928a', '#C8FF4D', '#0f1a05', '#131a16', 'linear-gradient(135deg,#C8FF4D,#2DE2C4)', '#0f1a05', '#2DE2C4', '#1d4034'],
+      light: ['#eef3ee', '#fbfdfb', '#e1e9e2', '#cfdad1', '#141a16', '#334038', '#5b6b61', '#718077', '#47700a', '#ffffff', '#fbfdfb', 'linear-gradient(135deg,#C8FF4D,#2DE2C4)', '#0f1a05', '#0b8571', '#1d4034'] },
+  };
+  const PAL_KEY = 'bms_panel_pal', palOk = (v) => (Object.prototype.hasOwnProperty.call(PAL_DEF, v) ? v : null);
+  const PAL_CSS = Object.keys(PAL_DEF).map((k) => ['light', 'dark'].map((m) => {
+    const [bg, card, inp, line, text, text2, muted, muted2, acc, onAcc, tabBg, tabOn, tabFg, two, hero] = PAL_DEF[k][m], S = `:host([data-pal="${k}"][data-pal][data-theme="${m}"])`, dark = m === 'dark';
+    const rgb = (h, a) => `rgba(${[1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).join(',')},${a})`, on = (sk) => `${S.slice(0, -1)}[data-skin="${sk}"])`, c1 = PAL_DEF[k].sw[2], c2 = PAL_DEF[k].sw[3];
+    const mesh = `radial-gradient(70% 30% at 12% 6%,${rgb(c1, dark ? .42 : .34)} 0,transparent 70%), radial-gradient(60% 28% at 95% 26%,${rgb(c2, dark ? .36 : .3)} 0,transparent 70%), radial-gradient(70% 30% at 15% 64%,${rgb(c2, dark ? .22 : .2)} 0,transparent 72%), radial-gradient(60% 28% at 95% 94%,${rgb(c1, dark ? .3 : .28)} 0,transparent 70%), ${bg}`;
+    return `${S} { --bg:${bg}; --card:${card}; --surface:${rgb(text, dark ? .06 : .05)}; --line:${line}; --text:${text}; --text2:${text2}; --muted:${muted}; --muted2:${muted2}; --accent:${acc}; --on-accent:${onAcc}; --accent2:${two}; --input-bg:${inp}; --seg-bg:${inp}; --seg-active:${line}; --pf-bg:${card}; --tab-bg:${tabBg}; --tab-on:${tabOn}; --tab-on-fg:${tabFg}; --tab-off:${text2}; --tab-line:${line}; --pal-btn:${c1}; --pal-btn-fg:${tabFg}; --tonal:${inp}; --on-tonal:${text}; --tert:${line}; --on-tert:${text}; --m3-batt:${acc}; --m3-idle:${line}; --sk-acc:${acc}; }
+      ${['glass', 'space'].map((sk) => `${on(sk)} { background: ${mesh}; --card:${dark ? rgb(card, .62) : rgb('#ffffff', .6)}; --pf-bg:${rgb(card, .6)}; --sk-glass:${dark ? rgb(card, .6) : rgb('#ffffff', .62)}; --sk-win:${rgb(bg, .5)}; --tab-bg:${rgb(tabBg, .7)}; --nb-under:${rgb(tabBg, .8)}; --sk-hi:${rgb('#ffffff', dark ? .16 : .9)}; }`).join('\n')}
+      ${on('hero')} .sk-hero { background:${hero}; --card:${hero}; --muted:rgba(255,255,255,.76); --sk-idle:rgba(255,255,255,.18); --sk-batt:${c1 === '#7B5CFF' ? '#FF7EB3' : c1}; --sk-ring1:${c1 === '#7B5CFF' ? '#FF7EB3' : c1}; --sk-ring2:${c1 === '#7B5CFF' ? '#FF7EB3' : c1}; }
+      ${on('hero')} .sk-hero .sk-sub, ${on('hero')} .sk-hero .sk-note, ${on('hero')} .sk-hero .sk-lbl { color:rgba(255,255,255,.76); }`;
+  }).join('\n')).join('\n');
   const SKIN_M3 = `
     :host([data-skin="m3"]) { --bg:#f4fbf8; --card:#e8f1ed; --surface:rgba(23,29,27,0.06); --line:rgba(111,121,117,0.22); --text:#171d1b; --text2:#3f4945; --muted:#566360; --muted2:#6f7975; --accent:#0b6b5d; --green:#1b6c2e; --orange:#8a5a00; --red:#ba1a1a; --input-bg:#f4fbf8; --seg-bg:#dde8e4; --seg-active:#bdf0e3; --shadow:0 1px 2px rgba(0,0,0,0.10),0 1px 3px 1px rgba(0,0,0,0.06); --pf-bg:#e8f1ed; --tonal:#d4e8e1; --on-tonal:#0e201c; --tert:#e1dcff; --on-tert:#1d1a47; --tab-on:#bdf0e3; --tab-on-fg:#00201b; --tab-off:#3f4945; --tab-bg:#e3ede9; --tab-line:transparent; --m3-pv:#c98a00; --m3-pvc:#ffe3a0; --m3-pvt:#6d4b00; --m3-grid:#0a7ea8; --m3-gridc:#c2e8ff; --m3-gridt:#004c69; --m3-sell:#7a55c2; --m3-sellc:#e9deff; --m3-sellt:#3b2470; --m3-batt:#0b6b5d; --m3-idle:#d5dfdb; color-scheme: light; }
     :host([data-skin="m3"][data-theme="dark"]) { --bg:#0f1513; --card:#1a201e; --surface:rgba(255,255,255,0.06); --line:rgba(255,255,255,0.10); --text:#dee4e0; --text2:#bfc9c4; --muted:#9aa5a0; --muted2:#89938f; --accent:#7fd8c6; --green:#8fd99b; --orange:#f3c04f; --red:#ffb4ab; --input-bg:#222826; --seg-bg:#262b29; --seg-active:#005046; --shadow:none; --pf-bg:#1a201e; --tonal:#33433e; --on-tonal:#d4e8e1; --tert:#42407a; --on-tert:#e1dcff; --tab-on:#005046; --tab-on-fg:#bdf0e3; --tab-off:#bfc9c4; --tab-bg:#1b211f; --m3-pv:#f3c04f; --m3-pvc:#5a4300; --m3-pvt:#ffe3a0; --m3-grid:#7bd0f6; --m3-gridc:#004d67; --m3-gridt:#c2e8ff; --m3-sell:#cfbcff; --m3-sellc:#4a3c80; --m3-sellt:#e9deff; --m3-batt:#7fd8c6; --m3-idle:#2a302e; color-scheme: dark; }
@@ -236,6 +263,7 @@
     :host([data-skin="m3"]) .m3-lp .m { position: absolute; top: -4px; bottom: -4px; width: 2px; border-radius: 1px; background: var(--text); opacity: .55; }
     :host([data-skin="m3"]) .m3-lg { position: relative; height: 16px; margin-top: 6px; font-size: 11px; opacity: .85; }
     :host([data-skin="m3"]) .m3-lg span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+    :host([data-skin="m3"]) .m3-lg.near { display: flex; justify-content: space-between; gap: 8px; } :host([data-skin="m3"]) .m3-lg.near span { position: static; transform: none; }
     :host([data-skin="m3"]) .m3-flow { background: var(--card); border-radius: 24px; padding: 10px 12px 8px; }
     :host([data-skin="m3"]) .m3-ct { display: flex; justify-content: space-between; font-size: 14px; font-weight: 600; }
     :host([data-skin="m3"]) .m3-ct small { font-size: 12px; font-weight: 400; color: var(--muted); }
@@ -337,6 +365,7 @@
     ${skSel('.sk-dots')} { display: block; max-width: 100%; }
     @container sk (min-width: 640px) {
       ${skSel('.sk-home')} { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "hero flow" "kpis strip" "extra strip"; }
+      ${skSel('.sk-home.many')} { grid-template-areas: "hero kpis" "hero extra" "flow flow" "strip strip"; align-items: stretch; }
       ${skSel('.sk-hero')} { grid-area: hero; } ${skSel('.sk-flow')} { grid-area: flow; } ${skSel('.sk-kpis')} { grid-area: kpis; } ${skSel('.sk-strip-card')} { grid-area: strip; } ${skSel('.sk-extra')} { grid-area: extra; }
     }
   `;
@@ -500,17 +529,19 @@
     .look-sk { text-align: left; border: 2px solid var(--line); background: var(--surface); color: var(--text); border-radius: 14px; padding: 10px 12px; cursor: pointer; font-family: inherit; display: flex; flex-direction: column; gap: 3px; }
     .look-sk b { font-size: 14px; } .look-sk span { font-size: 11.5px; color: var(--muted); }
     .look-sk.on { border-color: var(--accent); background: var(--seg-active); }
+    .look-pal i { display: flex; margin-top: 7px; border-radius: 7px; overflow: hidden; border: 1px solid var(--line); } .look-pal u { flex: 1; height: 20px; }
     .look-row { display: flex; gap: 8px; }
+    .look-row.look-nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .look-row button { flex: 1; padding: 10px; border-radius: 12px; border: 2px solid var(--line); background: var(--surface); color: var(--text); font-size: 14px; cursor: pointer; font-family: inherit; }
     .look-row button.on { border-color: var(--accent); background: var(--seg-active); font-weight: 700; }
     .look-note { font-size: 12px; color: var(--muted); margin: 4px 0 8px; }
     .inb-btns button[disabled] { opacity: .4; cursor: default; }
     /* tryb edycji układu: pasek u góry, sterowanie na kafelkach, zawartość kafelków przycięta i nieklikalna (żeby nic nie przełączyć przez pomyłkę) */
-    .edit-bar { position: sticky; top: 0; z-index: 30; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0; padding: 10px 12px; border-radius: 14px; background: var(--card); border: 2px solid var(--accent); color: var(--text); font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,0.25); }
+    .edit-bar { position: sticky; top: calc(var(--header-height, 0px) + var(--safe-area-inset-top, 0px)); z-index: 30; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0; padding: 10px 12px; border-radius: 14px; background: var(--card); border: 2px solid var(--accent); color: var(--text); font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,0.25); }
     .edit-bar[hidden] { display: none; }
     .edit-bar .eb-t { flex: 1 1 220px; color: var(--text2); } .edit-bar .eb-t b { color: var(--text); }
     .edit-bar button { border: none; border-radius: 10px; padding: 8px 12px; font-weight: 600; font-size: 13px; cursor: pointer; background: var(--seg-bg); color: var(--text); font-family: inherit; }
-    .edit-bar button.ok { background: var(--accent); color: #fff; } .edit-bar button[disabled] { opacity: .4; cursor: default; }
+    .edit-bar button.ok { background: var(--accent); color: var(--on-accent,#fff); } .edit-bar button[disabled] { opacity: .4; cursor: default; }
     .tile-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; margin-bottom: 6px; border-radius: 12px; background: var(--seg-bg); border: 1px dashed var(--accent); color: var(--text); font-size: 12.5px; }
     .tc-h { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; font-size: 20px; line-height: 1; padding: 4px 8px; color: var(--accent); }
     .tc-n { flex: 1 1 150px; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
@@ -526,7 +557,7 @@
     .app[data-edit] [data-tile-off] { display: block !important; opacity: .6; max-height: none; }
     .app[data-edit] [data-tile-off] > :not(.tile-ctl) { display: none !important; }
     .app[data-edit] [data-tile-off] .tc-n { text-decoration: line-through; }
-    .app[data-edit] [data-tile-off] .tc-eye { background: var(--accent); color: #fff; }
+    .app[data-edit] [data-tile-off] .tc-eye { background: var(--accent); color: var(--on-accent,#fff); }
     .app[data-edit] [data-tile].tile-drag { opacity: .85; outline-style: solid; box-shadow: 0 8px 28px rgba(0,0,0,0.35); z-index: 5; }
     .section[data-tile^="ems-"].collapsed > .tile-ctl { display: flex !important; }
     [data-tab-content][data-custom] [data-tile]:not([data-first]) { margin-top: 16px !important; }
@@ -541,12 +572,12 @@
     .floor-alert { margin:0 0 10px; padding:9px 12px; border-radius:12px; background:rgba(255,159,10,.14); color:var(--orange); font-size:13px; line-height:1.4; }
     .floor-alert.bad { background:rgba(255,69,58,.14); color:var(--red); }
     .status-banner { margin:0 0 10px; display:flex; flex-direction:column; gap:6px; }
-    .sb-item { padding:9px 12px; border-radius:12px; font-size:13px; line-height:1.4; background:rgba(10,132,255,.12); color:var(--accent); word-break:break-word; }
-    .sb-item.warn { background:rgba(255,159,10,.14); color:var(--orange); }
-    .sb-item.bad { background:rgba(255,69,58,.14); color:var(--red); }
-    .sb-item b { font-weight:700; }
-    .sb-act { display:inline-flex; flex-wrap:wrap; gap:6px; margin-left:4px; }
-    .sb-act button { border:1px solid currentColor; background:transparent; color:inherit; border-radius:999px; padding:6px 12px; font:inherit; font-weight:600; cursor:pointer; min-height:34px; }
+    .sb-item { padding:9px 12px; border-radius:12px; font-size:13px; line-height:1.4; background:rgba(10,132,255,.12); color:var(--text); --sb:var(--accent); word-break:break-word; }
+    .sb-item.warn { background:rgba(255,159,10,.16); --sb:var(--orange); }
+    .sb-item.bad { background:rgba(255,69,58,.14); --sb:var(--red); }
+    .sb-item b { font-weight:700; color:var(--sb); color:color-mix(in srgb, var(--sb) 55%, var(--text)); }
+    .sb-act { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
+    .sb-act button { border:1px solid var(--sb); background:var(--card); color:var(--text); border-radius:999px; padding:7px 14px; font:inherit; font-weight:600; cursor:pointer; min-height:34px; }
     .price-pill { background: var(--card); border-radius: 20px; padding: 6px 12px; font-size: 13px; box-shadow: var(--shadow, none); white-space:nowrap; }
     .price-pill b { font-size: 15px; }
     .price-pill.buy b { color: #ff6b6b; } .price-pill.sell b { color: #30d158; } .price-pill.sell.neg b { color:#ff453a; }
@@ -690,12 +721,13 @@
     .sm-h { font-size: 12px; color: var(--muted); line-height: 1.5; margin-bottom: 10px; }
     .sm-seg { display: inline-flex; padding: 3px; background: var(--seg-bg); border-radius: 999px; }
     .sm-seg button { border: none; background: transparent; color: var(--muted); padding: 8px 22px; border-radius: 999px; cursor: pointer; font-size: 14px; font-weight: 600; }
-    .sm-seg button.active { background: var(--accent, #0f6e56); color: #fff; }
+    .sm-seg button.active { background: var(--accent, #0f6e56); color: var(--on-accent,#fff); }
     .sm-tariff { font-size: 14px; color: var(--text); }
     .sm-auto { display: grid; gap: 4px; font-size: 13px; color: var(--text2); margin: 8px 0 12px; }
     .sm-auto .ok { color: var(--green); } .sm-auto .off { color: var(--muted); }
     .sm-foot { font-size: 11px; color: var(--muted); line-height: 1.5; text-align: center; margin: 4px 0 10px; }
     .tab.sub { display: none !important; }
+    .inst-name { font-size: 15px; font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .set-hub { display: flex; flex-direction: column; margin: 6px 0; }
     .hub-item { display: flex; align-items: center; gap: 12px; padding: 14px 8px; background: none; border: none; border-bottom: 1px solid var(--tab-line, rgba(128,128,128,.25)); color: var(--text); text-align: left; cursor: pointer; font: inherit; }
     .hub-ic { font-size: 22px; width: 30px; text-align: center; }
@@ -703,15 +735,14 @@
     .hub-ar { color: var(--muted); font-size: 22px; }
     .set-search { width: 100%; box-sizing: border-box; margin: 6px 0; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--tab-line, rgba(128,128,128,.3)); background: var(--card-bg, rgba(128,128,128,.12)); color: var(--text); font: inherit; font-size: 14px; }
     .set-found .hub-item { padding: 10px 8px; } .set-found .hub-item small { display: block; }
+    .hub-sw { flex: none; width: 46px; height: 28px; border-radius: 14px; background: var(--muted2, #6e6e73); position: relative; transition: background .2s; } .hub-sw::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: transform .2s; }
+    [aria-checked="true"] > .hub-sw { background: var(--green); } [aria-checked="true"] > .hub-sw::after { transform: translateX(18px); }
     .set-flash { outline: 2px solid var(--accent, #0a84ff); outline-offset: 2px; border-radius: 6px; transition: outline-color .6s; }
     .st-chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 2px 0 10px; }
     .st-chip { background: var(--surface, transparent); border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font: inherit; font-size: 13px; padding: 7px 14px; cursor: pointer; transition: background .2s, color .2s, border-color .2s; }
     .st-chip:hover { color: var(--text); border-color: var(--muted); }
     .st-chip.active { background: var(--text); border-color: var(--text); color: var(--bg, #0b0d11); font-weight: 600; }
-    [data-tab-content="stats"][data-view="energy"] [data-tile="ch-energy"], [data-tab-content="stats"][data-view="energy"] [data-tile="ch-plan24"], [data-tab-content="stats"][data-view="energy"] [data-tile="ch-prices"],
-    [data-tab-content="stats"][data-view="energy"] [data-tile="ch-loadcons"], [data-tab-content="stats"][data-view="energy"] [data-tile^="ch-hourly"], [data-tab-content="stats"][data-view="energy"] [data-tile="st-models"], [data-tab-content="stats"][data-view="energy"] [data-tile="st-acc"] { display: none !important; }
-    [data-tab-content="stats"][data-view="power"] [data-tile="st-energy"], [data-tab-content="stats"][data-view="power"] [data-tile="ch-loadcons"], [data-tab-content="stats"][data-view="power"] [data-tile^="ch-hourly"], [data-tab-content="stats"][data-view="power"] [data-tile="st-models"], [data-tab-content="stats"][data-view="power"] [data-tile="st-acc"] { display: none !important; }
-    [data-tab-content="stats"][data-view="forecast"] [data-tile="st-energy"], [data-tab-content="stats"][data-view="forecast"] [data-tile="ch-energy"], [data-tab-content="stats"][data-view="forecast"] [data-tile="ch-plan24"], [data-tab-content="stats"][data-view="forecast"] [data-tile="ch-prices"] { display: none !important; }
+    ${STATS_SUBS.map(([v, , mine]) => STATS_SUBS.flatMap((x) => x[2]).filter((t) => !mine.includes(t)).map((t) => `[data-tab-content="stats"][data-view="${v}"] [data-tile="${t}"]`).join(', ') + ' { display: none !important; }').join('\n    ')}
     .lc-scroll { overflow-x: auto; }
     .set-back { background: none; border: none; color: var(--accent, #0a84ff); font: inherit; font-size: 14px; padding: 6px 2px; cursor: pointer; }
     /* Plan: najpierw słowami; szybkie akcje i nadpisanie pod „Steruj ręcznie”, reszta pod „Pokaż wykresy” */
@@ -866,7 +897,7 @@
     .nf-leg { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; font-size: 12px; color: var(--muted); padding: 2px 10px 6px; }
     .nf-leg i { display: inline-block; vertical-align: -1px; margin-right: 5px; }
     .nf-k { width: 3px; height: 11px; background: #ff3b30; border-radius: 2px; }
-    .nf-t { width: 8px; height: 8px; background: #af52de; border-radius: 2px; transform: rotate(45deg); }
+    .nf-t { width: 8px; height: 8px; background: var(--accent2, #af52de); border-radius: 2px; transform: rotate(45deg); }
     .nf-chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 4px 10px 6px; }
     .nf-chip { border: 1px solid var(--line); border-radius: 14px; padding: 8px 10px; min-width: 0; }
     .nf-cap { font-size: 12px; color: var(--muted); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
@@ -875,6 +906,10 @@
     .nf-chip b { font-size: 15px; font-variant-numeric: tabular-nums; }
     @media (max-width: 560px) { .nf-chips { grid-template-columns: repeat(2, 1fr); } }
     .nf-svg { width: 100%; height: auto; max-height: 420px; display: block; }
+    .sk-home.many > .mf { grid-area: flow; }
+    .mf { padding: 4px 6px 8px; } .mf ~ .nf-chips { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); } .mf.sk-card { padding: 16px; }
+    .mf-svg, .mf-dev { width: 100%; height: auto; display: block; margin: 0 auto; overflow: visible; } .mf-dev { max-width: 420px; margin-top: 8px; } .mf-dev text { font-size: 12px; }
+    .mf-svg text { font-family: inherit; font-variant-numeric: tabular-nums; } .mf-svg .nf-hit:focus { outline: none; } .mf-svg .nf-hit:focus-visible { stroke: #ffb52e; stroke-width: 2; }
     .nf-line { fill: none; stroke-linecap: round; stroke-dasharray: 6 8; animation: nfFlow 0.9s linear infinite; }
     .nf-idle { fill: none; stroke: var(--line); stroke-width: 2; stroke-dasharray: 3 7; stroke-linecap: round; }
     @keyframes nfFlow { to { stroke-dashoffset: -14; } }
@@ -910,6 +945,38 @@
     .pl-n { font-size: 11px; color: var(--muted); margin-top: 4px; }
     @media (prefers-reduced-motion: reduce) { .nf-line { animation: none; } }
 
+    /* ======= TELEFON: ekran główny (klasa .ph, gdy karta ma do 560 px) ======= */
+    .why-sep { font-style: normal; }
+    .app.ph .chart-card.st-card { padding: 13px 16px; margin-bottom: 10px; display: flex; flex-direction: column; }
+    .app.ph .st-card > .section-title { display: none; }
+    .app.ph .st-card > .why-box { order: 0; margin: 0; padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none; backdrop-filter: none; }
+    .app.ph .st-card .why-i, .app.ph .st-card .why-sep { display: none; }
+    .app.ph .st-card .why-a { display: block; font-size: 16px; font-weight: 700; line-height: 1.3; }
+    .app.ph .st-card .why-b { display: block; font-size: 13px; line-height: 1.45; color: var(--muted); margin-top: 4px; }
+    .app.ph .st-card .why-b::first-letter { text-transform: uppercase; }
+    .app.ph .st-card .why-d { margin-left: 0; font-size: 12.5px; }
+    .app.ph .st-card > #autonomyBox { order: 1; margin: 6px 0 0 !important; font-size: 13px; line-height: 1.45; color: var(--muted); }
+    .app.ph .st-card > .badge-warn { order: 2; padding: 0; margin: 8px 0 0; }
+    .app.ph .st-card > .active-badges { order: 3; padding: 0; margin: 6px 0 0; align-items: center; }
+    .app.ph .st-card > .active-badges::before { order: -2; flex: 0 0 auto; white-space: nowrap; content: 'Włączone funkcje:'; font-size: 13px; color: var(--muted); }
+    .app.ph .st-card .badge-none { font-size: 0; padding: 0; }
+    .app.ph .st-card .badge-none::after { content: 'żadna'; font-size: 13px; }
+    .app.ph .st-card .badge-warn .badge { white-space: normal; }
+    .nf-ph .nf-v { font-size: 22px; } .nf-ph .nf-s { font-size: 16.5px; } .nf-ph .nf-d { font-size: 17px; } .nf-ph .nf-soc { font-size: 23px; } .nf-ph .nf-dvw, .nf-ph .nf-dvm { font-size: 13.5px; }
+    .app.ph .nf-leg { gap: 2px 14px; padding: 8px 10px 4px; }
+    .app.ph .mp-bill { display: none; }
+    .app.ph .pl-n { font-size: 12px; }
+    #moneyBox[hidden] { display: none; }
+    .app.ph #moneyBox { padding: 14px 16px 16px; margin-top: 10px; }
+    .mny-seg { display: flex; gap: 2px; background: var(--surface); border-radius: 12px; padding: 3px; margin: 10px 0 12px; }
+    .mny-seg button { flex: 1 1 auto; min-width: 0; min-height: 38px; padding: 0 3px; border: 0; border-radius: 9px; background: none; color: var(--muted); font: inherit; font-size: 12.5px; white-space: nowrap; cursor: pointer; }
+    .mny-seg button.on { background: var(--line); color: var(--text); font-weight: 600; }
+    .mny-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+    .mny-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+    .mny-3 small, .mny-2 small { display: block; font-size: 12px; color: var(--muted); }
+    .mny-3 b { font-size: 20px; font-variant-numeric: tabular-nums; white-space: nowrap; } .mny-2 b { font-size: 15px; font-variant-numeric: tabular-nums; }
+    .mny-3 i, .mny-2 i { font-style: normal; font-size: 12px; font-weight: 500; color: var(--muted); }
+
     /* ======= NORDIC ======= */
     .app { padding: 18px; }
     .header { display: flex; align-items: center; justify-content: space-between; text-align: left; gap: 12px; margin-bottom: 16px; }
@@ -920,7 +987,7 @@
     .hdr-r { display: flex; align-items: center; gap: 8px; flex: none; }
     .bell { position: relative; border: none; background: var(--seg-bg); color: var(--text); width: 40px; height: 36px; border-radius: 999px; cursor: pointer; font-size: 17px; line-height: 1; padding: 0; }
     .bell-n { position: absolute; top: -3px; right: -3px; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 9px; background: #f43f5e; color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
-    .bell-n.calm { background: var(--accent); }
+    .bell-n.calm { background: var(--accent); color: var(--on-accent, #fff); }
     .inb-ov { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,0.45); display: flex; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; }
     .inb-ov[hidden] { display: none; }
     .inb { width: 100%; max-width: 560px; max-height: 86vh; display: flex; flex-direction: column; background-color: #1c1c1e; background-image: linear-gradient(var(--card), var(--card)); -webkit-backdrop-filter: blur(24px) saturate(1.3); backdrop-filter: blur(24px) saturate(1.3); color: var(--text); border-radius: 20px; box-shadow: 0 10px 40px rgba(0,0,0,0.45); }
@@ -966,7 +1033,7 @@
     .app.with-side { display: grid; grid-template-columns: var(--rail) minmax(0, 1fr); grid-template-rows: repeat(59, auto) 1fr; column-gap: 12px; align-items: start; align-content: start; max-width: 1280px; }
     .app.with-side > * { grid-column: 2; min-width: 0; }
     .app.with-side > .tabs.side { grid-column: 1; grid-row: 1 / span 60; }
-    .tabs.side { position: sticky; top: 10px; z-index: 40; align-self: start; flex-direction: column; justify-content: flex-start; gap: 4px; width: var(--rail); max-height: calc(100vh - 24px); margin: 0; padding: 8px; background: var(--tab-bg); border: 1px solid var(--tab-line); border-radius: 22px; overflow-x: hidden; overflow-y: auto; transition: width .3s cubic-bezier(.2,.8,.2,1), box-shadow .3s; }
+    .tabs.side { position: sticky; --hdr: calc(var(--header-height, 0px) + var(--safe-area-inset-top, 0px)); top: calc(var(--hdr) + 10px); z-index: 40; align-self: start; flex-direction: column; justify-content: flex-start; gap: 4px; width: var(--rail); max-height: calc(100vh - var(--hdr) - 24px); margin: 0; padding: 8px; background: var(--tab-bg); border: 1px solid var(--tab-line); border-radius: 22px; overflow-x: hidden; overflow-y: auto; transition: width .3s cubic-bezier(.2,.8,.2,1), box-shadow .3s; }
     .tabs.side.open { width: var(--rail-open); box-shadow: 0 0 0 100vmax rgba(3,5,9,.5), 0 18px 44px rgba(0,0,0,.5) !important; }
     .tabs.side .tab, .tabs.side .rail-btn { flex: 0 0 auto; display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 12px; width: 100%; min-width: 0; min-height: 44px; padding: 0 14px; border: none; border-radius: 14px; background: transparent; box-shadow: none; color: var(--tab-off); position: relative; z-index: 1; text-align: left; cursor: pointer; font: inherit; font-size: 14px; font-weight: 700; white-space: nowrap; overflow: visible; transition: background .2s, color .25s; }
     .tabs.side .ti { display: flex; position: relative; flex: 0 0 22px; justify-content: center; }
@@ -982,11 +1049,11 @@
     .tabs.side .rail-btn .ti { flex-basis: 22px; }
     .tab-pill { position: absolute; left: 8px; right: 8px; top: 0; height: 0; border-radius: 14px; background: var(--tab-on); z-index: 0; opacity: 0; pointer-events: none; transition: transform .38s cubic-bezier(.3,1.3,.5,1), height .25s, opacity .2s; }
     .tabs.side.pill-on .tab-pill { opacity: 1; }
-    .tabs:not(.side) .rail-btn, .tabs:not(.side) .tab-pill { display: none; }
+    .tabs:not(.side):not(.bottom) .rail-btn, .tabs:not(.side):not(.bottom) .tab-pill { display: none; }
     @media (max-width: 640px) {
       :host { --rail: 52px; --rail-open: 212px; }
       .app.with-side { column-gap: 8px; padding-left: 6px; padding-right: 8px; }
-      .tabs.side { top: 6px; padding: 5px; border-radius: 18px; }
+      .tabs.side { top: calc(var(--hdr) + 6px); padding: 5px; border-radius: 18px; }
       .tabs.side .tab, .tabs.side .rail-btn { padding: 0 9px; }
       .tab-pill { left: 5px; right: 5px; }
       /* telefon: nagłówek na całą szerokość, menu z boku zaczyna się pod nim */
@@ -1002,6 +1069,38 @@
       .tab-pill { left: 3px; right: 3px; }
       .app.with-side .chart-card { padding-left: 8px; padding-right: 8px; }
     }
+    /* MENU NA DOLE: przyklejone do dolnej krawędzi okna, wyśrodkowane na karcie (sticky, nie fixed: styl „Przestrzeń” i pasek boczny HA przesuwałyby fixed).
+       data-nb: s = telefon (cała szerokość), m = tablet (węższe, z podpisami), l = komputer (same ikony, rosną po najechaniu); .mini = zmniejszone przy przewijaniu w dół */
+    .app.nav-bottom { display: flex; flex-direction: column; box-sizing: border-box; min-height: var(--nb-min, 0px); overflow-x: clip; }
+    .app.nav-bottom > * { flex: 0 0 auto; min-width: 0; }
+    .tabs.bottom { position: sticky; bottom: calc(10px + max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px))); z-index: 40; order: 99; align-self: center; margin: auto 0 0; display: flex; gap: 0; width: 100%; max-width: 520px; box-sizing: border-box; padding: 5px; overflow: visible; background: linear-gradient(var(--nb-under, transparent), var(--nb-under, transparent)), var(--tab-bg) !important; backdrop-filter: blur(20px) saturate(150%); -webkit-backdrop-filter: blur(20px) saturate(150%); border: 1px solid var(--tab-line); border-radius: 24px !important; box-shadow: 0 8px 26px rgba(0,0,0,.32); transition: max-width .34s cubic-bezier(.2,.8,.2,1), transform .28s; }
+    .app.nav-bottom > .tabs.bottom { margin-top: auto; }
+    :host([data-skin="glass"]), :host([data-skin="space"]) { --nb-under: rgba(20,22,38,.74); }   /* te style mają półprzezroczyste menu: treść pod paskiem nie może mieszać się z podpisami */
+    :host([data-skin="glass"][data-theme="light"]), :host([data-skin="space"][data-theme="light"]) { --nb-under: rgba(247,249,254,.84); }
+    .app.nav-bottom::after { content: ''; order: 98; flex: 0 0 18px; }
+    .tabs.bottom .rail-btn, .tabs.bottom .tl { display: none; }
+    .tabs.bottom .tab { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; height: 50px; min-height: 0; padding: 0 1px; border: none; border-radius: 19px; background: transparent !important; box-shadow: none; color: var(--tab-off); position: relative; z-index: 1; cursor: pointer; font: inherit; font-size: 11px; font-weight: 600; letter-spacing: 0; text-transform: none; transition: height .3s, color .25s; }
+    .tabs.bottom .tab.active { color: var(--tab-on-fg); }
+    .tabs.bottom .ti { display: flex; position: relative; transition: transform .32s cubic-bezier(.3,1.6,.5,1); }
+    .tabs.bottom .ti svg { width: 22px; height: 22px; }
+    .tabs.bottom .tab.active .ti { transform: scale(1.1); }
+    .tabs.bottom .tab:active .ti { transform: scale(.88); }
+    .tabs.bottom .tls { display: block; max-width: 100%; max-height: 16px; line-height: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: max-height .28s, opacity .18s; }
+    .tabs.bottom .tab-pill { left: 5px; right: auto; top: 5px; bottom: 5px; height: auto; border-radius: 19px; transition: transform .42s cubic-bezier(.3,1.45,.5,1), opacity .2s; }
+    .tabs.bottom.pill-on .tab-pill { opacity: 1; }
+    .tabs.bottom:not(.pill-on) .tab.active { background: var(--tab-on) !important; }
+    .tabs.bottom .tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+    .tabs.bottom .tab.warn .ti::after { content: ''; position: absolute; top: -3px; right: -5px; width: 9px; height: 9px; border-radius: 50%; background: #ff453a; border: 2px solid var(--tab-bg); }
+    .tabs.bottom.mini { max-width: 268px; }
+    .tabs.bottom.mini .tab, .tabs.bottom[data-nb="l"] .tab { height: 40px; gap: 0; }
+    .tabs.bottom.mini .tls, .tabs.bottom[data-nb="l"] .tls { max-height: 0; opacity: 0; }
+    .tabs.bottom[data-nb="l"] { max-width: 330px; }
+    @media (hover: hover) { .tabs.bottom .tab:hover:not(.active) { color: var(--text); } .tabs.bottom[data-nb="l"] .tab:hover .ti { transform: translateY(-3px) scale(1.28); } }
+    /* klawiatura ekranowa: pasek nie wchodzi na pole, w którym piszesz */
+    @media (hover: none) { .app.nav-bottom:has(input[type="text"]:focus, input[type="number"]:focus, input[type="search"]:focus, input[type="password"]:focus, input[type="email"]:focus, input:not([type]):focus, textarea:focus) > .tabs.bottom { transform: translateY(180%); } }
+    .app.nav-bottom .tab-content.slide { animation: emsSlide .3s cubic-bezier(.2,.8,.2,1); }
+    @keyframes emsSlide { from { opacity: 0; transform: translateX(var(--dx, 26px)); } }
+    @media (prefers-reduced-motion: reduce) { .tabs.bottom, .tabs.bottom * { transition: none !important; } .app.nav-bottom .tab-content.slide { animation: none; } }
     /* Wykresy → Energia (układ jak panel Energia w Home Assistant) */
     .en-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
     .en-b { min-height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
@@ -1044,10 +1143,10 @@
     .tab-content.enter > *:nth-child(n+5) { animation-delay: .2s; }
     @keyframes emsIn { from { opacity: 0; transform: translateY(16px); } }
     @media (prefers-reduced-motion: reduce) { .tabs.side, .tabs.side .tl, .tab-pill { transition: none; } .tab-content.enter > * { animation: none; } }
-    .tabs:not(.side) .tab .tls { display: none; }
-    .tabs:not(.side) .tab .ti svg { width: 16px; height: 16px; vertical-align: -3px; }
-    .tabs:not(.side) .tab { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
-    .tabs:not(.side) .tab .ti { display: inline-flex; }
+    .tabs:not(.side):not(.bottom) .tab .tls { display: none; }
+    .tabs:not(.side):not(.bottom) .tab .ti svg { width: 16px; height: 16px; vertical-align: -3px; }
+    .tabs:not(.side):not(.bottom) .tab { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+    .tabs:not(.side):not(.bottom) .tab .ti { display: inline-flex; }
     .section-title { letter-spacing: 0.6px; font-weight: 600; }
     .chart-card, .soc-card, .weather-tile, .ds-item, .btn, .pf-wrapper { background: var(--card); border: none; box-shadow: var(--shadow); backdrop-filter: none; }
     .chart-card, .soc-card { border-radius: 26px; }
@@ -1133,6 +1232,7 @@
     }
   };
 
+  const plNum = (v, d) => Number(v).toFixed(d).replace('.', ',');      // liczby na ekranie po polsku: przecinek zamiast kropki
   class BmsPanel extends HTMLElement {
     setConfig(config) { this._config = config || {}; }
     static getStubConfig() { return {}; }
@@ -1266,7 +1366,7 @@
       });
       window.addEventListener('scroll', hide, { passive: true, capture: true });
     }
-    disconnectedCallback() { this._stopFlowLoop(); }
+    disconnectedCallback() { this._stopFlowLoop(); if (this._navOff) this._navOff(); }
 
     _startFlowLoop() {
       this._stopFlowLoop();
@@ -1340,7 +1440,8 @@
     _showToast(message, isError = false) {
       const toast = document.createElement('div');
       toast.textContent = message;
-      toast.style.cssText = `position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:${isError ? '#f43f5e' : '#10b981'};color:${isError ? '#fff' : '#000'};padding:12px 20px;border-radius:20px;font-weight:bold;font-family:sans-serif;font-size:14px;z-index:9999;box-shadow:0 4px 12px rgba(0,0,0,0.5);transition:opacity 0.3s;max-width:90vw;word-break:break-all;`;
+      const low = this._el && this._el('tabsNav') && this._el('tabsNav').classList.contains('bottom');
+      toast.style.cssText = `position:fixed;bottom:${low ? 'calc(88px + env(safe-area-inset-bottom, 0px))' : '20px'};left:50%;transform:translateX(-50%);background:${isError ? '#f43f5e' : '#10b981'};color:${isError ? '#fff' : '#000'};padding:12px 20px;border-radius:20px;font-weight:bold;font-family:sans-serif;font-size:14px;z-index:9999;box-shadow:0 4px 12px rgba(0,0,0,0.5);transition:opacity 0.3s;max-width:90vw;word-break:break-all;`;
       document.body.appendChild(toast);
       setTimeout(() => { toast.style.opacity = '0'; setTimeout(() => toast.remove(), 300); }, 4000);
     }
@@ -1559,9 +1660,9 @@
       const subEl = this._el('loadConsSub');
       if (subEl) {
         const parts = days.map(d => {
-          if (d.label === 'Wczoraj' && d.actual !== null) return `Wcz: ${d.actual.toFixed(1)}`;
-          if (d.label === 'Dziś' && typeof d.actual === 'number') return `Dziś: ${d.actual.toFixed(1)}`;
-          if (d.label === 'Jutro' && d.forecast !== null) return `Jutro: ${d.forecast.toFixed(1)}`;
+          if (d.label === 'Wczoraj' && d.actual !== null) return `Wcz: ${plNum(d.actual, 1)}`;
+          if (d.label === 'Dziś' && typeof d.actual === 'number') return `Dziś: ${plNum(d.actual, 1)}`;
+          if (d.label === 'Jutro' && d.forecast !== null) return `Jutro: ${plNum(d.forecast, 1)}`;
           return null;
         }).filter(Boolean);
         subEl.textContent = parts.join(' · ') + ' kWh';
@@ -1659,11 +1760,26 @@
       }
     }
 
+    // Wykres na canvasie narysowany przy ukrytym kafelku (np. przeniesionym na inną zakładkę) albo innej szerokości
+    // był rozciągany przez CSS razem z napisami — przerysuj go po każdej zmianie rozmiaru.
+    _watchCanvas(canvas, redraw) {
+      canvas._redraw = redraw;
+      canvas._drawnW = canvas.clientWidth; canvas._drawnH = canvas.clientHeight;
+      if (canvas._watched || !window.ResizeObserver) return;
+      if (!this._cvRO) this._cvRO = new ResizeObserver((list) => {
+        for (const { target: cv } of list) {
+          if (cv.clientWidth && cv._redraw && (cv.clientWidth !== cv._drawnW || cv.clientHeight !== cv._drawnH)) this._safe(cv._redraw);
+        }
+      });
+      canvas._watched = true; this._cvRO.observe(canvas);
+    }
+
     _drawLoadConsumptionChart(canvas, days, confidence) {
       const dpr = window.devicePixelRatio || 1;
       canvas.style.minWidth = days.length > 3 ? (44 + days.length * 62) + 'px' : '';   // na telefonie wykres przewija się w bok
       const w = canvas.clientWidth || 400;
       const h = canvas.clientHeight || 300;
+      this._watchCanvas(canvas, () => this._drawLoadConsumptionChart(canvas, days, confidence));
       if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
         canvas.width = Math.round(w * dpr);
         canvas.height = Math.round(h * dpr);
@@ -1701,7 +1817,7 @@
       for (let g = 0; g <= 4; g++) {
         const val = maxV - (g / 4) * maxV;
         const y = padT + (g / 4) * plotH;
-        ctx.fillText(val.toFixed(0), padL - 6, y);
+        ctx.fillText(plNum(val, maxV < 2 ? 2 : maxV < 8 ? 1 : 0), padL - 6, y);
       }
 
       ctx.save();
@@ -1763,7 +1879,7 @@
           ctx.font = 'bold 13px -apple-system, sans-serif';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'bottom';
-          ctx.fillText(d.actual.toFixed(1), aCx, baseY - aBh - 6);
+          ctx.fillText(plNum(d.actual, 1), aCx, baseY - aBh - 6);
 
           const fBh = Math.max(3, (d.forecast / maxV) * plotH);
           const fGrad = ctx.createLinearGradient(0, baseY - fBh, 0, baseY);
@@ -1774,7 +1890,7 @@
           ctx.fill();
           ctx.fillStyle = TC('text');
           ctx.font = 'bold 13px -apple-system, sans-serif';
-          ctx.fillText(d.forecast.toFixed(1), fCx, baseY - fBh - 6);
+          ctx.fillText(plNum(d.forecast, 1), fCx, baseY - fBh - 6);
           if (typeof d.nowcast === 'number' && Math.abs(d.nowcast - d.forecast) >= 0.05) {
             const nY = baseY - Math.max(3, (d.nowcast / maxV) * plotH);
             ctx.save();
@@ -1783,7 +1899,7 @@
             ctx.restore();
             ctx.fillStyle = '#ff9f0a'; ctx.font = 'bold 11px -apple-system, sans-serif';
             ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-            ctx.fillText('≈' + d.nowcast.toFixed(1), fCx + barW / 2 + 8, nY);
+            ctx.fillText('≈' + plNum(d.nowcast, 1), fCx + barW / 2 + 8, nY);
             ctx.textAlign = 'center';
           }
         } else if (hasActual) {
@@ -1798,7 +1914,7 @@
           ctx.font = 'bold 14px -apple-system, sans-serif';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'bottom';
-          ctx.fillText(d.actual.toFixed(1), cx, baseY - bh - 6);
+          ctx.fillText(plNum(d.actual, 1), cx, baseY - bh - 6);
         } else if (hasForecast) {
           const bh = Math.max(3, (d.forecast / maxV) * plotH);
           const grad = ctx.createLinearGradient(0, baseY - bh, 0, baseY);
@@ -1811,7 +1927,7 @@
           ctx.font = 'bold 14px -apple-system, sans-serif';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'bottom';
-          ctx.fillText(d.forecast.toFixed(1), cx, baseY - bh - 6);
+          ctx.fillText(plNum(d.forecast, 1), cx, baseY - bh - 6);
         }
 
         const mainLabel = d.label === 'Wczoraj' ? 'WCZORAJ' : d.label === 'Dziś' ? 'DZIŚ' : d.label === 'Jutro' ? 'JUTRO' : String(d.label || '');
@@ -1828,10 +1944,10 @@
         ctx.fillText(dateTxt, cx, baseY + 24);
 
         if (isTomorrow && confidence) {
-          const rangeTxt = `${(confidence.low || 0).toFixed(1)}–${(confidence.high || 0).toFixed(1)}`;
+          const rangeTxt = `${plNum(confidence.low || 0, 1)}–${plNum(confidence.high || 0, 1)}`;
           ctx.fillStyle = 'rgba(251,191,36,0.7)';
           ctx.font = '10px -apple-system, sans-serif';
-          ctx.fillText(days.length > 3 ? rangeTxt : `±${(confidence.sigma || 0).toFixed(1)}  (${rangeTxt})`, cx, baseY + 38);
+          ctx.fillText(days.length > 3 ? rangeTxt : `±${plNum(confidence.sigma || 0, 1)}  (${rangeTxt})`, cx, baseY + 38);
         }
       });
     }
@@ -1904,7 +2020,7 @@
       const subEl = this._el(isToday ? 'hourlyTodaySub' : 'hourlyFcSub');
       if (subEl) {
         if (!isToday) {
-          subEl.textContent = `Jutro: ${fSum.toFixed(1)} kWh`;
+          subEl.textContent = `Jutro: ${plNum(fSum, 1)} kWh`;
         } else if (actual) {
           const idx = []; actual.forEach((v, i) => { if (v !== null) idx.push(i); });
           const aSum = idx.reduce((a, i) => a + actual[i], 0);
@@ -1913,16 +2029,16 @@
           const full = nowHour !== null ? idx.length === nowHour : idx.length === lastDone + 1;
           const upto = nowHour !== null ? nowHour : lastDone + 1;
           subEl.textContent = (full ? `Dziś do ${String(upto).padStart(2, '0')}:00` : `Dziś (${idx.length} godz. z pomiarem)`)
-            + `: ${aSum.toFixed(1)} kWh (prognoza ${fSame.toFixed(1)}) · cały dzień: prognoza ${fSum.toFixed(1)} kWh`;
+            + `: ${plNum(aSum, 1)} kWh (prognoza ${plNum(fSame, 1)}) · cały dzień: prognoza ${plNum(fSum, 1)} kWh`;
         } else {
-          subEl.textContent = `Dziś: prognoza ${fSum.toFixed(1)} kWh`;
+          subEl.textContent = `Dziś: prognoza ${plNum(fSum, 1)} kWh`;
         }
       }
       if (leg) leg.style.display = actual ? '' : 'none';
       const peakMax = Math.max(...forecast.filter(v => v !== null));
       const peakIdx = forecast.indexOf(peakMax);
       canvas.setAttribute('role', 'img');
-      canvas.setAttribute('aria-label', `Prognoza zużycia na ${tag} godzina po godzinie, razem ${fSum.toFixed(1)} kWh, szczyt o ${String(peakIdx).padStart(2, '0')}:00 (${Math.round(peakMax * 1000)} Wh)${actual ? '; linia pokazuje rzeczywiste zużycie dziś' : ''}`);
+      canvas.setAttribute('aria-label', `Prognoza zużycia na ${tag} godzina po godzinie, razem ${plNum(fSum, 1)} kWh, szczyt o ${String(peakIdx).padStart(2, '0')}:00 (${Math.round(peakMax * 1000)} Wh)${actual ? '; linia pokazuje rzeczywiste zużycie dziś' : ''}`);
 
       this._drawHourlyForecastChart(canvas, forecast, actual, nowHour);
       if (tbl) this._renderHfcTable(tbl, forecast, actual, nowHour, peakMax, w, isToday ? 'Prog.' : 'Jutro');
@@ -1940,6 +2056,7 @@
       const dpr = window.devicePixelRatio || 1;
       const w = canvas.clientWidth || 400;
       const h = canvas.clientHeight || 200;
+      this._watchCanvas(canvas, () => this._drawHourlyForecastChart(canvas, tomorrow, today, nowHour));
       if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
         canvas.width = Math.round(w * dpr);
         canvas.height = Math.round(h * dpr);
@@ -1995,7 +2112,7 @@
         ctx.strokeStyle = t === 0 ? TC('line') : TC('grid');
         ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
         ctx.fillStyle = TC('muted');
-        ctx.fillText((t * step).toFixed(dec), padL - 6, y);
+        ctx.fillText(plNum(t * step, dec), padL - 6, y);
       }
 
       // słupki: prognoza na jutro
@@ -2166,7 +2283,7 @@
       const [maxD, minD] = mm(today), [maxJ, minJ] = mm(tomorrow);
       const fmt = (val, max, min, isEst = false) => {
         if (val === null || val === undefined) return '--';
-        const str = (isEst ? '~' : '') + val.toFixed(2);
+        const str = (isEst ? '~' : '') + plNum(val, 2);
         // sprzedaż: najwyższa cena = zielona (dobrze); zakup (cheapIsGood): najniższa = zielona, najwyższa = czerwona
         if (isEst) return `<span class="price-est">${str}</span>`;
         if (val === max) return `<span class="${cheapIsGood ? 'price-min' : 'price-max'}">${str}</span>`;
@@ -2266,7 +2383,7 @@
         const bE = (!bJ && bT) ? arr24(a.prices_buy_tomorrow_est) : null;
         const bEN = bE && typeof a.price_buy_tomorrow_est_note === 'string' ? a.price_buy_tomorrow_est_note : '';
         const cur = num(Number(a.price_sell));
-        header.textContent = `Ceny sprzedaży > Teraz: ${cur === null ? '--' : cur.toFixed(2)} PLN/kWh`;
+        header.textContent = `Ceny sprzedaży > Teraz: ${cur === null ? '--' : plNum(cur, 2)} PLN/kWh`;
         const bNote = (bT || bJ) && !bJ && typeof a.price_buy_tomorrow_note === 'string' ? a.price_buy_tomorrow_note : '';
         const bNoteWait = a.price_buy_tomorrow_state === 'waiting';
         const feed = this._hass.states[this._eid('sensor', 'buy_rce')], fa = (feed && feed.attributes) || null;
@@ -2293,7 +2410,7 @@
         if (feedOn) {
           const f = fa.fit;
           const txt = f
-            ? `Własne ceny z PSE (RCE): dopasowanie do Twojej taryfy ${this._esc(String(f.quality))} (średni błąd ${Number(f.rmse).toFixed(3)} zł/kWh, ${this._esc(String(f.days))} dób). `
+            ? `Własne ceny z PSE (RCE): dopasowanie do Twojej taryfy ${this._esc(String(f.quality))} (średni błąd ${plNum(Number(f.rmse), 3)} zł/kWh, ${this._esc(String(f.days))} dób). `
               + (fa.is_buy_source ? (fa.tomorrow_available ? 'Cena zakupu bierze się z tego sensora — jutro jest już znane.' : 'Cen na jutro PSE jeszcze nie opublikowało (zwykle po ~13:00).')
                 : 'Żeby planer ich używał, wskaż jako „encję ceny zakupu” sensor.bms_buy_rce (po kilku dobach zbierania możesz wyłączyć dotychczasowe źródło).')
             : this._esc(String(fa.note || 'Własne ceny z PSE: czekam na dane.'));
@@ -2347,7 +2464,7 @@
 
       const fmt = (val, max, min) => {
         if (val === null) return '--';
-        const str = val.toFixed(2);
+        const str = plNum(val, 2);
         if (val === max) return `<span class="price-max">${str}</span>`;
         if (val === min) return `<span class="price-min">${str}</span>`;
         return str;
@@ -2644,12 +2761,12 @@
                   if (label === 'CENA SPRZEDAŻY') {
                     let realVal = (val / 80) * this._chartMaxPrice;
                     if (Math.abs(realVal) > 20) realVal /= 1000;      // encja w PLN/MWh (jak w planerze)
-                    return `CENA SPRZEDAŻY: ${realVal.toFixed(3)} PLN/kWh`;
+                    return `CENA SPRZEDAŻY: ${plNum(realVal, 3)} PLN/kWh`;
                   }
                   if (label.includes('SOC')) {
                     return `${label.startsWith('PLAN') ? 'Plan SOC' : 'SOC'}: ${val.toFixed(0)}%`;
                   }
-                  return `${label}: ${val.toFixed(2)} kW`;
+                  return `${label}: ${plNum(val, 2)} kW`;
                 }
               }
             }
@@ -2659,7 +2776,7 @@
               type: 'time',
               time: {
                 tooltipFormat: 'dd.MM.yyyy HH:mm',
-                displayFormats: { minute: 'HH:mm', hour: 'HH:mm', day: 'dd.MM' }
+                displayFormats: { millisecond: 'HH:mm', second: 'HH:mm', minute: 'HH:mm', hour: 'HH:mm', day: 'dd.MM' }
               },
               grid: { display: false },
               ticks: { color: TC('muted'), maxRotation: 0, font: { size: 10 } }
@@ -2670,7 +2787,7 @@
               grid: { color: TC('grid') },
               ticks: { 
                 color: '#22d3ee', 
-                callback: (v) => v + ' kW',
+                callback: (v) => String(v).replace('.', ',') + ' kW',
                 font: { size: 10 }
               },
               title: { display: true, text: 'Moc (kW)', color: '#22d3ee', font: { size: 10 } }
@@ -2771,6 +2888,9 @@
         <div class="section" data-tile="log-sums">
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">${sum('Dzisiaj', pToday)}${sum('Od początku', pTotal)}</div>
         </div>
+        <div class="section" data-tile="log-records">
+          <div class="chart-card full" style="padding:16px;"><div id="moRecords"><div class="chart-empty">Ładowanie…</div></div></div>
+        </div>
         <div class="section" data-tile="log-links">
           <div class="chart-card full" style="padding:0 16px;">${billOn ? link('bill', '💰 Rachunek za prąd') : ''}${link('tools', '📊 Szczegóły i dziennik')}</div>
         </div>`;
@@ -2778,6 +2898,7 @@
         this._zyskSel = btn.dataset.month; this._lastLogKey = null; this._safe(() => this._renderLogTab());
       }));
       this._applyLayout();   // kafelki Zysku powstają od nowa przy każdym rysowaniu — przywróć kolejność i ukrycia
+      this._safe(() => this._moEnsure());
       this._safe(() => this._exEnsure());
     }
 
@@ -2927,7 +3048,7 @@
       if (box.dataset.k === key) return;
       box.dataset.k = key;
       const KIND = { schedule: 'harmonogram', guard: 'zabezpieczenie', price: 'cena', profit: 'opłacalność',
-        reserve: 'rezerwa', command: 'komenda', verify: 'weryfikacja', auto: 'auto', system: 'system', plan: 'plan', notify: 'powiadomienie' };
+        reserve: 'rezerwa', command: 'komenda', verify: 'weryfikacja', auto: 'auto', system: 'system', plan: 'plan', notify: 'powiadomienie', fleet: 'tryb testów' };
       const rows = entries.length ? entries.map(e => {
         const d = new Date(e.ts);
         const when = isNaN(d) ? this._esc(e.ts) : d.toLocaleString('pl-PL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -2972,7 +3093,15 @@
       if (persist) { try { localStorage.setItem(SKIN_KEY, skin); } catch (e) { /* ignoruj */ } PREFS.touch(); }
       this._applySkin(skin);
     }
+    // kolorystyka: null = standardowe kolory stylu
+    _resolvePal() { try { return palOk(localStorage.getItem(PAL_KEY)); } catch (e) { return palOk(this._palMem); } }
+    _setPal(v) {
+      this._palMem = palOk(v);
+      try { if (palOk(v)) localStorage.setItem(PAL_KEY, v); else localStorage.removeItem(PAL_KEY); } catch (e) { /* ignoruj */ }
+      PREFS.touch(); this._applySkin();
+    }
     _applySkin(force) {
+      const pal = this._resolvePal(); if (pal) this.setAttribute('data-pal', pal); else this.removeAttribute('data-pal');
       const skin = force || this._resolveSkin();
       const prev = this.getAttribute('data-skin') || 'classic';
       if (skin === 'classic') this.removeAttribute('data-skin'); else this.setAttribute('data-skin', skin);
@@ -3129,6 +3258,7 @@
         tc.toggleAttribute('data-all-hidden', ord.length > 0 && ord.every((id) => hid.has(id)));
         tc.toggleAttribute('data-empty', ord.length === 0);
       });
+      this._syncStatusCard();
       if (this._layEdit) this._layEditInject();
       this._planViewApply();
       // pokazany ponownie lub przeniesiony kafelek mógł być rysowany, gdy był niewidoczny (szerokość 0) — wymuś ponowne rysowanie
@@ -3160,12 +3290,15 @@
       if (tab === 'dev') this._safe(() => this._devEnsure());
       if (tab === 'fleet') this._safe(() => this._fleetEnsure());
       if (tab === 'models' || tab === 'bill' || tab === 'tools' || tab === 'monitor' || tab === 'pge' || tab === 'osd' || tab === 'outage' || tab === 'voice') this._safe(() => this._exEnsure());
+      this._safe(() => this._moEnsure());
+      this._safe(() => this._btEnsure());
       if (this._tabNeeds('stats')) this._chartsEnter();
     }
     _chartsEnter() {
       this._lastLoadConsKey = null; this._lastHourlyFcKey = null; this._lastPriceTableKey = null;
       if (!this._historyData || Date.now() - (this._historyAt || 0) > 300000) this._fetchHistoryData(this._historyRange);
       setTimeout(() => {
+        this._safe(() => this._invCmpEnsure());
         this._renderLoadConsumptionChart(); this._renderHourlyForecastChart(); this._renderPriceTable(); this._renderHistoryChart(); this._enEnsure();
       }, 100);
     }
@@ -3187,6 +3320,8 @@
       this._statsSub = sub;
       this._statsViewApply();
       if (this._ex && this._ex.keys) this._ex.keys.plan = null;   // wykres rysowany w ukryciu miał zerową szerokość
+      this._safe(() => this._moEnsure());
+      this._safe(() => this._btEnsure());
       if (this._activeTab !== 'stats') { const t = this.shadowRoot.querySelector('.tab[data-tab="stats"]'); if (t) t.click(); }
       else { this._chartsEnter(); this._render(); }
     }
@@ -3194,6 +3329,7 @@
     _prefsApplied() {
       this._applyTheme();
       if (!this._rendered) return;
+      this._safe(() => this._tabsPosSync());
       if (!this._layEdit) { this._applyLayout(); this._layRefreshTab(); }
       if (this._lookOpen) this._lookRender();
       if (this._activeTab === 'diag' && this._dgRenderSection) this._safe(() => this._dgRenderSection());
@@ -3201,8 +3337,8 @@
     _prefsPull(force) { PREFS.pull(!!force); }
     // tekst o miejscu zapisu wyglądu (okno 🎨 i Ustawienia)
     _prefsNote() {
-      return PREFS.active() ? 'Styl, motyw i układ zapisują się na Twoim koncie Home Assistant — widzisz je tak samo na każdym urządzeniu, a pozostali użytkownicy mają własny wygląd.'
-        : 'Styl, motyw i układ zapisują się w tej przeglądarce (nie udało się połączyć z kontem Home Assistant — wygląd nie przejdzie na inne urządzenia).';
+      return PREFS.active() ? 'Styl, kolorystyka, motyw, menu i układ zapisują się na Twoim koncie Home Assistant — widzisz je tak samo na każdym urządzeniu, a pozostali użytkownicy mają własny wygląd.'
+        : 'Styl, kolorystyka, motyw, menu i układ zapisują się w tej przeglądarce (nie udało się połączyć z kontem Home Assistant — wygląd nie przejdzie na inne urządzenia).';
     }
     // ---------- okno „Wygląd” (🎨): styl, motyw, układ — dla każdego użytkownika, bez hasła ----------
     _lookRender() {
@@ -3227,14 +3363,19 @@
       ov.hidden = !this._lookOpen;
       const btn = this._el('lookBtn'); if (btn) btn.setAttribute('aria-expanded', this._lookOpen ? 'true' : 'false');
       if (!this._lookOpen) return;
-      const cur = this._resolveSkin(), th = this._resolveTheme(), st = this._layoutState();
+      const cur = this._resolveSkin(), th = this._resolveTheme(), st = this._layoutState(), np = this._navPref(), pal = this._resolvePal() || '';
       const skins = Object.keys(SKINS).map((k) => `<button type="button" class="look-sk ${cur === k ? 'on' : ''}" data-look="skin" data-skin="${k}" aria-pressed="${cur === k}"><b>${bmsEsc(SKINS[k])}</b><span>${bmsEsc(LOOK_SKIN_SUB[k] || '')}</span></button>`).join('');
       const hadFocus = ov.contains(root.activeElement) ? root.activeElement : null, fk = hadFocus && (hadFocus.dataset.look + '|' + (hadFocus.dataset.skin || hadFocus.dataset.m || ''));
       ov.firstChild.innerHTML = `<div class="inb-grip"></div><div class="inb-h"><b>🎨 Wygląd panelu</b><button type="button" class="inb-x" data-look="close" aria-label="Zamknij">✕</button></div>
         <div class="inb-body">
           <div class="inb-sec"><span>Styl</span></div><div class="look-skins">${skins}</div>
+          <div class="inb-sec"><span>Kolorystyka</span></div><div class="look-skins">${[['', 'Standardowa', null], ...Object.keys(PAL_DEF).map((k) => [k, PAL_DEF[k].name, PAL_DEF[k].sw])].map(([k, n, sw]) => `<button type="button" class="look-sk look-pal ${pal === k ? 'on' : ''}" data-look="pal" data-m="${k}" aria-pressed="${pal === k}"><b>${n}</b>${sw ? `<i>${sw.map((c) => `<u style="background:${c}"></u>`).join('')}</i>` : '<span>kolory wybranego stylu</span>'}</button>`).join('')}</div>
+          <div class="look-note">Każda kolorystyka działa z każdym stylem i ma wersję jasną oraz ciemną. Kolory PV, sieci i alarmów się nie zmieniają.</div>
           <div class="inb-sec"><span>Motyw</span></div>
           <div class="look-row"><button type="button" data-look="theme" data-m="light" class="${th === 'light' ? 'on' : ''}" aria-pressed="${th === 'light'}">☀️ Jasny</button><button type="button" data-look="theme" data-m="dark" class="${th === 'dark' ? 'on' : ''}" aria-pressed="${th === 'dark'}">🌙 Ciemny</button></div>
+          <div class="inb-sec"><span>Menu z zakładkami</span></div>
+          <div class="look-row look-nav">${NAV_POS.map(([k, n]) => `<button type="button" data-look="nav" data-m="${k}" class="${np === k ? 'on' : ''}" aria-pressed="${np === k}">${n}</button>`).join('')}</div>
+          <div class="look-note">Automatycznie: na telefonie i tablecie na dole, na komputerze z boku.</div>
           <div class="inb-sec"><span>Układ panelu</span></div>
           <div class="look-note">Przestawiaj, ukrywaj i przenoś na inne zakładki kafelki wykresów, planów i ustawień bezpośrednio na panelu. Ukrycie kafelka niczego nie wyłącza w EMS — alerty zawsze zostają.${st.custom ? ' Masz własny układ.' : ''}</div>
           <div class="inb-btns"><button type="button" class="ok" data-look="edit">✎ Edytuj układ na panelu</button><button type="button" data-look="reset-all" ${st.custom ? '' : 'disabled'}>↺ Przywróć domyślny</button></div>
@@ -3275,6 +3416,8 @@
       if (a === 'close') this._lookClose();
       else if (a === 'skin') { this._setSkin(b.dataset.skin); this._lookRender(); }
       else if (a === 'theme') { this._setTheme(b.dataset.m, true); this._lookRender(); }
+      else if (a === 'pal') { this._setPal(b.dataset.m); this._lookRender(); }
+      else if (a === 'nav') { this._navSet(b.dataset.m); this._lookRender(); }
       else if (a === 'edit') { this._lookOpen = false; this._lookRender(); this._layEditOn(); }
       else if (a === 'reset-all') { this._layoutReset(); this._lookRender(); }
     }
@@ -3416,6 +3559,7 @@
       // wykresy trzymają kolory w instancjach / cache — wymuś ponowne rysowanie
       this._lastLoadConsKey = this._lastHourlyFcKey = null;
       this._lastPriceTableKey = this._lastWeatherKey = this._lastLogKey = this._lastFlowKey = null;
+      this._lastMoneyHtml = this._lastPlanHtml = null; if (this._phRO) { this._phRO.disconnect(); this._phRO = null; }
       this._safe(() => {
         if (this._chartJsInstance) { this._chartJsInstance.destroy(); this._chartJsInstance = null; }
         this._render();
@@ -3431,7 +3575,7 @@
 
     _renderShell() {
       const style = document.createElement('style');
-      style.textContent = STYLES + SKIN_M3 + SKIN_COMMON + SKIN_GLASS + SKIN_MATRIX + SKIN_SPACE + SKIN_COMFORT + SKIN_HERO;
+      style.textContent = STYLES + SKIN_M3 + SKIN_COMMON + SKIN_GLASS + SKIN_MATRIX + SKIN_SPACE + SKIN_COMFORT + SKIN_HERO + PAL_CSS;
       this.shadowRoot.appendChild(style);
 
       const wrap = document.createElement('div');
@@ -3440,6 +3584,7 @@
         <div class="header">
           <div>
             <div class="title" role="img" aria-label="Komp-Dec – Centrum Energii" title="Komp-Dec – Centrum Energii"><svg class="logo" viewBox="0 0 300 64" aria-hidden="true"><g transform="translate(0 2) scale(.6)"><path d="M50 10 L84 30 V70 L50 90 L16 70 V30 Z" fill="#0F6E56"/><path d="M36 36 V64 M36 36 L58 36 M36 50 L54 50 M36 64 L58 64" fill="none" stroke="#9FE1CB" stroke-width="7" stroke-linecap="round"/><path d="M70 40 L62 52 H68 L65 62 L76 49 H70 Z" fill="#EF9F27"/></g><text x="70" y="42" font-size="32" font-weight="500" fill="var(--text)">Komp-Dec</text></svg></div>
+            <div class="inst-name" id="instName" hidden></div>
             <div class="date" id="date"></div>
           </div>
           <div class="hdr-r">
@@ -3456,21 +3601,27 @@
         <nav class="tabs side" id="tabsNav" aria-label="Zakładki">
           <button type="button" class="rail-btn" data-rail="toggle" aria-expanded="false" aria-label="Rozwiń menu" title="Menu"><span class="ti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></span><span class="tl">Komp-Dec</span></button>
           <span class="tab-pill" aria-hidden="true"></span>
+          <button type="button" class="tab tab-home" id="tabHome" style="display:none;"><span class="ti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h6.5v6.5H4zM13.5 4H20v6.5h-6.5zM4 13.5h6.5V20H4zM13.5 13.5H20V20h-6.5z"/></svg></span><span class="tl"></span><span class="tls"></span></button>
           <button class="tab active" data-tab="main" title="Główny" aria-label="Główny"><span class="ti">${TAB_SVG.main}</span><span class="tl">Główny</span><span class="tls">Główny</span></button>
           <button class="tab" data-tab="charts" title="Plan" aria-label="Plan"><span class="ti">${TAB_SVG.plan}</span><span class="tl">Plan</span><span class="tls">Plan</span></button>
           <button class="tab" data-tab="stats" title="Wykresy" aria-label="Wykresy"><span class="ti">${TAB_SVG.charts}</span><span class="tl">Wykresy</span><span class="tls">Wykresy</span></button>
           <button class="tab" data-tab="log" title="Zysk" aria-label="Zysk"><span class="ti">${TAB_SVG.log}</span><span class="tl">Zysk</span><span class="tls">Zysk</span></button>
+          <button class="tab" data-tab="bat" id="tabBat" style="display:none;" title="Baterie BMS" aria-label="Baterie BMS"><span class="ti">${TAB_SVG.bat}</span><span class="tl">Baterie BMS</span><span class="tls">Baterie</span></button>
           <button class="tab" data-tab="settings" id="tabSettings" title="Ustawienia" aria-label="Ustawienia"><span class="ti">${TAB_SVG.diag}</span><span class="tl">Ustawienia</span><span class="tls">Ustaw.</span></button>
+          <button class="tab sub" data-tab="device" id="tabDevice" title="Falownik i serwer" aria-label="Falownik i serwer"><span class="ti">${TAB_SVG.dev}</span><span class="tl">Falownik i serwer</span><span class="tls">Serwer</span></button>
           <button class="tab sub" data-tab="ems" title="Ustawienia EMS (sprzedaż, ładowanie, harmonogram)" aria-label="EMS"><span class="ti">${TAB_SVG.ems}</span><span class="tl">EMS</span><span class="tls">EMS</span></button>
           <button class="tab sub" data-tab="dev" id="tabDev" title="Urządzenia" aria-label="Urządzenia"><span class="ti">${TAB_SVG.dev}</span><span class="tl">Urządzenia</span><span class="tls">Urządz.</span></button>
           <button class="tab sub" data-tab="models" id="tabModels" style="display:none;" title="Modele prognozy zużycia" aria-label="Modele"><span class="ti">${TAB_SVG.charts}</span><span class="tl">Modele</span><span class="tls">Modele</span></button>
           <button class="tab sub" data-tab="bill" id="tabBill" style="display:none;" title="Rachunek za prąd" aria-label="Rachunek"><span class="ti">${TAB_SVG.charts}</span><span class="tl">Rachunek</span><span class="tls">Rachunek</span></button>
           <button class="tab sub" data-tab="tools" id="tabTools" style="display:none;" title="Analizy i narzędzia" aria-label="Analizy i narzędzia"><span class="ti">${TAB_SVG.charts}</span><span class="tl">Analizy</span><span class="tls">Analizy</span></button>
-          <button class="tab sub" data-tab="fleet" id="tabFleet" style="display:none;" title="Flota falowników" aria-label="Flota falowników"><span class="ti">${TAB_SVG.dev}</span><span class="tl">Flota falowników</span><span class="tls">Flota</span></button>
+          <button class="tab sub" data-tab="fleet" id="tabFleet" style="display:none;" title="Falowniki" aria-label="Falowniki"><span class="ti">${TAB_SVG.dev}</span><span class="tl">Falowniki</span><span class="tls">Falown.</span></button>
           <button class="tab sub" data-tab="pge" id="tabPge" style="display:none;" title="Konto PGE" aria-label="Konto PGE"><span class="ti">${TAB_SVG.charts}</span><span class="tl">Konto PGE</span><span class="tls">PGE</span></button>
           <button class="tab sub" data-tab="osd" id="tabOsd" style="display:none;" title="Licznik operatora" aria-label="Licznik operatora"><span class="ti">${TAB_SVG.charts}</span><span class="tl">Licznik operatora</span><span class="tls">Licznik</span></button>
           <button class="tab sub" data-tab="outage" id="tabOutage" title="Wyłączenia prądu" aria-label="Wyłączenia prądu"><span class="ti">${TAB_SVG.charts}</span><span class="tl">Wyłączenia prądu</span><span class="tls">Wyłącz.</span></button>
           <button class="tab sub" data-tab="voice" id="tabVoice" title="Pytania głosowe" aria-label="Pytania głosowe"><span class="ti">${TAB_SVG.charts}</span><span class="tl">Pytania głosowe</span><span class="tls">Głos</span></button>
+          <button class="tab sub" data-tab="backup" id="tabBackup" title="Kopia systemu" aria-label="Kopia systemu"><span class="ti">${TAB_SVG.charts}</span><span class="tl">Kopia systemu</span><span class="tls">Głos</span></button>
+          <button class="tab sub" data-tab="cloud" id="tabCloud" title="Chmura" aria-label="Chmura"><span class="ti">${TAB_SVG.charts}</span><span class="tl">Chmura</span><span class="tls">Chmura</span></button>
+          <button class="tab sub" data-tab="guard" id="tabGuard" title="Strażnik falownika" aria-label="Strażnik falownika"><span class="ti">${TAB_SVG.charts}</span><span class="tl">Strażnik falownika</span><span class="tls">Głos</span></button>
           <button class="tab sub" data-tab="monitor" id="tabMonitor" title="Monitor sieci i PV" aria-label="Monitor"><span class="ti">${TAB_SVG.charts}</span><span class="tl">Monitor</span><span class="tls">Monitor</span></button>
           <button class="tab sub" data-tab="diag" id="tabDiag" style="display:none;" title="Ustawienia panelu i diagnostyka" aria-label="Ustawienia"><span class="ti">${TAB_SVG.diag}</span><span class="tl">Ustawienia</span><span class="tls">Ustaw.</span></button>
         </nav>
@@ -3513,6 +3664,7 @@
             <div class="section-title">Plan dnia</div>
             <div id="exMainBox"></div>
             <div class="chart-card full" style="padding:6px 20px 12px;"><div id="planBox"></div></div>
+            <div class="chart-card full" id="moneyBox" hidden></div>
           </div>
         </div>
 
@@ -3541,7 +3693,7 @@
         </div>
 
         <div class="tab-content" data-tab-content="stats" data-view="energy" style="display:none;">
-          <div class="st-chips" role="tablist" aria-label="Rodzaj wykresów"><button type="button" class="st-chip" role="tab" data-stats-sub="energy">Energia</button><button type="button" class="st-chip" role="tab" data-stats-sub="power">Przebiegi i ceny</button><button type="button" class="st-chip" role="tab" data-stats-sub="forecast">Prognozy</button></div>
+          <div class="st-chips" role="tablist" aria-label="Rodzaj wykresów"><button type="button" class="st-chip" role="tab" data-stats-sub="energy">Energia</button><button type="button" class="st-chip" role="tab" data-stats-sub="power">Przebiegi i ceny</button><button type="button" class="st-chip" role="tab" data-stats-sub="forecast">Prognozy</button><button type="button" class="st-chip" role="tab" data-stats-sub="sun">Słońce i chmury</button><button type="button" class="st-chip" role="tab" data-stats-sub="bms" id="chipBms" style="display:none;">Baterie BMS</button></div>
           <div class="section" data-tile="st-energy" style="margin-top:6px;"><div id="energyRoot"><div class="chart-empty">Ładowanie…</div></div></div>
           <div class="section" data-tile="ch-energy">
             <div class="section-title">Przebieg mocy, baterii i cen</div>
@@ -3606,9 +3758,25 @@
               <div id="hourlyFcTable" class="hfc-wrap" role="group" aria-label="Tabela godzin jutro: prognoza w Wh"></div>
             </div>
           </div>
+          <div class="section" data-tile="st-inv" id="stInv" style="display:none;">
+            <div class="section-title">Porównanie falowników</div>
+            <div class="chart-card full" style="padding:16px;"><div id="invCompare"><div class="chart-empty">Ładowanie…</div></div></div>
+          </div>
           <div class="section" data-tile="st-models">
             <div class="section-title">Porównanie modeli zużycia — dziś godzina po godzinie</div>
             <div class="chart-card full" style="padding:14px 16px;"><div id="statsModelsBox"><div class="chart-empty">Ładowanie…</div></div></div>
+          </div>
+          <div class="section" data-tile="ch-radar">
+            <div class="section-title">Radar chmur — najbliższe 2 godziny</div>
+            <div class="chart-card full" style="padding:16px;"><div id="moRadar"><div class="chart-empty">Ładowanie…</div></div></div>
+          </div>
+          <div class="section" data-tile="ch-bms" id="stBms">
+            <div class="section-title">Baterie BMS</div>
+            <div class="chart-card full" style="padding:16px;"><div id="btCharts"><div class="chart-empty">Ładowanie…</div></div></div>
+          </div>
+          <div class="section" data-tile="ch-shade">
+            <div class="section-title">Mapa cieni</div>
+            <div class="chart-card full" style="padding:16px;"><div id="moShade"><div class="chart-empty">Ładowanie…</div></div></div>
           </div>
           <div class="section" data-tile="st-acc">
             <div class="section-title">Zużycie domu — prognoza i wykonanie, 30 dni</div>
@@ -3624,9 +3792,11 @@
           <input type="search" class="set-search" id="setSearch" placeholder="🔍 Szukaj opcji, np. marża, rezerwa, ładowanie…" aria-label="Szukaj w ustawieniach" autocomplete="off">
           <div class="set-found" id="setFound" hidden></div>
           <div class="set-hub" id="setHub" role="list">
+            <button type="button" class="hub-item" data-hub="device" id="hubDevice" role="listitem" style="display:none;"><span class="hub-ic">🖥</span><span class="hub-tx"><b></b><small></small></span><span class="hub-ar">›</span></button>
             <button type="button" class="hub-item" data-hub="ems" role="listitem"><span class="hub-ic">⚡</span><span class="hub-tx"><b>EMS: sprzedaż i ładowanie</b><small>profile, harmonogram, sprzedaż, ładowanie z sieci, ochrona przyłącza</small></span><span class="hub-ar">›</span></button>
             <button type="button" class="hub-item" data-hub="dev" id="hubDev" role="listitem"><span class="hub-ic">🔌</span><span class="hub-tx"><b>Urządzenia</b><small>bojler, EV, pompa ciepła</small></span><span class="hub-ar">›</span></button>
-            <button type="button" class="hub-item" data-hub="fleet" id="hubFleet" role="listitem"><span class="hub-ic">🏭</span><span class="hub-tx"><b>Flota falowników</b><small>kilka falowników i baterii: sumy, klastry, alarmy</small></span><span class="hub-ar">›</span></button>
+            <button type="button" class="hub-item" data-hub="fleet" id="hubFleet" role="listitem"><span class="hub-ic">🏭</span><span class="hub-tx"><b>Falowniki</b><small>dodaj kolejny falownik, zestawy z baterią, alarmy</small></span><span class="hub-ar">›</span></button>
+            <button type="button" class="hub-item" data-bat-sw id="hubBat" role="switch" aria-checked="false" style="display:none;"><span class="hub-ic">🔋</span><span class="hub-tx"><b>Baterie BMS</b><small>zakładka z ogniwami, temperaturami i alarmami prosto z baterii</small></span><span class="hub-sw" aria-hidden="true"></span></button>
             <button type="button" class="hub-item" data-hub="models" id="hubModels" role="listitem" style="display:none;"><span class="hub-ic">🧠</span><span class="hub-tx"><b>Modele zużycia</b><small>klasyczny i uczący się, porównanie, wybór</small></span><span class="hub-ar">›</span></button>
             <button type="button" class="hub-item" data-hub="bill" id="hubBill" role="listitem" style="display:none;"><span class="hub-ic">💰</span><span class="hub-tx"><b>Rachunek za prąd</b><small>prognoza, depozyt, strefy, odczyty</small></span><span class="hub-ar">›</span></button>
             <button type="button" class="hub-item" data-hub="tools" id="hubTools" role="listitem"><span class="hub-ic">📊</span><span class="hub-tx"><b>Analizy i narzędzia</b><small>oszczędności, trafność prognoz, symulacja, bateria, dziennik</small></span><span class="hub-ar">›</span></button>
@@ -3635,10 +3805,14 @@
             <button type="button" class="hub-item" data-hub="outage" id="hubOutage" role="listitem"><span class="hub-ic">⚡</span><span class="hub-tx"><b>Wyłączenia prądu</b><small>zapowiedzi operatora pod Twoim adresem i przygotowanie baterii</small></span><span class="hub-ar">›</span></button>
             <button type="button" class="hub-item" data-hub="voice" id="hubVoice" role="listitem"><span class="hub-ic">🗣</span><span class="hub-tx"><b>Pytania głosowe</b><small>zapytaj Assist o baterię, ceny i kiedy włączyć pralkę</small></span><span class="hub-ar">›</span></button>
             <button type="button" class="hub-item" data-hub="monitor" id="hubMonitor" role="listitem"><span class="hub-ic">📡</span><span class="hub-tx"><b>Monitor sieci i PV</b><small>napięcie sieci, stringi PV, napięcia i temperatury</small></span><span class="hub-ar">›</span></button>
-            <button type="button" class="hub-item" data-hub="look" role="listitem"><span class="hub-ic">🎨</span><span class="hub-tx"><b>Wygląd panelu</b><small>styl karty, motyw, układ kafelków</small></span><span class="hub-ar">›</span></button>
+            <button type="button" class="hub-item" data-hub="guard" id="hubGuard" role="listitem" style="display:none;"><span class="hub-ic">🔧</span><span class="hub-tx"><b>Strażnik falownika</b><small>kto zmienił ustawienia, wersja oprogramowania, czarna skrzynka</small></span><span class="hub-ar">›</span></button>
+            <button type="button" class="hub-item" data-hub="backup" id="hubBackup" role="listitem" style="display:none;"><span class="hub-ic">💾</span><span class="hub-tx"><b>Kopia systemu</b><small>ustawienia, historia i programy falownika w jednym pliku</small></span><span class="hub-ar">›</span></button>
+            <button type="button" class="hub-item" data-hub="cloud" id="hubCloud" role="listitem" style="display:none;"><span class="hub-ic">☁️</span><span class="hub-tx"><b>Chmura</b><small>dostęp z internetu, historia na serwerze, nowe wersje</small></span><span class="hub-ar">›</span></button>
+            <button type="button" class="hub-item" data-hub="look" role="listitem"><span class="hub-ic">🎨</span><span class="hub-tx"><b>Wygląd panelu</b><small>styl, kolorystyka, motyw, menu na dole albo z boku, układ kafelków</small></span><span class="hub-ar">›</span></button>
             <button type="button" class="hub-item" data-hub="diag" id="hubDiag" role="listitem" style="display:none;"><span class="hub-ic">🛠</span><span class="hub-tx"><b>Serwis i diagnostyka</b><small>tylko administrator</small></span><span class="hub-ar">›</span></button>
           </div>
         </div>
+        <div class="tab-content" data-tab-content="device" style="display:none;"><button type="button" class="set-back" data-hub-back>‹ Ustawienia</button><slot name="device"></slot></div>
         <div class="tab-content" data-tab-content="diag" style="display:none;"><button type="button" class="set-back" data-hub-back>‹ Ustawienia</button><div id="diagRoot"></div></div>
         <div class="tab-content" data-tab-content="models" style="display:none;"><button type="button" class="set-back" data-hub-back>‹ Ustawienia</button><div id="modelsRoot"></div><div id="scoreRoot" style="margin-top:12px;"></div></div>
         <div class="tab-content" data-tab-content="bill" style="display:none;"><button type="button" class="set-back" data-hub-back>‹ Ustawienia</button><div id="billRoot"></div>
@@ -3684,11 +3858,15 @@
             <div class="chart-card full" style="padding:14px 16px;"><div id="journalBox"><div class="chart-empty">Ładowanie…</div></div></div>
           </div>
         </div>
+        <div class="tab-content" data-tab-content="bat" style="display:none;"><div id="batRoot"></div></div>
         <div class="tab-content" data-tab-content="monitor" style="display:none;"><button type="button" class="set-back" data-hub-back>‹ Ustawienia</button><div id="monitorRoot"></div></div>
         <div class="tab-content" data-tab-content="pge" style="display:none;"><button type="button" class="set-back" data-hub-back>‹ Ustawienia</button><div id="pgeRoot"></div></div>
         <div class="tab-content" data-tab-content="osd" style="display:none;"><button type="button" class="set-back" data-hub-back>‹ Ustawienia</button><div id="osdRoot"></div></div>
         <div class="tab-content" data-tab-content="outage" style="display:none;"><button type="button" class="set-back" data-hub-back>‹ Ustawienia</button><div id="outageRoot"></div></div>
         <div class="tab-content" data-tab-content="voice" style="display:none;"><button type="button" class="set-back" data-hub-back>‹ Ustawienia</button><div id="voiceRoot"></div></div>
+        <div class="tab-content" data-tab-content="backup" style="display:none;"><button type="button" class="set-back" data-hub-back>‹ Ustawienia</button><div id="backupRoot"></div></div>
+        <div class="tab-content" data-tab-content="cloud" style="display:none;"><button type="button" class="set-back" data-hub-back>‹ Ustawienia</button><div id="cloudRoot"></div></div>
+        <div class="tab-content" data-tab-content="guard" style="display:none;"><button type="button" class="set-back" data-hub-back>‹ Ustawienia</button><div id="guardRoot"></div></div>
         <div class="tab-content" data-tab-content="dev" style="display:none;"><button type="button" class="set-back" data-hub-back>‹ Ustawienia</button><div id="devRoot"></div></div>
         <div class="tab-content" data-tab-content="fleet" style="display:none;"><button type="button" class="set-back" data-hub-back>‹ Ustawienia</button><div id="fleetRoot"></div></div>
 
@@ -3954,11 +4132,11 @@
         else this._safe(() => this._exRetry && this._exRetry());
       });
 
-      wrap.querySelectorAll('.tab').forEach(btn => {
+      wrap.querySelectorAll('.tab[data-tab]').forEach(btn => {
         btn.addEventListener('click', () => {
           const tab = btn.dataset.tab;
           this._activeTab = tab;
-          const subTab = tab === 'ems' || tab === 'dev' || tab === 'fleet' || tab === 'diag' || tab === 'models' || tab === 'bill' || tab === 'tools' || tab === 'pge' || tab === 'osd' || tab === 'outage' || tab === 'voice';
+          const subTab = tab === 'ems' || tab === 'dev' || tab === 'fleet' || tab === 'diag' || tab === 'models' || tab === 'bill' || tab === 'tools' || tab === 'pge' || tab === 'osd' || tab === 'outage' || tab === 'voice' || tab === 'backup' || tab === 'guard' || tab === 'cloud' || tab === 'device';
           wrap.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b === btn || (subTab && b.dataset.tab === 'settings')));
           wrap.querySelectorAll('.tab-content').forEach(c => c.style.display = c.dataset.tabContent === tab ? '' : 'none');
           this._tabEnter(tab);
@@ -3969,12 +4147,16 @@
 
       // Baner: zgoda albo odmowa przygotowania baterii przed wyłączeniem prądu
       wrap.addEventListener('click', (ev) => {
+        const inv = ev.target && ev.target.closest ? ev.target.closest('#statusBanner [data-inv]') : null;
+        if (inv) { this._invDecide(inv.dataset.inv); return; }
         const b = ev.target && ev.target.closest ? ev.target.closest('#statusBanner [data-outage]') : null; if (!b) return;
         this._outageDecide(b.dataset.key, b.dataset.outage === 'yes');
       });
 
       // Ustawienia: lista podstron (EMS, Urządzenia, Wygląd, Serwis) i powrót
       wrap.addEventListener('click', (ev) => {
+        const bs = ev.target && ev.target.closest ? ev.target.closest('[data-bat-sw]') : null;
+        if (bs) { const on = !this._batOn(); bs.setAttribute('aria-checked', on ? 'true' : 'false'); Promise.resolve(this._hass.callService('switch', on ? 'turn_on' : 'turn_off', { entity_id: this._eid('switch', 'bms_tab') })).catch(() => bs.setAttribute('aria-checked', on ? 'false' : 'true')); return; }
         const it = ev.target && ev.target.closest ? ev.target.closest('[data-hub],[data-hub-back]') : null; if (!it) return;
         if (it.hasAttribute('data-hub-back')) { const t = wrap.querySelector('.tab[data-tab="settings"]'); if (t) t.click(); return; }
         const h = it.dataset.hub;
@@ -3998,15 +4180,22 @@
               if (txt.length < 3 || txt.length > 90 || !norm(txt).includes(q) || seen.has(txt)) return;
               seen.add(txt); found.push({ el, txt, sec: (el.closest('.section') && el.closest('.section').querySelector(':scope > .section-title') || { textContent: '' }).textContent.trim() });
             });
+            this.querySelectorAll('[slot="device"] h2, [slot="device"] label').forEach((el) => {
+              const txt = (el.textContent || '').trim().replace(/\s+/g, ' ');
+              if (txt.length < 3 || txt.length > 90 || !norm(txt).includes(q) || el.closest('[hidden]')) return;
+              const h = el.closest('.box') && el.closest('.box').querySelector('h2'), sec = h ? h.textContent.trim() : '';
+              if (seen.has(sec + txt)) return;
+              seen.add(sec + txt); found.push({ el, txt, sec, tab: 'device' });
+            });
             hub.hidden = true; out.hidden = false;
             const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-            out.innerHTML = found.length ? found.slice(0, 12).map((f, i) => `<button type="button" class="hub-item" data-found="${i}"><span class="hub-tx"><b>${esc(f.txt)}</b><small>EMS${f.sec && f.sec !== f.txt ? ' › ' + esc(f.sec) : ''}</small></span><span class="hub-ar">›</span></button>`).join('')
-              : '<div style="padding:12px 4px;color:var(--muted);font-size:13px;">Nic nie znaleziono. Spróbuj krótszego słowa (szuka w podstronie EMS).</div>';
+            out.innerHTML = found.length ? found.slice(0, 12).map((f, i) => `<button type="button" class="hub-item" data-found="${i}"><span class="hub-tx"><b>${esc(f.txt)}</b><small>${f.tab ? esc(this.deviceMenu.title) : 'EMS'}${f.sec && f.sec !== f.txt ? ' › ' + esc(f.sec) : ''}</small></span><span class="hub-ar">›</span></button>`).join('')
+              : `<div style="padding:12px 4px;color:var(--muted);font-size:13px;">Nic nie znaleziono. Spróbuj krótszego słowa (szuka w podstronie ${this.deviceMenu && this.deviceMenu.title ? 'EMS i ' + esc(this.deviceMenu.title) : 'EMS'}).</div>`;
           });
           out.addEventListener('click', (ev) => {
             const b = ev.target && ev.target.closest ? ev.target.closest('[data-found]') : null; if (!b) return;
             const f = found[+b.dataset.found]; if (!f) return;
-            const tab = wrap.querySelector('.tab[data-tab="ems"]'); if (tab) tab.click();
+            const tab = wrap.querySelector(`.tab[data-tab="${f.tab || 'ems'}"]`); if (tab) tab.click();
             const sec = f.el.closest('.section'); if (sec && sec.classList.contains('collapsed')) { const t = sec.querySelector(':scope > .section-title'); if (t) t.click(); }
             setTimeout(() => { try { f.el.scrollIntoView({ block: 'center', behavior: 'smooth' }); f.el.classList.add('set-flash'); setTimeout(() => f.el.classList.remove('set-flash'), 2200); } catch (e) { /* bez przewijania */ } }, 120);
           });
@@ -4490,6 +4679,7 @@
         tip.style.cssText = 'font-size:12px;color:var(--muted);margin-top:4px;line-height:1.5;';
         tip.textContent = 'Zapas na zanik prądu: przy tym poziomie nie ma go prawie wcale. Podnieś próg SOC w programach falownika (np. na 50%), a EMS sam zaplanuje nocne ładowanie powyżej niego. Ile godzin starczy: Test zaniku sieci.';
         el.append(tip);
+        el.style.display = '';
         return;
       }
       el.append('🔋 Bateria starczy na ok. ', b, document.createTextNode(` — dom bierze ${f(au.load_w)} W, do progu ${f(au.floor)}%, bez PV i sieci.`));
@@ -4515,7 +4705,7 @@
           : (dayOff(en) === dayOff(st) ? ` Najbliższe tanie okno: ${day} ${hm(a.cheap_start)}–${hm(a.cheap_end)}.`
             : ` Najbliższe tanie okno: od ${day} ${hm(a.cheap_start)}:00 do ${endDay(en)}${hm(a.cheap_end)}:00.`);
       }
-      const kwh = a.usable_kwh != null ? ` Do progu zostało ~${Number(a.usable_kwh).toFixed(1)} kWh.` : '';
+      const kwh = a.usable_kwh != null ? ` Do progu zostało ~${plNum(Number(a.usable_kwh), 1)} kWh.` : '';
       const atFloor = soc <= fl + 1;
       el.className = 'floor-alert' + (atFloor ? ' bad' : '');
       el.textContent = atFloor
@@ -4573,6 +4763,13 @@
           items.push(['', `⚡ <b>Planowane wyłączenie ${when}:</b> ${x.ready ? 'przygotowuję — bateria do 100%, bez sprzedaży' : 'bateria zostanie przygotowana'}.${x.note ? ' ' + this._esc(x.note) + '.' : ''}`]);
         }
       });
+      const ic = a.inverter_changes;
+      if (ic && ic.n && this._dgIsAdmin()) {
+        const sent = this._invSaid && this._invSaid.key === JSON.stringify(ic) ? this._invSaid : null;
+        const list = (Array.isArray(ic.items) ? ic.items : []).slice(0, 3).map((x) => `${this._esc(x.name)}: ${this._esc(x.from)} → ${this._esc(x.to)}`).join('; ') + (ic.n > 3 ? ` i ${ic.n - 3} więcej` : '');
+        const acts = sent && !sent.again ? (sent.text ? '' : ' Czekaj…') : ` <span class="sb-act">${ic.can ? '<button type="button" data-inv="yes">Przywróć</button><button type="button" data-inv="no">Zostaw</button>' : '<button type="button" data-inv="no">Rozumiem</button>'}<button type="button" data-inv="see">Szczegóły</button></span>`;
+        items.push([sent && sent.bad ? 'bad' : 'warn', `🔧 <b>Ktoś zmienił ustawienia falownika:</b> ${list}.${sent && sent.text ? ' ' + this._esc(sent.text) : ''}${acts}`]);
+      }
       if (this._outageErr) items.push(['bad', `⚠ Wyłączenia prądu: ${this._esc(this._outageErr)}`]);
       // Lista „Co dziś nie działa” (sensor monitor_status → issues) jest w Ustawienia → Diagnostyka → Przegląd.
       const key = JSON.stringify(items);
@@ -4581,6 +4778,19 @@
       if (!items.length) { el.style.display = 'none'; el.innerHTML = ''; return; }
       el.style.display = '';
       el.innerHTML = items.map((i) => `<div class="sb-item${i[0] ? ' ' + i[0] : ''}">${i[1]}</div>`).join('');
+    }
+
+    async _invDecide(what) {
+      if (what === 'see') { const t = this.shadowRoot.querySelector('.tab[data-tab="guard"]'); if (t) t.click(); return; }
+      const st = this._hass.states[this._eid('sensor', 'monitor_status')];
+      this._invSaid = { key: JSON.stringify((st && st.attributes && st.attributes.inverter_changes) || null), text: '', bad: false };
+      this._renderStatusBanner();
+      try {
+        const res = await this._hass.callWS({ type: 'call_service', domain: 'bms_komp_dec', service: 'inverter_watch_decide', service_data: { restore: what === 'yes' }, return_response: true });
+        const r = (res && res.response) || {}; this._invSaid.text = String(r.text || 'Gotowe.'); this._invSaid.again = !!(r.pending && r.pending.length);
+      } catch (e) { this._invSaid.text = String((e && e.message) || e).slice(0, 160); this._invSaid.bad = this._invSaid.again = true; }
+      if (this._mo && this._mo.at) this._mo.at.watch = 0;
+      this._renderStatusBanner();
     }
 
     async _outageDecide(key, approve) {
@@ -4592,7 +4802,33 @@
       if (this._ex && this._ex.outage) this._ex.outage.at = 0;       // podstrona pobierze świeży stan
     }
 
+    // Telefon = karta do 560 px szerokości (nie okno przeglądarki: na komputerze karta bywa w wąskiej kolumnie). Niewidoczna karta (0 px) zostawia ostatni stan.
+    _syncPhone() {
+      const app = this.shadowRoot && this.shadowRoot.querySelector('.app'); if (!app) return false;
+      if (!this._phRO && window.ResizeObserver) { this._phRO = new ResizeObserver(() => requestAnimationFrame(() => { if (this._syncPhone()) this._render(); })); this._phRO.observe(app); }
+      const w = app.offsetWidth, on = w > 0 ? w <= 560 : !!this._ph;
+      if (on === !!this._ph && app.classList.contains('ph') === on) return false;
+      this._ph = on; app.classList.toggle('ph', on);
+      this._lastFlowKey = null;
+      this._syncStatusCard();
+      return true;
+    }
+    // Telefon: „co robi EMS”, czas baterii i włączone funkcje w jednej karcie. Gdy kafelek funkcji jest ukryty, przeniesiony albo nie jest pierwszy,
+    // a także w edycji układu, zdanie „co robi EMS” wraca na swoje miejsce nad kafelkami.
+    _syncStatusCard() {
+      const root = this.shadowRoot, why = this._el('whyBox'), act = root && root.querySelector('[data-tile="main-active"]'), tc = root && root.querySelector('[data-tab-content="main"]');
+      if (!why || !act || !tc) return;
+      const first = [...tc.children].find((n) => n.dataset && n.dataset.tile && !n.hasAttribute('data-tile-off'));
+      const join = !!this._ph && !this._layEdit && first === act;
+      if (join && why.parentNode !== act) act.insertBefore(why, act.firstChild);
+      else if (!join && why.parentNode !== tc) tc.insertBefore(why, tc.firstChild);
+      act.classList.toggle('chart-card', join); act.classList.toggle('st-card', join);
+    }
+    // kafelek widoczny teraz na ekranie (na aktywnej zakładce i nieukryty)
+    _tileSeen(id) { const el = this.shadowRoot && this.shadowRoot.querySelector(`[data-tile="${id}"]`); return !!el && this._tileOn(id) && !el.hasAttribute('data-tile-off'); }
+
     _renderInner() {
+      this._safe(() => this._syncPhone());
       this._safe(() => this._renderPriceBar());
       this._safe(() => this._renderFloorAlert());
       this._safe(() => this._renderAutonomy());
@@ -4600,6 +4836,7 @@
       // ekran główny korzysta z dodatków (rachunek dnia, wykres SOC, przyciski nadpisań) — ładujemy moduł, gdy integracja podaje „Widok planu”
       if (this._tabNeeds('main') && !MODULES.extras.ready && Object.keys(this._pvAttrs()).length) this._safe(() => this._exEnsure());
       this._safe(() => this._exRender());
+      this._safe(() => this._moEnsure());
       this._safe(() => this._renderWeather());
       this._safe(() => this._renderLoadConsumptionChart());
       this._safe(() => this._renderHourlyForecastChart());
@@ -4609,6 +4846,7 @@
       this._safe(() => this._dgSyncTab());
       this._safe(() => this._devTabSync());
       this._safe(() => this._modelsTabSync());
+      this._safe(() => this._batTabSync());
       this._safe(() => this._billTabSync());
       this._safe(() => this._tabsPosSync());
       this._safe(() => this._setWarnSync());
@@ -4850,8 +5088,10 @@
       if (box.dataset.k !== key) {
         const ICON = { sell: '💰', grid: '🔌', pv: '☀️', full: '🔋', home: '🏠', vacation: '🏖', idle: '⏸' };
         const det = Array.isArray(w.details) ? w.details : [];
+        const m = /^(.+?)(; | — )(.+)$/.exec(String(w.text));      // na telefonie: co robi (pogrubione) i osobno dlaczego; na komputerze jedno zdanie
+        const txt = m ? `<span class="why-a">${bmsEsc(m[1])}</span><i class="why-sep">${m[2]}</i><span class="why-b">${bmsEsc(m[3])}</span>` : `<span class="why-a">${bmsEsc(w.text)}</span>`;
         box.dataset.k = key;
-        box.innerHTML = `<div class="why-h"><span class="why-i">${ICON[w.kind] || 'ℹ️'}</span><span class="why-t">${bmsEsc(w.text)}</span></div>`
+        box.innerHTML = `<div class="why-h"><span class="why-i">${ICON[w.kind] || 'ℹ️'}</span><span class="why-t">${txt}</span></div>`
           + (det.length ? `<ul class="why-d">${det.map(x => `<li>${bmsEsc(x)}</li>`).join('')}</ul>` : '');
       }
       if (box.style.display === 'none') box.style.display = '';
@@ -5055,11 +5295,12 @@
     _drawM3Home(box, o0) {
       const o = this._skFin(o0);
       const ra = this._rsAttrs(), pvA = this._pvAttrs(), TH = 20;
-      const soc = o.soc, flr = Number(ra.inverter_floor);
+      const soc = o.soc, flr = o.many ? NaN : Number(ra.inverter_floor);     // plan i rezerwa dotyczą jednej baterii
       let cap = parseFloat(ra.capacity_kwh);
       if (!(cap > 0)) { try { cap = parseFloat(localStorage.getItem('bms_panel_capacity')); } catch (e) { cap = NaN; } }
+      if (o.many) cap = Number(o.cap);
       const rows = Array.isArray(pvA.table) ? pvA.table.filter(r => r && r.day) : [];
-      const endRow = rows.filter(r => r.day === this._todayKey() && r.h === 23).pop();
+      const endRow = o.many ? null : rows.filter(r => r.day === this._todayKey() && r.h === 23).pop();
       const tgt = endRow ? Number(endRow.soc) : NaN;
       const profit = this._profitToday();
       const pb = Number(ra.price_buy), ps = Number(ra.price_sell);
@@ -5069,7 +5310,7 @@
         .sort((a, b) => (a.day === b.day ? a.h - b.h : (a.day < b.day ? -1 : 1))).slice(0, 24);
       const chipsH = this._skChips(Object.assign({}, o, { flr, tgt }), 'm3');
       const dv = this._devNodes();
-      const key = JSON.stringify([THEME.mode, dv.sig, Math.round(o.pv / 10), Math.round(o.load / 10), Math.round(o.grid / 10), Math.round(o.batt / 10),
+      const key = JSON.stringify([o.many ? this._mfKey(o.many, o.mfw) : '', THEME.mode, dv.sig, Math.round(o.pv / 10), Math.round(o.load / 10), Math.round(o.grid / 10), Math.round(o.batt / 10),
         Math.round(soc), flr, tgt, cap, isFinite(profit) ? profit.toFixed(2) : null, pb, ps, o.D.pv, nowH, plan.map(r => r.action).join(','), JSON.stringify(o.dayTxt || {}), chipsH.sig]);
       if (key === this._lastM3Key) return;
       this._lastM3Key = key;
@@ -5082,7 +5323,7 @@
         <div class="m3-top"><div><div class="m3-lbl">Bateria</div><div class="m3-big">${Math.round(soc)}<span>%</span></div></div>
           <div class="m3-right">${cap > 0 ? `<b>${f1(cap * soc / 100)} kWh</b><br>` : ''}${bmsEsc(battTxt)}</div></div>
         <div class="m3-lp"><div class="v" style="width:${Math.max(0, Math.min(100, soc))}%"></div>${hasFl ? `<div class="m" style="left:${flr}%"></div>` : ''}${hasT ? `<div class="m" style="left:${tgt}%"></div>` : ''}</div>
-        <div class="m3-lg">${hasFl ? `<span style="left:${flr}%">rezerwa ${Math.round(flr)}%</span>` : ''}${hasT ? `<span style="left:${tgt}%">plan na koniec dnia ${Math.round(tgt)}%</span>` : ''}</div></div>`;
+        <div class="m3-lg${hasFl && hasT && Math.abs(flr - tgt) < 45 ? ' near' : ''}">${hasFl ? `<span style="left:clamp(36px, ${flr}%, calc(100% - 36px))">rezerwa ${Math.round(flr)}%</span>` : ''}${hasT ? `<span style="left:clamp(66px, ${tgt}%, calc(100% - 66px))">plan na koniec dnia ${Math.round(tgt)}%</span>` : ''}</div></div>`;
       // schemat przepływu: pigułki PV / sieć / bateria / dom wokół węzła
       const hub = { x: 170, y: 62 };
       const act = { pv: o.pv > TH, home: o.load > TH, grid: Math.abs(o.grid) > TH, batt: Math.abs(o.batt) > TH };
@@ -5099,7 +5340,7 @@
       const dt = o.dayTxt || {};
       const dayRow = (dt.pv || dt.home || dt.grid || dt.batt) ? `<div class="m3-day">${[['☀', dt.pv], ['🏠', dt.home], ['⚡', dt.grid], ['🔋', dt.batt]].filter((x) => x[1]).map((x) => `<span>${x[0]} ${bmsEsc(x[1])}</span>`).join('')}</div>` : '';
       const dvp = this._devPills(dv, 136);
-      const flow = `<div class="m3-flow"><div class="m3-ct">Przepływ mocy<small>teraz</small></div>
+      const flow = o.many ? `<div class="m3-flow mf">${this._mfSvg(o.many, o.mfw)}</div>` : `<div class="m3-flow"><div class="m3-ct">Przepływ mocy<small>teraz</small></div>
         <svg viewBox="0 0 340 ${Math.max(140, Math.ceil(dvp.bottom) + 4)}" role="img" aria-label="Przepływ mocy">
           <g fill="none" stroke-linecap="round">${line('pv')}${line('grid')}${line('batt')}${line('home')}</g>
           <circle cx="${hub.x}" cy="${hub.y}" r="6" fill="var(--seg-bg)" stroke="var(--muted2)"/>
@@ -5177,6 +5418,7 @@
     }
     // bieżące moce i SOC (jak na ekranie głównym) — dla małej karty
     _flowNow() {
+      const MF = this._invLive(); if (MF) return this._skFin(this._invTotals(MF));
       let pv = Math.max(0, this._num('pv_power'));
       if (pv < 1) {
         const pv1 = parseFloat(this._st(this._inv('sensor', 'pv1_power'))) || 0, pv2 = parseFloat(this._st(this._inv('sensor', 'pv2_power'))) || 0;
@@ -5195,11 +5437,12 @@
       const rest = (f) => rows.reduce((a, rw) => (rw && rw.day === tk && isFinite(Number(rw[f])) ? a + Number(rw[f]) * (Number(rw.h) === nowD.getHours() ? left : 1) : a), 0);
       const hasFc = rows.some((rw) => rw && rw.day === tk);
       const k1 = (v) => this._fx(v, 1);
+      const pvDay = this._pvDayKwh ? this._pvDayKwh(0) : null;       // PV: ta sama prognoza dnia co w pogodzie i planie dnia (wcześniej schemat liczył własną)
       const one = (cur, f) => (cur === null || cur === undefined ? '' : (hasFc ? `dziś ${k1(cur)} / ${k1(cur + rest(f))} kWh` : `dziś ${k1(cur)} kWh`));
       const expFc = D.exp !== null && hasFc && (D.exp + rest('export_kwh')) >= 0.05;
       const grid = (D.imp === null && D.exp === null) ? '' : (hasFc ? `dziś ↓${k1(D.imp || 0)} / ${k1((D.imp || 0) + rest('import_kwh'))}${expFc ? ` ↑${k1(D.exp)} / ${k1(D.exp + rest('export_kwh'))}` : ''} kWh` : `dziś ↓${k1(D.imp)} ↑${k1(D.exp)} kWh`);
       const batt = (D.chg === null && D.dis === null) ? '' : `dziś ↓${k1(D.chg)} ↑${k1(D.dis)} kWh`;
-      return { D, hasFc, pv: one(D.pv, 'pv'), home: one(D.load, 'load'), grid, batt };
+      return { D, hasFc, pv: D.pv !== null && D.pv !== undefined && hasFc && pvDay > 0 ? `dziś ${k1(D.pv)} / ${k1(pvDay)} kWh` : one(D.pv, 'pv'), home: one(D.load, 'load'), grid, batt };
     }
 
     // ---------- wspólny ekran główny stylów Szkło / Matryca / Przestrzeń / Komfort ----------
@@ -5256,9 +5499,9 @@
     }
     // odświeża otwarte okienko urządzenia (po przerysowaniu schematu); zniknęło urządzenie → zamyka okienko
     _devPopRefresh() {
-      const k = this._popK; if (!k || String(k).slice(0, 4) !== 'dev:') return;
+      const k = this._popK; if (!k || !/^(dev|inv):/.test(String(k))) return;
       const pop = this._el('nodePop'); if (!pop || pop.hidden) return;
-      const h = this._devPopHtml(k);
+      const h = String(k).slice(0, 4) === 'inv:' ? this._invPopHtml(k) : this._devPopHtml(k);
       if (!h) { this._hidePop(); return; }
       if (pop.dataset.h !== h) { pop.dataset.h = h; pop.innerHTML = h; this._placePop(); }
     }
@@ -5312,12 +5555,13 @@
       return { svg: s, bottom: py + ph + 4 };
     }
     _homeModel(o) {
-      const ra = this._rsAttrs(), pvA = this._pvAttrs(), TH = 20, soc = o.soc, flr = Number(ra.inverter_floor);
+      const ra = this._rsAttrs(), pvA = this._pvAttrs(), TH = 20, soc = o.soc, flr = o.many ? NaN : Number(ra.inverter_floor);
       let cap = parseFloat(ra.capacity_kwh);
       if (!(cap > 0)) { try { cap = parseFloat(localStorage.getItem('bms_panel_capacity')); } catch (e) { cap = NaN; } }
+      if (o.many) cap = Number(o.cap);
       const rows = Array.isArray(pvA.table) ? pvA.table.filter(r => r && r.day) : [];
       const todayK = this._todayKey(), nowH = new Date().getHours();
-      const endRow = rows.filter(r => r.day === todayK && r.h === 23).pop();
+      const endRow = o.many ? null : rows.filter(r => r.day === todayK && r.h === 23).pop();
       const tgt = endRow ? Number(endRow.soc) : NaN;
       const profit = this._profitToday();
       const plan = rows.filter(r => r.day > todayK || (r.day === todayK && r.h >= nowH))
@@ -5397,15 +5641,16 @@
       const bSub = o.batt > TH ? 'ładowanie' : (o.batt < -TH ? 'rozładowanie' : 'spoczynek');
       const bV = (o.batt > TH ? '+' : (o.batt < -TH ? '−' : '')) + this._fmtW(Math.abs(o.batt));
       const dt = o.dayTxt || {};
+      const gd = String(dt.grid || '').length > 24 && dt.grid.includes(' ↑') ? dt.grid.split(/ (?=↑)/) : [dt.grid];   // pobór i oddanie w dwóch wierszach: jeden był ucięty z lewej
       const dl = (x, y, t, a) => (t ? `<text x="${x}" y="${y}" text-anchor="${a || 'middle'}" font-size="${mx ? 7.5 : 9}" style="fill:var(--muted);font-family:inherit"${mx ? ' letter-spacing=".5"' : ''}>${mx ? bmsEsc(t).toUpperCase() : bmsEsc(t)}</text>` : '');
       const defs = kind === 'sphere' ? '<defs><radialGradient id="skhl" cx=".3" cy=".2" r=".9"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/></radialGradient><filter id="skbl"><feGaussianBlur stdDeviation="3"/></filter></defs>' : '';
       const dot = mx ? `<rect x="${hub[0] - 4.5}" y="${hub[1] - 4.5}" width="9" height="9" rx="1.5" style="fill:var(--sk-acc)"/>` : `<circle cx="${hub[0]}" cy="${hub[1]}" r="5" style="fill:var(--text)"/>`;
       // urządzenia z zakładki „Urządzenia”: rząd satelitów pod węzłem „dom” (nic nie dodano → schemat bez zmian)
-      const sat = this._devSat(m.dev, { cx: 170, top: 162, step: 56, r: 15, g1: 18, g2: 10, lh: 14, minX: 40, maxX: 300,
+      const sat = this._devSat(m.dev, { cx: 170, top: dt.home ? 208 : 194, step: 56, r: 15, g1: 18, g2: 10, lh: 14, minX: 40, maxX: 300,
         st: { fill: 'var(--sk-idle)', on: mx ? 'var(--sk-on)' : 'var(--green)', off: mx ? 'var(--sk-off)' : 'var(--sk-hi)', flow: mx ? 'var(--sk-on)' : 'var(--accent)', matrix: mx } });
-      return `<svg viewBox="0 0 340 ${Math.max(178, Math.ceil(sat.bottom) + 4)}" role="img" aria-label="Przepływ mocy">${defs}<g fill="none">${ln('pv')}${ln('grid')}${ln('batt')}${ln('home')}</g>${dot}${node('pv')}${node('grid')}${node('batt')}${node('home')}
-        ${tx(206, 24, this._fmtW(o.pv), 'produkcja PV', 'start')}${tx(50, 136, this._fmtW(Math.abs(o.grid)), gSub)}${tx(290, 136, bV, bSub)}${tx(200, 128, this._fmtW(o.load), 'dom', 'start')}${dl(206, 52, dt.pv, 'start')}${dl(200, 156, dt.home, 'start')}${dl(48, 168, dt.grid)}${dl(292, 168, dt.batt)}
-        <rect class="nf-hit" data-k="pv" x="140" y="0" width="190" height="60"/><rect class="nf-hit" data-k="grid" x="0" y="66" width="100" height="112"/><rect class="nf-hit" data-k="batt" x="240" y="66" width="100" height="112"/><rect class="nf-hit" data-k="home" x="140" y="100" width="190" height="78"/>${sat.svg}</svg>`;
+      return `<svg viewBox="0 0 340 ${Math.max(208, Math.ceil(sat.bottom) + 4)}" role="img" aria-label="Przepływ mocy">${defs}<g fill="none">${ln('pv')}${ln('grid')}${ln('batt')}${ln('home')}</g>${dot}${node('pv')}${node('grid')}${node('batt')}${node('home')}
+        ${tx(206, 24, this._fmtW(o.pv), 'produkcja PV', 'start')}${tx(50, 136, this._fmtW(Math.abs(o.grid)), gSub)}${tx(290, 136, bV, bSub)}${tx(170, 172, this._fmtW(o.load), 'dom')}${dl(206, 52, dt.pv, 'start')}${dl(170, 202, dt.home)}${gd.map((t, i) => dl(52, 167 + 12 * i, t)).join('')}${dl(288, 167, dt.batt)}
+        <rect class="nf-hit" data-k="pv" x="140" y="0" width="190" height="60"/><rect class="nf-hit" data-k="grid" x="0" y="66" width="100" height="112"/><rect class="nf-hit" data-k="batt" x="240" y="66" width="100" height="112"/><rect class="nf-hit" data-k="home" x="118" y="100" width="104" height="106"/>${sat.svg}</svg>`;
     }
     // pasek planu na 24 h: kolorowe słupki (Szkło, Przestrzeń, Komfort) albo kolumny pikseli wg planowanego SOC z markerami akcji (Matryca)
     _skStrip(m, kind) {
@@ -5434,7 +5679,7 @@
     _drawSkinHome(box, o0, skin) {
       const o = this._skFin(o0), m = this._homeModel(o), mx = skin === 'matrix';
       const chipsH = this._skChips(Object.assign({}, o, { flr: m.flr, tgt: m.tgt }), 'sk');
-      const key = JSON.stringify([skin, THEME.mode, m.dev.sig, Math.round(o.pv / 10), Math.round(o.load / 10), Math.round(o.grid / 10), Math.round(o.batt / 10), Math.round(m.soc), m.flr, m.tgt, m.cap,
+      const key = JSON.stringify([o.many ? this._mfKey(o.many, o.mfw) : '', skin, THEME.mode, m.dev.sig, Math.round(o.pv / 10), Math.round(o.load / 10), Math.round(o.grid / 10), Math.round(o.batt / 10), Math.round(m.soc), m.flr, m.tgt, m.cap,
         isFinite(m.profit) ? m.profit.toFixed(2) : null, m.pb, m.ps, o.D.pv, m.nowH, m.plan.map(r => r.action + ':' + r.soc).join(','), JSON.stringify(o.dayTxt || {}), chipsH.sig]);
       if (key === this._lastM3Key) return;
       this._lastM3Key = key;
@@ -5446,19 +5691,192 @@
       const hero = `<div class="sk-card sk-hero">${this._skRing(m, ringKind)}<div class="sk-htx"><div class="sk-lbl">Bateria</div>${big ? `<div class="sk-big">${big}</div>` : ''}
         <div class="sk-sub">${bmsEsc(m.battTxt)}</div>
         <div class="sk-note">${m.hasFl ? `${g[0]} rezerwa ${Math.round(m.flr)}%` : ''}${m.hasFl && m.hasT ? ' &nbsp; ' : ''}${m.hasT ? `${mx ? '<span style="color:var(--sk-acc)">' + g[1] + '</span>' : g[1]} plan na koniec dnia ${Math.round(m.tgt)}%` : ''}</div></div></div>`;
-      const flow = `<div class="sk-card sk-flow"><div class="sk-ct">Przepływ mocy<small>teraz</small></div>${this._skFlow(m, flowKind)}</div>`;
+      const flow = o.many ? `<div class="sk-card mf">${this._mfSvg(o.many, o.mfw)}</div>` : `<div class="sk-card sk-flow"><div class="sk-ct">Przepływ mocy<small>teraz</small></div>${this._skFlow(m, flowKind)}</div>`;
       const kpi = (l, v, s, color, dotsTxt, unit) => `<div class="sk-kpi"><div class="l">${l}</div><div class="v"${color ? ` style="color:${color}"` : ''}>${mx && dotsTxt ? this._skDots(dotsTxt, 2.8, color || 'var(--sk-on)').svg : v}</div><div class="s">${mx ? unit : s}</div></div>`;
       const pTxt = isFinite(m.profit) ? (m.profit >= 0 ? '+' : '−') + zl(Math.abs(m.profit)) : '—';
       const kpis = `<div class="sk-kpis">${kpi('Zysk dziś', pTxt + (isFinite(m.profit) ? ' zł' : ''), 'bilans EMS', isFinite(m.profit) && m.profit < 0 ? 'var(--red)' : 'var(--green)', pTxt === '—' ? '-' : pTxt, 'zł · EMS')}
         ${kpi('PV dziś', o.D.pv === null ? '—' : f1(o.D.pv) + ' kWh', o.pv > m.TH ? 'teraz ' + this._fmtW(o.pv) : 'teraz brak', '', o.D.pv === null ? '-' : f1(o.D.pv), 'kWh · PV')}</div>`;
-      box.innerHTML = `<div class="sk-home">${hero}${flow}${kpis}${chipsH.html}${this._skStrip(m, mx ? 'matrix' : 'bars')}</div>`;
+      box.innerHTML = `<div class="sk-home${o.many ? ' many' : ''}">${hero}${flow}${kpis}${chipsH.html}${this._skStrip(m, mx ? 'matrix' : 'bars')}</div>`;
       this._bindCapInput(box); this._devPopRefresh();
+    }
+
+    // ---------- przepływ energii dla kilku falowników (sensor.bms_inverters) ----------
+    // Układ A „Pierścień”: słońce, dom, sieć i bateria jak przy jednym falowniku, w środku pierścień podzielony na falowniki, obok kafelki.
+    // Układ D „Zestawy”: gdy choć jeden zestaw ma wspólną baterię. Moce w kW; charge > 0 = ładowanie, grid > 0 = pobór.
+    _invLive() {
+      const st = this._hass && this._hass.states ? this._hass.states[this._eid('sensor', 'inverters')] : null; const a = st && st.attributes;
+      if (!a || !Array.isArray(a.inverters) || a.inverters.length < 2 || !Array.isArray(a.sets) || !a.totals) return null;
+      if (this._ivStO === st) return this._ivStV;
+      this._ivStO = st;
+      return (this._ivStV = { inv: a.inverters, sets: a.sets, t: a.totals, alerts: Array.isArray(a.alerts) ? a.alerts : [] });
+    }
+    // sumy w watach w tym samym układzie co przy jednym falowniku (style, mała karta)
+    _invTotals(M) {
+      const w = (v) => (v === null || v === undefined ? 0 : Number(v) * 1000), t = M.t;
+      return { pv: w(t.pv_kw), load: Math.max(0, w(t.load_kw)), grid: w(t.grid_kw), batt: w(t.charge_kw), soc: Math.max(0, Math.min(100, Number(t.soc) || 0)) };
+    }
+    _mfKey(M, cw) {
+      const r = (v) => (v === null || v === undefined ? null : Number(v).toFixed(1));
+      return JSON.stringify([Math.round(cw / 20), THEME.mode, M.inv.map((i) => [i.id, i.name, i.set, r(i.pv_kw), i.online, i.weak, i.warn, i.soc === null ? null : Math.round(i.soc), r(i.today_kwh)]),
+        M.sets.map((s) => [s.id, s.name, r(s.soc), r(s.charge_kw)]), [M.t.pv_kw, M.t.grid_kw, M.t.load_kw, M.t.charge_kw, M.t.soc, M.t.today_kwh].map(r), M.alerts.length, this._devNodes().sig]);
+    }
+    _mfSvg(M, cw) {
+      const E = bmsEsc, inv = M.inv, n = inv.length, t = M.t, MU = 'var(--muted)', TX = 'var(--text)', TH = 0.05;
+      const C = { sun: '#ffb52e', home: '#3b9bff', gin: '#ff5a4f', gout: '#30c85a', chg: '#b57bff', dis: '#ff9500', warn: '#ff7a4d' };
+      const none = (v) => v === null || v === undefined || !isFinite(Number(v));
+      const k1 = (v) => (none(v) ? '—' : Math.abs(Number(v)).toFixed(1).replace('.', ','));
+      const on = (v) => !none(v) && Math.abs(v) >= TH;
+      const f1 = (v) => (+v).toFixed(1);
+      const T = (x, y, s, sz, wt, fill, an) => `<text x="${f1(x)}" y="${f1(y)}" text-anchor="${an || 'start'}" style="font-size:${sz}px;font-weight:${wt || 500};fill:${fill || TX}">${E(s)}</text>`;
+      const cut = (s, w, sz) => { s = String(s); const m = Math.max(2, Math.floor(w / (sz * 0.6))); return s.length <= m ? s : s.slice(0, m - 1).trim() + '…'; };
+      // linia od punktu 1 do 2; rev odwraca kierunek ruchu; bez przepływu szara
+      const L = (x1, y1, x2, y2, c, v, rev) => {
+        if (!on(v)) return `<path d="M${f1(x1)} ${f1(y1)}L${f1(x2)} ${f1(y2)}" class="nf-idle"/>`;
+        const p = rev ? [x2, y2, x1, y1] : [x1, y1, x2, y2];
+        return `<path d="M${f1(p[0])} ${f1(p[1])}L${f1(p[2])} ${f1(p[3])}" class="nf-line" stroke="${c}" stroke-width="${Math.min(6, 3 + Math.abs(v) / 12).toFixed(1)}"/>`;
+      };
+      const ICO = { sun: '<circle cx="0" cy="0" r="4.6"/><path d="M0 -9.5V-7.4M0 7.4V9.5M-9.5 0H-7.4M7.4 0H9.5M-6.7 -6.7L-5.2 -5.2M5.2 5.2L6.7 6.7M-6.7 6.7L-5.2 5.2M5.2 -5.2L6.7 -6.7"/>',
+        home: '<path d="M-9 0L0 -8L9 0M-6 -2V8H6V-2M-1.5 8V3H1.5V8"/>', grid: '<path d="M2 -9L-6 1H0L-2 9L6 -1H0Z"/>' };
+      const node = (k, x, y, c, r) => `<circle cx="${f1(x)}" cy="${f1(y)}" r="${r}" fill="${c}" fill-opacity=".16" stroke="${c}" stroke-width="2.4"/><g transform="translate(${f1(x)} ${f1(y)}) scale(${(r / 21).toFixed(2)})" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICO[k]}</g>`;
+      const pt = (cx, cy, r, a) => [cx + r * Math.sin(a * Math.PI / 180), cy - r * Math.cos(a * Math.PI / 180)];
+      const arc = (cx, cy, r, a0, a1) => { const p = pt(cx, cy, r, a0), q = pt(cx, cy, r, a1); return `M${f1(p[0])} ${f1(p[1])}A${r} ${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${f1(q[0])} ${f1(q[1])}`; };
+      const socCol = (s) => (s < 20 ? '#ff453a' : s < 40 ? '#ff9500' : '#30c85a');
+      const ring = (cx, cy, r, s, w) => `<circle cx="${f1(cx)}" cy="${f1(cy)}" r="${r}" fill="none" stroke="var(--line)" stroke-width="${w}"/>${s > 0 ? `<path d="${arc(cx, cy, r, 0, Math.min(359.9, s * 3.6))}" fill="none" stroke="${socCol(s)}" stroke-width="${w}" stroke-linecap="round"/>` : ''}`;
+      const box = (x, y, w, h, w1) => `<rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" rx="14" style="fill:var(--surface);stroke:${w1 ? C.warn : 'var(--line)'}" stroke-width="${w1 ? 1.6 : 1}"/>`;
+      const qa = (s) => E(s).replace(/"/g, '&quot;');
+      const hit = (k, x, y, w, h, tip) => `<rect class="nf-hit" data-k="${qa(k)}" x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" rx="14" role="button" tabindex="0" aria-label="${qa(tip)}"/>`;
+
+      const bad = (i) => !!(i.weak || i.warn || i.online === false), num = (i) => 'F' + (inv.indexOf(i) + 1), val = (i) => (i.online === false ? '—' : k1(i.pv_kw));
+      const col = (i) => (bad(i) ? C.warn : TX), rnd = (v) => (none(v) ? null : Math.round(v));
+      const say = (i) => `${i.name}: ${val(i)} kW z paneli${rnd(i.soc) === null ? '' : `, bateria ${rnd(i.soc)}%`}`;
+      const hasBat = M.sets.some((s) => s.battery) || on(t.charge_kw), socT = rnd(t.soc), out = (t.pv_kw || 0) - (t.charge_kw || 0);
+      const wide = cw >= 620, W = Math.round(wide ? Math.max(720, Math.min(1080, cw)) : Math.max(300, Math.min(440, cw)));
+
+      // nagłówek: co wymaga uwagi, a gdy wszystko gra — liczba falowników
+      const first = inv.find((i) => i.online === false) || inv.find((i) => i.warn) || inv.find((i) => i.weak), nb = inv.filter(bad).length;
+      const what = first && (first.online === false ? 'nie odpowiada' : first.warn ? 'zgłasza alarm' : 'słabszy');
+      const flag = nb > 1 ? `${nb} do sprawdzenia` : first ? `${n > 4 && !wide && !M.sets.some((x) => x.shared) ? num(first) : cut(first.name, Math.min(130, W - 172 - what.length * 6.9), 12)} ${what}` : M.alerts.length ? 'Sprawdź falowniki' : '';
+      const plural = n < 5 ? `${n} falowniki` : `${n} falowników`, fw = flag.length * 6.9 + 22;
+      let s = T(2, 17, 'Przepływ energii', 15, 700) + (flag ? `<rect x="${f1(W - fw)}" y="0" width="${f1(fw)}" height="25" rx="12.5" fill="${C.warn}" fill-opacity=".22"/>${T(W - fw / 2, 17, flag, 12, 600, TX, 'middle')}` : T(W - 2, 17, plural, 12.5, 500, MU, 'end'));
+      const gc = t.grid_kw > 0 ? C.gin : C.gout, gT = on(t.grid_kw) ? (t.grid_kw > 0 ? 'z sieci' : 'do sieci') : 'sieć';
+      const bc = t.charge_kw < 0 ? C.dis : C.chg, bT = on(t.charge_kw) ? (t.charge_kw > 0 ? 'baterie ładują się' : 'baterie oddają') : 'baterie';
+      const sgn = (v) => (on(v) ? (v > 0 ? '+' : '−') : '') + k1(v) + ' kW';
+      let H = 0;
+
+      if (!M.sets.some((x) => x.shared)) {                                                     // ================= A: pierścień
+        const w0 = wide ? 380 : W, cx = w0 / 2, sy = 62, cy = 184, r = 60, w = 20, re = r + w / 2 + 4, hx = Math.max(48, cx - 134), gx = w0 - hx, by = 322;
+        s += L(cx, sy + 27, cx, cy - re, C.sun, t.pv_kw) + L(cx - re, cy, hx + 27, cy, C.home, t.load_kw) + L(cx + re, cy, gx - 27, cy, gc, t.grid_kw, t.grid_kw > 0);
+        if (hasBat) s += L(cx, cy + re, cx, by - 34, bc, t.charge_kw, t.charge_kw < 0);
+        const step = 360 / n, gap = n > 6 ? 5 : 7, top = Math.max(0.5, ...inv.map((i) => Number(i.pv_kw) || 0));
+        inv.forEach((i, j) => {
+          const a = j * step + gap / 2, full = step - gap, p = Math.max(0, Math.min(1, (Number(i.pv_kw) || 0) / Math.max(0.5, Number(i.ref_kw) || top)));
+          s += `<path d="${arc(cx, cy, r, a, a + full)}" fill="none" stroke="var(--line)" stroke-width="${w}"/>`;
+          if (p > 0.03) s += `<path d="${arc(cx, cy, r, a, a + full * p)}" fill="none" stroke="${bad(i) ? C.warn : C.sun}" stroke-width="${w}"/>`;
+          const lit = p > 0.66, q = pt(cx, cy, r, a + full * (lit || p <= 0.03 ? 0.5 : Math.min(0.88, p + (1 - p) / 2)));     // numer na wypełnieniu albo na pustej części, nigdy na granicy
+          s += T(q[0], q[1] + 4, String(j + 1), 12, 800, lit ? '#1a1206' : TX, 'middle');
+        });
+        s += T(cx, cy + 3, k1(out), 24, 800, TX, 'middle') + T(cx, cy + 20, 'kW razem', 12, 500, MU, 'middle') + node('sun', cx, sy, C.sun, 25) + node('home', hx, cy, C.home, 25) + node('grid', gx, cy, gc, 25);
+        s += T(cx + 34, sy - 5, k1(t.pv_kw) + ' kW', 18, 800) + T(cx + 34, sy + 11, 'z paneli', 12, 500, MU) + (none(t.today_kwh) ? '' : T(cx + 34, sy + 26, `dziś ${k1(t.today_kwh)} kWh`, 12, 500, MU));
+        s += T(hx, cy + 45, k1(t.load_kw) + ' kW', 16, 800, TX, 'middle') + T(hx, cy + 61, 'dom', 12, 500, MU, 'middle') + T(gx, cy + 45, k1(t.grid_kw) + ' kW', 16, 800, TX, 'middle') + T(gx, cy + 61, gT, 12, 500, MU, 'middle');
+        if (hasBat) s += ring(cx, by, 29, socT || 0, 7) + T(cx, by + 5, socT === null ? '—' : socT + '%', 14.5, 800, TX, 'middle') + T(cx + 42, by - 2, sgn(t.charge_kw), 18, 800) + T(cx + 42, by + 15, bT, 12, 500, MU);
+        s += hit('pv', cx - 30, sy - 28, 150, 60, 'Produkcja PV dzisiaj') + hit('home', hx - 46, cy - 28, 92, 94, 'Zużycie domu dzisiaj') + hit('grid', gx - 46, cy - 28, 92, 94, 'Sieć dzisiaj') + (hasBat ? hit('batt', cx - 36, by - 34, 170, 68, 'Baterie dzisiaj') : '');
+        // kafelki falowników
+        const g = wide ? 12 : 8, x0 = wide ? 400 : 0, TW = W - x0;
+        let cols = n <= (wide ? 2 : 3) ? n : n === 3 ? 3 : n === 4 ? 2 : n <= 6 ? 3 : n <= 8 ? 4 : 5;
+        while (cols > 2 && (TW - (cols - 1) * g) / cols < (wide ? 88 : 52)) cols -= 1;
+        const rows = Math.ceil(n / cols), tw = (TW - (cols - 1) * g) / cols, area = hasBat ? 312 : 216;
+        const th = wide ? Math.min(120, (area - (rows - 1) * g) / rows) : (n <= 2 ? 102 : 74), y0 = wide ? 40 + Math.max(0, (area - rows * th - (rows - 1) * g) / 2) : hasBat ? 366 : 268;
+        inv.forEach((i, j) => {
+          const x = x0 + (j % cols) * (tw + g), y = y0 + Math.floor(j / cols) * (th + g), so = rnd(i.soc), big = tw >= (wide ? 84 : 130), pad = big ? 12 : 9;
+          s += box(x, y, tw, th, bad(i));
+          if (big) {
+            const low = th >= 92;                                                          // wysoki kafelek: procent baterii tuż nad paskiem, cała szerokość dla nazwy
+            s += T(x + 12, y + 21, cut(i.name, tw - (so === null || low ? 22 : 56), 13), 13, 700) + (so === null ? '' : T(x + tw - 12, low ? y + th - 21 : y + 21, so + '%', 12.5, 600, MU, 'end')) + T(x + 12, y + 44, val(i) + ' kW', 18, 800, col(i));
+            if (low) s += T(x + 12, y + 62, i.online === false ? 'nie odpowiada' : none(i.today_kwh) ? 'z paneli' : `${tw < 106 ? '' : 'dziś '}${k1(i.today_kwh)} kWh`, 12, 500, MU);
+          } else s += T(x + tw / 2, y + 18, num(i), 12, 700, col(i), 'middle') + T(x + tw / 2, y + 41, val(i), 17, 800, col(i), 'middle');
+          if (so !== null) s += `<rect x="${f1(x + pad)}" y="${f1(y + th - 15)}" width="${f1(tw - 2 * pad)}" height="6" rx="3" fill="var(--line)"/><rect x="${f1(x + pad)}" y="${f1(y + th - 15)}" width="${f1(Math.max(4, (tw - 2 * pad) * so / 100))}" height="6" rx="3" fill="${socCol(so)}"/>`;
+          s += hit('inv:' + i.id, x, y, tw, th, say(i));
+        });
+        H = Math.max(hasBat ? 358 : 256, y0 + rows * th + (rows - 1) * g + 2);
+      } else {                                                                                  // ================= D: zestawy
+        const m = M.sets.length, of = (c) => inv.filter((i) => i.set === c.id), net = (c) => (c.pv_kw || 0) - (c.charge_kw || 0);
+        const row = (i, x, y, w) => T(x, y, cut(i.name, w - 34, 13), 13, 600, col(i)) + T(x + w, y, val(i), 14.5, 800, col(i), 'end') + hit('inv:' + i.id, x - 6, y - 16, w + 12, 23, say(i));
+        const card = (c, x, y, w, h, flat) => {
+          const list = of(c), so = rnd(c.soc), cV = none(c.charge_kw) ? '' : sgn(c.charge_kw), cT = on(c.charge_kw) ? (c.charge_kw > 0 ? 'ładuje' : 'oddaje') : 'bateria';
+          const yc = flat ? y + h / 2 : y + 36, rr = flat ? Math.min(30, h / 2 - 14) : 19, half = flat ? w * 0.54 : w;
+          let q = box(x, y, w, h, list.some(bad)), tx = x + 14;
+          if (c.battery) { q += ring(tx + rr + 3, yc, rr, so || 0, flat ? 7 : 6) + T(tx + rr + 3, yc + 4.5, so === null ? '—' : so + '%', flat ? 14 : 12, 800, TX, 'middle'); tx += rr * 2 + 18; }
+          const room = half - (tx - x) - 8;
+          q += T(tx, yc - 5, cut(c.name, room, 11), 13, 700);
+          if (!c.battery) q += T(tx, yc + 13, 'bez baterii', 12, 500, MU);
+          else { q += T(tx, yc + 13, cV, 14.5, 800); if (cV.length * 8.3 + 46 < room) q += T(tx + cV.length * 8.3 + 6, yc + 13, cT, 12, 500, MU); }
+          const rx = flat ? x + w * 0.56 : x + 14, rw = flat ? w * 0.44 - 14 : w - 28, ry = flat ? y + h / 2 - list.length * 11.5 + 16 : y + 82;
+          list.forEach((i, j) => { q += row(i, rx, ry + j * 23, rw); });
+          return q;
+        };
+        const stat = (x, y, w, l, v, k, tip) => box(x, y, w, 56) + T(x + 14, y + 21, cut(l, w - 24, 12.5), 12.5, 500, MU) + T(x + 14, y + 44, v, 18, 800) + (k ? hit(k, x, y, w, 56, tip) : '');
+        const day = none(t.today_kwh) ? 'Z paneli' : `Z paneli, dziś ${k1(t.today_kwh)} kWh`, bl = `Baterie${socT === null ? '' : ' ' + socT + '%'}${on(t.charge_kw) ? (t.charge_kw > 0 ? ', ładują się' : ', oddają') : ''}`;
+        const hx = 28, gx = W - 28, mid = W / 2, ly = wide ? 84 : 58; let y = wide ? 140 : 114, body = '';
+        if (wide) {
+          const g = 12, per = Math.max(1, Math.min(m, Math.floor((W + g) / (164 + g)))), w = Math.min(320, (W - (per - 1) * g) / per);
+          for (let a = 0; a < m; a += per) {
+            const part = M.sets.slice(a, a + per), h = 74 + 23 * Math.max(...part.map((c) => of(c).length)), x0 = (W - part.length * w - (part.length - 1) * g) / 2;
+            part.forEach((c, j) => { const x = x0 + j * (w + g); s += L(x + w / 2, y, x + w / 2, a ? y - g : ly + 3, MU, net(c), net(c) < 0); body += card(c, x, y, w, h); });
+            y += h + g;
+          }
+          s += T(hx + 34, ly - 24, k1(t.load_kw) + ' kW', 19, 800) + T(hx + 34, ly - 8, 'dom', 12.5, 500, MU) + T(gx - 34, ly - 24, k1(t.grid_kw) + ' kW', 19, 800, TX, 'end') + T(gx - 34, ly - 8, gT, 12.5, 500, MU, 'end');
+        } else {
+          const gp = 20, w = (W - gp) / 2, g = 10; let last = ly + 3;
+          for (let a = 0; a < m; a += 2) {
+            const part = M.sets.slice(a, a + 2), k = Math.max(...part.map((c) => of(c).length)), up = part.reduce((q, c) => q + net(c), 0);
+            const flat = part.length === 1, h = flat ? Math.max(88, 26 + 23 * k) : 74 + 23 * k, join = flat ? y : y + h / 2;
+            part.forEach((c, j) => { body += card(c, j * (w + gp), y, flat ? W : w, h, flat); if (!flat) s += L(j ? w + gp : w, join, mid, join, MU, net(c), net(c) < 0); });
+            s += L(mid, join, mid, last, MU, up, up < 0); last = join; y += h + g;
+          }
+          s += T(hx + 33, ly + 21, k1(t.load_kw) + ' kW', 16, 800) + T(hx + 33, ly + 37, 'dom', 12, 500, MU) + T(gx - 33, ly + 21, k1(t.grid_kw) + ' kW', 16, 800, TX, 'end') + T(gx - 33, ly + 37, gT, 12, 500, MU, 'end');
+        }
+        s += body + L(mid, ly, hx + 27, ly, C.home, t.load_kw) + L(mid, ly, gx - 27, ly, gc, t.grid_kw, t.grid_kw > 0) + node('home', hx, ly, C.home, 25) + node('grid', gx, ly, gc, 25);
+        s += hit('home', 0, ly - (wide ? 44 : 28), 130, 72, 'Zużycie domu dzisiaj') + hit('grid', W - 130, ly - (wide ? 44 : 28), 130, 72, 'Sieć dzisiaj');
+        const g = wide ? 12 : 8, sn = wide ? 3 : 2, sw = (W - (sn - 1) * g) / sn;
+        s += stat(0, y, sw, wide ? day : 'Z paneli', k1(t.pv_kw) + ' kW', 'pv', 'Produkcja PV dzisiaj') + stat(sw + g, y, sw, wide ? bl : `Baterie${socT === null ? '' : ' ' + socT + '%'}`, sgn(t.charge_kw), 'batt', 'Baterie dzisiaj');
+        if (wide) s += stat(2 * (sw + g), y, sw, 'Falowniki', `${n} w ${m} ${m < 2 ? 'zestawie' : 'zestawach'}`);
+        H = y + 58;
+      }
+      const DV = this._devNodes(), dp = DV.n ? this._devPills(DV, 0) : null;
+      const dev = dp ? `<svg viewBox="0 0 340 ${Math.ceil(dp.bottom) + 2}" class="mf-dev" role="img" aria-label="Urządzenia w domu">${dp.svg}</svg>` : '';
+      const all = `Przepływ energii, ${plural}: z paneli ${k1(t.pv_kw)} kW, dom ${k1(t.load_kw)} kW, ${gT} ${k1(t.grid_kw)} kW${hasBat ? `, ${bT} ${sgn(t.charge_kw)}` : ''}`;
+      return `<svg viewBox="0 0 ${W} ${Math.ceil(H)}" class="mf-svg" style="max-width:${W}px" role="group" aria-label="${qa(all)}">${s}</svg>${dev}`;
+    }
+    _drawManyFlow(box, M) {
+      const key = this._mfKey(M, box.clientWidth || 0) + '|' + (Number(this._profitToday()) || 0).toFixed(1);
+      if (key === this._lastFlowKey) return;
+      this._lastFlowKey = key;
+      box.innerHTML = `<div class="mf">${this._mfSvg(M, (box.clientWidth || 360) - 12)}</div>` + this._flowChips(Object.assign({ many: M, flr: NaN, tgt: NaN }, this._invTotals(M)));
+      this._devPopRefresh();
+    }
+    _invPopHtml(k) {
+      const M = this._invLive(), i = M && M.inv.find((x) => 'inv:' + x.id === k); if (!i) return '';
+      const none = (v) => v === null || v === undefined, kw = (v) => (none(v) ? '—' : Number(v).toFixed(2).replace('.', ',') + ' kW'), set = M.sets.find((s) => s.id === i.set) || {};
+      const rows = [['Z paneli', kw(i.pv_kw)], none(i.today_kwh) ? null : ['Dziś', this._fx(i.today_kwh, 1) + ' kWh'], none(i.soc) ? null : [set.shared ? 'Wspólna bateria' : 'Bateria', Math.round(i.soc) + '%'],
+        none(i.charge_kw) ? null : [i.charge_kw < 0 ? 'Rozładowanie' : 'Ładowanie', kw(Math.abs(i.charge_kw))], none(i.temp_c) ? null : ['Temperatura', Math.round(i.temp_c) + ' °C'],
+        ['Rola', (i.role === 'master' ? 'główny, ' : i.role === 'slave' ? 'podrzędny, ' : '') + (i.main ? 'steruje nim EMS' : 'tylko odczyt')], i.weak ? ['Ostatnie 30 dni', `słabszy o ${i.weak}%`] : null].filter(Boolean);
+      return `<div class="np-head"><span>${bmsEsc(i.name)}</span><span><b>${i.online === false ? 'nie odpowiada' : ''}</b><button class="np-x" type="button" aria-label="Zamknij">×</button></span></div>
+        <div class="np-det">${rows.map(([l, v]) => `<span>${l}</span><b>${bmsEsc(v)}</b>`).join('')}</div>${this._laySimple() ? '' : `<button class="np-go" type="button" data-go="inv" data-id="${bmsEsc(i.id)}">Szczegóły falownika →</button>`}`;
     }
 
     _drawPowerflow() {
       if (!this.isConnected || !this._tileOn('main-flow')) return;
       const box = this._el('nodesBox');
       if (!box) return;
+      const MF = this._invLive();
+      if (MF) {
+        const sk = this.getAttribute('data-skin');
+        if (sk !== 'm3' && !(sk && SKIN_HOME[sk])) { this._drawManyFlow(box, MF); return; }
+        const o = Object.assign(this._invTotals(MF), { many: MF, cap: MF.t.capacity_known ? MF.t.capacity_kwh : NaN, mfw: (box.clientWidth || 360) - 36,
+          D: { pv: MF.t.today_kwh === undefined ? null : MF.t.today_kwh, load: null, imp: null, exp: null, chg: null, dis: null }, dayTxt: {} });
+        if (sk === 'm3') this._drawM3Home(box, o); else this._drawSkinHome(box, o, sk);
+        return;
+      }
 
       let pv = Math.max(0, this._num('pv_power'));
       if (pv < 1) {
@@ -5483,6 +5901,7 @@
       if (this.getAttribute('data-skin') === 'm3') { this._drawM3Home(box, { pv, load, grid, batt, soc, D, dayTxt }); return; }
       { const sk = this.getAttribute('data-skin'); if (sk && SKIN_HOME[sk]) { this._drawSkinHome(box, { pv, load, grid, batt, soc, D, dayTxt }, sk); return; } }
       const cw = box.clientWidth || 0;
+      if (this._ph && !this._flowVariant) { this._drawPhoneFlow(box, { pv, load, grid, batt, soc, D, dayTxt }); return; }
       const V = this._flowVariant || (cw > 0 && cw < 520 ? 'A' : '0');                    // '0' = bez zmian; A = przycięcie, B = większe, C = oba (telefon)
       const big = V === 'B' || V === 'C', crop = V === 'A' || V === 'C';
       const lh = big ? 20 : 16;
@@ -5537,7 +5956,7 @@
       }
       if (isFinite(tgt) && tgt > 0 && tgt <= 100) {
         const a2 = ang(tgt), cx = N.batt.x + rr * Math.cos(a2), cy = N.batt.y + rr * Math.sin(a2);
-        marks += `<rect x="${(cx - 4.5).toFixed(1)}" y="${(cy - 4.5).toFixed(1)}" width="9" height="9" rx="2" fill="#af52de" stroke="var(--card)" stroke-width="1.5" transform="rotate(45 ${cx.toFixed(1)} ${cy.toFixed(1)})"><title>Plan: ${Math.round(tgt)}% na koniec dnia</title></rect>`;
+        marks += `<rect x="${(cx - 4.5).toFixed(1)}" y="${(cy - 4.5).toFixed(1)}" width="9" height="9" rx="2" style="fill:var(--accent2,#af52de)" stroke="var(--card)" stroke-width="1.5" transform="rotate(45 ${cx.toFixed(1)} ${cy.toFixed(1)})"><title>Plan: ${Math.round(tgt)}% na koniec dnia</title></rect>`;
       }
       const circ = 2 * Math.PI * (R.batt - 6);
       const socCol = soc < 20 ? '#ff3b30' : soc < 40 ? '#ff9500' : '#34c759';
@@ -5547,6 +5966,8 @@
 
       const gridTxt = grid > TH ? 'import z sieci' : (grid < -TH ? 'eksport do sieci' : 'sieć');
       const battTxt = batt < -TH ? 'rozładowanie' : (batt > TH ? 'ładowanie' : 'bateria');
+      const gridDay = dayTxt.grid && dayTxt.grid.length > 24 && dayTxt.grid.includes(' ↑') ? dayTxt.grid.split(/ (?=↑)/) : [dayTxt.grid];   // długi opis w dwóch wierszach: na telefonie wychodził poza rysunek
+      const by = N.batt.y + (gridDay.length > 1 ? 14 : 0);     // drugi wiersz sieci: opis baterii niżej, żeby się nie stykały
 
       box.innerHTML = `<svg viewBox="${vb}" class="nf-svg${big ? ' nf-big' : ''}" role="img" aria-label="Przepływ mocy">
         ${lines}
@@ -5564,10 +5985,10 @@
         ${lab('grid', this._fmtW(grid), gridTxt, R.grid + 20)}
         ${dayTxt.pv ? `<text x="${N.pv.x}" y="${N.pv.y + R.pv + 21 + 2 * lh}" text-anchor="middle" class="nf-d">${dayTxt.pv}</text>` : ''}
         ${dayTxt.home ? `<text x="${N.home.x}" y="${N.home.y + R.home + 21 + 2 * lh}" text-anchor="middle" class="nf-d">${dayTxt.home}</text>` : ''}
-        ${dayTxt.grid ? `<text x="${N.grid.x}" y="${N.grid.y + R.grid + 21 + 2 * lh}" text-anchor="middle" class="nf-d">${dayTxt.grid}</text>` : ''}
-        <text x="${N.batt.x + R.batt + 26}" y="${N.batt.y - 4}" class="nf-v" fill="${batt < -TH ? '#ff9500' : (batt > TH ? '#34c759' : 'currentColor')}">${(batt < -TH ? '−' : (batt > TH ? '+' : '')) + this._fmtW(batt)}</text>
-        <text x="${N.batt.x + R.batt + 26}" y="${N.batt.y + 2 + lh}" class="nf-s">${battTxt}</text>
-        ${dayTxt.batt ? `<text x="${N.batt.x + R.batt + 26}" y="${N.batt.y + 3 + 2 * lh}" class="nf-d">${dayTxt.batt}</text>` : ''}
+        ${dayTxt.grid ? `<text x="${N.grid.x}" y="${N.grid.y + R.grid + 21 + 2 * lh}" text-anchor="middle" class="nf-d">${gridDay.map((t, i) => (i ? `<tspan x="${N.grid.x}" dy="${lh - 1}">${t}</tspan>` : t)).join(' ')}</text>` : ''}
+        <text x="${N.batt.x + R.batt + 26}" y="${by - 4}" class="nf-v" fill="${batt < -TH ? '#ff9500' : (batt > TH ? '#34c759' : 'currentColor')}">${(batt < -TH ? '−' : (batt > TH ? '+' : '')) + this._fmtW(batt)}</text>
+        <text x="${N.batt.x + R.batt + 26}" y="${by + 2 + lh}" class="nf-s">${battTxt}</text>
+        ${dayTxt.batt ? `<text x="${N.batt.x + R.batt + 26}" y="${by + 3 + 2 * lh}" class="nf-d">${dayTxt.batt}</text>` : ''}
         ${sat.svg}
         <rect class="nf-hit" data-k="pv" x="${N.pv.x - 60}" y="${N.pv.y - R.pv - 2}" width="120" height="${R.pv * 2 + 4 + 40}"/>
         <rect class="nf-hit" data-k="home" x="${N.home.x - 60}" y="${N.home.y - R.home - 2}" width="120" height="${R.home * 2 + 4 + 40}"/>
@@ -5577,11 +5998,73 @@
       this._bindCapInput(box); this._devPopRefresh();
     }
 
+    // Telefon, styl klasyczny: ten sam schemat i te same dotknięcia, ale opis słońca z boku (schemat niższy), większe napisy
+    // i zgromadzona energia w pierścieniu baterii zamiast w osobnym kafelku.
+    _drawPhoneFlow(box, o) {
+      const { pv, load, grid, batt, soc, D, dayTxt } = o, TH = 20, ra = this._rsAttrs(), DV = this._devNodes();
+      let cap = parseFloat(ra.capacity_kwh);
+      if (!(cap > 0)) { try { cap = parseFloat(localStorage.getItem('bms_panel_capacity')); } catch (e) { cap = NaN; } }
+      const flr = Number(ra.inverter_floor), hasFl = isFinite(flr) && flr > 0 && flr < 100;
+      const rows = this._pvAttrs().table, endRow = (Array.isArray(rows) ? rows : []).filter((r) => r && r.day === this._todayKey() && r.h === 23).pop();
+      const tgt = endRow ? Number(endRow.soc) : NaN;
+      const money = this._tileSeen('main-plan') && !!this._moneySums();
+      const chips = this._flowChips({ soc, batt, load, pv, grid, flr, tgt }, { stored: cap > 0, money });
+      const key = ['P', Math.round(pv / 10), Math.round(load / 10), Math.round(grid / 10), Math.round(batt / 10), Math.round(soc), THEME.mode, String(flr), String(cap), String(tgt), JSON.stringify(dayTxt), DV.sig, chips].join('|');
+      if (key === this._lastFlowKey) return;
+      this._lastFlowKey = key;
+      const N = { pv: { x: 300, y: 45 }, home: { x: 115, y: 190 }, grid: { x: 485, y: 190 }, batt: { x: 300, y: 308 } }, R = 32, RB = 52, rr = RB - 6;
+      const two = String(dayTxt.grid || '').includes(' ↑') && dayTxt.grid.length > 24, gridDay = two ? dayTxt.grid.split(/ (?=↑)/) : [dayTxt.grid];
+      const by = N.batt.y + (two ? 32 : 18);                          // opis baterii pod opisem sieci, bez stykania
+      const sat = this._devSat(DV, { cx: N.home.x, top: dayTxt.home ? 296 : 275, step: 52, r: 20, g1: 14, g2: 10, lh: 18, minX: 62, maxX: 220, st: { fill: 'var(--card)', on: '#34c759', off: 'var(--line)', flow: '#0a84ff' } });
+      const line = (x1, y1, x2, y2, dir, w, c) => (dir === 0 ? `<path d="M${x1} ${y1} L${x2} ${y2}" class="nf-idle"/>`
+        : `<path d="${dir > 0 ? `M${x1} ${y1} L${x2} ${y2}` : `M${x2} ${y2} L${x1} ${y1}`}" class="nf-line" stroke="${c}" stroke-width="${Math.min(7, 3 + w / 1500).toFixed(1)}"/>`);
+      const lines = line(300, 81, 300, 178, pv > TH ? 1 : 0, pv, '#ffb300')
+        + line(151, 190, 288, 190, load > TH ? -1 : 0, load, '#0a84ff')
+        + line(449, 190, 312, 190, grid > TH ? 1 : (grid < -TH ? -1 : 0), Math.abs(grid), grid > 0 ? '#ff3b30' : '#34c759')
+        + line(300, 252, 300, 202, batt < -TH ? 1 : (batt > TH ? -1 : 0), Math.abs(batt), batt < 0 ? '#ff9500' : '#34c759');
+      const pt = (pct, r) => { const a = (pct / 100 * 360 - 90) * Math.PI / 180; return [(N.batt.x + r * Math.cos(a)).toFixed(1), (N.batt.y + r * Math.sin(a)).toFixed(1)]; };
+      let marks = '';
+      if (hasFl) { const a = pt(flr, rr - 7), b = pt(flr, rr + 7); marks += `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#ff3b30" stroke-width="3" stroke-linecap="round"><title>Rezerwa (próg odcięcia falownika) ${Math.round(flr)}%</title></line>`; }
+      if (isFinite(tgt) && tgt > 0 && tgt <= 100) { const c = pt(tgt, rr); marks += `<rect x="${c[0] - 4.5}" y="${c[1] - 4.5}" width="9" height="9" rx="2" style="fill:var(--accent2,#af52de)" stroke="var(--card)" stroke-width="1.5" transform="rotate(45 ${c[0]} ${c[1]})"><title>Plan: ${Math.round(tgt)}% na koniec dnia</title></rect>`; }
+      const circ = 2 * Math.PI * rr, socCol = soc < 20 ? '#ff3b30' : soc < 40 ? '#ff9500' : '#34c759';
+      const node = (k, icon, fill, stroke) => `<circle cx="${N[k].x}" cy="${N[k].y}" r="${R}" fill="${fill}" stroke="${stroke}" stroke-width="2.5"/><text x="${N[k].x}" y="${N[k].y + 8}" text-anchor="middle" font-size="24">${icon}</text>`;
+      const t = (x, y, cls, txt, mid, extra) => (txt ? `<text x="${x}" y="${y}"${mid ? ' text-anchor="middle"' : ''} class="${cls}"${extra || ''}>${txt}</text>` : '');
+      const gridTxt = grid > TH ? 'import z sieci' : (grid < -TH ? 'eksport do sieci' : 'sieć'), battTxt = batt < -TH ? 'rozładowanie' : (batt > TH ? 'ładowanie' : 'bateria');
+      const bottom = Math.max(372, by + 50, sat.svg ? Math.ceil(sat.bottom) + 4 : 0);
+      box.innerHTML = `<svg viewBox="32 6 536 ${bottom - 6}" class="nf-svg nf-ph" role="img" aria-label="Przepływ mocy">
+        ${lines}
+        <circle cx="300" cy="190" r="9" class="nf-hub"/>
+        ${node('pv', '☀️', 'rgba(255,204,0,0.16)', '#ffcc00')}${node('home', '🏠', 'rgba(10,132,255,0.14)', '#0a84ff')}${node('grid', '⚡', 'rgba(52,199,89,0.14)', grid > TH ? '#ff3b30' : '#34c759')}
+        <circle cx="300" cy="308" r="${RB}" class="nf-bg"/>
+        <circle cx="300" cy="308" r="${rr}" fill="none" class="nf-track" stroke-width="8"/>
+        <circle cx="300" cy="308" r="${rr}" fill="none" stroke="${socCol}" stroke-width="8" stroke-linecap="round" stroke-dasharray="${(circ * soc / 100).toFixed(1)} ${circ.toFixed(1)}" transform="rotate(-90 300 308)"/>
+        ${marks}
+        ${t(300, cap > 0 ? 306 : 316, 'nf-soc', `${Math.round(soc)}%`, true)}${cap > 0 ? t(300, 328, 'nf-s nf-kwh', `${this._fx(cap * soc / 100, 1)} kWh`, true) : ''}
+        ${t(344, 36, 'nf-v', this._fmtW(pv))}${t(344, 58, 'nf-s', 'produkcja PV')}${t(344, 79, 'nf-d', dayTxt.pv)}
+        ${t(115, 244, 'nf-v', this._fmtW(load), true)}${t(115, 266, 'nf-s', 'dom', true)}${t(115, 287, 'nf-d', dayTxt.home, true)}
+        ${t(485, 244, 'nf-v', this._fmtW(grid), true)}${t(485, 266, 'nf-s', gridTxt, true)}${dayTxt.grid ? t(485, 287, 'nf-d', gridDay.map((x, i) => (i ? `<tspan x="485" dy="20">${x}</tspan>` : x)).join(' '), true) : ''}
+        ${t(366, by - 2, 'nf-v', (batt < -TH ? '−' : (batt > TH ? '+' : '')) + this._fmtW(batt), false, ` fill="${batt < -TH ? '#ff9500' : (batt > TH ? '#34c759' : 'currentColor')}"`)}${t(366, by + 20, 'nf-s', battTxt)}${t(366, by + 41, 'nf-d', dayTxt.batt)}
+        ${sat.svg}
+        <rect class="nf-hit" data-k="pv" x="240" y="8" width="320" height="108"/>
+        <rect class="nf-hit" data-k="home" x="45" y="156" width="150" height="${sat.svg ? 136 : 138}"/>
+        <rect class="nf-hit" data-k="batt" x="246" y="254" width="306" height="${bottom - 254}"/>
+        <rect class="nf-hit" data-k="grid" x="405" y="156" width="160" height="${two ? 156 : 138}"/>
+      </svg>` + chips;
+      this._bindCapInput(box); this._devPopRefresh();
+    }
+
     // Wspólne dane paska wskaźników pod schematem (styl klasyczny i wszystkie style): zgromadzone / do rezerwy / przy tym tempie /
     // straty falownika / zysk dziś. Style różnią się tylko rysowaniem — zestaw informacji jest ten sam.
     // opt.hero: styl pokazuje zgromadzoną energię w karcie baterii u góry; opt.profit: dołóż „Zysk dziś” (style mają go w kafelku)
     _homeChips(o, opt) {
       opt = opt || {};
+      if (o.many) {                                     // kilka falowników: rezerwa i tempo dotyczą jednej baterii, więc tylko to, co da się uczciwie zsumować
+        const t = o.many.t, items = [];
+        if (t.capacity_known && t.soc !== null && !opt.hero) items.push({ id: 'stored', l: 'Zgromadzone', v: `~ ${this._fx(t.capacity_kwh * t.soc / 100)} kWh` });
+        if (t.pv_kw > 0.1 && t.grid_kw !== null) items.push({ id: 'self', l: 'Zostaje na miejscu', v: `${Math.round(100 * Math.max(0, Math.min(1, 1 - Math.max(0, -t.grid_kw) / t.pv_kw)))}%`, t: 'Część bieżącej produkcji zużywana w domu albo ładowana do baterii' });
+        if (opt.profit) { const p = this._profitToday(); if (isFinite(p)) items.push({ id: 'profit', l: 'Zysk dziś', v: (p < 0 ? '−' : '+') + this._fx(Math.abs(p), 2) + ' zł', t: 'Bilans EMS z dzisiaj' }); }
+        return { items, capMissing: false, hasFl: false, FL: 20 };
+      }
       const ra = this._rsAttrs();
       let cap = parseFloat(ra.capacity_kwh);
       if (!(cap > 0)) { try { cap = parseFloat(localStorage.getItem('bms_panel_capacity')); } catch (e) { cap = NaN; } }
@@ -5617,12 +6100,16 @@
       });
     }
     // styl klasyczny: legenda znaczników pierścienia + kafelki wskaźników
-    _flowChips(o) {
-      const H = this._homeChips(o, { profit: true });
+    // ph (telefon): { stored: energia jest w pierścieniu, money: dzisiejsze saldo jest w karcie „Sprzedaż i zakup” } — bez powtórek, straty w legendzie
+    _flowChips(o, ph) {
+      const H = this._homeChips(o, { profit: !(ph && ph.money), hero: !!(ph && ph.stored) });
+      const loss = ph && H.items.find((x) => x.id === 'loss');
+      if (loss) H.items = H.items.filter((x) => x !== loss);
       const chip = (it) => `<div class="nf-chip"${it.t ? ` title="${bmsEsc(it.t)}"` : ''}><small>${bmsEsc(it.l)}</small><b>${bmsEsc(it.v)}</b></div>`;
       const c = (H.capMissing ? this._capPromptHtml('') : '') + H.items.map(chip).join('');
-      const leg = H.hasFl || isFinite(o.tgt)
-        ? `<div class="nf-leg">${H.hasFl ? `<span><i class="nf-k"></i>rezerwa ${Math.round(H.FL)}%</span>` : ''}${isFinite(o.tgt) ? `<span><i class="nf-t"></i>plan na koniec dnia ${Math.round(o.tgt)}%</span>` : ''}</div>` : '';
+      const leg = H.hasFl || isFinite(o.tgt) || loss
+        ? `<div class="nf-leg">${H.hasFl ? `<span><i class="nf-k"></i>rezerwa ${Math.round(H.FL)}%</span>` : ''}${isFinite(o.tgt) ? `<span><i class="nf-t"></i>plan na koniec dnia ${Math.round(o.tgt)}%</span>` : ''}${loss ? `<span title="${bmsEsc(loss.t)}">straty ok. ${bmsEsc(loss.v)}</span>` : ''}</div>` : '';
+      if (ph) return (c ? `<div class="nf-chips">${c}</div>` : '') + leg;
       return leg + (c ? `<div class="nf-chips">${c}</div>` : '');
     }
     // style (Material 3, Szkło, Matryca, Przestrzeń, Komfort): te same wskaźniki jako kafelki w kolorach stylu; pre = 'm3' | 'sk'
@@ -5647,6 +6134,7 @@
         const h = hitOf(e);
         if (h && !this._popPinned) this._showPop(h.dataset.k, h);
       });
+      box.addEventListener('keydown', e => { const h = hitOf(e); if (h && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); h.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true })); } });
       box.addEventListener('mouseleave', () => { if (!this._popPinned) this._hidePop(); });
       box.addEventListener('click', e => {
         const h = hitOf(e);
@@ -5655,11 +6143,13 @@
         if (this._popPinned && this._popK === k) { this._hidePop(); return; }
         this._popPinned = true;
         this._showPop(k, h);
-        pop.classList.add('pin');
+        pop.classList.add('pin'); this._placePop();     // przypięte okienko jest wyższe (przycisk) — bez tego zasłaniało dotknięty element
       });
       pop.addEventListener('click', e => {
         if (e.target.closest('.np-x')) { this._hidePop(); return; }
-        if (e.target.closest('.np-go')) { this._hidePop(); const t = this.shadowRoot.querySelector('.tab[data-tab="dev"]'); if (t) t.click(); }
+        const go = e.target.closest('.np-go');
+        if (go && go.dataset.go === 'inv') { this._ivOpenId = go.dataset.id; this._hidePop(); const h = this.shadowRoot.querySelector('[data-hub="fleet"]'); if (h) h.click(); return; }
+        if (go) { this._hidePop(); const t = this.shadowRoot.querySelector('.tab[data-tab="dev"]'); if (t) t.click(); }
       });
       this.shadowRoot.addEventListener('click', e => {
         if (!this._popPinned) return;
@@ -5685,8 +6175,8 @@
       const changed = this._popK !== k;
       this._popK = k;
       pop.hidden = false;
-      if (String(k).slice(0, 4) === 'dev:') {                  // urządzenie: dane z czujnika, bez historii
-        const h = this._devPopHtml(k);
+      if (/^(dev|inv):/.test(String(k))) {                      // urządzenie albo falownik: dane z czujnika, bez historii
+        const h = String(k).slice(0, 4) === 'inv:' ? this._invPopHtml(k) : this._devPopHtml(k);
         if (!h) { this._hidePop(); return; }
         if (changed || pop.dataset.h !== h) { pop.dataset.h = h; pop.innerHTML = h; }
         this._placePop();
@@ -5735,12 +6225,24 @@
     }
 
     _detHtml(k) {
+      if (this._invLive()) return '';                          // napięcia i prądy dotyczą jednego falownika
       const rows = (this._nodeDetails()[k] || []);
       if (!rows.length) return '';
       return `<div class="np-det">${rows.map(([l, v]) => `<span>${l}</span><b>${v}</b>`).join('')}</div>`;
     }
 
+    // kilka falowników: wykres z sumy ich odczytów (dom przy wspólnym liczniku z bilansu PV + sieć − ładowanie)
+    _nodeCfgMany(M, k) {
+      const of = (key, mul) => M.inv.filter((i) => i[key]).map((i) => ({ eid: i[key], mul: mul ? mul(i) : 1 }));
+      const pv = of('pv_eid'), grid = of('grid_eid'), chg = of('batt_eid', (i) => (i.sign === 1 ? 1 : -1));
+      const [parts, o] = { pv: [pv, { title: 'Produkcja PV razem', pos: '#ffb300', neg: '#ffb300', pl: 'produkcja', nl: '' }],
+        home: [M.t.one_meter ? pv.concat(grid, chg.map((x) => ({ eid: x.eid, mul: -x.mul }))) : of('load_eid'), { title: 'Pobór domu', pos: '#0a84ff', neg: '#0a84ff', pl: 'pobór', nl: '', min0: true }],
+        grid: [grid, { title: 'Sieć', pos: '#ff3b30', neg: '#34c759', pl: 'import', nl: 'eksport' }],
+        batt: [chg, { title: 'Baterie razem', pos: '#34c759', neg: '#ff9500', pl: 'ładowanie', nl: 'rozładowanie' }] }[k];
+      return Object.assign(o, { parts, eid: parts.length ? parts[0].eid : null, sign: 1 });
+    }
     _nodeCfg(k) {
+      const M = this._invLive(); if (M && ['pv', 'home', 'grid', 'batt'].includes(k)) return this._nodeCfgMany(M, k);
       const mk = key => { const f = this._findEntity(ENTITY_FALLBACKS[key]); return f ? f.eid : null; };
       return {
         pv:   { title: 'Produkcja PV', eid: mk('pv_power'),      sign: 1,  pos: '#ffb300', neg: '#ffb300', pl: 'produkcja', nl: '' },
@@ -5758,7 +6260,7 @@
       const now = new Date();
       const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());      // tylko bieżący dzień
       const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-      const ids = [cfg.eid].concat(cfg.socEid ? [cfg.socEid] : []);
+      const ids = cfg.parts ? [...new Set(cfg.parts.map((x) => x.eid))] : [cfg.eid].concat(cfg.socEid ? [cfg.socEid] : []);
       try {
         const res = await this._hass.callWS({
           type: 'history/history_during_period',
@@ -5788,7 +6290,11 @@
           return out;
         };
         const unit = e => { const s = this._hass.states[e]; return s && s.attributes && s.attributes.unit_of_measurement === 'kW' ? 1000 : 1; };
-        const p = series(cfg.eid, cfg.sign * unit(cfg.eid));
+        let p;
+        if (cfg.parts) {
+          const all = cfg.parts.map((x) => series(x.eid, x.mul * unit(x.eid))).filter(Boolean);
+          p = all.length ? all[0].map((_, b) => { const v = all.map((q) => q[b]).filter((x) => x !== null); if (!v.length) return null; const sum = v.reduce((a, x) => a + x, 0); return cfg.min0 ? Math.max(0, sum) : sum; }) : null;
+        } else p = series(cfg.eid, cfg.sign * unit(cfg.eid));
         if (p) slot.data = { p, soc: cfg.socEid ? series(cfg.socEid, 1) : null, t0, step, N, now: now.getTime() };
       } catch (e) { console.warn('EMS node history error:', e); }
     }
@@ -6064,16 +6570,22 @@
       const rs = this._hass.states[this._eid('sensor', 'reserve_soc')];
       const capK = rs && rs.attributes ? parseFloat(rs.attributes.capacity_kwh) || 0 : 0;
       const selfSuff = loadDone > 0.1 ? Math.max(0, Math.min(100, (1 - imp / loadDone) * 100)) : null;
+      // Telefon: moc PV, bateria i sieć są już w schemacie nad planem, więc bez drugich pasków z tym samym (gdy schemat jest ukryty albo falowników jest kilka — zostają)
+      const short = !!this._ph && this._tileSeen('main-flow') && this._tileOn('main-plan') && !this._invLive();
+      this._moneyBox();
+      if (short) {
+        const pvKw = Math.max(0, this._pvNowW()) / 1000, fcN = this._pvHourlyMap()[`${this._todayKey()}|${new Date().getHours()}`];
+        const html = row('☀️', 'Produkcja PV', pvDone, pvFc || 0, 'kWh', '#ffcc00', pvFc ? `teraz ${this._fx(pvKw, 1)} kW${fcN != null ? `, prognoza na tę godzinę ${this._fx(fcN, 1)} kW` : ''}${pvSrc ? ` · ${this._esc(pvSrc)}` : ''}` : 'brak prognozy PV')
+          + row('🏠', 'Zużycie domu', loadDone, loadFc || 0, 'kWh', '#0a84ff', [loadFc ? '' : 'brak prognozy zużycia', selfSuff != null ? `samowystarczalność ${Math.round(selfSuff)}%` : ''].filter(Boolean).join(' · '));
+        if (this._lastPlanHtml !== html || !box.firstChild) { box.innerHTML = html; this._lastPlanHtml = html; }
+        return;
+      }
+      this._lastPlanHtml = null;
       box.innerHTML =
         row('☀️', 'Produkcja PV — prognoza' + (pvSrc ? ` (${this._esc(pvSrc)})` : ''), pvDone, pvFc || 0, 'kWh', '#ffcc00', pvFc ? '' : 'brak prognozy PV') +
         row('🏠', 'Zużycie domu — prognoza EMS', loadDone, loadFc || 0, 'kWh', '#0a84ff', loadFc ? '' : 'brak prognozy zużycia') +
         (() => {
-          let pvW = Math.max(0, this._num('pv_power'));
-          if (pvW < 1) {
-            const p1 = parseFloat(this._st(this._inv('sensor', 'pv1_power'))) || 0;
-            const p2 = parseFloat(this._st(this._inv('sensor', 'pv2_power'))) || 0;
-            if (p1 + p2 > 1) pvW = p1 + p2;
-          }
+          const pvW = this._pvNowW();
           const pvKw = pvW / 1000;
           const map = this._pvHourlyMap();
           const vals = Object.values(map);
@@ -6108,11 +6620,31 @@
             <div class="pl-n">${unit > 0 ? '0 — ' + this._fx(unit, 1) + ' kWh · ' : ''}${note}${flNote}</div></div>`;
         })() +
         row('🔌', 'Sieć: eksport względem importu', exp, Math.max(exp, imp), 'kWh', '#af52de', `import ${this._fx(imp, 1)} kWh` + (selfSuff != null ? ` · samowystarczalność ${Math.round(selfSuff)}%` : '')) +
-        this._moneyTableHtml();
+        (this._ph && this._moneySums() ? '' : this._moneyTableHtml());
+    }
+    _pvNowW() {
+      const w = Math.max(0, this._num('pv_power')); if (w >= 1) return w;
+      const s = (parseFloat(this._st(this._inv('sensor', 'pv1_power'))) || 0) + (parseFloat(this._st(this._inv('sensor', 'pv2_power'))) || 0);
+      return s > 1 ? s : w;
+    }
+    _moneySums() { const st = this._hass && this._hass.states[this._eid('sensor', 'profit_today')], s = st && st.attributes && st.attributes.sums; return s && s.day ? s : null; }
+    // Telefon: zamiast tabeli z sześcioma kolumnami (nie mieściła się) przełącznik okresu i trzy duże kwoty
+    _moneyBox() {
+      const box = this._el('moneyBox'); if (!box) return;
+      const html = this._ph ? this._moneyTableHtml(true) : '';
+      if (this._lastMoneyHtml === html) return;
+      this._lastMoneyHtml = html; box.hidden = !html;
+      const foc = this.shadowRoot.activeElement && box.contains(this.shadowRoot.activeElement);
+      box.innerHTML = html;
+      if (foc) { const b = box.querySelector('.mny-seg .on'); if (b) b.focus(); }
+      if (!box.dataset.bound) {
+        box.dataset.bound = '1';
+        box.addEventListener('click', (ev) => { const b = ev.target.closest && ev.target.closest('[data-mny]'); if (b) { this._moneyPer = b.dataset.mny; this._moneyBox(); } });
+      }
     }
 
     // Tabelka „Sprzedaż i zakup energii”: dziś / miesiąc / razem (kwoty z księgi rozliczeń, sensor „EMS Bilans dziś”).
-    _moneyTableHtml() {
+    _moneyTableHtml(ph) {
       const st = this._hass && this._hass.states[this._eid('sensor', 'profit_today')];
       const sums = st && st.attributes && st.attributes.sums;
       if (!sums || !sums.day) return '';
@@ -6135,6 +6667,16 @@
           <div style="font-size:12px;margin-top:4px;display:flex;gap:12px;flex-wrap:wrap;"><span><span style="color:#ffcc00;">■</span> PV ${pc(sp.pv_pct)}%</span><span><span style="color:#34c759;">■</span> bateria ${pc(sp.battery_pct)}%</span><span><span style="color:#af52de;">■</span> sieć ${pc(sp.grid_pct)}%</span></div></div>` : '';
       const tf = ex.month && ex.month.tariff;
       const tariffHtml = tf ? `<div data-role="tariff" style="font-size:12px;margin-top:10px;${mut}">Pobór z sieci w tym miesiącu: drogie godziny ${Number(tf.peak_kwh).toFixed(1).replace('.', ',')} kWh (${pc(tf.peak_pct)}%) · tanie ${Number(tf.offpeak_kwh).toFixed(1).replace('.', ',')} kWh (${pc(tf.offpeak_pct)}%)</div>` : '';
+      if (ph) {
+        const P = [['day', 'Dziś', 'dziś'], ['yesterday', 'Wczoraj', 'wczoraj'], ['week', 'Tydz.', 'ten tydzień'], ['month', 'Mies.', 'ten miesiąc'], ['prev_month', 'Poprz.', 'poprzedni miesiąc'], ['year', 'Rok', 'ten rok']].filter(([k]) => k !== 'yesterday' || sums.yesterday);
+        const cur = P.find(([k]) => k === this._moneyPer) || P[0], k = cur[0], d = (k === 'year' ? sums.year || sums.total : sums[k]) || {}, v = sv(k);
+        const cell = (l, x, sign, col) => { const t = money(x, sign); return `<div><small>${l}</small><b${col && t !== '—' ? ` style="color:${col}"` : ''}>${t}${t === '—' ? '' : ' <i>zł</i>'}</b></div>`; };
+        return `<div data-role="money-phone"><div class="pl-h"><span>💰 Sprzedaż i zakup energii</span><small style="${mut}">${cur[2]}</small></div>
+          <div class="mny-seg" role="group" aria-label="Okres">${P.map(([id, n, full]) => `<button type="button" data-mny="${id}" class="${id === k ? 'on' : ''}" aria-pressed="${id === k}" aria-label="${full}">${n}</button>`).join('')}</div>
+          <div class="mny-3">${cell('Sprzedałem', d.revenue)}${cell('Kupiłem', d.cost)}${cell('Saldo', d.net, true, Number(d.net) < 0 ? 'var(--red)' : 'var(--green)')}</div>
+          ${v && (v.saving != null || v.without_cost != null) ? `<div class="mny-2">${cell('Oszczędzam (szac.)', v.saving != null ? v.saving : NaN, true, Number(v.saving) < 0 ? 'var(--red)' : 'var(--green)')}${cell('Bez PV i baterii (szac.)', v.without_cost != null ? v.without_cost : NaN)}</div>` : ''}
+          ${k === 'day' ? splitHtml : ''}${k === 'month' ? tariffHtml : ''}</div>`;
+      }
       return `<div class="pl-row" data-role="money-table"><div class="pl-h"><span>💰 Sprzedaż i zakup energii</span><small style="color:var(--muted);font-weight:400;">kwoty w zł</small></div>
         <table style="width:100%;border-collapse:collapse;font-size:12.5px;margin-top:6px;">
           <tr><th style="text-align:left;font-weight:400;${mut}"></th>${cols.map(([n]) => `<th style="text-align:right;font-weight:400;${mut}">${n}</th>`).join('')}</tr>
@@ -6158,12 +6700,14 @@
   // =====================================================================
   // Wersja tego pliku (ustawiana skryptem pakującym z manifest.json). Każdy moduł niesie tę samą w install.version:
   // gdy się różnią, przeglądarka podała starą kopię modułu z pamięci podręcznej.
-  const CARD_VERSION = '0.9.6.17';
+  const CARD_VERSION = '0.9.6.18';
   const MOD_TIMEOUT_MS = 20000;
   const MODULES = {
     diag:   { file: 'bms-diag.js',   global: '__bmsDiagInstall',   contract: 1, label: 'Diagnostyki', p: null, ready: false, err: '', got: '' },
     extras: { file: 'bms-extras.js', global: '__bmsExtrasInstall', contract: 1, label: 'dodatków (plan 24 h, raport, kreator)', p: null, ready: false, err: '', got: '' },
     devices: { file: 'bms-devices.js', global: '__bmsDevicesInstall', contract: 1, label: 'Urządzeń', p: null, ready: false, err: '', got: '' },
+    more: { file: 'bms-more.js', global: '__bmsMoreInstall', contract: 1, label: 'kopii systemu, strażnika falownika i radaru', p: null, ready: false, err: '', got: '' },
+    bat: { file: 'bms-bat.js', global: '__bmsBatInstall', contract: 1, label: 'Baterii BMS', p: null, ready: false, err: '', got: '' },
     energy: { file: 'bms-energy.js', global: '__bmsEnergyInstall', contract: 1, label: 'wykresów energii', p: null, ready: false, err: '', got: '' },
   };
   // Adres tego pliku (z parametrem ?v=wersja.mtime). Rdzeń bywa ładowany przez import() bez elementu <script>, a bufor
@@ -6254,6 +6798,7 @@
       plan: mk('<rect x="4" y="5" width="16" height="16" rx="3"/><path d="M8 3v4M16 3v4M4 10h16M8 14h4M8 17h7"/>'),
       ems: mk('<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>'),
       log: mk('<circle cx="12" cy="12" r="9"/><path d="M9 9.5c0-1 1-1.5 3-1.5s3 .5 3 1.5-1 1.5-3 1.5-3 .5-3 1.5 1 1.5 3 1.5 3-.5 3-1.5"/><path d="M12 6v2M12 16v2"/>'),
+      bat: mk('<rect x="6" y="5" width="12" height="16" rx="2.5"/><path d="M10 2.5h4M9.5 17h5M9.5 13.5h5M9.5 10h5"/>'),
       dev: mk('<path d="M9 2v5M15 2v5"/><path d="M6 7h12v4a6 6 0 0 1-12 0z"/><path d="M12 17v5"/>'),
       diag: mk('<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8" stroke-dasharray="3.1 2.6"/>'),
     };
@@ -6275,23 +6820,92 @@
       const hm = this._el('hubModels'); if (hm) hm.style.display = on ? '' : 'none';
       if (!on && this._activeTab === 'models') { const m = this.shadowRoot && this.shadowRoot.querySelector('.tab[data-tab="main"]'); if (m) m.click(); }
     },
+    _batOn() { const st = this._hass && this._hass.states[this._eid('switch', 'bms_tab')]; return !!st && st.state === 'on'; },
+    _batTabSync() {            // Baterie BMS: ukryte, dopóki nie włączysz ich w Ustawieniach (zakładka w menu i część Wykresów)
+      const on = this._batOn(), b = this._el('tabBat'), c = this._el('chipBms'), was = b && b.style.display !== 'none';
+      if (c) c.style.display = on ? '' : 'none';
+      const hb = this._el('hubBat'); if (hb) { const st = this._hass && this._hass.states[this._eid('switch', 'bms_tab')]; hb.style.display = st && this._dgIsAdmin() ? '' : 'none'; hb.setAttribute('aria-checked', on ? 'true' : 'false'); }
+      const t = this._el('stBms'); if (t) t.style.display = on ? '' : 'none';
+      if (b && was !== on) { b.style.display = on ? '' : 'none'; this._safe(() => this._tabsPosSync()); this._safe(() => this._tabPillSync()); }
+      if (!on && this._activeTab === 'bat') { const m = this.shadowRoot && this.shadowRoot.querySelector('.tab[data-tab="main"]'); if (m) m.click(); }
+      if (!on && this._statsSub === 'bms') { this._statsSub = 'energy'; this._statsViewApply(); }
+    },
     _billTabSync() {           // zakładka Rachunek: domyślnie widoczna, chowasz ją w Ustawieniach → Tryby
       const st = this._hass && this._hass.states[this._eid('switch', 'bill_tab')];
       const on = !st || st.state !== 'off';
       const hb = this._el('hubBill'); if (hb) hb.style.display = on ? '' : 'none';
       if (!on && this._activeTab === 'bill') { const m = this.shadowRoot && this.shadowRoot.querySelector('.tab[data-tab="main"]'); if (m) m.click(); }
     },
-    _tabsPosSync() {           // menu z boku (domyślnie) albo poziomy pasek na górze (przełącznik w Ustawieniach → Tryby)
+    // Miejsce menu: wybór użytkownika (🎨 Wygląd), a bez wyboru stary przełącznik „pasek na górze” albo automatycznie
+    _navPref() {
+      let v = null; try { v = navOk(localStorage.getItem(NAV_KEY)); } catch (e) { /* storage niedostępny */ }
+      if (v || this._navMem) return v || this._navMem;
+      const st = this._hass && this._hass.states[this._eid('switch', 'tabs_top')];
+      return st && st.state === 'on' ? 'top' : 'auto';
+    },
+    _navSet(v) {
+      if (!navOk(v)) return;
+      this._navMem = v; try { localStorage.setItem(NAV_KEY, v); } catch (e) { /* ignoruj */ }
+      PREFS.touch(); this._tabsPosSync();
+    },
+    _navPos() {                // auto: małe okno albo ekran dotykowy → dół, komputer → bok
+      const p = this._navPref(); if (p !== 'auto') return p;
+      const touch = window.matchMedia && window.matchMedia('(hover: none) and (pointer: coarse)').matches;
+      return window.innerWidth <= 900 || touch ? 'bottom' : 'side';
+    },
+    _tabsPosSync() {
       const wrap = this.shadowRoot && this.shadowRoot.querySelector('.app');
       const nav = wrap && wrap.querySelector('#tabsNav'); if (!nav) return;
-      const st = this._hass && this._hass.states[this._eid('switch', 'tabs_top')];
-      const top = !!st && st.state === 'on';
-      nav.classList.toggle('side', !top);
-      wrap.classList.toggle('with-side', !top);
-      if (top) { const pb = wrap.querySelector('#priceBar'); if (pb && nav.nextElementSibling !== pb) wrap.insertBefore(nav, pb); this._railSet(false); }
+      const pos = this._navPos(), was = nav.dataset.pos;
+      nav.dataset.pos = pos;
+      nav.classList.toggle('side', pos === 'side'); nav.classList.toggle('bottom', pos === 'bottom');
+      wrap.classList.toggle('with-side', pos === 'side'); wrap.classList.toggle('nav-bottom', pos === 'bottom');
+      if (pos !== 'side') this._railSet(false);
+      if (pos !== 'bottom') nav.classList.remove('mini');
+      if (pos === 'top') { const pb = wrap.querySelector('#priceBar'); if (pb && nav.nextElementSibling !== pb) wrap.insertBefore(nav, pb); }
       else if (wrap.firstElementChild !== nav) wrap.insertBefore(nav, wrap.firstElementChild);
-      this._railBind(nav);
+      if (pos === 'bottom') this._navFit(wrap, nav);
+      this._navWatch(); this._railBind(nav);
+      this._deviceMenuSync();
       this._tabPillSync();
+      if (was && was !== pos) { this._lastFlowKey = null; this._safe(() => { this._syncPhone(); this._drawPowerflow(); }); }
+    },
+    _navFit(wrap, nav) {       // rozmiar paska i wysokość panelu: na krótkiej zakładce pasek też jest przy dolnej krawędzi okna
+      const w = wrap.offsetWidth; if (!w) return;
+      nav.dataset.nb = w <= 560 ? 's' : w <= 900 || (window.matchMedia && window.matchMedia('(hover: none)').matches) ? 'm' : 'l';
+      const top = wrap.getBoundingClientRect().top + (window.scrollY || 0);
+      const min = top >= 0 && top < 220 ? `calc(100vh - ${Math.round(top)}px)` : '0px';
+      if (wrap.style.getPropertyValue('--nb-min') !== min) wrap.style.setProperty('--nb-min', min);
+    },
+    _navWatch() {              // jedno nasłuchiwanie okna na kartę; karta zdjęta ze strony sama się wypisuje
+      if (this._navOff) return;
+      let y = window.scrollY || 0, w = window.innerWidth;
+      const scroll = () => {
+        if (!this.isConnected) { this._navOff(); return; }
+        const nav = this._el('tabsNav'), n = Math.max(0, window.scrollY || 0); if (!nav || !nav.classList.contains('bottom')) { y = n; return; }
+        const end = document.documentElement.scrollHeight - window.innerHeight;
+        if (n < 40) { nav.classList.remove('mini'); y = n; return; }
+        if (n > end) return;                                   // odbicie na końcu strony (iPhone) to nie przewijanie w górę
+        if (Math.abs(n - y) < 12) return;
+        nav.classList.toggle('mini', n > y); y = n;
+      };
+      const size = () => { if (!this.isConnected) { this._navOff(); return; } if (window.innerWidth === w) return; w = window.innerWidth; this._safe(() => this._tabsPosSync()); };
+      window.addEventListener('scroll', scroll, { passive: true }); window.addEventListener('resize', size, { passive: true });
+      this._navOff = () => { window.removeEventListener('scroll', scroll); window.removeEventListener('resize', size); this._navOff = null; };
+    },
+    _deviceMenuSync() {        // wersja bez Home Assistanta i chmura: ustawienia strony (slot „device”) oraz powrót do listy instalacji w menu
+      const m = this.deviceMenu; if (!m || !this.shadowRoot) return;
+      const hub = this._el('hubDevice'), home = this._el('tabHome'), nm = this._el('instName'), t = this._el('tabDevice');
+      if (hub && m.title && hub.style.display) {
+        hub.style.display = ''; hub.querySelector('b').textContent = m.title; hub.querySelector('small').textContent = m.hint || '';
+        if (t) { t.title = m.title; t.setAttribute('aria-label', m.title); t.querySelector('.tl').textContent = m.title; }
+      }
+      if (nm && m.name) { nm.hidden = false; nm.textContent = m.name; }
+      if (home && m.home && home.style.display) {
+        home.style.display = ''; home.title = m.home.title; home.setAttribute('aria-label', m.home.title);
+        home.querySelectorAll('.tl,.tls').forEach((x) => { x.textContent = (x.classList.contains('tls') && m.home.short) || m.home.title; });
+        home.addEventListener('click', () => { location.href = m.home.href; });
+      }
     },
     _railSet(open, pinned) {   // pinned = rozwinięte przyciskiem: stuknięcie obok tylko zwija menu
       const nav = this.shadowRoot && this.shadowRoot.querySelector('#tabsNav'); if (!nav) return;
@@ -6323,6 +6937,13 @@
     _tabPillSync() {           // podświetlenie przesuwa się do wybranej zakładki
       const nav = this.shadowRoot && this.shadowRoot.querySelector('#tabsNav'); if (!nav) return;
       const pill = nav.querySelector('.tab-pill'); if (!pill) return;
+      if (nav.classList.contains('bottom')) {                  // zakładki mają równą szerokość, więc położenie w procentach pasuje też w trakcie zwężania paska
+        const on = [...nav.querySelectorAll('.tab')].filter((x) => getComputedStyle(x).display !== 'none'), i = on.findIndex((x) => x.classList.contains('active'));
+        if (i < 0) { nav.classList.remove('pill-on'); return; }
+        pill.style.height = ''; pill.style.width = `calc((100% - 10px) / ${on.length})`; pill.style.transform = `translateX(${i * 100}%)`;
+        nav.classList.add('pill-on'); return;
+      }
+      pill.style.width = '';
       const a = nav.classList.contains('side') ? [...nav.querySelectorAll('.tab.active')].find((x) => x.offsetHeight > 0) : null;
       if (!a) { nav.classList.remove('pill-on'); return; }
       pill.style.transform = `translateY(${a.offsetTop}px)`;
@@ -6331,8 +6952,13 @@
     },
     _tabAnim(tab) {            // wejście kafelków po zmianie zakładki (klasa znika, żeby odświeżanie nie powtarzało animacji)
       const c = this.shadowRoot && this.shadowRoot.querySelector(`.tab-content[data-tab-content="${tab}"]`); if (!c) return;
-      c.classList.remove('enter'); void c.offsetWidth; c.classList.add('enter');
-      clearTimeout(this._animT); this._animT = setTimeout(() => c.classList.remove('enter'), 900);
+      const nav = this._el('tabsNav'), low = !!nav && nav.classList.contains('bottom');
+      const idx = low ? [...nav.querySelectorAll('.tab')].findIndex((x) => x.dataset.tab === tab) : 0, prev = this._navIx || 0;
+      this._navIx = idx;
+      if (low) { nav.classList.remove('mini'); c.style.setProperty('--dx', (idx >= prev ? 26 : -26) + 'px'); }   // strona wjeżdża z tej strony, w którą przechodzisz
+      const cls = low ? 'slide' : 'enter';
+      c.classList.remove('enter', 'slide'); void c.offsetWidth; c.classList.add(cls);
+      clearTimeout(this._animT); this._animT = setTimeout(() => c.classList.remove(cls), low ? 340 : 900);
     },
     _setWarnSync() {           // zestaw z ustawionymi godzinami, ale wyłączonym przełącznikiem — okno nigdy nie wystartuje
       const root = this.shadowRoot, ems = root && root.querySelector('[data-tab-content="ems"]'); if (!ems || !this._hass) return;
@@ -6380,6 +7006,7 @@
         const hg = this._el('hubDiag'); if (hg) hg.style.display = this._dgIsAdmin() ? '' : 'none';
         const hp = this._el('hubPge'); if (hp) hp.style.display = this._dgIsAdmin() ? '' : 'none';
         const ho = this._el('hubOsd'); if (ho) ho.style.display = this._dgIsAdmin() ? '' : 'none';
+        ['hubGuard', 'hubBackup', 'hubCloud'].forEach((id) => { const h = this._el(id); if (h) h.style.display = this._dgIsAdmin() ? '' : 'none'; });
         // alarm z integracji widać na zakładce, zanim załaduje się moduł Diagnostyki
         const ms = this._hass && this._hass.states[this._eid('sensor', 'monitor_status')];
         const be = ms && ms.attributes && Array.isArray(ms.attributes.alarms) ? ms.attributes.alarms.length : 0;
@@ -6437,12 +7064,21 @@
     _devTick() { /* bez modułu nic do odświeżania */ },
     _fleetOpen() { /* bez modułu nic do rysowania */ },
     _fleetTick() { /* bez modułu nic do odświeżania */ },
+    _renderInvCompare() { /* rysuje moduł bms-devices.js */ },
+    // „Wykresy → Energia → Porównanie falowników”: tylko przy co najmniej dwóch falownikach
+    _invCmpEnsure() {
+      const sec = this._el('stInv'); if (!sec) return;
+      const many = !!this._invLive(); sec.style.display = many ? '' : 'none';
+      if (!many || (this._statsSub && this._statsSub !== 'energy')) return;
+      if (MODULES.devices.ready) { this._safe(() => this._renderInvCompare()); return; }
+      bmsLoadModule('devices').then((ok) => { const b = this._el('invCompare'); if (!ok) { if (b) b.innerHTML = bmsModuleError('devices'); return; } this._safe(() => this._renderInvCompare()); });
+    },
     _fleetEnsure() {
       const root = this._el('fleetRoot');
       if (MODULES.devices.ready) { this._fleetOpen(); return; }
-      if (root && !root.innerHTML) root.innerHTML = '<div class="chart-empty">Ładowanie modułu floty…</div>';
+      if (root && !root.innerHTML) root.innerHTML = '<div class="chart-empty">Wczytuję falowniki…</div>';
       bmsLoadModule('devices').then((ok) => {
-        if (ok && this._fleetOpen === DEV_STUBS._fleetOpen) { MODULES.devices.err = 'moduł załadowany, ale nie zainstalował floty'; ok = false; }
+        if (ok && this._fleetOpen === DEV_STUBS._fleetOpen) { MODULES.devices.err = 'moduł załadowany, ale nie zainstalował ekranu „Falowniki”'; ok = false; }
         const r = this._el('fleetRoot');
         if (!ok) { if (r) r.innerHTML = bmsModuleError('devices'); return; }
         if (this._activeTab === 'fleet') this._safe(() => this._fleetOpen());
@@ -6478,6 +7114,51 @@
     },
   };
   Object.assign(BmsPanel.prototype, EN_STUBS);
+  // Kopia systemu, strażnik falownika, radar chmur i mapa cieni, rekordy (bms-more.js): ładowane, gdy któryś z tych fragmentów jest widoczny.
+  const MO_ROOTS = { backup: 'backupRoot', guard: 'guardRoot', cloud: 'cloudRoot' }, MO_TILES = { 'ch-radar': 'moRadar', 'ch-shade': 'moShade', 'log-records': 'moRecords' };
+  const MO_STUBS = {
+    _moRender() {},                              // nadpisywane przez bms-more.js
+    _moWanted() {
+      const ids = Object.keys(MO_TILES).filter((t) => this._tileOn(t) && (this._activeTab !== 'stats' || t === 'log-records' || LAYOUT_HOME[t] !== 'stats' || this._statsSub === 'sun')).map((t) => MO_TILES[t]);
+      if (MO_ROOTS[this._activeTab]) ids.push(MO_ROOTS[this._activeTab]);
+      return ids;
+    },
+    _moEnsure() {
+      if (!this._hass) return;
+      const ids = this._moWanted(); if (!ids.length) return;
+      if (MODULES.more.ready) { this._moRender(); return; }
+      if (MODULES.more.err && Date.now() - (this._moTryAt || 0) < 30000) return;
+      this._moTryAt = Date.now();
+      bmsLoadModule('more').then((ok) => {
+        if (ok && this._moRender === MO_STUBS._moRender) { MODULES.more.err = 'moduł załadowany, ale nie zainstalował się'; MODULES.more.ready = false; ok = false; }
+        if (!ok) { MODULES.more.p = null; this._moWanted().forEach((id) => { const r = this._el(id); if (r) r.innerHTML = bmsModuleError('more'); }); return; }
+        this._safe(() => this._moRender());
+      });
+    },
+  };
+  Object.assign(BmsPanel.prototype, MO_STUBS);
+  // Baterie BMS (bms-bat.js): zakładka i wykresy, ładowane dopiero po ich otwarciu.
+  const BT_STUBS = {
+    _btOpen() {}, _btCharts() {},                // nadpisywane przez bms-bat.js
+    _btWanted() {
+      if (!this._hass || !this._batOn()) return [];
+      const c = this._tileOn('ch-bms') && (this._activeTab !== 'stats' || LAYOUT_HOME['ch-bms'] !== 'stats' || this._statsSub === 'bms');
+      return [this._activeTab === 'bat' ? 'batRoot' : '', c ? 'btCharts' : ''].filter(Boolean);
+    },
+    _btEnsure() {
+      const want = this._btWanted(); if (!want.length) return;
+      const go = () => { const w = this._btWanted(); if (w.includes('batRoot')) this._safe(() => this._btOpen()); if (w.includes('btCharts')) this._safe(() => this._btCharts()); };
+      if (MODULES.bat.ready) { this._btS(); go(); return; }
+      if (MODULES.bat.err && Date.now() - (this._btTryAt || 0) < 30000) return;
+      this._btTryAt = Date.now();
+      bmsLoadModule('bat').then((ok) => {
+        if (ok && this._btOpen === BT_STUBS._btOpen) { MODULES.bat.err = 'moduł załadowany, ale nie zainstalował się'; MODULES.bat.ready = false; ok = false; }
+        if (!ok) { MODULES.bat.p = null; want.forEach((id) => { const r = this._el(id); if (r) r.innerHTML = bmsModuleError('bat'); }); return; }
+        this._btS(); go();
+      });
+    },
+  };
+  Object.assign(BmsPanel.prototype, BT_STUBS);
   // <<MODULES-END>>
 
   // ======================= MAŁA KARTA (bms-mini-card) =======================
@@ -6535,7 +7216,7 @@
   let MINI_SHEET;
   const miniSheet = () => {
     if (MINI_SHEET !== undefined) return MINI_SHEET;
-    try { const sh = new CSSStyleSheet(); sh.replaceSync(STYLES + SKIN_M3 + SKIN_COMMON + SKIN_GLASS + SKIN_MATRIX + SKIN_SPACE + SKIN_COMFORT + SKIN_HERO + MINI_CSS); MINI_SHEET = sh; } catch (e) { MINI_SHEET = null; }
+    try { const sh = new CSSStyleSheet(); sh.replaceSync(STYLES + SKIN_M3 + SKIN_COMMON + SKIN_GLASS + SKIN_MATRIX + SKIN_SPACE + SKIN_COMFORT + SKIN_HERO + PAL_CSS + MINI_CSS); MINI_SHEET = sh; } catch (e) { MINI_SHEET = null; }
     return MINI_SHEET;
   };
   class BmsMini extends BmsPanel {
@@ -6560,7 +7241,7 @@
         this._miniInit = true;
         const sh = miniSheet();
         if (sh) this.shadowRoot.adoptedStyleSheets = [sh];
-        else { const st = document.createElement('style'); st.textContent = STYLES + SKIN_M3 + SKIN_COMMON + SKIN_GLASS + SKIN_MATRIX + SKIN_SPACE + SKIN_COMFORT + SKIN_HERO + MINI_CSS; this.shadowRoot.appendChild(st); }
+        else { const st = document.createElement('style'); st.textContent = STYLES + SKIN_M3 + SKIN_COMMON + SKIN_GLASS + SKIN_MATRIX + SKIN_SPACE + SKIN_COMFORT + SKIN_HERO + PAL_CSS + MINI_CSS; this.shadowRoot.appendChild(st); }
         const box = document.createElement('div'); box.id = 'miniBox'; this.shadowRoot.appendChild(box);
         box.addEventListener('click', () => {
           const p = this._config && this._config.navigation_path; if (!p || typeof p !== 'string') return;
@@ -6722,31 +7403,26 @@
     }
   }
 
-  if (!customElements.get('bms-panel-card')) {
-    try { customElements.define('bms-panel-card', BmsPanel); }
-    catch (e) { console.error('EMS PANEL: define failed', e); }
-  }
   window.customCards = window.customCards || [];
+  // Home Assistant podmienia rejestr elementów (customElements) na początku swojego startu. Karta z pamięci przeglądarki potrafi wczytać się
+  // wcześniej: wpis trafiał wtedy do starego rejestru i ginął, a w miejscu panelu było „Błąd konfiguracji”. Czekamy więc, aż wystartuje strona HA.
+  const defineCards = () => [['bms-panel-card', BmsPanel], ['bms-mini-card', BmsMini], ['bms-tablet-card', BmsTablet], ['bms-when-card', BmsWhen]].forEach(([name, cls]) => {
+    if (customElements.get(name)) return;
+    try { customElements.define(name, cls); }
+    catch (e) { console.error('EMS PANEL: rejestracja ' + name + ' nieudana', e); }
+  });
+  if (document.querySelector('home-assistant') && !customElements.get('home-assistant')) {
+    customElements.whenDefined('home-assistant').then(defineCards);
+    setTimeout(defineCards, 8000);                  // zapas: gdyby strona HA nazwała swój element inaczej
+  } else defineCards();
   if (!window.customCards.some(c => c && c.type === 'bms-panel-card')) {
     window.customCards.push({ type: 'bms-panel-card', name: 'Centrum Energii', description: 'EMS Panel', preview: true });
-  }
-  if (!customElements.get('bms-mini-card')) {
-    try { customElements.define('bms-mini-card', BmsMini); }
-    catch (e) { console.error('EMS PANEL: define mini failed', e); }
   }
   if (!window.customCards.some(c => c && c.type === 'bms-mini-card')) {
     window.customCards.push({ type: 'bms-mini-card', name: 'Centrum Energii — mała karta', description: 'Bateria, moce i plan EMS na najbliższe 24 h', preview: true });
   }
-  if (!customElements.get('bms-tablet-card')) {
-    try { customElements.define('bms-tablet-card', BmsTablet); }
-    catch (e) { console.error('EMS PANEL: define tablet failed', e); }
-  }
   if (!window.customCards.some(c => c && c.type === 'bms-tablet-card')) {
     window.customCards.push({ type: 'bms-tablet-card', name: 'Centrum Energii — tablet na ścianę', description: 'Duży widok: bateria, plan jednym zdaniem i co można teraz włączyć (na widok typu „panel”)', preview: false });
-  }
-  if (!customElements.get('bms-when-card')) {
-    try { customElements.define('bms-when-card', BmsWhen); }
-    catch (e) { console.error('EMS PANEL: define when failed', e); }
   }
   if (!window.customCards.some(c => c && c.type === 'bms-when-card')) {
     window.customCards.push({ type: 'bms-when-card', name: 'Centrum Energii — kiedy włączyć', description: 'Dla domowników: czy teraz warto włączyć zmywarkę, pralkę lub suszarkę', preview: true });

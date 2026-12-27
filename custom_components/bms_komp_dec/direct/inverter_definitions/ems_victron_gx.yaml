@@ -1,0 +1,40 @@
+ems_map: 1
+brand: Victron
+label: Victron z Cerbo GX / Venus OS (ESS)
+models: MultiPlus(-II), Quattro, EasySolar-II GX z Cerbo GX, Ekrano GX lub Raspberry z Venus OS i licznikiem sieci
+connect: {port: 502, slave: 100, span: 6}
+identify: {"I800 str6": "^[0-9a-f]{12}$"}
+guide:
+  - "Połącz urządzenie GX z domową siecią (Wi-Fi albo LAN)."
+  - "Na ekranie GX lub w Remote Console: Ustawienia → Usługi → Modbus TCP → włącz (port 502). W nowym interfejsie: Ustawienia → Integracje → Modbus TCP Server."
+  - "Ustawienia → ESS: tryb „Zoptymalizowany” (bez Keep batteries charged), licznik sieci podłączony."
+  - "Ustawienia → DVCC: włącz DVCC (potrzebne do blokady ładowania)."
+  - "Żeby sprzedawać z baterii i oddawać nadwyżkę PV: ESS → Grid feed-in włączone (AC i DC)."
+notes:
+  - "Victron steruje mocą na przyłączu: przy ładowaniu EMS dolicza dom i odejmuje PV (poprawia to co 2 minuty), a przy sprzedaży ustawia moc oddawaną do sieci."
+  - "Falownik nie wraca sam do pracy normalnej, gdy EMS zamilknie w trakcie ładowania albo sprzedaży. Pilnuje tego EMS po ponownym starcie."
+read:
+  soc: I843 u16
+  battery_power: I842 s16 -1
+  grid_power: [I820 s16, I821 s16, I822 s16]
+  load_power: [I817 u16, I818 u16, I819 u16]
+  pv_power: [I808 u16, I809 u16, I810 u16, I811 u16, I812 u16, I813 u16, I850 u16]
+  battery_voltage: I840 u16 0.1
+  battery_current: I841 s16 -0.1
+  min_soc: H2901 u16 0.1
+  grid_l1_power: I820 s16
+  grid_l2_power: I821 s16
+  grid_l3_power: I822 s16
+control:
+  limit: 30000
+  repeat: 120
+  state: {sp: H2700 s16, mc: H2705 s16, dp: H2704 u16}
+  keep: {sp: 50, mc: -1, dp: 65535}
+  detect: {import: sp >= 300, export: sp <= -300, block: mc == 0, hold: "first(dp, 1) == 0"}
+  power: {export: -sp}
+  auto: ["6 2700 = s16 sp_keep", "6 2705 = s16 mc_keep", "6 2704 = u16 dp_keep ; first(dp, 1) == 0 or wanted == 4"]
+  import: ["6 2705 = s16 mc_keep", "6 2700 = s16 max(300, 100 * round((w + first(load_power, 0) - first(pv_power, 0)) / 100))"]
+  export: ["6 2704 = u16 dp_keep ; first(dp, 1) == 0 or wanted == 4", "6 2700 = s16 -max(300, w)"]
+  block: ["6 2700 = s16 sp_keep", "6 2704 = u16 dp_keep ; first(dp, 1) == 0 or wanted == 4", "6 2705 = s16 0"]
+  hold: ["6 2700 = s16 sp_keep", "6 2705 = s16 mc_keep", "6 2704 = u16 0"]
+sources: [evcc victron-energy (MIT), OpenEMS edge.victron (rejestry), Victron CCGX Modbus-TCP register list]

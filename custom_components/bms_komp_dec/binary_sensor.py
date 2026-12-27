@@ -27,6 +27,10 @@ async def _async_setup_bms_entry(hass, entry, async_add_entities):
         BmsBinarySensor(coordinator, key, name, icon)
         for key, name, icon in BINARY_SENSORS
     )
+    rt = getattr(coordinator, "runtime", None)
+    if rt is not None:
+        from .bmsbat.entities import build_binary
+        rt.batteries.attach("binary_sensor", build_binary, async_add_entities)
 
 
 class BmsBinarySensor(BmsBaseEntity, BinarySensorEntity):

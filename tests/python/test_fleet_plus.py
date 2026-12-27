@@ -62,7 +62,7 @@ check("sieć i dom: klaster „tylko master” bierze mastera, reszta sumowana",
 dflt = F.evaluate({**CFG, "clusters": [{"id": "k1", "name": "Dom"}, {"id": "k2", "name": "Stodoła"}]}, V)["totals"]
 check("domyślnie sieć i dom to suma wszystkich falowników", dflt["grid_kw"] == 10.0 and dflt["load_kw"] == 9.4, dflt)
 check("moc baterii i produkcja dziś", t["battery_kw"] == 0.75 and t["today_kwh"] == 20.0, t)
-check("SOC floty bez podanych pojemności zostaje pusty (jak dotąd)", t["soc"] is None, t)
+check("SOC bez podanych pojemności: zwykła średnia", t["soc"] == 70.0, t)
 ra = r["clusters"][0]["inverters"][0]
 check("wiersz falownika: sieć, dom, dziś, moc paneli", (ra["grid_kw"], ra["load_kw"], ra["today_kwh"], ra["kwp"]) == (1.5, 2.0, 12.0, 6.5) and r["clusters"][0]["inverters"][1]["kwp"] == 0, ra)
 fa = [i for i in r["issues"] if "F64" in i["text"]]
@@ -179,7 +179,7 @@ async def discover_own_inverter():
     check("falownik dodany przez naszą integrację jest znajdowany z kompletem encji", len(got["inverters"]) == 1 and x == {
         "name": "inverter", "pv_eid": "sensor.inverter_pv_power", "grid_eid": "sensor.inverter_grid_power", "load_eid": "sensor.inverter_load_power",
         "temp_eid": "sensor.inverter_dc_temperature", "mode_eid": "select.inverter_work_mode", "day_eid": "sensor.inverter_today_production",
-        "fault_eid": "sensor.inverter_device_fault"}, got)
+        "fault_eid": "sensor.inverter_device_fault", "batt_eid": "sensor.inverter_battery_power"}, got)
     check("i jego bateria", [(b["soc_eid"], b["power_eid"], b["temp_eid"]) for b in got["batteries"]] ==
           [("sensor.inverter_battery", "sensor.inverter_battery_power", "sensor.inverter_battery_temperature")], got["batteries"])
 

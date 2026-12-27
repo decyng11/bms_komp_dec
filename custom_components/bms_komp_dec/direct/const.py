@@ -22,12 +22,14 @@ DISCOVERY_CACHE = timedelta(seconds = 10)
 COMPONENTS_DIRECTORY = "custom_components"
 
 LOOKUP_DIRECTORY = "inverter_definitions"
+BRANDS_FILE = "marki.yaml"               # opisy marek do formularza, nie profil falownika
 LOOKUP_DIRECTORY_PATH = f"{COMPONENTS_DIRECTORY}/{DOMAIN}/direct/{LOOKUP_DIRECTORY}/"
 LOOKUP_CUSTOM_DIRECTORY_PATH = f"{COMPONENTS_DIRECTORY}/{DOMAIN}/direct/{LOOKUP_DIRECTORY}/custom/"
 
 CONF_HOST = "host"
 CONF_PORT = "port"
 CONF_TRANSPORT = "transport"
+CONF_BAUD = "baud"                     # tylko kabel USB-RS485 (transport „serial”); host to wtedy ścieżka portu
 CONF_LOOKUP_FILE = "lookup_file"
 CONF_ADDITIONAL_OPTIONS = "additional_options"
 CONF_MOD = "mod"
@@ -57,6 +59,7 @@ DEFAULT_ = {
     CONF_HOST: "",
     CONF_PORT: 8899,
     CONF_TRANSPORT: "tcp",
+    CONF_BAUD: 9600,
     CONF_MB_SLAVE_ID: 1,
     CONF_ALLOW_WRITE: False,
     CONF_LOOKUP_FILE: "Auto",

@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import math
+import time
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
@@ -44,6 +45,12 @@ from . import warranty as warranty_mod
 from .counterwatch import CounterWatch
 from . import counterwatch as counterwatch_mod
 from .outagewatch import OutageWatch
+from .phoneactions import PhoneActions
+from .invwatch import InverterWatch
+from .solarsense import SolarSense
+from .backup import Backup
+from .blackbox import BlackBox
+from . import records as records_mod
 from .gridlimit import GridLimiter, grid_charge_current_eid
 from . import brands
 from . import inverter_ctl as ictl
@@ -53,7 +60,7 @@ from .decision_log import DecisionLog
 from .diag_store import DiagStore
 from . import devices as devmod
 from .helpers import (
-    ThrottledStore, backup_raw, clean_forecast, find_eid, normalize_price, number_value, state_float, state_str, switch_on,
+    OTHERS_KEY, ThrottledStore, backup_raw, clean_forecast, find_eid, normalize_price, number_value, reset_foreign, state_float, state_str, switch_on,
 )
 from . import store_guard as SG
 from . import review as review_mod
@@ -69,6 +76,9 @@ from . import outage as outage_mod
 from . import adviser as adviser_mod
 from . import expand as expand_mod
 from . import fleet as fleet_mod
+from .fleetctl import FleetTrial
+from .inverters import Inverters
+from .bmsbat.manager import Manager as Batteries
 from . import pricefeed as pricefeed_mod
 from . import tariff_presets
 from . import costforecast as costforecast_mod
@@ -150,6 +160,7 @@ FAILSAFE_NODATA_S = 900    # brak SOC dłużej niż tyle → tryb awaryjny (nie 
 MISMATCH_GRACE_S = 600     # tyle czasu falownik może ładować z sieci „bez właściciela”, zanim zgłosimy rozjazd
 MISMATCH_RENOTIFY_S = 6 * 3600
 VERIFY_FIRST_WAIT_S = 20
+KEEP_SETTINGS_S = 10        # tyle po zmianie ustawienia trafia ono na dysk (kolejne zmiany w tym czasie idą razem)
 VERIFY_SECOND_WAIT_S = 30
 PROFIT_REF_TTL_S = 300
 RESERVE_TTL_S = 60
@@ -204,7 +215,16 @@ class BmsRuntime:
         self.watch = WriteWatch(self)
         self.grid_limiter = GridLimiter(self)
         self.battery_hold = BatteryHold(self)
+        self._keep_task: asyncio.Task | None = None
+        self.map_test = False                     # trwa test sterowania falownika innej marki (ctltest.run_map)
         self.outage_watch = OutageWatch(self)
+        self.phone_actions = PhoneActions(self)
+        self.inv_watch = InverterWatch(self)
+        self.solar = SolarSense(self)
+        self.backup = Backup(self)
+        self.blackbox = BlackBox(self)
+        self.insights.shade_src = self.solar.plan_shape
+        self.insights.radar_src = self.solar.plan_hours
         self.counter_watch = CounterWatch()
         self.charge_learner = ChargeLearner()
         self.fired: dict[str, datetime] = {}
@@ -249,18 +269,22 @@ class BmsRuntime:
             "analysis_cfg": {},                # ceny alternatyw i nakłady do analiz (analysis.py)
             "control_test": None,              # wynik ostatniego testu sterowania falownikiem
             "deeds": {},                       # „co EMS zrobił za Ciebie”: liczniki miesięczne (deeds.py)
-            "fleet": {},                       # flota: klastry, falowniki, baterie (fleet.py), tylko odczyt
+            "fleet": {},                       # ekran „Falowniki”: zestawy, falowniki, baterie (fleet.py)
+            "fleet_peak": {},                  # największa widziana moc PV falownika [kW], skala na schemacie
             "pending_stop": {},                # polecenia STOP niepotwierdzone przez falownik (pendingstop.py)
         }
         self._sign = SignLearner()
         self.pending_stops = pendingstop.PendingStops(self)
+        self.inverters = Inverters(self)
+        self.fleet_trial = FleetTrial(self)
+        self.batteries = Batteries(self)                  # baterie BMS (tylko odczyt)
         self.log.on_entry = self._count_deed
 
     # ------------------------------------------------------------ lifecycle
     async def async_load(self) -> None:
         # każdy plik osobno: uszkodzony jeden nie może zatrzymać startu ani pozostałych (kopia i powiadomienie — store_repair_tick)
         for label, store in (("dziennika decyzji", self.log), ("księgi zysków", self.ledger), ("statystyk baterii", self.stats),
-                             ("magazynu Diagnostyki", self.diag_store), ("urządzeń", self.devices), ("historii godzinowej", self.insights), ("godzin rachunku", self.billhours), ("rozliczenia PGE", self.pgenet), ("konta PGE", self.pge), ("licznika operatora", self.osd)):
+                             ("magazynu Diagnostyki", self.diag_store), ("urządzeń", self.devices), ("historii godzinowej", self.insights), ("godzin rachunku", self.billhours), ("rozliczenia PGE", self.pgenet), ("konta PGE", self.pge), ("licznika operatora", self.osd), ("mapy cieni", self.solar), ("czarnej skrzynki", self.blackbox), ("baterii BMS", self.batteries)):
             try:
                 await store.async_load()
             except Exception as err:  # noqa: BLE001
@@ -312,6 +336,10 @@ class BmsRuntime:
                 self._sign = SignLearner(self.state.get("battery_sign_votes"))
             except Exception:  # noqa: BLE001
                 self._sign = SignLearner()
+        try:
+            self.mark_others()
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.debug("EMS falowniki: %s", err)
 
     def _save_state(self) -> None:
         self._state_store.request_save(lambda: dict(self.state))
@@ -377,6 +405,8 @@ class BmsRuntime:
             old, new = data.get("old_state"), data.get("new_state")
             if old is None or new is None or not is_own(eid):
                 return
+            if eid.partition(".")[2].startswith("bms_") and "unavailable" not in (old.state, new.state) and "unknown" not in (old.state, new.state):
+                self._keep_settings()
             ctx = event.context
             if ctx is None or (ctx.user_id is None and ctx.parent_id is None):
                 return                                    # zmiana wewnętrzna integracji
@@ -388,6 +418,24 @@ class BmsRuntime:
                 self._save_state()
 
         return self.hass.bus.async_listen(EVENT_STATE_CHANGED, _on_change)
+
+    def _keep_settings(self) -> None:
+        """Zapisuje przełączniki i liczby na dysk chwilę po zmianie. Home Assistant robi to sam dopiero co 15 minut, więc po zaniku prądu
+        wracałyby stare ustawienia (np. wyłączona sprzedaż znów włączona)."""
+        if self._keep_task is not None and not self._keep_task.done():
+            return                                        # zapis już czeka i obejmie także tę zmianę
+
+        async def later() -> None:
+            await asyncio.sleep(KEEP_SETTINGS_S)
+            from homeassistant.helpers import restore_state
+            try:
+                await restore_state.async_get(self.hass).async_dump_states()
+            except Exception as err:  # noqa: BLE001
+                _LOGGER.debug("EMS: zapis ustawień na dysk: %s", err)
+
+        self._keep_task = self.hass.async_create_task(later())
+        self._tasks.add(self._keep_task)
+        self._keep_task.add_done_callback(self._tasks.discard)
 
     async def _name_settings_log_user(self, user_id: str) -> None:
         """Podmienia skrót identyfikatora w ostatnich wpisach na nazwę użytkownika HA (jednorazowo na użytkownika)."""
@@ -452,7 +500,7 @@ class BmsRuntime:
         return ictl.resolve(self.hass, self.cfg, role)
 
     def brand(self) -> str:
-        """Marka falownika (Deye / Sofar G3 / Sofar hybrydowy / GoodWe) — wykrywana po opcjach trybu pracy."""
+        """Marka falownika (Deye / Sofar G3 / Sofar hybrydowy / GoodWe / z mapy) — wykrywana po opcjach trybu pracy."""
         return brands.detect(self.hass, self.cfg)
 
     def _brand_state(self) -> dict[str, Any]:
@@ -495,8 +543,17 @@ class BmsRuntime:
         return cur is not None and cur <= 0.1
 
     def brand_test_mode(self) -> bool:
-        """Sofar (sterowanie niesprawdzone na prawdziwym falowniku): komendy tylko do dziennika, dopóki włączone."""
+        """Marki inne niż Deye (sterowanie niesprawdzone na prawdziwym falowniku): komendy tylko do dziennika, dopóki włączone."""
         return self.brand() != brands.DEYE and switch_on(self.hass, "brand_test_mode", True)
+
+    def only_logs(self, key: str) -> bool:
+        """Czy tryb próbny zatrzymuje tę komendę. Zakończenie czegoś, co falownik z mapy właśnie robi, idzie zawsze: po nagłym restarcie
+        przełącznik trybu próbnego potrafi wrócić do „włączony” w środku ładowania i bez tego nic by go nie skończyło."""
+        if not self.brand_test_mode():
+            return False
+        if self.brand() != brands.MAPPED:
+            return True
+        return not any(self.pending_stops.probe(slot) == (True, True) for slot in pendingstop.STOPS.get(key, ()))
 
     def battery_sign(self) -> dict[str, Any]:
         """Znak mocy baterii przy ładowaniu (ręczny → wykryty z danych → domyślny Deye)."""
@@ -695,7 +752,14 @@ class BmsRuntime:
         prev_ts = getattr(self, "_load_ts", None)
         self._load_ts = now
         dt_s = 0.0 if prev_ts is None else (now - prev_ts).total_seconds()
-        self._load_ema = auto_mod.ema(getattr(self, "_load_ema", None), (self.coordinator.data or {}).get("load_power"), dt_s)
+        load = (self.coordinator.data or {}).get("load_power")
+        if len((self.state.get("fleet") or {}).get("inverters") or []) > 1:       # kilka falowników za jednym licznikiem: pobór z bilansu
+            try:
+                kw = self.fleet_live().get("main_load_kw")
+                load = load if kw is None else kw * 1000.0
+            except Exception as err:  # noqa: BLE001
+                _LOGGER.debug("EMS falowniki: bilans domu: %s", err)
+        self._load_ema = auto_mod.ema(getattr(self, "_load_ema", None), load, dt_s)
 
     def autonomy(self) -> dict[str, Any] | None:
         """Ile godzin bateria utrzyma dom bez PV i sieci: energia nad progiem odcięcia ÷ wygładzony pobór; None, gdy brak danych."""
@@ -890,6 +954,9 @@ class BmsRuntime:
         brand = self.brand()
         if brand != brands.DEYE:
             sell_w, chg_w, dis_w = brands.powers(h, self.optimizer.config if isinstance(getattr(self.optimizer, "config", None), dict) else {})
+            fit_w = self.planned_sale_power_w()
+            sell_w = min(sell_w, fit_w) if fit_w else sell_w                      # plan sprzedaje tylko zapas energii
+            chg_w = brands.charge_power_w(h, getattr(self.optimizer, "config", None))   # razem z „Moc ładowania z sieci” z ustawień
             cc_eid = brands.role_eid(h, self.cfg, brand, "charge_current") if brand == brands.SOFAR_HYBRID else None
             normal_cur = ictl.normal_charge_current(h, cc_eid, self.state.get("normal_charge_current")) if cc_eid else None
             try:
@@ -955,7 +1022,8 @@ class BmsRuntime:
     async def run_command(self, key: str, source: str = "ręcznie", enforce_guard: bool = True) -> None:
         """Wykonuje komendę przycisku. Zgłasza HomeAssistantError przy zakazie/błędzie."""
         label = COMMAND_LABELS.get(key, key)
-        if not self.brand_test_mode():
+        only_logs = self.only_logs(key)
+        if not only_logs:
             try:
                 self.pending_stops.record(key, source)     # zostaje, aż falownik potwierdzi (także gdy zapis teraz się nie uda)
             except Exception as err:  # noqa: BLE001 — samo polecenie musi pójść zawsze
@@ -980,9 +1048,9 @@ class BmsRuntime:
             if reason:
                 self.log.add("guard", f"{label} ({source}) ZABLOKOWANA: {reason}", "warn")
                 raise HomeAssistantError(f"Sprzedaż zablokowana: {reason}.")
-        if self.brand_test_mode():
+        if only_logs:
             plan = "; ".join(f"{eid} = {value}" for _d, eid, value in steps)
-            self.log.add("command", f"TRYB PRÓBNY ({brands.LABELS.get(self.brand(), self.brand())}) — {label} ({source}): "
+            self.log.add("command", f"TRYB PRÓBNY ({brands.label(self.hass, self.cfg, self.brand())}) — {label} ({source}): "
                                     f"ustawiłbym {plan}. Nic nie zapisano; wyłącz switch.bms_brand_test_mode, gdy kroki są właściwe.", "info")
             return
         async with self._lock:
@@ -1035,7 +1103,7 @@ class BmsRuntime:
                         expected = min(expected, float(mx))
                 except (TypeError, ValueError):
                     pass
-                if abs(actual - expected) > 0.5:
+                if abs(actual - expected) > 0.5 and (self.state.get("grid_limit") or {}).get("map_w") != actual:   # ochrona przyłącza zmieniła moc
                     bad.append((domain, eid, value))
         return bad
 
@@ -3132,15 +3200,38 @@ class BmsRuntime:
         self.log.add("mode", f"Cofnięto poradę: {done['label']} {done['to']:g} → {done['from']:g}", "ok")
         return {"ok": True, "key": rec["key"], "from": done["to"], "to": done["from"]}
 
+    def fleet_cfg(self) -> tuple[dict[str, Any], str]:
+        """(lista falowników, id tego, którym steruje EMS). Falownik z planera jest na liście zawsze."""
+        try:
+            main = self.inverters.main()
+        except Exception as err:  # noqa: BLE001 — lista bez głównego jest lepsza niż brak listy
+            _LOGGER.debug("EMS falowniki: %s", err)
+            main = None
+        return fleet_mod.with_main(self.state.get("fleet"), main)
+
+    def mark_others(self) -> None:
+        """Encje falowników z innych integracji i encje falownika sterowanego: helpers.foreign_entities nie pozwala ich pomylić."""
+        others = [v for i in (self.state.get("fleet") or {}).get("inverters") or [] if isinstance(i, dict) and not i.get("entry") for k, v in i.items() if k.endswith("_eid") and v]
+        mine = [v for v in self.cfg.values() if isinstance(v, str) and "." in v and " " not in v]
+        self.hass.data[OTHERS_KEY] = (tuple(x for x in others if x not in mine), tuple(mine))
+        reset_foreign()
+
     def fleet_set(self, raw: Any) -> dict[str, Any]:
         cfg = fleet_mod.sanitize(raw)
         self.state["fleet"] = cfg
+        self.mark_others()
+        self.__dict__.pop("_fleet_cmp", None)
+        self.__dict__.pop("_fleet_live", None)
         self._save_state()
+        try:
+            self.coordinator.async_update_listeners()            # schemat w panelu zmienia się od razu, nie przy następnym odczycie
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.debug("EMS falowniki: odświeżenie: %s", err)
         return cfg
 
-    def fleet_get(self) -> dict[str, Any]:
-        """Konfiguracja floty i bieżące sumy/alarmy z odczytów encji (moc w kW, temperatura w °C); nic nie zapisuje do urządzeń."""
-        cfg = fleet_mod.sanitize(self.state.get("fleet"))
+    def _fleet_eval(self) -> tuple[dict[str, Any], str, dict[str, Any]]:
+        """Bieżące sumy i alarmy z odczytów encji (moc w kW, temperatura w °C); nic nie zapisuje do urządzeń."""
+        cfg, main = self.fleet_cfg()
         vals: dict[str, Any] = {}
         for it in cfg["inverters"] + cfg["batteries"]:
             for k, eid in it.items():
@@ -3152,21 +3243,63 @@ class BmsRuntime:
                     continue
                 v = state_float(self.hass, eid)
                 unit = str((st.attributes or {}).get("unit_of_measurement") or "").strip().lower()
-                if v is not None and k in ("pv_eid", "power_eid", "grid_eid", "load_eid"):
+                if v is not None and k in ("pv_eid", "power_eid", "grid_eid", "load_eid", "batt_eid"):
                     v = v / 1000.0 if unit == "w" else (v * 1000.0 if unit == "mw" else v)
                 elif v is not None and k == "day_eid":
                     v = v / 1000.0 if unit == "wh" else (v * 1000.0 if unit == "mwh" else v)
                 vals[eid] = {"v": v, "s": st.state}
-        res = fleet_mod.evaluate(cfg, vals, describe=fault_text)
+        return cfg, main, fleet_mod.evaluate(cfg, vals, describe=fault_text)
+
+    def fleet_get(self) -> dict[str, Any]:
+        """Lista falowników z odczytami, zestawami, alarmami i ich historią."""
+        cfg, main, res = self._fleet_eval()
         log = self.state.get("fleet_log")
         rows = [dict(e) for e in log if isinstance(e, dict)][-50:][::-1] if isinstance(log, list) else []
-        return {"config": cfg, **res, "log": rows, "limits": {"inverters": fleet_mod.MAX_INVERTERS, "batteries": fleet_mod.MAX_BATTERIES, "clusters": fleet_mod.MAX_CLUSTERS}}
+        try:
+            trial = self.fleet_trial.view()
+        except Exception as err:  # noqa: BLE001 — podgląd poleceń nie może zabrać listy falowników
+            _LOGGER.error("EMS falowniki: tryb testów: %s", err, exc_info=True)
+            trial = None
+        return {"config": cfg, "main": main, **res, "trial": trial, "log": rows, "limits": {"inverters": fleet_mod.MAX_INVERTERS, "batteries": fleet_mod.MAX_BATTERIES, "clusters": fleet_mod.MAX_CLUSTERS}}
+
+    def fleet_live(self) -> dict[str, Any]:
+        """Dane schematu przepływu dla kilku falowników (sensor.bms_inverters). Przy jednym falowniku listy są puste: wystarcza zwykły schemat."""
+        now = time.monotonic()
+        cached = self.__dict__.get("_fleet_live")
+        if cached and now - cached[0] < 2.0:                                     # stan i atrybuty sensora z jednego odczytu
+            return cached[1]
+        cfg, main, res = self._fleet_eval()
+        out: dict[str, Any] = {"count": res["totals"]["inverters"], "inverters": [], "sets": [], "totals": {}, "alerts": []}
+        if out["count"] > 1:
+            peak = self.state.setdefault("fleet_peak", {})
+            weak = {r["id"]: r["gap_pct"] for r in ((self.__dict__.get("_fleet_cmp") or (None, {}))[1].get("rows") or []) if r.get("weak")}
+            ids = {i["id"]: {"pv_eid": i["pv_eid"], "batt_eid": i["batt_eid"], "sign": i["sign"], "load_eid": i["load_eid"], "grid_eid": "" if i["meter"] else i["grid_eid"]} for i in cfg["inverters"]}
+            for c in res["clusters"]:
+                bats = c["batteries"]
+                out["sets"].append({"id": c["id"], "name": c["name"], "soc": c["soc"], "charge_kw": c["charge_kw"], "pv_kw": c["pv_kw"], "battery": bool(bats),
+                                    "shared": len(c["inverters"]) > 1, "warn": c["status"] == "warn"})
+                for r in c["inverters"]:
+                    old = float(peak.get(r["id"]) or 0.0)
+                    if r["power_kw"] is not None and r["power_kw"] > old + 0.05:
+                        peak[r["id"]] = old = r["power_kw"]
+                    out["inverters"].append({"id": r["id"], "name": r["name"], "set": c["id"], "role": r["role"], "main": r["id"] == main, "pv_kw": r["power_kw"],
+                                             "charge_kw": r["charge_kw"], "soc": c["soc"] if bats else None, "today_kwh": r["today_kwh"], "temp_c": r["temp_c"], "online": r["online"],
+                                             "ref_kw": r["kwp"] or old or None, **ids[r["id"]], "weak": weak.get(r["id"]), "warn": bool(r["fault"] or r["online"] is False or r.get("mismatch"))})
+            out["totals"] = {k: res["totals"][k] for k in ("pv_kw", "grid_kw", "load_kw", "charge_kw", "soc", "today_kwh", "capacity_kwh")}
+            out["totals"]["capacity_known"] = bool(cfg["batteries"]) and all(b["capacity_kwh"] > 0 for b in cfg["batteries"])
+            out["totals"]["one_meter"] = any(i["meter"] for i in cfg["inverters"])
+            out["alerts"] = [i["text"] for i in res["issues"]][:8]
+            out["main_load_kw"] = fleet_mod.group_load_kw(res, main)              # czujnik jednego falownika nie widzi całego domu
+        self._fleet_live = (now, out)
+        return out
 
     async def fleet_tick(self, now: datetime) -> None:
         """Historia alarmów floty: zapis początku i końca. Tylko odczyt encji."""
         f = self.state.get("fleet") or {}
         if not f.get("inverters") and not f.get("batteries"):
             return
+        if len(f.get("inverters") or []) > 1:
+            await self.fleet_compare(now)                                        # wskazanie słabszego falownika na schemacie (zapytanie raz na godzinę)
         log = self.state.get("fleet_log")
         if not isinstance(log, list):
             log = self.state["fleet_log"] = []
@@ -3175,7 +3308,7 @@ class BmsRuntime:
 
     async def fleet_compare(self, now: datetime) -> dict[str, Any]:
         """Produkcja falowników z 7 i 30 pełnych dób ze statystyk rejestratora (zapytanie najwyżej raz na godzinę)."""
-        cfg = fleet_mod.sanitize(self.state.get("fleet"))
+        cfg, _main = self.fleet_cfg()
         invs = [i for i in cfg["inverters"] if i["day_eid"]]
         if not invs:
             return {"rows": [], "per_kwp": False, "common_days": 0}
@@ -3923,6 +4056,9 @@ class BmsRuntime:
             for amps in (state_float(self.hass, eid) if eid else None, self.charge_current()):
                 if amps is not None and amps > 0:
                     kw = min(kw, amps * volts / 1000.0)
+        elif self.brand() == brands.MAPPED and self.grid_charging_on():
+            w = state_float(self.hass, brands.role_eid(self.hass, self.cfg, brands.MAPPED, "power"))
+            kw = min(kw, w / 1000.0) if w else kw
         return kw
 
     async def charge_learn_tick(self, now: datetime) -> None:
@@ -3996,6 +4132,27 @@ class BmsRuntime:
         if self.voice_view()["enabled"]:
             await self.voice_set(True)
 
+    def records(self) -> dict[str, Any]:
+        try:
+            zones = bool(get_profile().peaks_for(dt_util.now().date()))
+        except Exception:  # noqa: BLE001
+            zones = False
+        return records_mod.compute(self.ledger.days, self.stats.days, dt_util.now().date(), zones)
+
+    async def records_tick(self, now: datetime) -> None:
+        """Rano: jedno powiadomienie, gdy wczoraj padł rekord (dopiero po miesiącu historii, inaczej co drugi dzień byłby rekordowy)."""
+        loc = dt_util.as_local(now)
+        today = loc.date().isoformat()
+        if loc.hour < 8 or self.state.get("records_day") == today:
+            return
+        self.state["records_day"] = today
+        self._save_state()
+        res = self.records()
+        new = records_mod.fresh(res, (loc.date() - timedelta(days=1)).isoformat()) if res["days"] >= 30 else []
+        if new:
+            await self.monitor.notifier.send("record", "🏆 EMS: wczoraj padł rekord", "\n".join(
+                f"• {r['name']}: {f'{r['value']:.2f}'.replace('.', ',')} {r['unit']}" for r in new), level="info")
+
     async def _outage_tick(self, now: datetime) -> None:
         await self.outage_watch.tick(now, wait=False)          # sieć operatora nie może blokować pętli sterowania
 
@@ -4012,6 +4169,7 @@ class BmsRuntime:
             ("harmonogram", self.process_rules),
             ("zabezpieczenia", self.enforce_guard),
             ("kontrola zapisu", self.watch.tick),
+            ("ustawienia falownika", self.inv_watch.tick),
             ("powiadomienia", self.monitor.tick),
             ("raport", self.report_tick),
             ("plan", self._plan_tick),
@@ -4024,7 +4182,9 @@ class BmsRuntime:
             ("licznik operatora", self.osd.tick),
             ("Pstryk", self.pstryk_tick),
             ("flota", self.fleet_tick),
+            ("tryb testów falowników", self.fleet_trial.tick),
             ("prognozy", self._insights_tick),
+            ("słońce i chmury", self.solar.tick),
             ("sterowanie urządzeń", self.dev_ctl.tick),
             ("naprawy", self.repairs.tick),
             ("naprawa danych", self.store_repair_tick),
@@ -4032,6 +4192,8 @@ class BmsRuntime:
             ("profil", self.profile_tick),
             ("profil z datami", self.profile_plan_tick),
             ("problemy", self.issues_tick),
+            ("rekordy", self.records_tick),
+            ("baterie BMS", self.batteries.tick),
         ):
             try:
                 if name == "plan":
@@ -4250,6 +4412,10 @@ class BmsRuntime:
     def on_coordinator_update(self) -> None:
         """Wywoływane co 10 s: całkowanie bilansu PLN i statystyk baterii."""
         now = dt_util.now()
+        try:
+            self.blackbox.sample(now)
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.debug("EMS czarna skrzynka: %s", err)
         try:
             try:
                 peak = bool(get_profile().is_peak(dt_util.as_local(now)))

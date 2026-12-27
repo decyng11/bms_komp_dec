@@ -11,13 +11,15 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from .const import *
 from .common import *
 from .device import Device
+from .maps import MapDevice, is_map
 from .provider import ConfigurationProvider
 
 _LOGGER = getLogger(__name__)
 
 class Coordinator(DataUpdateCoordinator[dict[str, tuple[int | float | str | list, int | float | None]]]):
     def __init__(self, hass: HomeAssistant, config_entry: ConfigEntry[Coordinator]):
-        self.device = Device(ConfigurationProvider(hass, config_entry))
+        config = ConfigurationProvider(hass, config_entry)
+        self.device = (MapDevice if is_map(config.filename) else Device)(config)
         super().__init__(hass, _LOGGER, config_entry = config_entry, name = "", update_interval = TIMINGS_UPDATE_INTERVAL, always_update = False)
 
     @DataUpdateCoordinator.update_interval.setter

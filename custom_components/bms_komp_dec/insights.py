@@ -689,6 +689,9 @@ class Insights:
         today = dt_util.as_local(now).date()
         fac, n, _med = self.pv_horizon_factor(offset, today)
         shape, shape_days = self.pv_shape(today)
+        shade = self._hook("shade_src", today + timedelta(days=offset))       # mapa cieni: tylko gdy użytkownik ją włączył
+        if shade:
+            shape = [b if f is None else f for f, b in zip(shade, shape)]
         vals = [(_f(v) or 0.0) if isinstance(raw, list) and h < len(raw) else 0.0 for h, v in enumerate(raw or [None] * 24)]
         vals = (vals + [0.0] * 24)[:24]
         fac, level_adj = self._pv_level_adjust(offset, today, fac, n, sum(vals))
@@ -706,7 +709,18 @@ class Insights:
         loc = dt_util.as_local(now)
         if offset == 0 and tot > 0 and not getattr(self, "pv_live_off", False):
             live, mult = self._pv_live(loc, vals, base)
+            for h, kwh in (self._hook("radar_src") or {}).items():               # radar chmur: tylko gdy użytkownik go włączył
+                if h >= loc.hour and vals[h] > 0.05:
+                    mult[h] = min(3.0, max(0.0, kwh / vals[h]))
         return {"mult": mult, "factor": fac, "days": n, "shape_days": shape_days, "live": round(live, 3), "level": level_adj, "snow": round(snow, 2)}
+
+    def _hook(self, name: str, *args) -> Any:
+        fn = getattr(self, name, None)
+        try:
+            return fn(*args) if callable(fn) else None
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.debug("EMS insights: %s: %s", name, err)
+            return None
 
     def _snow_cover(self, today: date) -> float:
         """0..1: czy panele mogą być przysypane. Sygnał z danych, bez czujnika śniegu: dwie doby z rzędu średnio ≤ 1 °C (wczoraj i dziś

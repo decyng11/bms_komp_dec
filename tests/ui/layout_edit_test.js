@@ -34,7 +34,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   await sr(() => __el.shadowRoot.getElementById('lookBtn').click());
   await sr(() => __el.shadowRoot.querySelector('#lookOv [data-look="edit"]').click());
   ok(await sr(() => __el.shadowRoot.getElementById('lookOv').hidden && __el.shadowRoot.querySelector('.app').hasAttribute('data-edit') && !__el.shadowRoot.getElementById('editBar').hidden), 'edycja: okno zamknięte, pasek edycji widoczny');
-  ok(await ctlN() === 3 + 14 + 10 + 1, 'edycja: sterowanie na kafelkach (3 + 14 + 10 + pogoda) = ' + await ctlN());
+  ok(await ctlN() === 3 + 15 + 13 + 1, 'edycja: sterowanie na kafelkach (3 + 15 + 13 + pogoda) = ' + await ctlN());
   ok(await sr(() => getComputedStyle(__el.shadowRoot.querySelector('[data-tile="main-plan"] .section-title')).pointerEvents === 'none'), 'edycja: zawartość kafelków nieklikalna (nic nie przełączysz przez pomyłkę)');
   ok(await sr(() => __el.shadowRoot.querySelector('[data-tile="main-active"] [data-lay="up"]').disabled && !__el.shadowRoot.querySelector('[data-tile="main-active"] [data-lay="down"]').disabled), 'edycja: pierwszy kafelek bez ↑');
   // ↓ na pierwszym
@@ -85,7 +85,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   // Zysk: kontrolki po narysowaniu
   await sr(() => __el.shadowRoot.querySelector('.tab[data-tab="log"]').click());
   await sleep(700);
-  ok(await sr(() => __el.shadowRoot.querySelectorAll('#logTabBody [data-tile] > .tile-ctl').length === 3), 'Zysk: kontrolki na wszystkich 3 kafelkach');
+  ok(await sr(() => __el.shadowRoot.querySelectorAll('#logTabBody [data-tile] > .tile-ctl').length === 4), 'Zysk: kontrolki na wszystkich 4 kafelkach');
   // wyjście: Gotowe usuwa wszystko, co dołożone
   await sr(() => __el.shadowRoot.querySelector('#editBar [data-lay="done"]').click());
   ok(await ctlN() === 0 && await sr(() => !__el.shadowRoot.querySelector('.app').hasAttribute('data-edit') && __el.shadowRoot.getElementById('editBar').hidden), 'Gotowe: kontrolki usunięte, pasek schowany');

@@ -13,8 +13,9 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.selector import BooleanSelector, SelectSelector, SelectSelectorConfig
 
 from .common import async_listdir, strepr
+from .serialrtu import BAUDS, TRANSPORT as SERIAL, SerialPortError, list_ports, probe, valid_port
 from .const import (
-    CONF_ADDITIONAL_OPTIONS, CONF_ALLOW_WRITE, CONF_BATTERY_LIFE_CYCLE_RATING, CONF_BATTERY_NOMINAL_VOLTAGE,
+    BRANDS_FILE, CONF_ADDITIONAL_OPTIONS, CONF_ALLOW_WRITE, CONF_BAUD, CONF_BATTERY_LIFE_CYCLE_RATING, CONF_BATTERY_NOMINAL_VOLTAGE,
     CONF_HOST, CONF_LOOKUP_FILE, CONF_MB_SLAVE_ID, CONF_MOD, CONF_MPPT, CONF_PACK, CONF_PHASE, CONF_PORT,
     CONF_TRANSPORT, DEFAULT_, IP_ANY, LOOKUP_CUSTOM_DIRECTORY_PATH, LOOKUP_DIRECTORY_PATH, SUGGESTED_VALUE,
 )
@@ -28,17 +29,59 @@ def creation_schema() -> dict:
     return {vol.Required(CONF_NAME, default=DEFAULT_[CONF_NAME]): str}
 
 
-def configuration_schema() -> dict:
-    def d(key, **extra):
-        return {"default": DEFAULT_[key], "description": {SUGGESTED_VALUE: DEFAULT_[key]}, **extra}
+def _d(key, **extra):
+    return {"default": DEFAULT_[key], "description": {SUGGESTED_VALUE: DEFAULT_[key]}, **extra}
 
+
+def configuration_schema() -> dict:
+    d = _d
     return {
         vol.Required(CONF_HOST, **d(CONF_HOST)): str,
         vol.Optional(CONF_PORT, **d(CONF_PORT)): cv.port,
         vol.Optional(CONF_TRANSPORT, **d(CONF_TRANSPORT)): SelectSelector(SelectSelectorConfig(
-            options=["tcp", "modbus_tcp", "modbus_rtu"], mode="dropdown", translation_key="transport")),
+            options=["tcp", "modbus_tcp", "modbus_rtu", "goodwe_udp"], mode="dropdown", translation_key="transport")),
         vol.Optional(CONF_LOOKUP_FILE, **d(CONF_LOOKUP_FILE)): str,
         vol.Optional(CONF_ALLOW_WRITE, default=DEFAULT_[CONF_ALLOW_WRITE]): BooleanSelector(),
+        **additional_schema(),
+    }
+
+
+FIND = "auto"
+
+
+def brand_schema(brands: list[dict[str, Any]], host: str | None = None) -> vol.Schema:
+    """Wybór marki falownika (albo „rozpoznaj”) i jego adres."""
+    return vol.Schema({
+        vol.Required("brand", default=FIND): SelectSelector(SelectSelectorConfig(
+            options=[{"value": FIND, "label": "Rozpoznaj sam po adresie IP"}, *[{"value": b["id"], "label": b["label"]} for b in brands]], mode="dropdown")),
+        (vol.Required(CONF_HOST, description={SUGGESTED_VALUE: host}) if host else vol.Required(CONF_HOST)): str,
+    })
+
+
+def guide_text(b: dict[str, Any]) -> str:
+    """Instrukcja podłączenia marki jako lista do formularza."""
+    text = "\n".join(f"{i}. {s}" for i, s in enumerate(b["guide"], 1))
+    return text + ("\n\n" + "\n".join(f"- {n}" for n in b["notes"]) if b["notes"] else "")
+
+
+async def find_brand(hass: HomeAssistant, brand: str, host: str) -> tuple[dict[str, Any] | None, list[dict[str, Any]]]:
+    """(wybrana albo rozpoznana marka, pełna lista). Rozpoznanie tylko czyta."""
+    from .maps import catalog, identify
+    brands = await hass.async_add_executor_job(catalog)
+    known = {b["id"]: b for b in brands}
+    if brand != FIND:
+        return known.get(brand), brands
+    found = await identify(host)
+    return (known.get(found[0]["id"]) if found else None), brands
+
+
+def brand_values(b: dict[str, Any], host: str) -> dict[str, Any]:
+    return {CONF_HOST: host, CONF_PORT: b["port"], CONF_TRANSPORT: b["transport"], CONF_LOOKUP_FILE: b["profile"], CONF_ADDITIONAL_OPTIONS: {CONF_MB_SLAVE_ID: b["slave"]}}
+
+
+def additional_schema() -> dict:
+    d = _d
+    return {
         vol.Required(CONF_ADDITIONAL_OPTIONS): section(
             vol.Schema({
                 vol.Optional(CONF_MOD, **d(CONF_MOD)): vol.All(vol.Coerce(int), vol.Range(min=0, max=2)),
@@ -54,11 +97,52 @@ def configuration_schema() -> dict:
     }
 
 
+def cable_schema(ports: list[dict[str, str]]) -> dict:
+    """Pola połączenia kablem: port z listy podłączonych (można wpisać własny), prędkość („auto” = wykryj)."""
+    return {
+        vol.Required(CONF_HOST, default=ports[0]["path"] if ports else ""): SelectSelector(SelectSelectorConfig(
+            options=[{"value": p["path"], "label": p["label"]} for p in ports], mode="dropdown", custom_value=True)),
+        vol.Optional(CONF_BAUD, default="auto"): SelectSelector(SelectSelectorConfig(
+            options=["auto", *[str(b) for b in BAUDS]], mode="dropdown", translation_key="baud")),
+        vol.Optional(CONF_LOOKUP_FILE, **_d(CONF_LOOKUP_FILE)): str,
+        vol.Optional(CONF_ALLOW_WRITE, default=DEFAULT_[CONF_ALLOW_WRITE]): BooleanSelector(),
+        **additional_schema(),
+    }
+
+
+async def resolve_cable(user_input: dict[str, Any], current: dict[str, Any] | None = None) -> tuple[dict[str, Any], dict[str, str] | None]:
+    """Sprawdza kabel na żywo (sam odczyt) i uzupełnia prędkość oraz numer Modbus. Zwraca (dane, błędy formularza).
+
+    `current` = opcje działającego wpisu na tym samym porcie: port jest zajęty przez nas, więc nie sondujemy go drugi raz."""
+    out = {**user_input, CONF_TRANSPORT: SERIAL, CONF_HOST: str(user_input.get(CONF_HOST) or "").strip()}
+    extra = dict(out.get(CONF_ADDITIONAL_OPTIONS) or {})
+    raw = str(out.get(CONF_BAUD) or "auto")
+    baud = int(raw) if raw.isdigit() else 0
+    if not valid_port(out[CONF_HOST]):
+        return out, {"base": "port_missing"}
+    if current is not None:
+        out[CONF_BAUD] = baud or int(current.get(CONF_BAUD, DEFAULT_[CONF_BAUD]))
+        return out, None
+    slave = int(extra.get(CONF_MB_SLAVE_ID, DEFAULT_[CONF_MB_SLAVE_ID]) or 1)
+    try:
+        found = await probe(out[CONF_HOST], baud, slave)
+    except SerialPortError as err:
+        return out, {"base": f"port_{err.reason}"}
+    except OSError as err:
+        _LOGGER.warning("EMS: kabel RS485 %s: %s", out[CONF_HOST], strepr(err))
+        return out, {"base": "port_failed"}
+    if not found:
+        return out, {"base": "no_reply"}
+    out[CONF_BAUD] = found["baud"]
+    out[CONF_ADDITIONAL_OPTIONS] = {**extra, CONF_MB_SLAVE_ID: found["slave"]}
+    return out, None
+
+
 async def data_schema(hass: HomeAssistant, schema: dict[str, Any]) -> vol.Schema:
     """Dodaje listę profili: „Auto”, dołączone definicje i własne z podfolderu custom/."""
     schema[CONF_LOOKUP_FILE] = vol.In(
         [DEFAULT_[CONF_LOOKUP_FILE]]
-        + await async_listdir(hass.config.path(LOOKUP_DIRECTORY_PATH))
+        + [f for f in await async_listdir(hass.config.path(LOOKUP_DIRECTORY_PATH)) if f != BRANDS_FILE]
         + await async_listdir(hass.config.path(LOOKUP_CUSTOM_DIRECTORY_PATH), "custom/")
     )
     return vol.Schema(schema)

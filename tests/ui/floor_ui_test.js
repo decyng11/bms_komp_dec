@@ -24,7 +24,7 @@ const { chromium } = require('playwright'); const fs=require('fs');
     const plan=await p.evaluate(()=>{const e=__el.shadowRoot.getElementById('planBox');return e?e.innerText.replace(/\n/g,' '):''});
     console.log(sc.name,'->',t.slice(0,170));
     if(sc.name==='weekend'){ ok(/Trwa tanie okno do (poniedziałku|jutra) 06:00/.test(t),'alert: koniec okna w kolejnej dobie ma nazwę dnia (nie samo „do 06:00”)'); ok(!/do 06:00/.test(t),'alert: brak gołego „do 06:00”'); }
-    if(sc.name==='blisko'){ ok(/blisko progu odcięcia/.test(t)&&/Najbliższe tanie okno/.test(t),'alert: blisko progu + tanie okno'); ok(/próg odcięcia falownika 25%/.test(plan),'plan: znacznik progu w pasku baterii'); await p.locator('bms-panel-card >> #floorAlert').screenshot({path:'shots/floor_alert.png'}); }
+    if(sc.name==='blisko'){ ok(/blisko progu odcięcia/.test(t)&&/Najbliższe tanie okno/.test(t),'alert: blisko progu + tanie okno'); ok(/próg odcięcia falownika 25%/.test(plan)||await p.evaluate(()=>/rezerwa 25%/.test(__el.shadowRoot.querySelector('.nf-leg').textContent)&&!!__el.shadowRoot.querySelector('#nodesBox svg line[stroke="#ff3b30"]')),'próg odcięcia: znacznik w pasku baterii albo (telefon) na pierścieniu schematu'); await p.locator('bms-panel-card >> #floorAlert').screenshot({path:'shots/floor_alert.png'}); }
     if(sc.name==='na progu'){ ok(/bad/.test(t)&&/bateria nie zasila domu/.test(t),'alert: na progu = czerwony'); }
     if(sc.name==='daleko'){ ok(/^none/.test(t),'alert ukryty gdy SOC daleko od progu'); }
     if(sc.name==='brak progu'){ ok(/^none/.test(t),'alert ukryty bez danych o progu'); ok(!/próg odcięcia/.test(plan),'plan: bez progu — bez znacznika'); }

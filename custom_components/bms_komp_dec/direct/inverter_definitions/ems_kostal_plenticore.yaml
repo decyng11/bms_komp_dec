@@ -1,0 +1,39 @@
+ems_map: 1
+brand: Kostal
+label: Kostal Plenticore plus / G2 / G3
+models: PLENTICORE plus, G2, G3 i PLENTICORE BI z baterią i licznikiem Kostal Smart Energy Meter
+connect: {port: 1502, slave: 71, span: 6, poll: 10}
+identify: {"H40004 str16": "KOSTAL"}
+guide:
+  - "Podłącz falownik do domowej sieci (LAN, G3 także Wi-Fi)."
+  - "Na stronie falownika: Ustawienia → Modbus / SunSpec (TCP) → włącz Modbus, port 1502, Unit-ID 71, kolejność bajtów „little-endian (CDAB)”."
+  - "Instalator (konto z kodem serwisowym): Menu serwisowe → Ustawienia baterii → Sterowanie baterią → „Zewnętrzne przez protokół (Modbus TCP)”. Bez tego odczyt działa, a sterowanie nie."
+  - "Falownik musi mieć licznik Kostal (KSEM) w punkcie przyłączenia, żeby podać moc sieci."
+notes:
+  - "Falownik nie podaje EMS progu, przy którym przestaje rozładowywać baterię. Wpisz go sam w ustawieniach EMS: „Próg odcięcia baterii w falowniku”."
+  - "EMS ponawia polecenie co 15 s. Gdy EMS zamilknie, falownik sam wróci do pracy normalnej po ok. 30 s."
+rare: {bm: H1080 u16, order: H5 u16, maxc: H1076 f32l}
+check:
+  - {if: "first(order, 0) == 0", text: "w falowniku Kostal ustaw kolejność bajtów Modbus na „little-endian (CDAB)” (Ustawienia → Modbus / SunSpec) i połącz ponownie."}
+read:
+  soc: H210 f32l
+  battery_power: H582 s16
+  grid_power: H252 f32l
+  pv_power: {any: [H1066 f32l, [S160+21 u16 sf+4, S160+41 u16 sf+4, S160+61 u16 sf+4]]}
+  pv_total: H1056 f32l 0.001
+  battery_voltage: H216 f32l
+  battery_current: H190 f32l
+  battery_temperature: H214 f32l
+  grid_l1_voltage: H158 f32l
+  grid_l2_voltage: H164 f32l
+  grid_l3_voltage: H170 f32l
+control:
+  repeat: 15
+  limit: first(maxc, 10000)
+  needs: {if: "first(bm, 2) == 2", text: "sterowanie baterią przez Modbus jest wyłączone. Instalator włącza je w menu serwisowym falownika (Sterowanie baterią → Zewnętrzne przez protokół Modbus TCP)."}
+  auto: []
+  import: ["!1034 = f32l -w"]
+  export: ["!1034 = f32l w"]
+  block: ["!1038 = f32l 0"]
+  hold: ["!1040 = f32l 0"]
+sources: [evcc kostal-plenticore-gen2 (MIT), OpenEMS edge.kostal (rejestry), KOSTAL MODBUS-TCP/SunSpec]

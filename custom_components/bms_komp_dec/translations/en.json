@@ -7,7 +7,9 @@
         "menu_options": {
           "wizard": "Wizard: inverter + planner in one go (recommended)",
           "bms": "EMS planner (controls the inverter through its entities)",
-          "inverter": "Inverter connected directly (experimental, without ha-solarman)"
+          "inverter": "Inverter over Wi-Fi: manual settings",
+          "cable": "Inverter over USB-RS485 cable",
+          "brand": "Inverter over Wi-Fi: choose the brand"
         }
       },
       "bms": {
@@ -272,6 +274,144 @@
       "wizard_wait": {
         "title": "Inverter is not responding yet",
         "description": "The inverter is added and connected, but it has not returned its first readings yet (battery, PV, grid, load). This is normal for the first minute. Press Submit to check again. Nothing is added a second time."
+      },
+      "cable": {
+        "title": "Inverter over USB-RS485 cable",
+        "description": "The cable connects the Deye inverter's RS485 (Modbus) socket to a USB port of the server. Speed and Modbus ID are detected automatically. {ports}\n\nDeye RJ45 plug: pin 1 = B, pin 2 = A, pin 3 = ground. Do not use the battery BMS socket.\n\nIf this inverter is already added over Wi-Fi, do not add it again: open its Configure dialog and choose the cable.",
+        "data": {
+          "name": "Name",
+          "host": "Cable port",
+          "baud": "Speed",
+          "lookup_file": "Inverter profile",
+          "allow_write": "Allow writing to the inverter"
+        },
+        "data_description": {
+          "host": "Pick the cable from the list. A /dev/serial/by-id name survives restarts.",
+          "baud": "Leave on Detect. Deye ships with 9600.",
+          "allow_write": "When off, the integration only reads."
+        },
+        "sections": {
+          "additional_options": {
+            "name": "Additional options",
+            "description": "Change only if the profile needs it (number of MPPT inputs, phases, battery packs…).",
+            "data": {
+              "mod": "Profile variant (mod)",
+              "mppt": "Number of MPPT inputs",
+              "phase": "Number of phases",
+              "pack": "Number of battery packs (-1 = detect)",
+              "battery_nominal_voltage": "Battery nominal voltage (V)",
+              "battery_life_cycle_rating": "Battery life cycle rating (cycles)",
+              "mb_slave_id": "Modbus slave ID"
+            }
+          }
+        }
+      },
+      "wizard_cable": {
+        "title": "Inverter over USB-RS485 cable",
+        "description": "The cable connects the Deye inverter's RS485 (Modbus) socket to a USB port of the server. Speed and Modbus ID are detected automatically. {ports}\n\nDeye RJ45 plug: pin 1 = B, pin 2 = A, pin 3 = ground. Do not use the battery BMS socket.\n\nIf this inverter is already added over Wi-Fi, do not add it again: open its Configure dialog and choose the cable.",
+        "data": {
+          "name": "Name",
+          "host": "Cable port",
+          "baud": "Speed",
+          "lookup_file": "Inverter profile",
+          "allow_write": "Allow writing to the inverter"
+        },
+        "data_description": {
+          "host": "Pick the cable from the list. A /dev/serial/by-id name survives restarts.",
+          "baud": "Leave on Detect. Deye ships with 9600.",
+          "allow_write": "When off, the integration only reads."
+        },
+        "sections": {
+          "additional_options": {
+            "name": "Additional options",
+            "description": "Change only if the profile needs it (number of MPPT inputs, phases, battery packs…).",
+            "data": {
+              "mod": "Profile variant (mod)",
+              "mppt": "Number of MPPT inputs",
+              "phase": "Number of phases",
+              "pack": "Number of battery packs (-1 = detect)",
+              "battery_nominal_voltage": "Battery nominal voltage (V)",
+              "battery_life_cycle_rating": "Battery life cycle rating (cycles)",
+              "mb_slave_id": "Modbus slave ID"
+            }
+          }
+        }
+      },
+      "brand": {
+        "title": "Inverter over Wi-Fi",
+        "description": "Choose the inverter brand, or keep automatic recognition and enter its IP address from your router. Recognition only reads; it changes nothing in the inverter.",
+        "data": {
+          "brand": "Brand",
+          "host": "IP address of the inverter or Wi-Fi module"
+        }
+      },
+      "found": {
+        "title": "{brand}",
+        "description": "{guide}\n\nThe port, connection type and device number are already filled in. Writing to the inverter stays off until you turn it on.",
+        "data": {
+          "name": "Name",
+          "host": "Logger IP address or host name",
+          "port": "Port",
+          "transport": "Transport",
+          "lookup_file": "Inverter profile",
+          "allow_write": "Allow writing to the inverter"
+        },
+        "data_description": {
+          "allow_write": "When off, the integration only reads. Turn on to let number / select / switch / time entities write to the inverter registers."
+        },
+        "sections": {
+          "additional_options": {
+            "name": "Additional options",
+            "description": "Change only if the profile needs it (number of MPPT inputs, phases, battery packs…).",
+            "data": {
+              "mod": "Profile variant (mod)",
+              "mppt": "Number of MPPT inputs",
+              "phase": "Number of phases",
+              "pack": "Number of battery packs (-1 = detect)",
+              "battery_nominal_voltage": "Battery nominal voltage (V)",
+              "battery_life_cycle_rating": "Battery life cycle rating (cycles)",
+              "mb_slave_id": "Modbus slave ID"
+            }
+          }
+        }
+      },
+      "wizard_brand": {
+        "title": "Inverter over Wi-Fi",
+        "description": "Choose the inverter brand, or keep automatic recognition and enter its IP address from your router. Recognition only reads; it changes nothing in the inverter.",
+        "data": {
+          "brand": "Brand",
+          "host": "IP address of the inverter or Wi-Fi module"
+        }
+      },
+      "wizard_found": {
+        "title": "{brand}",
+        "description": "{guide}\n\nThe port, connection type and device number are already filled in. Writing to the inverter stays off until you turn it on.",
+        "data": {
+          "name": "Name",
+          "host": "Logger IP address or host name",
+          "port": "Port",
+          "transport": "Transport",
+          "lookup_file": "Inverter profile",
+          "allow_write": "Allow writing to the inverter"
+        },
+        "data_description": {
+          "allow_write": "When off, the integration only reads. Turn on to let number / select / switch / time entities write to the inverter registers."
+        },
+        "sections": {
+          "additional_options": {
+            "name": "Additional options",
+            "description": "Change only if the profile needs it (number of MPPT inputs, phases, battery packs…).",
+            "data": {
+              "mod": "Profile variant (mod)",
+              "mppt": "Number of MPPT inputs",
+              "phase": "Number of phases",
+              "pack": "Number of battery packs (-1 = detect)",
+              "battery_nominal_voltage": "Battery nominal voltage (V)",
+              "battery_life_cycle_rating": "Battery life cycle rating (cycles)",
+              "mb_slave_id": "Modbus slave ID"
+            }
+          }
+        }
       }
     },
     "abort": {
@@ -294,7 +434,14 @@
       "core_missing": "The main entities are missing (SOC, PV, load, battery and grid power). Select them in the form.",
       "entities_missing": "The selected entities do not exist in Home Assistant: {problems}",
       "wrong_type": "Entities have the wrong type or unit: {problems}",
-      "no_data": "The inverter is still not returning data. Check the logger IP address and port, wait a moment and submit again."
+      "no_data": "The inverter is still not returning data. Check the logger IP address and port, wait a moment and submit again.",
+      "port_missing": "No such port. Check that the cable is plugged in and visible to the system.",
+      "port_denied": "No permission to open the cable port.",
+      "port_busy": "The cable port is in use by another program.",
+      "port_failed": "This device does not work as a serial port.",
+      "port_in_use": "This cable is already used by another inverter in EMS.",
+      "no_reply": "The inverter does not answer on the cable. Check the RS485 socket, swap wires A and B, and make sure Modbus SN in the Deye menu is 1, not 0.",
+      "not_recognized": "No known inverter answered at this address. Check the address and that Modbus TCP is enabled, or choose the brand from the list to see step-by-step instructions."
     }
   },
   "options": {
@@ -394,6 +541,44 @@
             }
           }
         }
+      },
+      "connection": {
+        "title": "Inverter connection",
+        "description": "Changing the connection keeps entities and history.",
+        "menu_options": {
+          "inverter": "Wi-Fi / network (Solarman logger, Modbus TCP)",
+          "cable": "USB-RS485 cable"
+        }
+      },
+      "cable": {
+        "title": "Inverter over USB-RS485 cable",
+        "description": "The cable connects the Deye inverter's RS485 (Modbus) socket to a USB port of the server. Speed and Modbus ID are detected automatically. {ports}\n\nDeye RJ45 plug: pin 1 = B, pin 2 = A, pin 3 = ground. Do not use the battery BMS socket.\n\nIf this inverter is already added over Wi-Fi, do not add it again: open its Configure dialog and choose the cable.",
+        "data": {
+          "host": "Cable port",
+          "baud": "Speed",
+          "lookup_file": "Inverter profile",
+          "allow_write": "Allow writing to the inverter"
+        },
+        "data_description": {
+          "host": "Pick the cable from the list. A /dev/serial/by-id name survives restarts.",
+          "baud": "Leave on Detect. Deye ships with 9600.",
+          "allow_write": "When off, the integration only reads."
+        },
+        "sections": {
+          "additional_options": {
+            "name": "Additional options",
+            "description": "Change only if the profile needs it (number of MPPT inputs, phases, battery packs…).",
+            "data": {
+              "mod": "Profile variant (mod)",
+              "mppt": "Number of MPPT inputs",
+              "phase": "Number of phases",
+              "pack": "Number of battery packs (-1 = detect)",
+              "battery_nominal_voltage": "Battery nominal voltage (V)",
+              "battery_life_cycle_rating": "Battery life cycle rating (cycles)",
+              "mb_slave_id": "Modbus slave ID"
+            }
+          }
+        }
       }
     },
     "error": {
@@ -409,7 +594,14 @@
       "core_missing": "The main entities are missing (SOC, PV, load, battery and grid power). Select them in the form.",
       "entities_missing": "The selected entities do not exist in Home Assistant: {problems}",
       "wrong_type": "Entities have the wrong type or unit: {problems}",
-      "no_data": "The inverter is still not returning data. Check the logger IP address and port, wait a moment and submit again."
+      "no_data": "The inverter is still not returning data. Check the logger IP address and port, wait a moment and submit again.",
+      "port_missing": "No such port. Check that the cable is plugged in and visible to the system.",
+      "port_denied": "No permission to open the cable port.",
+      "port_busy": "The cable port is in use by another program.",
+      "port_failed": "This device does not work as a serial port.",
+      "port_in_use": "This cable is already used by another inverter in EMS.",
+      "no_reply": "The inverter does not answer on the cable. Check the RS485 socket, swap wires A and B, and make sure Modbus SN in the Deye menu is 1, not 0.",
+      "not_recognized": "No known inverter answered at this address. Check the address and that Modbus TCP is enabled, or choose the brand from the list to see step-by-step instructions."
     }
   },
   "selector": {
@@ -417,7 +609,8 @@
       "options": {
         "tcp": "Solarman V5 (TCP)",
         "modbus_tcp": "Modbus TCP",
-        "modbus_rtu": "Modbus RTU over TCP"
+        "modbus_rtu": "Modbus RTU over TCP",
+        "goodwe_udp": "GoodWe Wi-Fi (UDP 8899)"
       }
     },
     "tariff_mode": {
@@ -430,7 +623,8 @@
     "wizard_connection": {
       "options": {
         "direct": "Direct connection to the Solarman logger (the wizard adds the inverter)",
-        "solarman": "I already have the inverter in ha-solarman (use its entities)"
+        "solarman": "I already have the inverter in ha-solarman (use its entities)",
+        "cable": "USB-RS485 cable to the inverter RS485 socket"
       }
     },
     "tariff_preset": {
@@ -469,6 +663,18 @@
       "options": {
         "preset": "Prices from the preset (dynamic and RCE sell prices from PSE, no entities)",
         "entity": "Prices from my entities (only the zone hours come from the preset)"
+      }
+    },
+    "baud": {
+      "options": {
+        "auto": "Detect",
+        "9600": "9600 b/s",
+        "19200": "19200 b/s",
+        "38400": "38400 b/s",
+        "57600": "57600 b/s",
+        "115200": "115200 b/s",
+        "4800": "4800 b/s",
+        "2400": "2400 b/s"
       }
     }
   },

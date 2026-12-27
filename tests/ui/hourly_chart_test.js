@@ -79,7 +79,7 @@ const geo = (w, h, vals) => { const padL = 46, padR = 12, padB = 22; const padT 
     await setFc(page, { hourly_forecast_today: F, hourly_forecast: G, hourly_today: pad24(A15), hourly_today_hour: 15 });
     await page.waitForTimeout(100);
     const I = await info(page);
-    check('A: nagłówek z sumami', I.sub === 'Dziś do 15:00: 5.1 kWh (prognoza 4.9) · cały dzień: prognoza 9.2 kWh', I.sub);
+    check('A: nagłówek z sumami', I.sub === 'Dziś do 15:00: 5,1 kWh (prognoza 4,9) · cały dzień: prognoza 9,2 kWh', I.sub);
     check('A: legenda „dziś” widoczna', I.legToday !== 'none', I.legToday);
     check('A: jeden blok tabeli po 24 kolumny', I.blocks === 1 && /repeat\(24/.test(I.cols[0]), I.cols);
     const rows = I.rowsTxt[0]; // 1 blok × 4 wiersze × 25 komórek
@@ -111,7 +111,7 @@ const geo = (w, h, vals) => { const padL = 46, padR = 12, padB = 22; const padT 
     // --- wykres jutra na tej samej stronie: sama prognoza, bez linii „dziś”
     const T = await info(page, 'tomorrow'); const gT = geo(T.cw, T.ch, G);
     const gs = G.reduce((a, c) => a + c, 0).toFixed(1);
-    check('A2: jutro — nagłówek bez „dziś”', T.sub === `Jutro: ${gs} kWh`, T.sub);
+    check('A2: jutro — nagłówek bez „dziś”', T.sub === `Jutro: ${String(gs).replace('.', ',')} kWh`, T.sub);
     check('A2: jutro — brak legendy linii', T.legToday === 'brak');
     check('A2: jutro — tabela tylko Godz. + Jutro (2 × 25), bez Rzecz./Różn.', T.rowsTxt[0].length === 50 && T.rowsTxt[0][25] === 'Jutro' && !T.rowsTxt[0].includes('Rzecz.') && !T.rowsTxt[0].includes('Różn.'), T.rowsTxt[0].slice(0, 28));
     check('A2: jutro — wartości z hourly_forecast (nie z „dziś”)', T.rowsTxt[0].slice(26, 50).join(',') === G.map(v => Math.round(v * 100) * 10).join(','), T.rowsTxt[0].slice(26, 50));
@@ -188,14 +188,14 @@ const geo = (w, h, vals) => { const padL = 46, padR = 12, padB = 22; const padT 
     // D1: brak danych „dziś”
     await setFc(page, { hourly_forecast_today: F, hourly_forecast: G });
     let I = await info(page);
-    check('D1: sama prognoza → nagłówek bez zużycia', I.sub === 'Dziś: prognoza 9.2 kWh', I.sub);
+    check('D1: sama prognoza → nagłówek bez zużycia', I.sub === 'Dziś: prognoza 9,2 kWh', I.sub);
     check('D1: legenda „rzeczywiste” ukryta', I.legToday === 'none', I.legToday);
     check('D1: tabela tylko Godz. + Prog. (2 × 25)', I.rowsTxt[0].length === 50 && I.rowsTxt[0][25] === 'Prog.', I.rowsTxt[0].length);
     // D2: luka (restart) — godz. 7 brak; nagłówek mówi o godzinach z pomiarem, linia przerwana
     const gap = A15.slice(); gap[7] = null; gap[8] = null;
     await setFc(page, { hourly_forecast_today: F, hourly_forecast: G, hourly_today: pad24(gap), hourly_today_hour: 15 });
     I = await info(page); const g = geo(I.cw, I.ch, F.concat(A15));
-    check('D2: przy lukach nagłówek liczy godziny z pomiarem', /Dziś \(13 godz\. z pomiarem\): 4\.4 kWh \(prognoza /.test(I.sub), I.sub);
+    check('D2: przy lukach nagłówek liczy godziny z pomiarem', /Dziś \(13 godz\. z pomiarem\): 4,4 kWh \(prognoza /.test(I.sub), I.sub);
     const mx = (g.cx(7) + g.cx(8)) / 2, my = (g.y(A15[6]) + g.y(A15[9])) / 2; const mc = await px(page, mx, my);
     check('D2: w luce linia nie jest rysowana', !near(mc, [110, 231, 183], 30), mc);
     check('D2: kropka przed luką (godz. 6) i po (godz. 9) jest', await mint(page, g.cx(6), g.y(A15[6])) && await mint(page, g.cx(9), g.y(A15[9])));
@@ -205,7 +205,7 @@ const geo = (w, h, vals) => { const padL = 46, padR = 12, padB = 22; const padT 
     await setFc(page, { hourly_forecast_today: F, hourly_forecast: G, hourly_today: one, hourly_today_hour: 4 });
     I = await info(page);
     check('D3: pojedynczy punkt rysowany', await mint(page, g.cx(3), g.y(0.4)));
-    check('D3: nagłówek „dziś do 04:00” gdy brak luk? (1 z 4 → z pomiarem)', /Dziś \(1 godz\. z pomiarem\): 0\.4 kWh \(prognoza 0\.3\)/.test(I.sub), I.sub);
+    check('D3: nagłówek „dziś do 04:00” gdy brak luk? (1 z 4 → z pomiarem)', /Dziś \(1 godz\. z pomiarem\): 0,4 kWh \(prognoza 0,3\)/.test(I.sub), I.sub);
     // D4: śmieci w danych (tekst, NaN, ujemne, Infinity, HTML) → traktowane jak brak, bez wyjątku i bez wstrzyknięcia
     const junk = ['<img src=x onerror=alert(1)>', NaN, -5, Infinity, null, undefined, '0.3', {}, [], true].concat(Array(14).fill(0.3));
     await setFc(page, { hourly_forecast_today: junk.slice(0, 24).map((v, i) => i < 10 ? v : 0.35), hourly_today: junk.slice(0, 24), hourly_today_hour: 20 });
@@ -228,7 +228,7 @@ const geo = (w, h, vals) => { const padL = 46, padR = 12, padB = 22; const padT 
     // D7: atrybut hourly_today_hour spoza zakresu / nie liczba → bez podświetlenia, bez wyjątku
     await setFc(page, { hourly_forecast_today: F, hourly_forecast: G, hourly_today: pad24(A15), hourly_today_hour: 99 });
     I = await info(page);
-    check('D7: hourly_today_hour=99 → nagłówek na podstawie ostatniej godziny z pomiarem', /Dziś do 15:00: 5\.1 kWh/.test(I.sub), I.sub);
+    check('D7: hourly_today_hour=99 → nagłówek na podstawie ostatniej godziny z pomiarem', /Dziś do 15:00: 5,1 kWh/.test(I.sub), I.sub);
     // D8: cache: ten sam stan → brak ponownego rysowania; zmiana „dziś” → rysowanie; zmiana szerokości → rysowanie
     await setFc(page, { hourly_forecast_today: F, hourly_forecast: G, hourly_today: pad24(A15), hourly_today_hour: 15 });
     const d = await page.evaluate(async () => {
@@ -238,7 +238,8 @@ const geo = (w, h, vals) => { const padL = 46, padR = 12, padB = 22; const padT 
       st.attributes = Object.assign({}, st.attributes, { hourly_today: st.attributes.hourly_today.map((v, i) => (i === 15 ? 0.33 : v)), hourly_today_hour: 16 });
       el._renderHourlyForecastChart(); out.changed = window.__draws;
       document.getElementById('host').style.width = '700px'; await new Promise(r => setTimeout(r, 80));
-      el._renderHourlyForecastChart(); out.resized = window.__draws;
+      out.resized = window.__draws;      // oba wykresy rysują się same po zmianie szerokości
+      el._renderHourlyForecastChart();
       window.__draws = 0; el._lastHourlyFcKey = null; el._renderHourlyForecastChart(); out.reset = window.__draws;
       return out; });
     check('D8: ten sam stan → 0 rysowań', d.same === 0, d);

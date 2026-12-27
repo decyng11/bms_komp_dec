@@ -1,0 +1,33 @@
+ems_map: 1
+brand: Solplanet
+label: Solplanet (AISWEI) ASW hybrydowe z portem Modbus TCP
+models: ASW05–12kH-T1/T2/T3, ASW-TH z własnym gniazdem Modbus TCP (złącze eth 5&6)
+connect: {port: 502, slave: 1, span: 6}
+guide:
+  - "Sprawdź, czy falownik ma własne gniazdo Modbus TCP (złącze „eth 5&6”) i oprogramowanie od kwietnia 2025. Starsze modele tego nie mają i EMS ich nie obsłuży."
+  - "Połącz to gniazdo kablem z routerem (Wi-Fi modułu Solplanet nie udostępnia Modbus)."
+  - "W routerze zarezerwuj stały adres IP i wpisz go w EMS."
+notes:
+  - "Falownik nie podaje EMS progu, przy którym przestaje rozładowywać baterię. Wpisz go sam w ustawieniach EMS: „Próg odcięcia baterii w falowniku”."
+  - "„Blokada ładowania z PV” zatrzymuje baterię całkowicie: nie ładuje się i nie zasila domu, a nadwyżka PV idzie do sieci."
+  - "Falownik nie wraca sam do pracy normalnej, gdy EMS zamilknie w trakcie ładowania albo sprzedaży. Pilnuje tego EMS po ponownym starcie."
+rare: {pn: I1027 u32}
+read:
+  soc: I1621 u16
+  battery_power: I1618 s32
+  grid_power: H6433 s32
+  pv_power: I1600 u32
+  pv_total: I1604 u32 0.1
+control:
+  limit: min(30000, first(pn, 10000))
+  state: {md: H1103 u16, cp: H1152 s16}
+  keep: {md: 2}
+  hold_idle: true
+  detect: {import: md == 4 and cp < 0, export: md == 4 and cp > 0, block: md == 4 and cp == 0 and wanted != 4, hold: md == 4 and cp == 0 and wanted == 4}
+  power: {import: -cp, export: cp}
+  auto: ["6 1103 = u16 md_keep"]
+  import: ["6 1152 = s16 -w", "6 1103 = u16 4"]
+  export: ["6 1152 = s16 w", "6 1103 = u16 4"]
+  block: &idle ["6 1152 = s16 0", "6 1103 = u16 4"]
+  hold: *idle
+sources: [evcc solplanet-modbus i kaco-nh3 (MIT), AISWEI MB001_ASW GEN-Modbus V2.1.7]

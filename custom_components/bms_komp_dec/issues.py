@@ -163,7 +163,7 @@ def _brand(rt, now: datetime) -> list[dict[str, Any]]:
     if brand != brands.DEYE and switch_on(rt.hass, "brand_test_mode", True):
         return [_issue("brand_test", "warn", "Tryb próbny falownika jest włączony",
                        "Komendy trafiają tylko do dziennika jako „ustawiłbym …” — falownik ich nie dostaje.",
-                       "Gdy kroki w dzienniku są właściwe, wyłącz switch.bms_brand_test_mode.")]
+                       "Uruchom „Test sterowania falownikiem” (Diagnostyka → Zaawansowane). Gdy przejdzie, wyłącz switch.bms_brand_test_mode.")]
     return []
 
 

@@ -23,6 +23,14 @@ CATALOG: dict[str, tuple] = {
                          ("próg", "°C", 3.0, -20.0, 15.0, 1.0)),
     "battery_health": ("Bateria", "Spadek sprawności baterii", "Sprawność cyklu z 30 dni spadła względem 90 dni o więcej niż próg.", True, True, 10080, False,
                        ("spadek", "pkt %", 3.0, 1.0, 20.0, 0.5)),
+    "bms_alarm": ("Bateria", "BMS: alarm baterii", "BMS baterii dodanej w zakładce „Baterie BMS” zgłasza ostrzeżenie, zabezpieczenie albo awarię.", True, True, 60, True, None),
+    "bms_delta": ("Bateria", "BMS: duża różnica napięć ogniw", "Różnica między najwyższym i najniższym ogniwem trzyma się powyżej progu przez 5 minut. Przy końcu ładowania większa różnica bywa normalna.", True, False, 720, False,
+                  ("próg", "mV", 150.0, 20.0, 1000.0, 10.0)),
+    "bms_temp_high": ("Bateria", "BMS: gorąca bateria", "Czujnik w baterii (z BMS) powyżej progu przez minutę.", True, True, 180, True,
+                      ("próg", "°C", 50.0, 30.0, 80.0, 1.0)),
+    "bms_temp_low": ("Bateria", "BMS: zimna bateria", "Czujnik w baterii (z BMS) poniżej progu przez 5 minut. Ładowanie LiFePO4 poniżej 0 °C szkodzi.", True, False, 360, False,
+                     ("próg", "°C", 2.0, -20.0, 15.0, 1.0)),
+    "bms_lost": ("Bateria", "BMS: brak połączenia z baterią", "Od 10 minut nie ma odczytu z BMS (Bluetooth, kabel albo drugi EMS). Nie wpływa na sterowanie.", True, False, 720, False, None),
     # --- falownik
     "alarm": ("Falownik", "Alarm falownika", "Kod błędu/ostrzeżenia z falownika (z opisem Fxx).", True, True, 60, True, None),
     "comm_loss": ("Falownik", "Brak danych z falownika", "Od 10 min brak odczytu SOC i mocy sieci.", True, True, 180, True, None),
@@ -35,6 +43,8 @@ CATALOG: dict[str, tuple] = {
     "sensor_fault": ("Falownik", "Podejrzany czujnik", "PV stoi na zerze mimo słonecznej prognozy albo SOC nie zmienia się mimo przepływu mocy baterii. Plan wtedy nie ufa bieżącej korekcie PV.", True, True, 360, False, None),
     "counter_fault": ("Falownik", "Licznik falownika się nie zgadza", "Licznik „dziś” stoi albo mocno odbiega od energii policzonej z mocy (ostatnie 3 h).", True, True, 1440, False, None),
     "drift": ("Falownik", "Parametr zmienił wartość po zapisie", "Wartość zapisana do falownika zmieniła się po kilku minutach.", True, True, 30, False, None),
+    "inverter_changed": ("Falownik", "Ktoś zmienił ustawienia falownika", "Ustawienie zmieniło się poza EMS i Home Assistantem (ekran falownika, aplikacja producenta, serwis, drugi sterownik). Z pytaniem, czy przywrócić.", True, True, 0, False, None),
+    "inverter_firmware": ("Falownik", "Nowe oprogramowanie falownika", "Zmieniła się wersja oprogramowania. EMS sprawdza, czy nadal widzi ustawienia, którymi steruje.", True, True, 0, False, None),
     "guard_action": ("Falownik", "Zadziałało zabezpieczenie", "Zabezpieczenie zatrzymało sprzedaż albo odblokowało ładowanie z PV.", True, True, 60, False, None),
     "grid_charge_stalled": ("Falownik", "Okno ładowania trwa, a bateria się nie ładuje", "Trwa zaplanowane ładowanie z sieci, SOC jest poniżej celu planu, ale bateria nie przyjmuje energii (np. próg startu SOC albo prąd ładowania w falowniku).", True, True, 180, False, None),
     "grid_limit": ("Falownik", "Przekroczony limit poboru z sieci", "Pobór z sieci przekracza ustawiony limit przyłącza mimo ograniczenia mocy ładowania.", True, True, 60, False, None),
@@ -61,6 +71,7 @@ CATALOG: dict[str, tuple] = {
     "load_above": ("Ceny i plan", "Zużycie dziś ponad prognozę", "Prognoza bieżąca zużycia (tempo dnia) wyższa niż prognoza dnia o więcej niż próg.", True, True, 1440, False,
                    ("próg", "%", 30.0, 10.0, 200.0, 5.0)),
     "proposal": ("Ceny i plan", "Codzienna propozycja harmonogramu", "Propozycja z 16:00 (co by się zmieniło w godzinach).", True, False, 0, False, None),
+    "plan_decision": ("Ceny i plan", "Plan czeka na zatwierdzenie", "Przy wyłączonym auto-stosowaniu: nowe godziny z planu z 16:00. W aplikacji Home Assistant ma przyciski Zatwierdź i Odrzuć.", True, True, 0, False, None),
     "morning_guard": ("Ceny i plan", "Straż poranka: wymagane ładowanie nocne nie jest ustawione", "Plan wymaga okna ładowania z sieci (bateria nie wystarczy do rana), a godziny w falowniku nie są takie jak w planie — na ok. 2 godziny przed startem okna.", True, True, 720, False, None),
     "auto_apply": ("Ceny i plan", "Auto-stosowanie zmieniło harmonogram", "Które godziny zmieniono (z możliwością cofnięcia).", True, True, 0, False, None),
     "plan_floor": ("Ceny i plan", "Plan: bateria dojdzie do progu", "Plan 24 h przewiduje zejście SOC do progu odcięcia falownika w ciągu 16 h (dom pobierałby z sieci), mimo zaplanowanego ładowania i sprzedaży.", True, True, 720, False, None),
@@ -71,12 +82,14 @@ CATALOG: dict[str, tuple] = {
     "grid_charge": ("Działanie", "Ładowanie z sieci: start i koniec", "Harmonogram włączył albo wyłączył ładowanie z sieci.", False, True, 0, False, None),
     "price_reaction": ("Działanie", "Reakcja na niską cenę", "Eksport wstrzymany przy niskiej/ujemnej cenie RCE i wznowiony.", False, True, 0, False, None),
     "data_repair": ("Działanie", "Naprawiono uszkodzone dane", "Plik zapisu (księga zysków, statystyki, historia zużycia…) był uszkodzony — EMS go naprawił przy starcie i zachował kopię oryginału.", True, True, 0, False, None),
+    "update_available": ("Działanie", "Nowa wersja EMS", "Chmura EMS ma nowszą wersję. Sama się nie instaluje. Tylko przy połączeniu z chmurą.", True, False, 0, False, None),
+    "record": ("Działanie", "Pobity rekord", "Rano, gdy wczoraj padł rekord produkcji, zysku albo najmniejszego poboru. Od 30 dni historii.", True, False, 0, False, None),
     "night_draw": ("Działanie", "Nocny pobór wyższy niż zwykle", "Rano: średni pobór domu w nocy (1:00–5:00) jest wyraźnie wyższy niż zwykle — coś zostało włączone na noc. Raz na dobę.", True, True, 1440, False,
                    ("ile razy więcej niż zwykle", "×", 1.6, 1.2, 5.0, 0.1)),
     "profile_plan": ("Działanie", "Profil z kalendarza: start i koniec", "Profil zaplanowany na daty (np. urlop) włączył się albo się skończył, i co przywrócono.", True, True, 0, False, None),
     # --- urządzenia (zakładka „Urządzenia”; przy każdym urządzeniu można też wyłączyć jego powiadomienia)
     "device_cycle": ("Urządzenia", "Koniec cyklu urządzenia", "Pralka, zmywarka, suszarka… skończyła — czas, kWh i koszt cyklu.", True, True, 0, False, None),
-    "fleet_alert": ("Falownik", "Flota: alarm", "Falownik nie odpowiada, rozjazd trybu master/slave, bateria odstająca od reszty klastra, wysoka temperatura. Raz na dobę dla każdego zestawu alarmów.", True, True, 0, True, None),
+    "fleet_alert": ("Falownik", "Kilka falowników: alarm", "Falownik nie odpowiada, rozjazd trybu master/slave, bateria odstająca od reszty zestawu, wysoka temperatura. Raz na dobę dla każdego zestawu alarmów.", True, True, 0, True, None),
     "ev_session": ("Urządzenia", "Koniec sesji ładowania EV", "Po odłączeniu auta albo zakończeniu ładowania: ile kWh poszło i ile to szacunkowo kosztowało. Krótsze niż 0,2 kWh pomijamy.", True, False, 0, True, None),
     "device_anomaly": ("Urządzenia", "Nietypowa praca urządzenia", "Ciągła praca dłużej niż limit urządzenia albo zużycie dnia ponad 2× typowe.", True, True, 360, False, None),
     "device_shed": ("Urządzenia", "Oszczędzanie energii: urządzenia wyłączone", "Przy SOC poniżej progu EMS wyłączył sterowalne urządzenia, a po odbiciu SOC włączył je z powrotem.", True, True, 180, False, None),
@@ -120,13 +133,13 @@ GROUPS = ("Bateria", "Falownik", "Ceny i plan", "Działanie", "Urządzenia", "Po
 # harmonogramu, podsumowania), 3 = informacyjne (cykle urządzeń, podpowiedzi, ceny „do wiadomości”). Poziom „na telefon” wybiera, od jakiej
 # ważności wysyłamy na telefon i do powiadomień HA; skrzynka panelu (dzwonek) dostaje ZAWSZE wszystko, więc nic nie ginie.
 PRIORITY: dict[str, int] = {
-    "low_soc": 1, "alarm": 1, "comm_loss": 1, "grid_outage": 1, "island_overload": 1, "battery_temp_high": 1, "battery_temp_low": 1,
-    "command_unconfirmed": 1, "sensor_fault": 1, "counter_fault": 2, "drift": 1, "guard_action": 1, "grid_limit": 1, "grid_charge_stalled": 1, "plan_floor": 1, "set_off": 1,
-    "morning_guard": 1, "grid_charge_target": 1, "planned_outage": 2,
+    "low_soc": 1, "alarm": 1, "comm_loss": 1, "grid_outage": 1, "island_overload": 1, "battery_temp_high": 1, "battery_temp_low": 1, "bms_alarm": 1, "bms_temp_high": 1, "bms_temp_low": 2, "bms_delta": 2, "bms_lost": 2,
+    "command_unconfirmed": 1, "sensor_fault": 1, "counter_fault": 2, "drift": 1, "inverter_changed": 1, "inverter_firmware": 2, "guard_action": 1, "grid_limit": 1, "grid_charge_stalled": 1, "plan_floor": 1, "set_off": 1,
+    "morning_guard": 1, "grid_charge_target": 1, "planned_outage": 2, "plan_decision": 2,
     "pge_due": 2, "pge_invoice": 2, "rce_missing": 2, "data_repair": 2, "buy_prices_missing": 2, "pv_forecast_missing": 2, "plan_error": 2, "auto_apply": 2, "battery_health": 2,
     "device_anomaly": 2, "device_shed": 2, "phase_overload": 2, "heat_pump_watch": 2, "profile_plan": 2, "night_draw": 2, "weak_pv": 2, "rce_negative": 2, "summary_daily": 2, "summary_weekly": 2, "summary_monthly": 2,
     "bill_goal": 2, "forecast_drift": 3, "sunny_day": 3, "rce_high": 3, "plan_tomorrow": 3, "pv_caution": 3, "load_above": 3, "high_import": 3, "battery_full": 3, "proposal": 3, "schedule_skipped": 3, "sale": 3, "grid_charge": 3,
-    "price_reaction": 3, "grid_voltage_high": 2, "pv_under": 2, "pv_string": 2, "pv_dead": 2, "inverter_temp_high": 2, "pv_voltage_high": 2, "device_cycle": 3, "ev_session": 3, "fleet_alert": 2, "device_hint": 3, "device_plan": 3, "devices_unknown": 3,
+    "price_reaction": 3, "record": 3, "update_available": 3, "grid_voltage_high": 2, "pv_under": 2, "pv_string": 2, "pv_dead": 2, "inverter_temp_high": 2, "pv_voltage_high": 2, "device_cycle": 3, "ev_session": 3, "fleet_alert": 2, "device_hint": 3, "device_plan": 3, "devices_unknown": 3,
 }
 PRIO_LABELS = {1: "krytyczne", 2: "ważne", 3: "info"}
 PHONE_LEVELS = ("all", "important", "critical")           # wszystkie / ważne i krytyczne / tylko krytyczne

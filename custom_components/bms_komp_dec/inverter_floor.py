@@ -14,7 +14,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 
 from .const import DOMAIN
-from .helpers import number_value, state_float, state_str
+from .helpers import foreign_entities, number_value, state_float, state_str
 
 HOLD_KEY = "bms_komp_dec_hold_orig"   # hass.data: {entity_id programu: SOC sprzed wstrzymania baterii} — planer widzi oryginalne progi
 MAX_FLOOR = 60.0          # wyższe wartości programu (np. 100 = „nie rozładowuj”) nie są progiem planowania
@@ -22,11 +22,12 @@ _SHUTDOWN_RE = re.compile(r"^number\.([a-z0-9_]*?)_?battery_shutdown_soc$")
 
 
 def _prefix(hass: HomeAssistant) -> str:
-    """Prefiks encji falownika (np. 'inverter'), wykryty po encji battery_shutdown_soc."""
+    """Prefiks encji falownika (np. 'inverter'), wykryty po encji battery_shutdown_soc (nie z dodatkowych falowników)."""
+    bad = foreign_entities(hass)
     try:
         reg = er.async_get(hass)
         for e in reg.entities.values():
-            if e.platform in ("solarman", DOMAIN):      # DOMAIN = falownik dodany bezpośrednio
+            if e.platform in ("solarman", DOMAIN) and e.entity_id not in bad:      # DOMAIN = falownik dodany bezpośrednio
                 m = _SHUTDOWN_RE.match(e.entity_id)
                 if m:
                     return m.group(1)
@@ -35,7 +36,7 @@ def _prefix(hass: HomeAssistant) -> str:
     try:
         for st in hass.states.async_all("number"):
             m = _SHUTDOWN_RE.match(st.entity_id)
-            if m:
+            if m and st.entity_id not in bad:
                 return m.group(1)
     except Exception:  # noqa: BLE001
         pass
@@ -99,6 +100,14 @@ def _floor_profile(hass: HomeAssistant) -> dict[str, Any]:
 
     prefix = _prefix(hass)
     sd = state_float(hass, _eid("number", prefix, "battery_shutdown_soc"))
+    if sd is None:
+        for st in hass.states.async_all("select"):               # falownik z mapy: próg odcięcia podaje jego własny czujnik
+            if (st.attributes or {}).get("ems_control") == "map" and st.entity_id.endswith("ems_mode"):
+                v = state_float(hass, "sensor." + st.entity_id.partition(".")[2][: -len("ems_mode")] + "battery_shutdown_soc")
+                if v is None:
+                    return {"hourly": [0.0] * 24, "shutdown": None, "source": "falownik nie podaje progu", "manual": 0.0, "programs": []}
+                v = min(MAX_FLOOR, max(0.0, v))
+                return {"hourly": [v] * 24, "shutdown": v, "source": "falownik", "manual": 0.0, "programs": []}
     base = min(MAX_FLOOR, max(0.0, sd)) if sd is not None else 0.0
 
     tou_on = (state_str(hass, _eid("select", prefix, "time_of_use")) or "").lower() not in ("", "disabled")
