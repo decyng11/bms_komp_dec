@@ -66,6 +66,13 @@ async def run():
     check("why_not: ładowanie z sieci poza planem, prąd 0, wartość nieznana", all(w.why_not(e, v) for e, v in (("select.inverter_time_of_use", "Disabled"), ("number.inverter_battery_max_charging_current", 0), ("number.inverter_program_1_soc", "unknown"), ("switch.inverter_power", "on"))))
     check("falownik niedostępny → pominięte, nie wyjątek", (S.set("number.inverter_program_1_soc", "unavailable", {}), await w.apply({"number.inverter_program_1_soc": "20", "number.obce": "1"}, "test"))[1]["done"] == [])
 
+    # pomiar wystawiony przez profil falownika jako pole do edycji (współczynnik mocy) to nie ustawienie
+    hass, S, rt, w, own = env(); pf = "number.inverter_grid_power_factor"; S.set(pf, "56.3", {})
+    rt.state["inv_watch"] = {"vals": {pf: "56.3"}, "open": {pf: {"from": "56.3", "to": "76.1", "ts": T0.timestamp(), "told": True}}}
+    await go(w, 1); check("stary fałszywy alarm o współczynniku mocy znika z panelu", not w.pending() and w.banner() is None, w.pending())
+    S.set(pf, "76.1", {}); await go(w, 10); check("współczynnik mocy nie daje powiadomienia", not w.pending() and not push(hass), push(hass))
+    S.set("number.inverter_export_surplus_power", "5000", {}); await go(w, 10); check("prawdziwa zmiana nadal zgłaszana", len(w.pending()) == 1 and len(push(hass)) == 1, w.pending())
+
     # nieudany zapis zostaje do ponowienia
     hass, S, rt, w, own = env(); await go(w, 1); S.set("number.inverter_program_1_soc", "55", {}); await go(w, 5)
     real = hass.services.async_call

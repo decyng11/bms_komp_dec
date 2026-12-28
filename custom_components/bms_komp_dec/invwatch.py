@@ -37,6 +37,8 @@ SAFE = re.compile(
     r"|(?:battery_)?max_(?:dis)?charging_current|battery_grid_charging(?:_current|_start)?|battery_(?:shutdown|restart|low)_soc"
     r"|grid_peak_shaving|grid_max_(?:export|import)_power)$")
 FIRMWARE = re.compile(r"(?:^|_)(?:(?:control|communication)_board_firmware_version|mcu(?:_board)?_version|protocol_version|firmware_version)$")
+# pomiary, które starsze profile falownika wystawiają jako pole do edycji: zmieniają się same, więc to nie jest czyjaś ingerencja
+MEASURED = re.compile(r"(?:^|_)power_factor$")
 # polskie nazwy ustawień dla falownika podłączonego bezpośrednio (profil nadaje angielskie); własna nazwa użytkownika ma pierwszeństwo
 NAMES = {
     "work_mode": "Tryb pracy", "energy_pattern": "Pierwszeństwo energii", "time_of_use": "Harmonogram Time of Use",
@@ -101,7 +103,7 @@ class InverterWatch:
                 ids = {e for e in hass.states.async_entity_ids() if e.split(".", 1)[1].startswith(pre + "_")}
             for eid in sorted(ids):
                 dom, obj = eid.split(".", 1)
-                if dom in DOMAINS and not obj.startswith("bms_"):
+                if dom in DOMAINS and not obj.startswith("bms_") and not MEASURED.search(obj):
                     settings.append(eid)
                 elif dom == "sensor" and FIRMWARE.search(obj) and not _BATTERY_PACK.search(obj):
                     fw.append(eid)

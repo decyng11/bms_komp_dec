@@ -12,6 +12,7 @@
 - **Konto PGE i licznik operatora** są razem w jednej zakładce.
 - **Instalator w chmurze** widzi przepływ energii instalacji na żywo.
 - **Zegar w nagłówku nie przesuwa już panelu.** Przy niektórych sekundach data łamała się na dwie linie i cała strona skakała.
+- **Powiadomienie „Ktoś zmienił ustawienia falownika”** nie przychodzi już przez współczynnik mocy sieci (Grid Power Factor). To pomiar, który zmienia się sam.
 - **Chmura:** domyślny serwer to decspec.eu. Instalator, któremu klient da dostęp „podgląd i sterowanie”, steruje falownikiem zdalnie.
 
 ## Bezpieczeństwo
