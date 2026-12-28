@@ -1,5 +1,5 @@
 /**
- * EMS DecSpec EMS - Integracja
+ * DecSpec EMS - Integracja
  * Numer wersji: stała CARD_VERSION (niżej) — Układ: Pogoda -> Funkcje -> Sankey -> Bilans · zakładka Zysk
  */
 (function () {
@@ -207,6 +207,9 @@
   // ---- Kolorystyka (niezależna od stylu i motywu): zmienia tło, karty, akcent i menu. Kolory o znaczeniu (PV, sieć, alarm) zostają.
   // Każda ma wersję ciemną i jasną; kolejno: tło, karta, pole, linia, tekst, tekst 2, wygaszony, bardzo wygaszony, akcent, tekst na akcencie, menu, aktywna zakładka, jej tekst, drugi kolor, plakietka „Bohatera”
   const PAL_DEF = {
+    amoled: { name: 'AMOLED', sw: ['#000000', '#0B0D10', '#00E5A8', '#22B8FF'], flat: true,
+      dark: ['#000000', '#0B0D10', '#14181d', '#23292f', '#ffffff', '#d5dae0', '#9aa3ad', '#7f8892', '#00E5A8', '#00170f', '#000000', 'linear-gradient(135deg,#00E5A8,#22B8FF)', '#00130d', '#22B8FF', '#03241c'],
+      light: ['#ffffff', '#f3f5f7', '#e8ecef', '#d5dbe0', '#0b0d10', '#333a42', '#57616b', '#6b757f', '#00705a', '#ffffff', '#ffffff', 'linear-gradient(135deg,#00E5A8,#22B8FF)', '#00130d', '#006fa8', '#03241c'] },
     ember: { name: 'Bursztyn i żar', sw: ['#0C0906', '#231A12', '#FFB23F', '#FF5A36'],
       dark: ['#0C0906', '#231A12', '#30241a', '#43342a', '#fff8f0', '#eaded2', '#b3a496', '#978878', '#FFB23F', '#1c0d04', '#1a130d', 'linear-gradient(135deg,#FFB23F,#FF5A36)', '#1c0d04', '#FF5A36', '#4a2410'],
       light: ['#f6efe7', '#fffaf4', '#efe4d8', '#e2d3c3', '#231A12', '#4a3a2c', '#756657', '#877766', '#9a5200', '#ffffff', '#fffaf4', 'linear-gradient(135deg,#FFB23F,#FF5A36)', '#1c0d04', '#d63d1a', '#4a2410'] },
@@ -221,8 +224,8 @@
   const PAL_CSS = Object.keys(PAL_DEF).map((k) => ['light', 'dark'].map((m) => {
     const [bg, card, inp, line, text, text2, muted, muted2, acc, onAcc, tabBg, tabOn, tabFg, two, hero] = PAL_DEF[k][m], S = `:host([data-pal="${k}"][data-pal][data-theme="${m}"])`, dark = m === 'dark';
     const rgb = (h, a) => `rgba(${[1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).join(',')},${a})`, on = (sk) => `${S.slice(0, -1)}[data-skin="${sk}"])`, c1 = PAL_DEF[k].sw[2], c2 = PAL_DEF[k].sw[3];
-    const mesh = `radial-gradient(70% 30% at 12% 6%,${rgb(c1, dark ? .42 : .34)} 0,transparent 70%), radial-gradient(60% 28% at 95% 26%,${rgb(c2, dark ? .36 : .3)} 0,transparent 70%), radial-gradient(70% 30% at 15% 64%,${rgb(c2, dark ? .22 : .2)} 0,transparent 72%), radial-gradient(60% 28% at 95% 94%,${rgb(c1, dark ? .3 : .28)} 0,transparent 70%), ${bg}`;
-    return `${S} { --bg:${bg}; --card:${card}; --surface:${rgb(text, dark ? .06 : .05)}; --line:${line}; --text:${text}; --text2:${text2}; --muted:${muted}; --muted2:${muted2}; --accent:${acc}; --on-accent:${onAcc}; --accent2:${two}; --input-bg:${inp}; --seg-bg:${inp}; --seg-active:${line}; --pf-bg:${card}; --tab-bg:${tabBg}; --tab-on:${tabOn}; --tab-on-fg:${tabFg}; --tab-off:${text2}; --tab-line:${line}; --pal-btn:${c1}; --pal-btn-fg:${tabFg}; --tonal:${inp}; --on-tonal:${text}; --tert:${line}; --on-tert:${text}; --m3-batt:${acc}; --m3-idle:${line}; --sk-acc:${acc}; }
+    const mesh = PAL_DEF[k].flat && dark ? bg : `radial-gradient(70% 30% at 12% 6%,${rgb(c1, dark ? .42 : .34)} 0,transparent 70%), radial-gradient(60% 28% at 95% 26%,${rgb(c2, dark ? .36 : .3)} 0,transparent 70%), radial-gradient(70% 30% at 15% 64%,${rgb(c2, dark ? .22 : .2)} 0,transparent 72%), radial-gradient(60% 28% at 95% 94%,${rgb(c1, dark ? .3 : .28)} 0,transparent 70%), ${bg}`;
+    return `${S} { --bg:${bg}; --card:${card}; --surface:${rgb(text, PAL_DEF[k].flat && dark ? .11 : dark ? .06 : .05)}; --line:${line}; --text:${text}; --text2:${text2}; --muted:${muted}; --muted2:${muted2}; --accent:${acc}; --on-accent:${onAcc}; --accent2:${two}; --input-bg:${inp}; --seg-bg:${inp}; --seg-active:${line}; --pf-bg:${card}; --tab-bg:${tabBg}; --tab-on:${tabOn}; --tab-on-fg:${tabFg}; --tab-off:${text2}; --tab-line:${line}; --pal-btn:${c1}; --pal-btn-fg:${tabFg}; --tonal:${inp}; --on-tonal:${text}; --tert:${line}; --on-tert:${text}; --m3-batt:${acc}; --m3-idle:${line}; --sk-acc:${acc}; }
       ${['glass', 'space'].map((sk) => `${on(sk)} { background: ${mesh}; --card:${dark ? rgb(card, .62) : rgb('#ffffff', .6)}; --pf-bg:${rgb(card, .6)}; --sk-glass:${dark ? rgb(card, .6) : rgb('#ffffff', .62)}; --sk-win:${rgb(bg, .5)}; --tab-bg:${rgb(tabBg, .7)}; --nb-under:${rgb(tabBg, .8)}; --sk-hi:${rgb('#ffffff', dark ? .16 : .9)}; }`).join('\n')}
       ${on('hero')} .sk-hero { background:${hero}; --card:${hero}; --muted:rgba(255,255,255,.76); --sk-idle:rgba(255,255,255,.18); --sk-batt:${c1 === '#7B5CFF' ? '#FF7EB3' : c1}; --sk-ring1:${c1 === '#7B5CFF' ? '#FF7EB3' : c1}; --sk-ring2:${c1 === '#7B5CFF' ? '#FF7EB3' : c1}; }
       ${on('hero')} .sk-hero .sk-sub, ${on('hero')} .sk-hero .sk-note, ${on('hero')} .sk-hero .sk-lbl { color:rgba(255,255,255,.76); }`;
@@ -238,8 +241,6 @@
     :host([data-skin="m3"]) .btn, :host([data-skin="m3"]) .ds-item { border-radius: 20px; background: var(--tonal); color: var(--on-tonal); box-shadow: none; }
     :host([data-skin="m3"]) .btn:hover { background: var(--tonal); filter: brightness(0.96); }
     :host([data-skin="m3"]) .btn.active { background: var(--tert); color: var(--on-tert); border: none; }
-    :host([data-skin="m3"]) .why-box { background: var(--tert); color: var(--on-tert); border: none; border-radius: 20px; }
-    :host([data-skin="m3"]) .why-box * { color: inherit; }
     :host([data-skin="m3"]) .badge { border-radius: 8px; background: transparent; border: 1px solid var(--muted2); box-shadow: none; color: var(--text2); }
     :host([data-skin="m3"]) .badge.on { background: var(--tonal); color: var(--on-tonal); border-color: transparent; }
     :host([data-skin="m3"]) .price-pill { border-radius: 16px; background: var(--card); box-shadow: none; }
@@ -376,9 +377,9 @@
       background: radial-gradient(70% 30% at 12% 6%,#9ec5ff 0,transparent 70%), radial-gradient(55% 26% at 95% 24%,#e0b8ff 0,transparent 70%), radial-gradient(70% 30% at 15% 62%,#a8f0d4 0,transparent 72%), radial-gradient(60% 28% at 95% 94%,#ffd1a3 0,transparent 70%), #eef2fb; }
     &D { --bg:#0a0f1f; --card:rgba(255,255,255,0.10); --surface:rgba(255,255,255,0.08); --line:rgba(255,255,255,0.20); --text:#fff; --text2:rgba(255,255,255,0.84); --muted:rgba(255,255,255,0.62); --muted2:rgba(255,255,255,0.5); --accent:#4d9bff; --green:#35e08a; --orange:#ffa94d; --red:#ff6b6b; --input-bg:rgba(255,255,255,0.12); --seg-bg:rgba(255,255,255,0.12); --seg-active:rgba(255,255,255,0.26); --pf-bg:rgba(255,255,255,0.08); --tab-on:rgba(255,255,255,0.26); --tab-on-fg:#fff; --tab-off:rgba(255,255,255,0.74); --tab-bg:rgba(255,255,255,0.14); --tab-line:rgba(255,255,255,0.28); --sk-glass:linear-gradient(145deg,rgba(255,255,255,0.20),rgba(255,255,255,0.07)); --sk-hi:rgba(255,255,255,0.34); --sk-sh:0 12px 32px rgba(0,0,0,0.32); --sk-pv:#ffd166; --sk-grid:#4fd8ff; --sk-sell:#b98aff; --sk-batt:#35e08a; --sk-idle:rgba(255,255,255,0.16); --sk-ring1:#9affd0; --sk-ring2:#2fd596; color-scheme: dark;
       background: radial-gradient(70% 30% at 12% 6%,#3556e0 0,transparent 70%), radial-gradient(55% 26% at 95% 24%,#a33bd0 0,transparent 70%), radial-gradient(70% 30% at 15% 62%,#0a9e76 0,transparent 72%), radial-gradient(60% 28% at 95% 94%,#e8590c 0,transparent 70%), #0a0f1f; }
-    & .chart-card, & .soc-card, & .pf-wrapper, & .weather-tile, & .ds-item, & .btn, & .sk-card, & .sk-kpi, & .dg-card, & .why-box, & .suggest-item { background: var(--sk-glass); border: 1px solid var(--line); backdrop-filter: blur(24px) saturate(180%); -webkit-backdrop-filter: blur(24px) saturate(180%); box-shadow: inset 0 1.5px 0 var(--sk-hi), var(--sk-sh); color: var(--text); }
+    & .chart-card, & .soc-card, & .pf-wrapper, & .weather-tile, & .ds-item, & .btn, & .sk-card, & .sk-kpi, & .dg-card, & .suggest-item { background: var(--sk-glass); border: 1px solid var(--line); backdrop-filter: blur(24px) saturate(180%); -webkit-backdrop-filter: blur(24px) saturate(180%); box-shadow: inset 0 1.5px 0 var(--sk-hi), var(--sk-sh); color: var(--text); }
     & .chart-card, & .soc-card, & .pf-wrapper, & .sk-card, & .dg-card { border-radius: 28px; }
-    & .btn, & .ds-item, & .sk-kpi, & .suggest-item, & .why-box { border-radius: 22px; }
+    & .btn, & .ds-item, & .sk-kpi, & .suggest-item { border-radius: 22px; }
     & .weather-tile { border-radius: 20px; }
     & .row { background: var(--card); }
     & .header .title { font-weight: 700; }
@@ -395,9 +396,9 @@
   const SKIN_MATRIX = mkSkin('matrix', `
     & { --bg:#f1f0eb; --card:#fbfbf8; --surface:#f6f5f0; --line:#d3d1c8; --text:#0c0c0c; --text2:#2a2a2a; --muted:#6b6a64; --muted2:#8d8c85; --accent:#d45a00; --green:#1c7c3c; --orange:#b86a00; --red:#c4302b; --input-bg:#fbfbf8; --seg-bg:#e6e4dc; --seg-active:#dcd9cf; --shadow:none; --pf-bg:#fbfbf8; --tab-on:#0c0c0c; --tab-on-fg:#f1f0eb; --tab-off:#55544e; --tab-bg:#fbfbf8; --tab-line:#d3d1c8; --sk-on:#0c0c0c; --sk-off:#d3d1c8; --sk-acc:#d45a00; color-scheme: light; }
     &D { --bg:#050505; --card:#0f0f0f; --surface:#141414; --line:#2a2a28; --text:#f2f2ef; --text2:#cfcfca; --muted:#8c8c86; --muted2:#6a6a66; --accent:#ffb000; --green:#7ee08a; --orange:#ffb000; --red:#ff6a5a; --input-bg:#141414; --seg-bg:#1a1a18; --seg-active:#2a2a27; --pf-bg:#0f0f0f; --tab-on:#f2f2ef; --tab-on-fg:#050505; --tab-off:#8c8c86; --tab-bg:#0a0a0a; --tab-line:#2a2a28; --sk-on:#f2f2ef; --sk-off:#2e2e2b; --sk-acc:#ffb000; color-scheme: dark; }
-    & .date, & .section-title, & .sk-home, & .tabs, & .btn, & .badge, & .why-box, & .status-banner { font-family: "DejaVu Sans Mono", "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace; }
+    & .date, & .section-title, & .sk-home, & .tabs, & .btn, & .badge, & .status-banner { font-family: "DejaVu Sans Mono", "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace; }
     & .chart-card, & .soc-card, & .pf-wrapper, & .sk-card, & .dg-card { background: var(--card); border: 1px solid var(--line); border-radius: 22px; box-shadow: none; }
-    & .weather-tile, & .ds-item, & .sk-kpi, & .suggest-item, & .why-box { background: var(--card); border: 1px solid var(--line); border-radius: 16px; box-shadow: none; }
+    & .weather-tile, & .ds-item, & .sk-kpi, & .suggest-item { background: var(--card); border: 1px solid var(--line); border-radius: 16px; box-shadow: none; }
     & .sk-kpis { gap: 0; border: 1px solid var(--line); border-radius: 18px; background: var(--card); overflow: hidden; }
     & .sk-kpi { border: none; border-radius: 0; background: transparent; }
     & .sk-kpi + .sk-kpi { border-left: 1px dotted var(--line); }
@@ -429,7 +430,7 @@
       background: radial-gradient(circle at 80% 78%, rgba(255,217,160,0.38) 0, transparent 24%), linear-gradient(180deg,#16213f 0%,#4a4079 42%,#c76b6a 76%,#f2ad6a 100%); }
     & .app { background: var(--sk-win); border: 1px solid var(--line); border-radius: 40px; padding: 22px 24px; box-shadow: inset 0 1.5px 0 var(--sk-hi), 0 30px 70px rgba(0,0,0,0.35); backdrop-filter: blur(40px) saturate(150%); -webkit-backdrop-filter: blur(40px) saturate(150%); }
     & .chart-card, & .soc-card, & .pf-wrapper, & .sk-card, & .dg-card { background: var(--sk-glass); border: 1px solid var(--line); border-radius: 30px; box-shadow: inset 0 1px 0 var(--sk-hi), 0 8px 22px rgba(0,0,0,0.16); }
-    & .weather-tile, & .ds-item, & .sk-kpi, & .suggest-item, & .why-box, & .btn { background: var(--sk-glass); border: 1px solid var(--line); border-radius: 24px; box-shadow: inset 0 1px 0 var(--sk-hi); }
+    & .weather-tile, & .ds-item, & .sk-kpi, & .suggest-item, & .btn { background: var(--sk-glass); border: 1px solid var(--line); border-radius: 24px; box-shadow: inset 0 1px 0 var(--sk-hi); }
     & .row { background: var(--card); }
     & .header .title { font-weight: 700; }
     & .bell, & .theme-seg { background: var(--sk-glass); border: 1px solid var(--line); }
@@ -454,7 +455,7 @@
     @media (max-width: 335px) { & .header .title .logo { height: 26px; } }
     & .date { font-size: 13.5px; }
     & .chart-card, & .soc-card, & .pf-wrapper, & .sk-card, & .dg-card { background: var(--card); border: none; border-radius: 28px; box-shadow: none; }
-    & .weather-tile, & .ds-item, & .sk-kpi, & .suggest-item, & .why-box { background: var(--card); border: none; border-radius: 22px; box-shadow: none; }
+    & .weather-tile, & .ds-item, & .sk-kpi, & .suggest-item { background: var(--card); border: none; border-radius: 22px; box-shadow: none; }
     & .btn, & .ds-item { background: var(--seg-bg); border: none; border-radius: 22px; box-shadow: none; }
     & .btn.active { background: var(--tab-on); color: var(--tab-on-fg); }
     & .row { background: var(--card); border-bottom: 1px solid var(--line); }
@@ -478,7 +479,7 @@
     & .header { text-align: left; padding: 8px 6px 4px; }
     & .header .title { font-weight: 800; }
     & .chart-card, & .soc-card, & .pf-wrapper, & .sk-card, & .dg-card { background: var(--card); border: none; border-radius: 24px; box-shadow: none; }
-    & .weather-tile, & .ds-item, & .sk-kpi, & .suggest-item, & .why-box { background: var(--card); border: none; border-radius: 20px; box-shadow: none; }
+    & .weather-tile, & .ds-item, & .sk-kpi, & .suggest-item { background: var(--card); border: none; border-radius: 20px; box-shadow: none; }
     & .btn { background: var(--seg-bg); border: none; border-radius: 16px; box-shadow: none; }
     & .btn.active { background: var(--tab-on); color: var(--tab-on-fg); }
     & .row { background: var(--card); border-bottom: 1px solid var(--line); }
@@ -505,6 +506,9 @@
     .header { text-align: center; margin-bottom: 16px; }
     .header .title { font-size: clamp(22px, 5vw, 28px); font-weight: 800; letter-spacing: -0.5px; }
     .date { font-size: 13px; color: var(--muted); margin-top: 6px; }
+    .acc-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 14px; align-items: start; } .acc-two > * { min-width: 0; margin: 0; }
+    /* stała szerokość godziny: inaczej przy niektórych sekundach wiersz się łamał i cały panel skakał */
+    .clk { display: inline-block; min-width: 8ch; white-space: nowrap; font-variant-numeric: tabular-nums; }
     .tabs { display: flex; gap: 4px; padding: 4px; background: var(--surface); border-radius: 12px; margin-bottom: 12px; overflow-x: auto; scrollbar-width: none; }
     .tabs::-webkit-scrollbar { display: none; }
     .tab { flex: 1 1 0; padding: 10px 12px; border: none; background: transparent; color: var(--muted); font-weight: 600; border-radius: 8px; cursor: pointer; transition: 0.2s; white-space: nowrap; font-size: 14px; min-width: 0; text-overflow: ellipsis; overflow: hidden; }
@@ -710,11 +714,6 @@
     @media (prefers-reduced-motion: reduce) { .active-badges .badge.on:not(.soon)::before { animation: none; } }
     .badge-warn { display: none; padding: 0 4px; margin-bottom: 8px; }
     .badge-warn.on { display: block; }
-    .why-box { margin: 6px 0 4px; padding: 12px 16px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); }
-    .why-h { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; line-height: 1.45; color: var(--text); }
-    .why-i { font-size: 20px; line-height: 1.2; flex: none; }
-    .why-d { margin: 8px 0 0 30px; padding: 0; list-style: none; font-size: 12px; color: var(--muted); line-height: 1.5; }
-    .why-d li::before { content: "• "; }
     .simple-wrap { margin-top: 6px; }
     .sm-card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 16px; margin-bottom: 12px; }
     .sm-q { font-size: 15px; font-weight: 600; color: var(--text); margin-bottom: 4px; }
@@ -775,7 +774,9 @@
     .row.inactive-row .field-controls { opacity: .4; }
     .row.inactive-row .name::after { content: ' · nieaktywne'; font-size: 11px; font-weight: 400; color: var(--muted2); }
     .row .field-controls { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
-    select, input[type="time"], input[type="number"] { background: var(--input-bg); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; font-size: 15px; font-family: inherit; outline: none; transition: border-color 0.2s; }
+    /* iPhone przybliża całą stronę, gdy pole ma pismo mniejsze niż 16 px */
+    @media (hover: none) and (pointer: coarse) { input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea { font-size: 16px !important; } }
+    select, input[data-pf-in], input[type="time"], input[type="number"] { background: var(--input-bg); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; font-size: 15px; font-family: inherit; outline: none; transition: border-color 0.2s; }
     input[type="time"]:focus, input[type="number"]:focus { border-color: var(--accent); }
     input[type="time"] { width: 116px; }
     input[type="number"] { width: 80px; text-align: center; }
@@ -946,21 +947,13 @@
     @media (prefers-reduced-motion: reduce) { .nf-line { animation: none; } }
 
     /* ======= TELEFON: ekran główny (klasa .ph, gdy karta ma do 560 px) ======= */
-    .why-sep { font-style: normal; }
     .app.ph .chart-card.st-card { padding: 13px 16px; margin-bottom: 10px; display: flex; flex-direction: column; }
     .app.ph .st-card > .section-title { display: none; }
-    .app.ph .st-card > .why-box { order: 0; margin: 0; padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none; backdrop-filter: none; }
-    .app.ph .st-card .why-i, .app.ph .st-card .why-sep { display: none; }
-    .app.ph .st-card .why-a { display: block; font-size: 16px; font-weight: 700; line-height: 1.3; }
-    .app.ph .st-card .why-b { display: block; font-size: 13px; line-height: 1.45; color: var(--muted); margin-top: 4px; }
-    .app.ph .st-card .why-b::first-letter { text-transform: uppercase; }
-    .app.ph .st-card .why-d { margin-left: 0; font-size: 12.5px; }
-    .app.ph .st-card > #autonomyBox { order: 1; margin: 6px 0 0 !important; font-size: 13px; line-height: 1.45; color: var(--muted); }
-    .app.ph .st-card > .badge-warn { order: 2; padding: 0; margin: 8px 0 0; }
-    .app.ph .st-card > .active-badges { order: 3; padding: 0; margin: 6px 0 0; align-items: center; }
-    .app.ph .st-card > .active-badges::before { order: -2; flex: 0 0 auto; white-space: nowrap; content: 'Włączone funkcje:'; font-size: 13px; color: var(--muted); }
-    .app.ph .st-card .badge-none { font-size: 0; padding: 0; }
-    .app.ph .st-card .badge-none::after { content: 'żadna'; font-size: 13px; }
+    .app.ph .st-card > .badge-warn { order: 2; padding: 0; margin: 0; }
+    .app.ph .st-card { gap: 8px; }
+    .app.ph .st-card .badge-none, .app.ph .chart-card.st-card:not(:has(.active-badges .badge.on, .badge-warn.on)) { display: none; }
+    .app.ph .st-card .badge { white-space: normal; max-width: 100%; box-sizing: border-box; }
+    .app.ph .st-card > .active-badges { order: 3; padding: 0; margin: 0; flex-wrap: wrap; overflow: visible; }
     .app.ph .st-card .badge-warn .badge { white-space: normal; }
     .nf-ph .nf-v { font-size: 22px; } .nf-ph .nf-s { font-size: 16.5px; } .nf-ph .nf-d { font-size: 17px; } .nf-ph .nf-soc { font-size: 23px; } .nf-ph .nf-dvw, .nf-ph .nf-dvm { font-size: 13.5px; }
     .app.ph .nf-leg { gap: 2px 14px; padding: 8px 10px 4px; }
@@ -1085,6 +1078,7 @@
     .tabs.bottom .ti { display: flex; position: relative; transition: transform .32s cubic-bezier(.3,1.6,.5,1); }
     .tabs.bottom .ti svg { width: 22px; height: 22px; }
     .tabs.bottom .tab.active .ti { transform: scale(1.1); }
+    @media (hover: none) { :host([data-typing]) .tabs.bottom { visibility: hidden; } }   /* nad klawiaturą telefonu nie ma na nie miejsca */
     .tabs.bottom .tab:active .ti { transform: scale(.88); }
     .tabs.bottom .tls { display: block; max-width: 100%; max-height: 16px; line-height: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: max-height .28s, opacity .18s; }
     .tabs.bottom .tab-pill { left: 5px; right: auto; top: 5px; bottom: 5px; height: auto; border-radius: 19px; transition: transform .42s cubic-bezier(.3,1.45,.5,1), opacity .2s; }
@@ -1155,6 +1149,7 @@
     .weather-tile { border-radius: 16px; }
     .ds-item, .btn { border-radius: 20px; }
     .btn:hover { background: var(--card); filter: brightness(0.97); }
+    .chart-card .btn, .soc-card .btn { background: var(--seg-bg); box-shadow: none; }        /* na karcie przycisk nie może mieć jej koloru */
     .btn.active { background: rgba(255,149,0,0.12); border: 1px solid var(--orange); color: var(--orange); }
     .btn.blocked { background: rgba(255,59,48,0.10); border: 1px solid var(--red); }
     .row { background: var(--card); border-bottom: 1px solid var(--line); padding: 14px 18px; }
@@ -1177,6 +1172,7 @@
     .suggest-item input[type="checkbox"] { accent-color: var(--accent); }
     .chart-note { color: var(--orange); background: rgba(255,149,0,0.10); border-color: rgba(255,149,0,0.25); }
     .chart-footer .stat b { color: var(--text); }
+    input[type="checkbox"]:not(:checked):not(.toggle-switch):not(.sw) { appearance: none; -webkit-appearance: none; box-sizing: border-box; border: 2px solid var(--muted); border-radius: 6px; background: transparent; }
     .toggle-switch, .sw { accent-color: var(--green); }
     @media (max-width: 700px) { .chart-box { height: 340px; } .app { padding: 12px; } .header .title { font-size: 22px; } }
   `;
@@ -1282,15 +1278,33 @@
         }
         this._startFlowLoop();
         this._safe(() => this._tipInit());
+        this._safe(() => this._typeInit());
         this._fetchWeatherForecast();
       }
       this._applyTheme();
-      this._render();
+      if (this._typing()) { this._lateRender = true; this._renderClock(); } else this._render();   // przebudowa pola w trakcie pisania chowa klawiaturę
 
       const now = Date.now();
       if (now - this._lastWeatherFetch > 15 * 60 * 1000) this._fetchWeatherForecast();
     }
 
+    // Ktoś pisze albo ma otwartą listę: odświeżanie czeka, aż wyjdzie z pola (najdłużej 2 min od ostatniego dotknięcia)
+    _typing(root) {
+      const a = this.shadowRoot && this.shadowRoot.activeElement;
+      if (!a || !/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || /^(checkbox|radio|range|button|submit|file|color)$/.test(a.type)) return null;
+      return Date.now() - (this._typeAt || 0) < 120000 && (!root || root.contains(a)) ? a : null;
+    }
+    _typeInit() {
+      const r = this.shadowRoot, mark = () => { this._typeAt = Date.now(); this.toggleAttribute('data-typing', !!this._typing()); };
+      ['focusin', 'input', 'keydown', 'pointerdown'].forEach((n) => r.addEventListener(n, mark, true));
+      r.addEventListener('change', (e) => { if (e.target.tagName === 'SELECT') this._typeAt = 0; }, true);
+      // chwila zwłoki: dotknięcie przycisku najpierw zabiera kursor z pola, a dopiero potem klika
+      r.addEventListener('focusout', () => setTimeout(() => {
+        if (this._typing()) return;
+        this.removeAttribute('data-typing');
+        if (this._lateRender) { this._lateRender = false; this._render(); }
+      }, 350), true);
+    }
     connectedCallback() {
       if (this._rendered && this._tileOn('main-flow')) this._startFlowLoop();
     }
@@ -1576,6 +1590,17 @@
       return '🌡️';
     }
 
+    // Siedem kolejnych dni: dni, których nie podaje integracja pogody, dochodzą z prognozy PV
+    _weatherDays() {
+      const by = {}, out = [], now = new Date();
+      (this._weatherForecast || []).forEach((d) => { if (d && d.datetime) { const k = this._dateKey(new Date(d.datetime)); if (!by[k]) by[k] = d; } });
+      for (let i = 0; i < 7; i++) {
+        const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i, 12), w = by[this._dateKey(d)];
+        if (w) out.push(w); else if (this._pvDayKwh(i) !== null) out.push({ datetime: d.toISOString(), empty: true });
+      }
+      return out;
+    }
+
     _renderWeather() {
       const container = this._el('weatherContainer');
       if (!container) return;
@@ -1589,10 +1614,10 @@
         container.innerHTML = '<div style="padding:10px;color:var(--muted);font-size:12px;">Ładowanie prognozy…</div>';
         return;
       }
-      const fc = this._weatherForecast;
+      const fc = this._weatherDays();
       const todayKey = this._todayKey();
       const tmrKey = this._tomorrowKey();
-      const pvSig = PV_FORECAST_DAYS.map((_l, i) => { const di = this._pvDayInfo(i); return String(this._pvDayKwh(i)) + (di ? ':' + di.lo + ':' + di.hi + ':' + di.factor + (di.est ? ':est' : '') : ''); }).join('|');
+      const pvSig = PV_FORECAST_DAYS.map((_l, i) => { const di = this._pvDayInfo(i); return String(this._pvDayKwh(i)) + (di ? ':' + di.lo + ':' + di.hi + ':' + di.factor + (di.est ? ':est' : '') + (di.wx ? ':wx' : '') : ''); }).join('|');
       const cacheKey = todayKey + '#' + JSON.stringify(fc.slice(0, 7)) + '#' + pvSig;
       if (this._lastWeatherKey === cacheKey) return;
       this._lastWeatherKey = cacheKey;
@@ -1613,9 +1638,9 @@
         html += `
           <div class="weather-tile">
             <div class="day">${label}</div>
-            <div class="wt-row"><div class="icon">${icon}</div><div class="temp-max">${maxT}</div></div>
-            <div class="temp-min">min ${minT}</div>
-            ${pvVal !== null ? `<div class="pv"${this._pvTip(pvOffset)}>${((this._pvDayInfo(pvOffset) || {}).est === true ? '~' : '') + pvVal.toFixed(1).replace('.', ',')} kWh</div>${this._pvRange(pvOffset)}` : ''}
+            ${dayData.empty ? '<div class="wt-row"></div><div class="temp-min">bez pogody</div>' : `<div class="wt-row"><div class="icon">${icon}</div><div class="temp-max">${maxT}</div></div>
+            <div class="temp-min">min ${minT}</div>`}
+            ${pvVal !== null ? `<div class="pv"${this._pvTip(pvOffset)}>${((this._pvDayInfo(pvOffset) || {}).est === true || (this._pvDayInfo(pvOffset) || {}).wx === true ? '~' : '') + pvVal.toFixed(1).replace('.', ',')} kWh</div>${this._pvRange(pvOffset)}` : ''}
           </div>
         `;
       }
@@ -1702,10 +1727,10 @@
       if (!t || !t.at) return '';
       const f1 = (v) => String(Number(v).toFixed(1)).replace('.', ',');
       const dt = new Date(t.at + 'T12:00:00'); const when = `${dt.getDate()}.${String(dt.getMonth() + 1).padStart(2, '0')}`;
-      if (!t.n) return `<div class="lh-note" id="loadTune">🎯 Samostrojenie: ${t.note || 'zbieram historię'} (sprawdzono ${when}).</div>`;
+      if (!t.n) return `<div class="lh-note" id="loadTune">🎯 Samostrojenie: ${bmsEsc(t.note || 'zbieram historię')} (sprawdzono ${when}).</div>`;
       const better = t.mae < t.mae_default - 0.005;
       const txt = better
-        ? `wariant „${t.variant}” — średni błąd na ostatnich ${t.n} dniach ${f1(t.mae)} kWh zamiast ${f1(t.mae_default)} kWh (trafienia ±20%: ${t.hit}% zamiast ${t.hit_default}%)`
+        ? `wariant „${bmsEsc(t.variant)}” — średni błąd na ostatnich ${t.n} dniach ${f1(t.mae)} kWh zamiast ${f1(t.mae_default)} kWh (trafienia ±20%: ${t.hit}% zamiast ${t.hit_default}%)`
         : `zostaje wariant standardowy — żaden z ${t.tried} sprawdzonych nie był wyraźnie lepszy (błąd ${f1(t.mae_default)} kWh na ostatnich ${t.n} dniach)`;
       return `<div class="lh-note" id="loadTune">🎯 Samostrojenie (${when}): ${txt}. EMS co dobę sprawdza kilka wariantów na Twojej historii i wybiera ten, który najlepiej przewidziałby ostatnie dni.</div>`;
     }
@@ -1732,9 +1757,9 @@
         const dayTxt = `${dt.getDate()}.${String(dt.getMonth() + 1).padStart(2, '0')} ${wd[r.weekday]}${r.holiday ? ' 🎌' : ''}`;
         if (sus) {
           const why = sus === 'duplicate' ? 'ta sama wartość co dzień wcześniej (licznik falownika nie zdążył się zresetować)' : sus === 'spike' ? 'dużo wyższa niż w sąsiednich dniach (skok licznika lub błędny odczyt)' : 'dużo niższa niż w sąsiednich dniach (niepełne dane z tego dnia)';
-          return `<tr class="lh-sus" title="Pominięte w modelu i podsumowaniu: ${why}"><td title="${r.holiday || ''}">${dayTxt}</td><td class="num"><s>${f1(r.actual)}</s> ⚠</td><td class="num lh-dim">—</td><td class="num lh-dim">pominięte</td><td class="num lh-dim">${typeof r.temp === 'number' ? r.temp.toFixed(0) + '°' : ''}</td></tr>`;
+          return `<tr class="lh-sus" title="Pominięte w modelu i podsumowaniu: ${why}"><td title="${bmsEsc(r.holiday || '')}">${dayTxt}</td><td class="num"><s>${f1(r.actual)}</s> ⚠</td><td class="num lh-dim">—</td><td class="num lh-dim">pominięte</td><td class="num lh-dim">${typeof r.temp === 'number' ? r.temp.toFixed(0) + '°' : ''}</td></tr>`;
         }
-        return `<tr><td title="${r.holiday || ''}">${dayTxt}</td><td class="num">${f1(r.actual)}</td><td class="num ${retro ? 'lh-retro' : ''}">${f1(fc)}${retro ? '*' : ''}</td><td class="num ${cls}">${diff}</td><td class="num lh-dim">${typeof r.temp === 'number' ? r.temp.toFixed(0) + '°' : ''}</td></tr>`;
+        return `<tr><td title="${bmsEsc(r.holiday || '')}">${dayTxt}</td><td class="num">${f1(r.actual)}</td><td class="num ${retro ? 'lh-retro' : ''}">${f1(fc)}${retro ? '*' : ''}</td><td class="num ${cls}">${diff}</td><td class="num lh-dim">${typeof r.temp === 'number' ? r.temp.toFixed(0) + '°' : ''}</td></tr>`;
       }).join('');
       const sum = n ? `<div class="lh-sum"><span>Średni błąd: <b>${f1(sumAbs / n)} kWh</b></span><span>Obciążenie: <b>${sumBias / n > 0 ? '+' : ''}${f1(sumBias / n)} kWh</b> ${sumBias / n > 0.5 ? '(model zawyża)' : sumBias / n < -0.5 ? '(model zaniża)' : ''}</span><span>Trafione ±20%: <b>${hit}/${n}</b></span></div>` : '';
       box.innerHTML = `${sum}<table class="lh-tbl"><thead><tr><th>Dzień</th><th class="num">Rzeczywiste</th><th class="num">Prognoza</th><th class="num">Różnica</th><th class="num">Temp.</th></tr></thead><tbody>${body}</tbody></table><div class="lh-note">Prognoza = wydana dzień wcześniej. * = brak zapisanej prognozy z tamtego dnia, pokazano model liczony wstecz (nie wlicza się do podsumowania). 🎌 = święto.${rows.some(x => x.suspect) ? ' ⚠ = podejrzana suma dnia (przepisany wynik poprzedniego dnia albo niepełne dane) — pominięta w modelu i podsumowaniu.' : ''}${typeof bias === 'number' && Math.abs(bias - 1) >= 0.02 ? ` Korekta obciążenia modelu: <b>×${bias.toFixed(2).replace('.', ',')}</b> (z ostatnich 14 dni).` : ''}</div>`;
@@ -2515,6 +2540,7 @@
     // ===== ZAAWANSOWANY WYKRES HISTORII =====
     async _fetchHistoryData(range) {
       if (!this._hass) return;
+      if (range && range !== '1D' && this._chartReady()) { this._fetchHistoryLong(range); return; }
       
       if (!this._chartReady()) {
         this._chartWaitTries = (this._chartWaitTries || 0) + 1;
@@ -2612,6 +2638,40 @@
       }
     }
 
+    // 7, 30 i 90 dni: rejestrator Home Assistanta trzyma pełną historię często tylko 1–2 doby. Dłuższe okresy składamy z dziennika
+    // godzinowego EMS (62 dni, także ceny) i statystyk długoterminowych HA (bez limitu).
+    async _fetchHistoryLong(range) {
+      const seq = this._histSeq = (this._histSeq || 0) + 1, days = { '7D': 7, '30D': 30, '90D': 90 }[range] || 7;
+      const now = new Date(), start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - days + 1);
+      const key = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const invOr = (tail, fb) => { const e = this._inv('sensor', tail); return this._hass.states[e] ? e : fb; };
+      const ids = { pv: invOr('pv_power', 'sensor.bms_pv_power'), load: invOr('load_power', 'sensor.bms_load_power'), soc: invOr('battery', 'sensor.bms_soc'), grid: invOr('grid_power', 'sensor.bms_grid_power') };
+      const kw = (e) => (/^kw$/i.test(((this._hass.states[e] || {}).attributes || {}).unit_of_measurement || '') ? 1 : 0.001);
+      const [ems, stats] = await Promise.all([
+        this._hass.callWS({ type: 'call_service', domain: 'bms_komp_dec', service: 'energy_dash_get', service_data: { start: key(start), end: key(now), series: true }, return_response: true }).then((r) => ((r && r.response) || {}).series || {}, () => ({})),
+        this._hass.callWS({ type: 'recorder/statistics_during_period', start_time: start.toISOString(), end_time: now.toISOString(), statistic_ids: Object.values(ids), period: 'hour', types: ['mean'] }).then((r) => r || {}, () => ({})),
+      ]);
+      if (seq !== this._histSeq || this._historyRange !== range) return;       // w międzyczasie wybrano inny okres
+      const at = {}, put = (ts, k, v) => { if (typeof v === 'number' && isFinite(v)) (at[ts] = at[ts] || {})[k] = v; };
+      Object.entries(ids).forEach(([k, e]) => (stats[e] || []).forEach((r) => {
+        const ts = new Date(r.start).getTime(), v = r.mean; if (typeof v !== 'number') return;
+        if (k === 'grid') put(ts, 'sell', Math.max(0, -v * kw(e))); else put(ts, k, k === 'soc' ? v : v * kw(e));
+      }));
+      Object.entries(ems).forEach(([d, rows]) => rows.forEach((x, h) => {
+        if (!x) return; const [y, m, dd] = d.split('-').map(Number), ts = new Date(y, m - 1, dd, h).getTime(); if (ts > now.getTime()) return;
+        ['load', 'pv', 'sell', 'soc', 'price'].forEach((k, i) => { if (x[i] !== null && !(k !== 'price' && at[ts] && at[ts][k] !== undefined)) put(ts, k, x[i]); });
+      }));
+      const step = range === '7D' ? 1 : 24, today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime(), out = { pv: [], load: [], soc: [], price: [], sell: [] }, acc = {};
+      Object.keys(at).map(Number).sort((a, b) => a - b).forEach((ts) => { const d = new Date(ts), b = new Date(d.getFullYear(), d.getMonth(), d.getDate(), Math.floor(d.getHours() / step) * step).getTime(); Object.entries(at[ts]).forEach(([k, v]) => { const o = acc[b] = acc[b] || {}; (o[k] = o[k] || []).push(v); }); });
+      Object.keys(acc).map(Number).sort((a, b) => a - b).forEach((b) => Object.entries(acc[b]).forEach(([k, l]) => {
+        const kwh = step === 24 && k !== 'soc' && k !== 'price';                  // 30 i 90 dni: jedna wartość na dobę, moc jako kWh; doba w toku i niepełna zaniżałaby wynik
+        if (step === 24 && (b >= today || (kwh && l.length < 20))) return;
+        out[k].push({ x: b, y: (l.reduce((p, q) => p + q, 0) / l.length) * (kwh ? 24 : 1) });
+      }));
+      this._historyData = Object.assign(out, { from: start.getTime(), to: now.getTime(), long: true, daily: step === 24 }); this._historyAt = Date.now();
+      this._renderHistoryChart();
+    }
+
     _renderHistoryChart() {
       if (!this._chartReady() || !this._historyData) return;
       const canvas = this._el('historyChart');
@@ -2648,6 +2708,11 @@
         planSoc.push({ x: t.getTime(), y: v });
       }));
       planSoc.sort((a, b) => a.x - b.x);
+      if (data.long) planSoc.length = 0;                       // plan z rana dotyczy dzisiejszej doby
+      const unit = data.daily ? 'kWh' : 'kW';
+      this.shadowRoot.querySelectorAll('[data-hist1d]').forEach((e) => { e.style.display = data.long && (e.dataset.hist1d === 'plan' || data.daily) ? 'none' : ''; });
+      const firstX = Math.min(...['pv', 'load', 'soc'].map((k) => (data[k] && data[k].length ? data[k][0].x : Infinity)));
+      const hNote = this._el('histNote'); if (hNote) hNote.textContent = data.long && isFinite(firstX) && firstX - data.from > 36 * 3600000 ? `EMS zbiera dane od ${new Date(firstX).toLocaleDateString('pl-PL', { day: 'numeric', month: 'long' })}, dlatego wcześniejsze dni są puste.` : '';
 
       const maxPrice = Math.max(...(data.price || []).map(p => p.y), 0.01);
       const priceNormalized = (data.price || []).map(p => ({ x: p.x, y: (p.y / maxPrice) * 80 }));
@@ -2767,7 +2832,7 @@
                   if (label.includes('SOC')) {
                     return `${label.startsWith('PLAN') ? 'Plan SOC' : 'SOC'}: ${val.toFixed(0)}%`;
                   }
-                  return `${label}: ${plNum(val, 2)} kW`;
+                  return `${label.replace(' (kW)', '')}: ${plNum(val, data.daily ? 1 : 2)} ${unit}`;
                 }
               }
             }
@@ -2775,12 +2840,14 @@
           scales: {
             x: {
               type: 'time',
+              ...(data.long ? { min: data.from, max: data.to } : {}),
               time: {
-                tooltipFormat: 'dd.MM.yyyy HH:mm',
+                ...(data.long ? { unit: 'day' } : {}),
+                tooltipFormat: data.daily ? 'dd.MM.yyyy' : 'dd.MM.yyyy HH:mm',
                 displayFormats: { millisecond: 'HH:mm', second: 'HH:mm', minute: 'HH:mm', hour: 'HH:mm', day: 'dd.MM' }
               },
               grid: { display: false },
-              ticks: { color: TC('muted'), maxRotation: 0, font: { size: 10 } }
+              ticks: { color: TC('muted'), maxRotation: 0, autoSkip: true, autoSkipPadding: 10, font: { size: 10 } }
             },
             yPower: {
               type: 'linear',
@@ -2788,10 +2855,10 @@
               grid: { color: TC('grid') },
               ticks: { 
                 color: '#22d3ee', 
-                callback: (v) => String(v).replace('.', ',') + ' kW',
+                callback: (v) => String(v).replace('.', ',') + ' ' + unit,
                 font: { size: 10 }
               },
-              title: { display: true, text: 'Moc (kW)', color: '#22d3ee', font: { size: 10 } }
+              title: { display: true, text: data.daily ? 'Energia na dobę (kWh)' : 'Moc (kW)', color: '#22d3ee', font: { size: 10 } }
             },
             yPercent: {
               type: 'linear',
@@ -2808,7 +2875,7 @@
             }
           }
         },
-        plugins: [dayNightPlugin]
+        plugins: data.daily ? [] : [dayNightPlugin]
       });
     }
 
@@ -3290,7 +3357,7 @@
       if (tab === 'ems' || tab === 'diag' || tab === 'charts' || tab === 'stats' || this._tabNeeds('ems') || this._tabNeeds('charts') || this._tabNeeds('stats')) this._safe(() => this._exEnsure());
       if (tab === 'dev') this._safe(() => this._devEnsure());
       if (tab === 'fleet') this._safe(() => this._fleetEnsure());
-      if (tab === 'models' || tab === 'bill' || tab === 'tools' || tab === 'monitor' || tab === 'pge' || tab === 'osd' || tab === 'outage' || tab === 'voice') this._safe(() => this._exEnsure());
+      if (tab === 'models' || tab === 'bill' || tab === 'tools' || tab === 'monitor' || tab === 'pge' || tab === 'outage' || tab === 'voice') this._safe(() => this._exEnsure());
       this._safe(() => this._moEnsure());
       this._safe(() => this._btEnsure());
       if (this._tabNeeds('stats')) this._chartsEnter();
@@ -3371,7 +3438,7 @@
         <div class="inb-body">
           <div class="inb-sec"><span>Styl</span></div><div class="look-skins">${skins}</div>
           <div class="inb-sec"><span>Kolorystyka</span></div><div class="look-skins">${[['', 'Standardowa', null], ...Object.keys(PAL_DEF).map((k) => [k, PAL_DEF[k].name, PAL_DEF[k].sw])].map(([k, n, sw]) => `<button type="button" class="look-sk look-pal ${pal === k ? 'on' : ''}" data-look="pal" data-m="${k}" aria-pressed="${pal === k}"><b>${n}</b>${sw ? `<i>${sw.map((c) => `<u style="background:${c}"></u>`).join('')}</i>` : '<span>kolory wybranego stylu</span>'}</button>`).join('')}</div>
-          <div class="look-note">Każda kolorystyka działa z każdym stylem i ma wersję jasną oraz ciemną. Kolory PV, sieci i alarmów się nie zmieniają.</div>
+          <div class="look-note">Każda kolorystyka działa z każdym stylem i ma wersję jasną oraz ciemną. Kolory PV, sieci i alarmów się nie zmieniają. „AMOLED” ma całkiem czarne tło i włącza ciemny motyw: na takim ekranie czarne piksele nie świecą i nie biorą prądu.</div>
           <div class="inb-sec"><span>Motyw</span></div>
           <div class="look-row"><button type="button" data-look="theme" data-m="light" class="${th === 'light' ? 'on' : ''}" aria-pressed="${th === 'light'}">☀️ Jasny</button><button type="button" data-look="theme" data-m="dark" class="${th === 'dark' ? 'on' : ''}" aria-pressed="${th === 'dark'}">🌙 Ciemny</button></div>
           <div class="inb-sec"><span>Menu z zakładkami</span></div>
@@ -3417,7 +3484,7 @@
       if (a === 'close') this._lookClose();
       else if (a === 'skin') { this._setSkin(b.dataset.skin); this._lookRender(); }
       else if (a === 'theme') { this._setTheme(b.dataset.m, true); this._lookRender(); }
-      else if (a === 'pal') { this._setPal(b.dataset.m); this._lookRender(); }
+      else if (a === 'pal') { this._setPal(b.dataset.m); if (b.dataset.m === 'amoled') this._setTheme('dark', true); this._lookRender(); }   // sens tej kolorystyki to czarne tło
       else if (a === 'nav') { this._navSet(b.dataset.m); this._lookRender(); }
       else if (a === 'edit') { this._lookOpen = false; this._lookRender(); this._layEditOn(); }
       else if (a === 'reset-all') { this._layoutReset(); this._lookRender(); }
@@ -3586,7 +3653,7 @@
           <div>
             <div class="title" role="img" aria-label="DecSpec EMS" title="DecSpec EMS"><svg class="logo" viewBox="0 0 302 64" aria-hidden="true"><g transform="translate(-2 0) scale(.31)" fill="none" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"><path d="M32 86 L100 28 L168 86" stroke="var(--logo-roof, #34D399)"/><path d="M54 100 H102 C132 100 150 116 150 138 C150 160 132 176 102 176 H54 Z" stroke="var(--text)"/></g><path d="M65.7 44V39.8H69V23H65.7V18.8H76Q81.1 18.8 83.7 21.4Q86.4 23.9 86.4 29V33.8Q86.4 38.9 83.7 41.4Q81.1 44 76 44ZM73.7 39.7H76.1Q79 39.7 80.3 38.2Q81.6 36.7 81.6 33.9V28.9Q81.6 26.1 80.3 24.6Q79 23.1 76.1 23.1H73.7ZM98.6 44.5Q96 44.5 93.9 43.4Q91.9 42.2 90.8 40.2Q89.6 38.1 89.6 35.3V34.9Q89.6 32 90.7 30Q91.9 27.9 93.9 26.8Q95.9 25.6 98.6 25.6Q101.2 25.6 103.1 26.8Q105.1 28 106.2 30.1Q107.2 32.1 107.2 34.9V36.4H94.2Q94.3 38.2 95.6 39.4Q96.9 40.5 98.8 40.5Q100.7 40.5 101.6 39.7Q102.5 38.9 103 37.9L106.7 39.8Q106.2 40.8 105.2 41.9Q104.2 43 102.7 43.7Q101.1 44.5 98.6 44.5ZM94.3 33H102.6Q102.5 31.5 101.4 30.5Q100.3 29.6 98.5 29.6Q96.7 29.6 95.6 30.5Q94.5 31.5 94.3 33ZM119.7 44.5Q117.1 44.5 115 43.4Q112.9 42.3 111.6 40.3Q110.4 38.2 110.4 35.3V34.8Q110.4 31.9 111.6 29.9Q112.9 27.8 115 26.7Q117.1 25.6 119.7 25.6Q122.2 25.6 124 26.5Q125.9 27.4 127 29Q128.2 30.6 128.5 32.6L124.1 33.5Q124 32.4 123.5 31.5Q123 30.7 122 30.2Q121.1 29.7 119.8 29.7Q118.4 29.7 117.3 30.3Q116.2 30.9 115.6 32Q114.9 33.2 114.9 34.9V35.3Q114.9 36.9 115.6 38.1Q116.2 39.3 117.3 39.9Q118.4 40.5 119.8 40.5Q121.8 40.5 122.9 39.4Q123.9 38.3 124.2 36.6L128.6 37.7Q128.2 39.6 127 41.1Q125.9 42.7 124 43.6Q122.2 44.5 119.7 44.5ZM141 44.5Q138.1 44.5 135.8 43.5Q133.6 42.4 132.3 40.5Q131.1 38.5 131.1 35.8V34.8H135.7V35.8Q135.7 38.1 137.2 39.2Q138.6 40.3 141 40.3Q143.4 40.3 144.6 39.4Q145.8 38.4 145.8 36.9Q145.8 35.8 145.2 35.2Q144.6 34.5 143.5 34.1Q142.4 33.7 140.8 33.3L139.9 33.2Q137.3 32.6 135.5 31.7Q133.6 30.8 132.6 29.4Q131.6 27.9 131.6 25.6Q131.6 23.3 132.7 21.7Q133.8 20.1 135.8 19.2Q137.8 18.3 140.5 18.3Q143.2 18.3 145.3 19.2Q147.4 20.1 148.7 22Q149.9 23.8 149.9 26.5V27.6H145.2V26.5Q145.2 25.1 144.6 24.2Q144.1 23.3 143 22.9Q142 22.5 140.5 22.5Q138.4 22.5 137.3 23.3Q136.3 24.1 136.3 25.5Q136.3 26.4 136.8 27.1Q137.3 27.7 138.3 28.2Q139.2 28.6 140.8 28.9L141.6 29.1Q144.3 29.7 146.3 30.6Q148.3 31.5 149.4 32.9Q150.5 34.4 150.5 36.7Q150.5 39 149.3 40.8Q148.2 42.5 146 43.5Q143.9 44.5 141 44.5ZM154.2 51.2V26.1H158.6V28.3H159.3Q159.9 27.3 161.2 26.5Q162.5 25.6 164.9 25.6Q167.1 25.6 168.9 26.7Q170.7 27.8 171.9 29.8Q173 31.9 173 34.8V35.4Q173 38.3 171.9 40.3Q170.7 42.4 168.9 43.4Q167.1 44.5 164.9 44.5Q163.3 44.5 162.2 44.1Q161.1 43.7 160.4 43.2Q159.8 42.6 159.4 41.9H158.7V51.2ZM163.5 40.5Q165.7 40.5 167.1 39.2Q168.4 37.8 168.4 35.3V34.9Q168.4 32.3 167 30.9Q165.6 29.6 163.5 29.6Q161.5 29.6 160 30.9Q158.6 32.3 158.6 34.9V35.3Q158.6 37.8 160 39.2Q161.5 40.5 163.5 40.5ZM185.3 44.5Q182.6 44.5 180.6 43.4Q178.6 42.2 177.4 40.2Q176.3 38.1 176.3 35.3V34.9Q176.3 32 177.4 30Q178.5 27.9 180.5 26.8Q182.5 25.6 185.2 25.6Q187.8 25.6 189.8 26.8Q191.7 28 192.8 30.1Q193.9 32.1 193.9 34.9V36.4H180.9Q181 38.2 182.3 39.4Q183.6 40.5 185.4 40.5Q187.3 40.5 188.2 39.7Q189.1 38.9 189.6 37.9L193.3 39.8Q192.8 40.8 191.9 41.9Q190.9 43 189.3 43.7Q187.7 44.5 185.3 44.5ZM180.9 33H189.3Q189.1 31.5 188 30.5Q186.9 29.6 185.2 29.6Q183.3 29.6 182.3 30.5Q181.2 31.5 180.9 33ZM206.3 44.5Q203.7 44.5 201.6 43.4Q199.5 42.3 198.3 40.3Q197.1 38.2 197.1 35.3V34.8Q197.1 31.9 198.3 29.9Q199.5 27.8 201.6 26.7Q203.7 25.6 206.3 25.6Q208.9 25.6 210.7 26.5Q212.5 27.4 213.7 29Q214.8 30.6 215.2 32.6L210.8 33.5Q210.6 32.4 210.1 31.5Q209.6 30.7 208.7 30.2Q207.8 29.7 206.4 29.7Q205 29.7 203.9 30.3Q202.9 30.9 202.2 32Q201.6 33.2 201.6 34.9V35.3Q201.6 36.9 202.2 38.1Q202.9 39.3 203.9 39.9Q205 40.5 206.4 40.5Q208.5 40.5 209.5 39.4Q210.6 38.3 210.9 36.6L215.3 37.7Q214.8 39.6 213.7 41.1Q212.5 42.7 210.7 43.6Q208.9 44.5 206.3 44.5Z" fill="var(--text)"/><path d="M228.1 44V18.8H244V22.3H232V29.6H243V33.1H232V40.5H244.2V44ZM248.2 44V18.8H255.6L261.1 41.4H261.6L267.1 18.8H274.5V44H270.7V21.5H270.1L264.6 44H258.1L252.6 21.5H252V44ZM288.3 44.5Q285.4 44.5 283.2 43.5Q281 42.5 279.8 40.5Q278.6 38.6 278.6 35.8V34.9H282.4V35.8Q282.4 38.4 284 39.8Q285.6 41.1 288.3 41.1Q291 41.1 292.3 40Q293.7 38.8 293.7 37Q293.7 35.8 293.1 35.1Q292.4 34.3 291.2 33.9Q290 33.4 288.4 33L287.1 32.7Q284.6 32.1 282.9 31.3Q281.1 30.4 280.1 29Q279.1 27.6 279.1 25.4Q279.1 23.2 280.2 21.6Q281.3 20 283.3 19.2Q285.2 18.3 287.8 18.3Q290.5 18.3 292.5 19.2Q294.6 20.1 295.8 21.9Q297 23.6 297 26.3V27.6H293.1V26.3Q293.1 24.7 292.5 23.7Q291.8 22.7 290.6 22.2Q289.4 21.7 287.8 21.7Q285.5 21.7 284.3 22.7Q283 23.6 283 25.3Q283 26.5 283.5 27.2Q284.1 27.9 285.2 28.4Q286.3 28.9 287.9 29.2L289.2 29.6Q291.7 30.1 293.5 30.9Q295.4 31.8 296.5 33.2Q297.6 34.7 297.6 36.9Q297.6 39.2 296.4 40.9Q295.3 42.6 293.2 43.5Q291.1 44.5 288.3 44.5Z" fill="var(--muted)"/></svg></div>
             <div class="inst-name" id="instName" hidden></div>
-            <div class="date" id="date"></div>
+            <div class="date"><span id="date"></span> <span class="clk" id="clock"></span></div>
           </div>
           <div class="hdr-r">
           <button type="button" class="bell" id="lookBtn" aria-label="Wygląd panelu" aria-haspopup="dialog" title="Wygląd panelu: styl, motyw, układ kafelków">🎨</button>
@@ -3616,8 +3683,7 @@
           <button class="tab sub" data-tab="bill" id="tabBill" style="display:none;" title="Rachunek za prąd" aria-label="Rachunek"><span class="ti">${TAB_SVG.charts}</span><span class="tl">Rachunek</span><span class="tls">Rachunek</span></button>
           <button class="tab sub" data-tab="tools" id="tabTools" style="display:none;" title="Analizy i narzędzia" aria-label="Analizy i narzędzia"><span class="ti">${TAB_SVG.charts}</span><span class="tl">Analizy</span><span class="tls">Analizy</span></button>
           <button class="tab sub" data-tab="fleet" id="tabFleet" style="display:none;" title="Falowniki" aria-label="Falowniki"><span class="ti">${TAB_SVG.dev}</span><span class="tl">Falowniki</span><span class="tls">Falown.</span></button>
-          <button class="tab sub" data-tab="pge" id="tabPge" style="display:none;" title="Konto PGE" aria-label="Konto PGE"><span class="ti">${TAB_SVG.charts}</span><span class="tl">Konto PGE</span><span class="tls">PGE</span></button>
-          <button class="tab sub" data-tab="osd" id="tabOsd" style="display:none;" title="Licznik operatora" aria-label="Licznik operatora"><span class="ti">${TAB_SVG.charts}</span><span class="tl">Licznik operatora</span><span class="tls">Licznik</span></button>
+          <button class="tab sub" data-tab="pge" id="tabPge" style="display:none;" title="Konto PGE i licznik" aria-label="Konto PGE i licznik"><span class="ti">${TAB_SVG.charts}</span><span class="tl">Konto PGE i licznik</span><span class="tls">PGE</span></button>
           <button class="tab sub" data-tab="outage" id="tabOutage" title="Wyłączenia prądu" aria-label="Wyłączenia prądu"><span class="ti">${TAB_SVG.charts}</span><span class="tl">Wyłączenia prądu</span><span class="tls">Wyłącz.</span></button>
           <button class="tab sub" data-tab="voice" id="tabVoice" title="Pytania głosowe" aria-label="Pytania głosowe"><span class="ti">${TAB_SVG.charts}</span><span class="tl">Pytania głosowe</span><span class="tls">Głos</span></button>
           <button class="tab sub" data-tab="backup" id="tabBackup" title="Kopia systemu" aria-label="Kopia systemu"><span class="ti">${TAB_SVG.charts}</span><span class="tl">Kopia systemu</span><span class="tls">Głos</span></button>
@@ -3638,7 +3704,6 @@
         </div>
 
         <div class="tab-content" data-tab-content="main">
-          <div class="why-box" id="whyBox" style="display:none;" aria-live="polite"></div>
           <!-- Aktywne funkcje przeniesione pod pogodę -->
           <div class="section" data-tile="main-active" style="margin-top:6px;">
             <div class="section-title">Aktywne funkcje</div>
@@ -3654,7 +3719,6 @@
             </div>
             <div class="badge-warn" id="warn-sprzedaz-zablokowana"><div class="badge danger on" id="badge-sprzedaz-zablokowana">⛔ Sprzedaż zablokowana (import)</div></div>
             <div class="badge-warn" id="warn-grid-batt"><div class="badge danger on" id="badge-grid-batt"></div></div>
-            <div id="autonomyBox" data-role="autonomy" style="display:none;margin-top:8px;font-size:13px;"></div>
           </div>
 
           <!-- Przepływ mocy (węzły) -->
@@ -3708,15 +3772,15 @@
                   <button class="time-btn" data-range="90D">90D</button>
                 </div>
               </div>
-              <div class="chart-box"><canvas id="historyChart"></canvas></div>
+              <div class="chart-box"><canvas id="historyChart"></canvas></div><div id="histNote" style="font-size:12px;color:var(--muted);"></div>
               <div class="chart-footer" style="justify-content:flex-start; gap:12px; font-size:11px; padding-top:12px;">
                 <span class="stat"><span class="dot" style="background:${COLORS.histPrice};"></span>CENA RCE (BRUTTO)</span>
                 <span class="stat"><span class="dot" style="background:${COLORS.histPv};"></span>PRODUKCJA PV</span>
                 <span class="stat"><span class="dot" style="background:${COLORS.histLoad};"></span>ZUŻYCIE DOMU</span>
                 <span class="stat"><span class="dot" style="background:${COLORS.histSoc};"></span>POZIOM MAGAZYNU (SOC)</span>
                 <span class="stat"><span class="dot" style="background:${COLORS.histSell};"></span>SPRZEDAŻ DO SIECI</span>
-                <span class="stat"><span class="dot" style="background:#9ca3af;"></span>PLAN SOC Z RANA (dziś)</span>
-                <span class="stat"><span class="dot" style="background:#444; border:1px solid #666;"></span>DZIEŃ / NOC</span>
+                <span class="stat" data-hist1d="plan"><span class="dot" style="background:#9ca3af;"></span>PLAN SOC Z RANA (dziś)</span>
+                <span class="stat" data-hist1d="noc"><span class="dot" style="background:#444; border:1px solid #666;"></span>DZIEŃ / NOC</span>
               </div>
             </div>
           </div>
@@ -3780,7 +3844,7 @@
             <div class="chart-card full" style="padding:16px;"><div id="moShade"><div class="chart-empty">Ładowanie…</div></div></div>
           </div>
           <div class="section" data-tile="st-acc">
-            <div class="section-title">Zużycie domu — prognoza i wykonanie, 30 dni</div>
+            <div class="section-title">Prognoza i wykonanie</div>
             <div class="chart-card full" style="padding:14px 16px;"><div id="statsAccBox"><div class="chart-empty">Ładowanie…</div></div></div>
           </div>
         </div>
@@ -3801,8 +3865,7 @@
             <button type="button" class="hub-item" data-hub="models" id="hubModels" role="listitem" style="display:none;"><span class="hub-ic">🧠</span><span class="hub-tx"><b>Modele zużycia</b><small>klasyczny i uczący się, porównanie, wybór</small></span><span class="hub-ar">›</span></button>
             <button type="button" class="hub-item" data-hub="bill" id="hubBill" role="listitem" style="display:none;"><span class="hub-ic">💰</span><span class="hub-tx"><b>Rachunek za prąd</b><small>prognoza, depozyt, strefy, odczyty</small></span><span class="hub-ar">›</span></button>
             <button type="button" class="hub-item" data-hub="tools" id="hubTools" role="listitem"><span class="hub-ic">📊</span><span class="hub-tx"><b>Analizy i narzędzia</b><small>oszczędności, trafność prognoz, symulacja, bateria, dziennik</small></span><span class="hub-ar">›</span></button>
-            <button type="button" class="hub-item" data-hub="pge" id="hubPge" role="listitem" style="display:none;"><span class="hub-ic">🧾</span><span class="hub-tx"><b>Konto PGE</b><small>faktury, kwota i termin płatności, bank energii</small></span><span class="hub-ar">›</span></button>
-            <button type="button" class="hub-item" data-hub="osd" id="hubOsd" role="listitem" style="display:none;"><span class="hub-ic">🔌</span><span class="hub-tx"><b>Licznik operatora</b><small>Tauron, Enea: pobór i oddanie z licznika sieciowego</small></span><span class="hub-ar">›</span></button>
+            <button type="button" class="hub-item" data-hub="pge" id="hubPge" role="listitem" style="display:none;"><span class="hub-ic">🧾</span><span class="hub-tx"><b>Konto PGE i licznik operatora</b><small>faktury, termin płatności, bank energii, odczyty licznika (Tauron, Enea)</small></span><span class="hub-ar">›</span></button>
             <button type="button" class="hub-item" data-hub="outage" id="hubOutage" role="listitem"><span class="hub-ic">⚡</span><span class="hub-tx"><b>Wyłączenia prądu</b><small>zapowiedzi operatora pod Twoim adresem i przygotowanie baterii</small></span><span class="hub-ar">›</span></button>
             <button type="button" class="hub-item" data-hub="voice" id="hubVoice" role="listitem"><span class="hub-ic">🗣</span><span class="hub-tx"><b>Pytania głosowe</b><small>zapytaj Assist o baterię, ceny i kiedy włączyć pralkę</small></span><span class="hub-ar">›</span></button>
             <button type="button" class="hub-item" data-hub="monitor" id="hubMonitor" role="listitem"><span class="hub-ic">📡</span><span class="hub-tx"><b>Monitor sieci i PV</b><small>napięcie sieci, stringi PV, napięcia i temperatury</small></span><span class="hub-ar">›</span></button>
@@ -3861,8 +3924,7 @@
         </div>
         <div class="tab-content" data-tab-content="bat" style="display:none;"><div id="batRoot"></div></div>
         <div class="tab-content" data-tab-content="monitor" style="display:none;"><button type="button" class="set-back" data-hub-back>‹ Ustawienia</button><div id="monitorRoot"></div></div>
-        <div class="tab-content" data-tab-content="pge" style="display:none;"><button type="button" class="set-back" data-hub-back>‹ Ustawienia</button><div id="pgeRoot"></div></div>
-        <div class="tab-content" data-tab-content="osd" style="display:none;"><button type="button" class="set-back" data-hub-back>‹ Ustawienia</button><div id="osdRoot"></div></div>
+        <div class="tab-content" data-tab-content="pge" style="display:none;"><button type="button" class="set-back" data-hub-back>‹ Ustawienia</button><div class="acc-two"><div class="chart-card full" style="padding:16px;" id="pgeRoot"></div><div class="chart-card full" style="padding:16px;" id="osdRoot"></div></div></div>
         <div class="tab-content" data-tab-content="outage" style="display:none;"><button type="button" class="set-back" data-hub-back>‹ Ustawienia</button><div id="outageRoot"></div></div>
         <div class="tab-content" data-tab-content="voice" style="display:none;"><button type="button" class="set-back" data-hub-back>‹ Ustawienia</button><div id="voiceRoot"></div></div>
         <div class="tab-content" data-tab-content="backup" style="display:none;"><button type="button" class="set-back" data-hub-back>‹ Ustawienia</button><div id="backupRoot"></div></div>
@@ -4137,7 +4199,7 @@
         btn.addEventListener('click', () => {
           const tab = btn.dataset.tab;
           this._activeTab = tab;
-          const subTab = tab === 'ems' || tab === 'dev' || tab === 'fleet' || tab === 'diag' || tab === 'models' || tab === 'bill' || tab === 'tools' || tab === 'pge' || tab === 'osd' || tab === 'outage' || tab === 'voice' || tab === 'backup' || tab === 'guard' || tab === 'cloud' || tab === 'device';
+          const subTab = tab === 'ems' || tab === 'dev' || tab === 'fleet' || tab === 'diag' || tab === 'models' || tab === 'bill' || tab === 'tools' || tab === 'pge' || tab === 'outage' || tab === 'voice' || tab === 'backup' || tab === 'guard' || tab === 'cloud' || tab === 'device';
           wrap.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b === btn || (subTab && b.dataset.tab === 'settings')));
           wrap.querySelectorAll('.tab-content').forEach(c => c.style.display = c.dataset.tabContent === tab ? '' : 'none');
           this._tabEnter(tab);
@@ -4658,35 +4720,16 @@
       }
     }
 
+    _renderClock() {
+      const d = new Date(), put = (id, v) => { const e = this._el(id); if (e && e.textContent !== v) e.textContent = v; };
+      put('date', d.toLocaleDateString('pl-PL', { weekday: 'long', day: 'numeric', month: 'long' }) + ' ·');
+      put('clock', d.toLocaleTimeString('pl-PL'));
+    }
     _render() {
       if (!this._hass) return;
       try { this._renderInner(); } catch (e) { console.warn('EMS PANEL render error:', e); }
     }
 
-    // „Na ile godzin starczy baterii”: energia nad progiem odcięcia ÷ wygładzony pobór domu, bez PV (liczy integracja)
-    _renderAutonomy() {
-      const el = this._el('autonomyBox'); if (!el) return;
-      const rs = this._hass && this._hass.states[this._eid('sensor', 'reserve_soc')];
-      const au = rs && rs.attributes && rs.attributes.autonomy;
-      if (!au || typeof au !== 'object' || typeof au.text !== 'string' || !au.text || typeof au.hours !== 'number' || !isFinite(au.hours)) { el.style.display = 'none'; el.textContent = ''; return; }
-      const f = (x) => (isFinite(Number(x)) ? Math.round(Number(x)) : '?');
-      const col = au.hours < 2 ? 'var(--red)' : (au.hours < 6 ? 'var(--orange)' : 'var(--green)');
-      el.innerHTML = '';
-      const b = document.createElement('b'); b.style.color = col; b.textContent = au.text;
-      const socNow = this._num('soc');
-      if (typeof socNow === 'number' && isFinite(socNow) && isFinite(Number(au.floor)) && socNow <= Number(au.floor) + 0.6) {
-        el.textContent = `🔋 Bateria jest na progu ${f(au.floor)}% — dom (${f(au.load_w)} W) zasila sieć albo PV.`;
-        const tip = document.createElement('div');
-        tip.style.cssText = 'font-size:12px;color:var(--muted);margin-top:4px;line-height:1.5;';
-        tip.textContent = 'Zapas na zanik prądu: przy tym poziomie nie ma go prawie wcale. Podnieś próg SOC w programach falownika (np. na 50%), a EMS sam zaplanuje nocne ładowanie powyżej niego. Ile godzin starczy: Test zaniku sieci.';
-        el.append(tip);
-        el.style.display = '';
-        return;
-      }
-      el.append('🔋 Bateria starczy na ok. ', b, document.createTextNode(` — dom bierze ${f(au.load_w)} W, do progu ${f(au.floor)}%, bez PV i sieci.`));
-      el.title = `Do progu odcięcia zostało ~${isFinite(Number(au.usable_kwh)) ? Number(au.usable_kwh).toFixed(1).replace('.', ',') : '?'} kWh (po sprawności). Pobór wygładzony z ostatnich ~5 minut; w prawdziwym zaniku sieci z PV czas będzie dłuższy.`;
-      el.style.display = '';
-    }
     _renderFloorAlert() {
       const el = this._el('floorAlert'); if (!el) return;
       const rs = this._hass && this._hass.states[this._eid('sensor', 'reserve_soc')];
@@ -4814,15 +4857,12 @@
       this._syncStatusCard();
       return true;
     }
-    // Telefon: „co robi EMS”, czas baterii i włączone funkcje w jednej karcie. Gdy kafelek funkcji jest ukryty, przeniesiony albo nie jest pierwszy,
-    // a także w edycji układu, zdanie „co robi EMS” wraca na swoje miejsce nad kafelkami.
+    // Telefon: plakietki (włączone funkcje i blokady) w jednej karcie na górze, gdy kafelek jest pierwszy i nie trwa edycja układu
     _syncStatusCard() {
-      const root = this.shadowRoot, why = this._el('whyBox'), act = root && root.querySelector('[data-tile="main-active"]'), tc = root && root.querySelector('[data-tab-content="main"]');
-      if (!why || !act || !tc) return;
+      const root = this.shadowRoot, act = root && root.querySelector('[data-tile="main-active"]'), tc = root && root.querySelector('[data-tab-content="main"]');
+      if (!act || !tc) return;
       const first = [...tc.children].find((n) => n.dataset && n.dataset.tile && !n.hasAttribute('data-tile-off'));
       const join = !!this._ph && !this._layEdit && first === act;
-      if (join && why.parentNode !== act) act.insertBefore(why, act.firstChild);
-      else if (!join && why.parentNode !== tc) tc.insertBefore(why, tc.firstChild);
       act.classList.toggle('chart-card', join); act.classList.toggle('st-card', join);
     }
     // kafelek widoczny teraz na ekranie (na aktywnej zakładce i nieukryty)
@@ -4832,7 +4872,6 @@
       this._safe(() => this._syncPhone());
       this._safe(() => this._renderPriceBar());
       this._safe(() => this._renderFloorAlert());
-      this._safe(() => this._renderAutonomy());
       this._safe(() => this._renderStatusBanner());
       // ekran główny korzysta z dodatków (rachunek dnia, wykres SOC, przyciski nadpisań) — ładujemy moduł, gdy integracja podaje „Widok planu”
       if (this._tabNeeds('main') && !MODULES.extras.ready && Object.keys(this._pvAttrs()).length) this._safe(() => this._exEnsure());
@@ -4858,10 +4897,7 @@
       if (this._tileOn('st-energy') && (this._activeTab !== 'stats' || (this._statsSub || 'energy') === 'energy')) this._safe(() => this._enEnsure());
       this._safe(() => this._renderMoved());
 
-      const d = new Date();
-      if (this._el('date')) {
-        this._el('date').textContent = d.toLocaleDateString('pl-PL', { weekday: 'long', day: 'numeric', month: 'long' }) + ' · ' + d.toLocaleTimeString('pl-PL');
-      }
+      this._renderClock();
 
       const pvBlocked = this._isPvBlocked();
       const btnBlock = this._el('btn-toggle-blokada-pv');
@@ -4988,7 +5024,7 @@
         if (val && inp.value !== val) inp.value = val;
       });
 
-      this._safe(() => { this._renderWhy(); this._applySimple(); this._renderPlanWords(); });
+      this._safe(() => { this._applySimple(); this._renderPlanWords(); });
       this._drawPowerflow();
     }
 
@@ -5078,24 +5114,6 @@
       }
       h += card(link('manual', 'Steruj ręcznie') + link('charts', 'Godzina po godzinie i dzień wstecz') + link('stats', 'Pokaż wykresy'), '0 16px');
       box.innerHTML = h;
-    }
-
-    // „Dlaczego?”: jedno zdanie o tym, co EMS teraz robi i z jakiego powodu (+ powody poboczne)
-    _renderWhy() {
-      const box = this._el('whyBox'); if (!box) return;
-      const w = this._pvAttrs().why;
-      if (!w || !w.text) { if (box.style.display !== 'none') box.style.display = 'none'; return; }
-      const key = JSON.stringify([w.kind, w.text, w.details]);
-      if (box.dataset.k !== key) {
-        const ICON = { sell: '💰', grid: '🔌', pv: '☀️', full: '🔋', home: '🏠', vacation: '🏖', idle: '⏸' };
-        const det = Array.isArray(w.details) ? w.details : [];
-        const m = /^(.+?)(; | — )(.+)$/.exec(String(w.text));      // na telefonie: co robi (pogrubione) i osobno dlaczego; na komputerze jedno zdanie
-        const txt = m ? `<span class="why-a">${bmsEsc(m[1])}</span><i class="why-sep">${m[2]}</i><span class="why-b">${bmsEsc(m[3])}</span>` : `<span class="why-a">${bmsEsc(w.text)}</span>`;
-        box.dataset.k = key;
-        box.innerHTML = `<div class="why-h"><span class="why-i">${ICON[w.kind] || 'ℹ️'}</span><span class="why-t">${txt}</span></div>`
-          + (det.length ? `<ul class="why-d">${det.map(x => `<li>${bmsEsc(x)}</li>`).join('')}</ul>` : '');
-      }
-      if (box.style.display === 'none') box.style.display = '';
     }
 
     // Tryb prosty (przełącznik w Ustawieniach → Tryby): zakładki Wykresy / Zysk / Urządzenia (i „Analizy i narzędzia”) znikają,
@@ -6425,6 +6443,7 @@
         const a = this._pvInt(), fb = a && a.pv_fallback;
         return ` title="Brak prognozy PV — szacunek: typowy dzień z ostatnich ${fb && typeof fb.days === 'number' ? fb.days : ''} dni, pomnożony przez ostrożność ${fb && typeof fb.caution === 'number' ? String(fb.caution).replace('.', ',') : ''}. To nie jest prognoza pogody."`;
       }
+      if (d && d.wx === true) return ' title="Szacunek EMS: prognoza słońca z Open-Meteo i to, ile ostatnio dawały Twoje panele. Twoje źródło prognozy nie podaje tego dnia."';
       if (!d || typeof d.raw !== 'number' || typeof d.factor !== 'number') return '';
       const f = (x, n) => x.toFixed(n).replace('.', ',');
       const src = d.range === 'solcast' ? 'zakres z Solcast' : d.range === 'historia' ? 'zakres z historii błędów' : 'zakres szacunkowy (za mało historii)';
@@ -6701,7 +6720,7 @@
   // =====================================================================
   // Wersja tego pliku (ustawiana skryptem pakującym z manifest.json). Każdy moduł niesie tę samą w install.version:
   // gdy się różnią, przeglądarka podała starą kopię modułu z pamięci podręcznej.
-  const CARD_VERSION = '0.9.6.18';
+  const CARD_VERSION = '0.9.6.19';
   const MOD_TIMEOUT_MS = 20000;
   const MODULES = {
     diag:   { file: 'bms-diag.js',   global: '__bmsDiagInstall',   contract: 1, label: 'Diagnostyki', p: null, ready: false, err: '', got: '' },
@@ -7006,7 +7025,6 @@
         b.style.display = this._dgIsAdmin() ? '' : 'none';
         const hg = this._el('hubDiag'); if (hg) hg.style.display = this._dgIsAdmin() ? '' : 'none';
         const hp = this._el('hubPge'); if (hp) hp.style.display = this._dgIsAdmin() ? '' : 'none';
-        const ho = this._el('hubOsd'); if (ho) ho.style.display = this._dgIsAdmin() ? '' : 'none';
         ['hubGuard', 'hubBackup', 'hubCloud'].forEach((id) => { const h = this._el(id); if (h) h.style.display = this._dgIsAdmin() ? '' : 'none'; });
         // alarm z integracji widać na zakładce, zanim załaduje się moduł Diagnostyki
         const ms = this._hass && this._hass.states[this._eid('sensor', 'monitor_status')];

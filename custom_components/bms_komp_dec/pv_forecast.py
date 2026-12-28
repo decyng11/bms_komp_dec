@@ -17,6 +17,8 @@ from typing import Any
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
+from .pvweek import PvWeek
+
 _LOGGER = logging.getLogger(__name__)
 
 FS_DOMAIN = "forecast_solar"
@@ -137,6 +139,8 @@ class PvForecast:
         self._om: dict[str, list[float]] = {}
         self._om_entries = 0
         self.om_error: str | None = None
+        self.week = PvWeek(hass)                   # dni 3–7, gdy źródło podaje tylko dziś i jutro
+        self.gaps = False                          # czy ostatnio brakowało któregoś z dni 3–7
         self.ensemble = False                      # przełącznik pv_ensemble: średnia ważona źródeł zamiast jednego
         self.weights: dict[str, float] = {}        # wagi źródeł z błędów ostatnich dni (insights.pv_source_weights)
 
@@ -162,6 +166,8 @@ class PvForecast:
     async def async_refresh(self, force: bool = False) -> None:
         """Pobiera prognozę godzinową ze wszystkich wpisów Forecast.Solar i Open-Meteo Solar Forecast (co FS_REFRESH_S)."""
         now_ts = dt_util.now().timestamp()
+        if self.gaps:
+            await self.week.refresh(now_ts)
         if not force and self._fs_at and now_ts - self._fs_at < FS_REFRESH_S:
             return
         self._fs_at = now_ts
@@ -361,6 +367,9 @@ class PvForecast:
                     row["lo"], row["hi"] = rng
                     break
             daily.append(row)
+        self.gaps = any(r["kwh"] is None for r in daily[2:])
+        if self.gaps:
+            self.week.fill(daily, today)
         out["pv_daily"] = daily
         out["pv_entity_variant"] = solcast_variant(self.hass, eid_today, today) or solcast_variant(
             self.hass, eid_tomorrow, today + timedelta(days=1))

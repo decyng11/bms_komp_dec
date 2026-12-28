@@ -34,11 +34,12 @@ const MODELS = () => ({
     const q = (s) => __el.shadowRoot.querySelector(s);
     const cards = [...__el.shadowRoot.querySelectorAll('#modelsRoot .mdl-card')].map(x => x.textContent.replace(/\s+/g, ' '));
     return { cards, tiles: q('[data-role="mdl-tiles"]') && q('[data-role="mdl-tiles"]').textContent.replace(/\s+/g, ' '), rows: __el.shadowRoot.querySelectorAll('[data-role="mdl-table"] tbody tr').length,
+      html: q('[data-role="mdl-table"] tbody tr').innerHTML,
       first: q('[data-role="mdl-table"] tbody tr').textContent.replace(/\s+/g, ' '), lines: __el.shadowRoot.querySelectorAll('[data-role="mdl-chart"] polyline').length };
   });
   ok(r.cards.length === 3 && /Mieszany.*60%/.test(r.cards[2]) && /Klasyczny.*aktywny/.test(r.cards[0]) && !/aktywny/.test(r.cards[1]), 'trzy karty, aktywny klasyczny: ' + JSON.stringify(r.cards));
   ok(/9,2%/.test(r.tiles) && /7,3%/.test(r.tiles) && /1 : 1/.test(r.tiles), 'kafelki porównania: ' + r.tiles);
-  ok(r.rows === 2 && /12\.11/.test(r.first) && /\+10,0%/.test(r.first) && /retro/.test(r.first) && /Uczący/.test(r.first), 'tabela: ' + r.first);
+  ok(r.rows === 2 && /12\.11/.test(r.first) && /\+10,0%/.test(r.first) && /retro/.test(r.first) && /class="best"/.test(r.html), 'tabela: ' + r.first);
   ok(r.lines === 0, 'zakładka Modele bez wykresu (przeniesiony do zakładki Wykresy): ' + r.lines);
   await e.q(() => __el.shadowRoot.querySelector('#modelsRoot [data-mdl="chart"]').click()); await sleep(900);
   const st = await e.q(() => ({ tab: __el._activeTab, sub: __el._statsSub, lines: __el.shadowRoot.querySelectorAll('#statsModelsBox [data-role="mdl-chart"] polyline').length }));
@@ -47,7 +48,7 @@ const MODELS = () => ({
   const ex = await e.q(() => ({ iv: (__el.shadowRoot.querySelector('[data-role="mdl-interval"]') || {}).textContent, cols: __el.shadowRoot.querySelectorAll('[data-role="mdl-table"] thead th').length,
     tiles: __el.shadowRoot.querySelector('[data-role="mdl-tiles"]').textContent.replace(/\s+/g, ' '), flag: __el.shadowRoot.querySelectorAll('[data-role="mdl-table"] tbody tr')[1].textContent }));
   ok(/9,8–11,8/.test(ex.iv) && /±9,5%/.test(ex.iv), 'przedział niepewności: ' + ex.iv);
-  ok(ex.cols === 7 && /mieszany3,9%/.test(ex.tiles) && /tydzień temu22,5%/.test(ex.tiles), 'kolumny i kafelki: ' + ex.cols + ' ' + ex.tiles);
+  ok(ex.cols === 6 && /mieszany3,9%/.test(ex.tiles) && /tydzień temu22,5%/.test(ex.tiles), 'kolumny i kafelki: ' + ex.cols + ' ' + ex.tiles);
   ok(/⚠/.test(ex.flag), 'anomalia oznaczona w tabeli');
   await e.q(() => { __el.shadowRoot.querySelector('[data-mdl="pick"][data-v="learned"]').click(); });
   await sleep(300);

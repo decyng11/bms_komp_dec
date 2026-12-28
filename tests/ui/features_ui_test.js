@@ -33,14 +33,10 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
       cfg: { g11: 0.9 } } });
   });
 
-  // ---- „Dlaczego?”
   await setPv({});
   await sleep(300);
-  ok(await e.q(() => __el.shadowRoot.getElementById('whyBox').style.display === 'none'), 'dlaczego: bez danych ramka ukryta');
   await setPv({ why: { kind: 'grid', text: 'Ładuję baterię z sieci, bo teraz prąd jest tani — do 80%.', details: ['Najbliższe okno dziś: sprzedaż 18:00–20:00.'] }, table: tableRows, table_totals: { import_kwh: 6, export_kwh: 0, cost: 4.2 }, overrides: [], soc_history: hist, generated_at: now() });
   await sleep(400);
-  const why = await e.q(() => { const w = __el.shadowRoot.getElementById('whyBox'); return { vis: w.style.display !== 'none', t: w.textContent, li: w.querySelectorAll('li').length }; });
-  ok(why.vis && /do 80%/.test(why.t) && why.li === 1, 'dlaczego: zdanie i jeden powód poboczny: ' + why.t.slice(0, 80));
 
   // ---- zakładka EMS
   await e.q(() => __el.shadowRoot.querySelector('[data-tab="charts"]').click());

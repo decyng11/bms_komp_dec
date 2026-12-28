@@ -46,22 +46,17 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   // tabela trafności per horyzont (zakładka „Zysk i log”)
   const ac = {
     days: [], pv: { mape: 20, bias: 5, n: 10 }, load: { mape: 10, bias: 0, n: 10 }, soc: { mae: 4, n: 10 }, pv_correction: { factor: 0.85, days: 12, ratio: 0.84 },
-    pv_by_horizon: [0, 1, 2, 3, 4, 5, 6].map((h) => ({ h, n: h < 3 ? 12 : 0, mape: h < 3 ? 20 + h * 5 : null, bias: 3, n_adj: h < 3 ? 8 : 0, mape_adj: h < 3 ? 14 + h * 4 : null, factor: 0.85, ratio: 0.84, spread: 0.12 + 0.06 * h })),
+    pv_by_horizon: [0, 1, 2, 3, 4, 5, 6].map((h) => ({ h, n: h < 3 ? 12 : 0, mape: h < 3 ? 20 + h * 5 : null, bias: 3, n_adj: h < 3 ? 8 : 0, mape_adj: h < 3 ? 14 + h * 4 : null, wape: h < 3 ? 60 + h * 5 : null, factor: 0.85, ratio: 0.84, test: h < 3 ? { n: 12, kind: h ? ['mix', 0.5] : ['factor', 1], raw: 60 + h * 5, adj: 30 + h * 4 } : { n: 0, kind: ['factor', 1] }, spread: 0.12 + 0.06 * h })),
   };
   await tab(e, 'log'); await sleep(800);
   await e.page.waitForFunction(() => typeof __el._exAccHtml === 'function', null, { timeout: 8000 });
   const html = await e.q((ac) => { const ex = __el; ex._exS().ins.data = { accuracy: ac, pv_correction_on: true, savings: {} }; return ex._exAccHtml(); }, ac);
   ok(/data-role="pv-horizon"/.test(html), 'tabela horyzontów jest');
   ok(/dziś/.test(html) && /jutro/.test(html) && /za 6 dni/.test(html), 'wiersze: dziś, jutro, za N dni');
-  ok(/× 0,85/.test(html) && /± 12%/.test(html) && /± 48%/.test(html), 'korekta i zakres w tabeli');
+  ok(/>30%</.test(html) && /60%/.test(html) && /50% prognozy, 50% typowej produkcji/.test(html) && /mnożnik/.test(html), 'błąd przed i po korekcie oraz sposób');
   ok((html.match(/>—</g) || []).length >= 4, 'horyzonty bez danych po korekcie mają myślnik');
   const html0 = await e.q((ac) => { const x = Object.assign({}, ac); delete x.pv_by_horizon; __el._exS().ins.data = { accuracy: x, pv_correction_on: true, savings: {} }; return __el._exAccHtml(); }, ac);
   ok(!/pv-horizon/.test(html0), 'starszy backend (bez pv_by_horizon): brak tabeli, brak błędu');
-  // samostrojenie PV: notatka pod tabelą
-  const acT = Object.assign({}, ac, { pv_by_horizon: ac.pv_by_horizon.map((r) => r.h === 1 ? Object.assign({}, r, { tune: { window: 14, mode: 'ewma', mae: 1.1, mae_default: 1.6, n: 20 } }) : Object.assign({}, r, { tune: { window: 30, mode: 'median', mae: 1.2, mae_default: 1.2, n: 20 } })) });
-  const htmlT = await e.q((ac) => { __el._exS().ins.data = { accuracy: ac, pv_correction_on: true, savings: {} }; return __el._exAccHtml(); }, acT);
-  ok(/data-role="pv-tune"/.test(htmlT) && /jutro: 14 dni, świeższe dni ważniejsze \(błąd 1,10 kWh zamiast 1,60 kWh\)/.test(htmlT.replace(/\s+/g, ' ')), 'notatka samostrojenia PV: wybrany wariant dla „jutro” i błędy');
-  ok(!/data-role="pv-tune"/.test(html), 'bez wyniku strojenia: brak notatki');
   await b.close();
   console.log(fails ? `FAILS ${fails}` : 'ALL OK'); process.exit(fails ? 1 : 0);
 })();

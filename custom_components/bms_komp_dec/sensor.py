@@ -220,7 +220,7 @@ class BmsRuntimeSensor(BmsBaseEntity, SensorEntity):
         if self._key == "savings":
             return rt.insights.savings()["month"]["vs_nobat"]
         if self._key == "forecast_accuracy":
-            return rt.insights.accuracy(getattr(rt.coordinator, "load_forecast", None))["pv"]["mape"]
+            return rt.insights.accuracy(getattr(rt.coordinator, "load_forecast", None))["pv"]["wape"]
         if self._key == "plan_view":
             return rt.why_now(dt_util.now())["kind"]
         if self._key.startswith("bill_"):
@@ -475,7 +475,7 @@ class BmsRuntimeSensor(BmsBaseEntity, SensorEntity):
                     "generated_at": (rt.plan() or {}).get("generated_at")}
         if self._key == "forecast_accuracy":
             ac = rt.insights.accuracy(getattr(rt.coordinator, "load_forecast", None))
-            return {"pv_bias": ac["pv"]["bias"], "pv_days": ac["pv"]["n"], "load_mape": ac["load"]["mape"],
+            return {"pv_bias": ac["pv"]["bias"], "pv_error_corrected": ac["pv"]["adj"], "pv_days": ac["pv"]["n"], "load_mape": ac["load"]["mape"], "load_error": ac["load"]["wape"],
                     "load_bias": ac["load"]["bias"], "soc_plan_error": ac["soc"]["mae"],
                     "pv_correction": ac["pv_correction"]["factor"], "reviews": rt.day_reviews(14)}
         return None

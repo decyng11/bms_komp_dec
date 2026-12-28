@@ -173,7 +173,7 @@ const { seed, curve, REPORT, HEALTH, tab, sr, openModes, openSec } = T;
   await e.q(() => { window.__calls.length = 0; const i = __el.shadowRoot.querySelector('[data-mode-num="vacation_load_w"]'); i.value = 'abc'; __el.shadowRoot.querySelector('[data-act="mode-save"][data-k="vacation_load_w"]').click(); }); await sleep(100);
   ok(await dgq(() => window.__calls.length === 0), 'tryby (Diagnostyka): niepoprawna liczba nie wywołuje usługi');
   // brak encji (stara wersja integracji)
-  await e.q(() => { delete window.__states['switch.bms_vacation_mode']; delete window.__states['number.bms_vacation_load_w']; __el.hass = __mk(); }); await sleep(1400);
+  await e.q(() => { const a = __el.shadowRoot.activeElement; if (a) a.blur(); delete window.__states['switch.bms_vacation_mode']; delete window.__states['number.bms_vacation_load_w']; __el.hass = __mk(); }); await sleep(1400);
   ok(await dgq(() => __el.shadowRoot.querySelector('[data-act="mode-sw"][data-k="vacation_mode"]').disabled && __el.shadowRoot.querySelector('[data-mode-num="vacation_load_w"]').disabled) && /niedostępne/.test(await sr(e, '#dgBody')), 'tryby (Diagnostyka): brak encji → wyłączone z komunikatem');
   ok(await dgq(() => !window.__xss), 'tryby (Diagnostyka): brak wykonania obcego HTML');
   ok(e.errs.length === 0, '3: brak błędów JS ' + JSON.stringify(e.errs));

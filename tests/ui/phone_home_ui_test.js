@@ -33,7 +33,7 @@ const crash = (e) => e.q(() => {
   return out;
 });
 const st = (e) => e.q(() => { const r = __el.shadowRoot, $ = (s) => r.querySelector(s), vis = (n) => !!n && n.getClientRects().length > 0;
-  return { ph: $('.app').classList.contains('ph'), joined: !!$('[data-tile="main-active"] > #whyBox'), whyFirst: $('[data-tab-content="main"]').firstElementChild.id, whyVis: vis($('#whyBox')), rows: [...r.querySelectorAll('#planBox .pl-row')].length,
+  return { ph: $('.app').classList.contains('ph'), joined: $('[data-tile="main-active"]').classList.contains('st-card'), stTxt: vis($('[data-tile="main-active"]')) ? $('[data-tile="main-active"]').innerText : '', rows: [...r.querySelectorAll('#planBox .pl-row')].length,
     table: vis($('[data-role=money-table]')), money: vis($('#moneyBox')), seg: r.querySelectorAll('.mny-seg button').length, chips: [...r.querySelectorAll('.nf-chip')].map((c) => c.textContent), leg: ($('.nf-leg') || {}).textContent || '', svg: ($('#nodesBox svg') || {}).textContent || '',
     top: Math.round($('.nodes-card').getBoundingClientRect().top), bottom: Math.round($('#nodesBox svg').getBoundingClientRect().bottom), over: $('.app').scrollWidth - $('.app').clientWidth }; });
 const three = (e) => e.q(() => [...__el.shadowRoot.querySelectorAll('.mny-3 b')].map((b) => b.textContent.replace(/\s/g, ' ')).join('|'));
@@ -43,7 +43,7 @@ const three = (e) => e.q(() => [...__el.shadowRoot.querySelectorAll('.mny-3 b')]
   {
     const e = await openCard(b, { mobile: true }); await setup(e); await sleep(600);
     let s = await st(e);
-    ok(s.ph && s.joined && s.whyVis, 'telefon: „co robi EMS” jest w jednej karcie z funkcjami');
+    ok(s.ph && s.joined && !/Ładuję baterię|starczy|Włączone funkcje/.test(s.stTxt), 'telefon: karta stanu ma tylko plakietki: ' + s.stTxt);
     ok(/8,2 \/ 13,3 kWh/.test(s.svg) && await e.q(() => /8,2 \/ 13,3/.test(__el.shadowRoot.getElementById('planBox').textContent)), 'prognoza PV na dziś taka sama w schemacie i planie (13,3 kWh)');
     ok(/67%/.test(s.svg) && /6,7 kWh/.test(s.svg) && !s.chips.some((c) => /Zgromadzone|Zysk|Straty/.test(c)) && s.chips.length === 2, 'energia w pierścieniu, bez powtórzonych kafelków: ' + s.chips);
     ok(/rezerwa 20%/.test(s.leg) && /koniec dnia 52%/.test(s.leg) && /straty ok\. 0 W/.test(s.leg), 'legenda: rezerwa, plan, straty: ' + s.leg);
@@ -63,21 +63,21 @@ const three = (e) => e.q(() => [...__el.shadowRoot.querySelectorAll('.mny-3 b')]
       ok(p.n === 1 && await e.q(() => !__el.shadowRoot.getElementById('nodePop').hidden), `węzeł ${k}: okienko po dotknięciu`); await e.q(() => __el._hidePop()); }
     // układ kafelków: ukrycie, kolejność, edycja
     await e.q(() => __el._layoutToggle('main-active')); await sleep(150); s = await st(e);
-    ok(!s.joined && s.whyFirst === 'whyBox' && s.whyVis, 'ukryte funkcje: „co robi EMS” zostaje widoczne');
+    ok(!s.stTxt, 'ukryte funkcje: karty nie ma');
     await e.q(() => __el._layoutToggle('main-active')); await e.q(() => __el._layoutToggle('main-flow')); await sleep(150); await setup(e); await sleep(150); s = await st(e);
     ok(s.joined && s.rows === 5, 'ukryty schemat: paski mocy, baterii i sieci wracają do planu');
     await e.q(() => __el._layoutToggle('main-flow')); await e.q(() => __el._layoutToggle('main-plan')); await setup(e, { p: { load: 700 } }); await sleep(700); s = await st(e);
     ok(s.chips.some((c) => /Zysk dziś/.test(c)), 'ukryty plan: „Zysk dziś” wraca pod schemat');
     await e.q(() => __el._layoutToggle('main-plan')); await e.q(() => __el._layEditOn()); await sleep(200); s = await st(e);
-    ok(!s.joined && s.whyFirst === 'whyBox', 'edycja układu: karty rozdzielone'); await e.q(() => __el._layEditOff()); await sleep(200); s = await st(e); ok(s.joined, 'po edycji znów jedna karta');
-    await e.q(() => __el._layoutMoveTo('main-active', 'charts')); await sleep(200); s = await st(e); ok(!s.joined && s.whyFirst === 'whyBox' && s.whyVis, 'funkcje przeniesione na inną zakładkę: „co robi EMS” zostaje na głównym');
+    ok(!s.joined, 'edycja układu: zwykły kafelek'); await e.q(() => __el._layEditOff()); await sleep(200); s = await st(e); ok(s.joined, 'po edycji znów jedna karta');
+    await e.q(() => __el._layoutMoveTo('main-active', 'charts')); await sleep(200); s = await st(e); ok(!s.joined, 'funkcje przeniesione na inną zakładkę');
     await e.q(() => __el._layoutMoveTo('main-active', 'main')); await sleep(100);
     ok(!e.errs.length, 'bez błędów JS ' + JSON.stringify(e.errs)); await e.page.context().close();
   }
   // brak danych i złe dane
-  for (const [n, o, chk] of [['bez pojemności', { cap: null }, (s) => !/NaN|undefined/.test(s.svg) && /67%/.test(s.svg)], ['bez „co robi EMS”', { why: null }, (s) => !s.whyVis], ['bez kwot', { sums: null }, (s) => !s.money && s.chips.some((c) => /Zysk/.test(c))], ['bez oszczędności', { extras: null }, (s) => s.money], ['wstrzyknięcie', { why: { kind: 'x', text: '<img src=x onerror=window.__pwn=1>; <b>x</b>', details: ['<img src=x>'] } }, (s) => s.joined]]) {
+  for (const [n, o, chk] of [['bez pojemności', { cap: null }, (s) => !/NaN|undefined/.test(s.svg) && /67%/.test(s.svg)], ['bez kwot', { sums: null }, (s) => !s.money && s.chips.some((c) => /Zysk/.test(c))], ['bez oszczędności', { extras: null }, (s) => s.money], ['wstrzyknięcie', { why: { kind: 'x', text: '<img src=x onerror=window.__pwn=1>; <b>x</b>', details: ['<img src=x>'] } }, (s) => s.joined]]) {
     const e = await openCard(b, { mobile: true }); await setup(e, o); await sleep(500); const s = await st(e);
-    ok(chk(s) && !e.errs.length && await e.q(() => !window.__pwn && !__el.shadowRoot.querySelector('#whyBox img')), n + ' ' + JSON.stringify(e.errs)); await e.page.context().close(); }
+    ok(chk(s) && !e.errs.length && await e.q(() => !window.__pwn && !__el.shadowRoot.querySelector('[data-tile="main-active"] img')), n + ' ' + JSON.stringify(e.errs)); await e.page.context().close(); }
   // szerokości, kierunki przepływu, długie liczby, urządzenia
   const P = [{ pv: 0, load: 2450, grid: 1200, batt: 1250, soc: 9 }, { pv: 12800, load: 11100, grid: -10950, batt: -10400, soc: 100 }, { pv: 0, load: 0, grid: 0, batt: 0, soc: 0 }];
   for (const w of [320, 360, 430, 540]) {
@@ -86,7 +86,7 @@ const three = (e) => e.q(() => [...__el.shadowRoot.querySelectorAll('.mny-3 b')]
       ok(s.ph && !c.length && s.over <= 0, `${w} px, SOC ${p.soc}, urządzeń ${devs ? devs.length : 0}: ${JSON.stringify(c)}`); }
     if (w !== 540) await e.q(() => scrollTo(0, 0)); ok(!e.errs.length, w + ' px: bez błędów JS'); await e.page.context().close(); }
   // style
-  for (const skin of ['m3', 'glass', 'matrix', 'space', 'comfort', 'hero']) { const e = await openCard(b, { mobile: true }); await setup(e, { skin }); await sleep(700); const s = await e.q(() => { const r = __el.shadowRoot; return { j: !!r.querySelector('.st-card > #whyBox'), m: r.querySelectorAll('.mny-seg button').length, o: r.querySelector('.app').scrollWidth - r.querySelector('.app').clientWidth }; });
+  for (const skin of ['m3', 'glass', 'matrix', 'space', 'comfort', 'hero']) { const e = await openCard(b, { mobile: true }); await setup(e, { skin }); await sleep(700); const s = await e.q(() => { const r = __el.shadowRoot; return { j: !!r.querySelector('.st-card'), m: r.querySelectorAll('.mny-seg button').length, o: r.querySelector('.app').scrollWidth - r.querySelector('.app').clientWidth }; });
     for (const [n, o] of [['zwykłe', {}], ['duże', { p: P[1], day: [88.8, 77.7, 66.6, 55.5, 44.4, 33.3], big: true }], ['z urządzeniami', { p: P[0], devs: DEVS, big: true }]]) { await setup(e, Object.assign({ skin }, o)); await sleep(500); const c = await e.q(() => {
       const g = [...__el.shadowRoot.querySelectorAll('#nodesBox svg')].find((x) => /Przepływ mocy/.test(x.getAttribute('aria-label') || '')), sr = g.getBoundingClientRect(), T = [...g.querySelectorAll('text')].map((t) => ({ t: t.textContent, r: t.getBoundingClientRect() })), out = [];
       T.forEach((a, i) => { if (a.r.left < sr.left - 1 || a.r.right > sr.right + 1 || a.r.bottom > sr.bottom + 1) out.push('ucięte: ' + a.t); T.slice(i + 1).forEach((b) => { if (Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left) > 1.5 && Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top) > 4) out.push(a.t + ' × ' + b.t); }); }); return out; });
@@ -96,8 +96,7 @@ const three = (e) => e.q(() => [...__el.shadowRoot.querySelectorAll('.mny-3 b')]
   // komputer bez zmian, przejście szerokości w obie strony
   {
     const e = await openCard(b, {}); await setup(e); await sleep(600); let s = await st(e);
-    ok(!s.ph && !s.joined && s.whyFirst === 'whyBox' && s.table && !s.money && s.rows === 6 && s.chips.length === 5, 'komputer: dotychczasowy układ (tabela, 5 kafelków, paski)');
-    ok(await e.q((t) => __el.shadowRoot.querySelector('#whyBox .why-t').textContent === t, WHY.text), 'komputer: pełne zdanie bez zmian');
+    ok(!s.ph && !s.joined && s.table && !s.money && s.rows === 6 && s.chips.length === 5, 'komputer: dotychczasowy układ (tabela, 5 kafelków, paski)');
     await e.q(() => { document.getElementById('h').style.width = '390px'; }); await sleep(700); s = await st(e); ok(s.ph && s.joined && s.money && !s.table && s.rows === 2, 'zwężenie karty: układ telefonu bez przeładowania');
     await e.q(() => { document.getElementById('h').style.width = '1060px'; }); await sleep(700); s = await st(e); ok(!s.ph && !s.joined && !s.money && s.table && s.rows === 6, 'rozszerzenie karty: układ komputera');
     ok(!e.errs.length, 'komputer: bez błędów JS ' + JSON.stringify(e.errs)); await e.page.context().close();

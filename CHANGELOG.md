@@ -1,3 +1,26 @@
+# DecSpec EMS 0.9.6.19
+
+## Nowe
+- **Klawiatura nie znika podczas pisania.** Nowe odczyty czekają, aż wyjdziesz z pola, więc panel nie miga i nie kasuje wpisywanych danych.
+- **Kolorystyka „AMOLED”:** całkiem czarne tło, które na ekranie OLED nie świeci. Ustawienia → Wygląd panelu.
+- **Prognoza produkcji PV uczy się na nowo:** EMS codziennie sprawdza wstecz kilka sposobów korekty osobno dla każdego dnia do przodu i bierze ten, który mylił się najmniej. Błąd liczy się od całej produkcji, więc pochmurny dzień z 1 kWh nie waży tyle co słoneczny.
+- **Prognoza PV zawsze na 7 dni.** Gdy Twoje źródło podaje tylko dziś i jutro (np. darmowy Forecast.Solar), dni 3–7 liczy EMS: prognoza słońca z Open-Meteo razy to, ile ostatnio dawały Twoje panele. Te dni mają znak „~” i nie wpływają na plan.
+- **Ekran główny:** z karty stanu zostały tylko plakietki, czerwone (blokady) i zielone (włączone funkcje). Bez nich karta znika. Zniknęło zdanie o tym, co robi EMS, i czas pracy baterii.
+- **Wykres mocy, SOC i cen:** przedziały 7, 30 i 90 dni działają. 30 i 90 dni pokazują energię na dobę.
+- **Energia:** dzisiejsze dane są od pierwszych minut doby, samowystarczalność liczy się z poboru z sieci (jak w Home Assistancie), a zamiast emoji są nowe ikony.
+- **Słońce i chmury oraz prognoza i wykonanie:** nowe, czytelne wykresy z wyborem dnia i przedziału.
+- **Konto PGE i licznik operatora** są razem w jednej zakładce.
+- **Instalator w chmurze** widzi przepływ energii instalacji na żywo.
+- **Zegar w nagłówku nie przesuwa już panelu.** Przy niektórych sekundach data łamała się na dwie linie i cała strona skakała.
+- **Chmura:** domyślny serwer to decspec.eu. Instalator, któremu klient da dostęp „podgląd i sterowanie”, steruje falownikiem zdalnie.
+
+## Bezpieczeństwo
+- **Chmura:** limitu prób hasła nie da się już ominąć wysyłaniem wielu żądań naraz ani zmianą adresu IPv6. „Nie pamiętam hasła” nie zdradza, czy konto istnieje. Obca instalacja nie zepsuje listy instalacji ani numerów wydań. Wylogowanie i odebranie dostępu zamyka otwarty podgląd w ciągu 20 sekund.
+- **Chmura:** instalator nie widzi konta klienta u sprzedawcy prądu i operatora (kwoty, faktury, numer licznika).
+- **Zdalne polecenia:** obcego urządzenia z Home Assistanta (np. bramy) nie da się dopisać do EMS przez chmurę, także ukrytego w kopii ustawień albo zapisanego innymi literami.
+- **Wersja bez Home Assistanta:** pobranie kopii z hasłami i wgranie programu lub kopii wymaga hasła. Pierwsze hasło ustawisz tylko pod domowym adresem. Strona nie uruchomi obcego skryptu.
+- **Panel:** jednostki i opisy z obcych encji są pokazywane zawsze jako zwykły tekst.
+
 # DecSpec EMS 0.9.6.18
 
 ## Nowe
@@ -26,7 +49,7 @@
 - **Czarna skrzynka:** odczyty z 15 minut przed awarią i 2 minut po niej, do pobrania dla serwisu.
 - **Wykresy → Słońce i chmury:** radar chmur na 2 godziny (domyślnie wyłączony) i mapa cieni, która uczy się z produkcji. Oba tylko do podglądu, dopóki nie włączysz „Uwzględniaj w planie”.
 - **Rekordy i serie** w zakładce Zysk.
-- **Chmura EMS** (Ustawienia → Chmura): połączenie z własnym serwerem dla wielu instalacji. Ten sam panel w internecie po zalogowaniu mailem, historia na serwerze i podpisane nowe wersje z przyciskiem „Zainstaluj”. Domyślnie wyłączone. Plan i sterowanie zostają w domu, a przerwa w działaniu chmury niczego nie zatrzymuje. W Home Assistant chmura widzi tylko EMS, falownik i urządzenia wskazane w EMS.
+- **Chmura EMS** (Ustawienia → Chmura): połączenie z własnym serwerem dla wielu instalacji. Ten sam panel w internecie po zalogowaniu mailem, historia na serwerze i nowe wersje z przyciskiem „Zainstaluj”. Domyślnie wyłączone. Plan i sterowanie zostają w domu, a przerwa w działaniu chmury niczego nie zatrzymuje. W Home Assistant chmura widzi tylko EMS, falownik i urządzenia wskazane w EMS.
 - **Wersja bez Home Assistanta i chmura:** ustawienia z górnego paska są teraz w menu z boku: Ustawienia → Falownik i serwer. Wyszukiwarka ustawień też je znajduje.
 - Chmura dostaje opis instalacji dla serwisu (moc paneli, bateria, model falownika, okolica zaokrąglona do około 5 km), żeby wykrywać awarie i robić raporty.
 - Ceny dystrybucji na 2027: Energa G12 i G12w, E.ON (Stoen) G11, G12 i G12w, Tauron G13.

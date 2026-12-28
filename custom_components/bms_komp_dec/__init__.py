@@ -757,7 +757,7 @@ def _register_services(hass: HomeAssistant) -> None:
         return _need_runtime(hass).day_history(call.data.get("date"))
 
     async def handle_energy_dash_get(call):
-        return _need_runtime(hass).energy_dash(call.data.get("start"), call.data.get("end"))
+        return _need_runtime(hass).energy_dash(call.data.get("start"), call.data.get("end"), bool(call.data.get("series")))
 
     async def handle_outage_log_get(call):
         rt = _need_runtime(hass)

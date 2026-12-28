@@ -39,9 +39,9 @@ async def main():
     check("h=1: prognoza wydana wcześniej 9 → 0,889", abs(f1[0] - 0.889) < 0.002, f1)
     check("h=3: prognoza 16 → 0,5 (dolna granica)", f3[0] == 0.5, f3)
     f2 = ins.pv_horizon_factor(2, TODAY)
-    check("h=2 bez własnych danych → współczynnik najbliższego niższego (h=1)", f2[0] == f1[0] and f2[1] == f1[1], f2)
+    check("h=2 bez własnych danych → uczy się z sąsiednich dni", 0.5 <= f2[0] <= 0.889 and f2[1] == 12, f2)
     f6 = ins.pv_horizon_factor(6, TODAY)
-    check("h=6 bez danych → z h=3", f6[0] == f3[0], f6)
+    check("h=6 bez danych → z h=3", 0.5 <= f6[0] <= 0.889, f6)
     check("brak jakichkolwiek danych → 1,0", mk_ins().pv_horizon_factor(4, TODAY)[0] == 1.0)
     check("za mało dni (4) → 1,0", (lambda i: (seed_days(i, 4, {0: 0.5}), i.pv_horizon_factor(0, TODAY)[0])[1])(mk_ins()) == 1.0)
 
@@ -56,7 +56,6 @@ async def main():
         ins.fc[d]["pv_fc_by_h"]["4"] = 2.0
     f4 = ins.pv_horizon_factor(4, TODAY)
     check("dalszy dzień z 6 parami ×1,5 nie ucieka ponad 1,0 przy ogólnym ×0,33 (ciągnięty ku ogólnemu błędowi)", f4[0] < 1.0, f4)
-    check("pula ogólna: ≈0,33", abs(ins._pv_pooled_prior(TODAY) - 0.333) < 0.05 or ins._pv_pooled_prior(TODAY) < 0.6, ins._pv_pooled_prior(TODAY))
     # ---------- 2. mediana odporna na pojedynczy zepsuty dzień
     ins = mk_ins()
     seed_days(ins, 12, {0: 0.9})

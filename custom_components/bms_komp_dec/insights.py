@@ -22,7 +22,7 @@ from typing import Any
 
 from homeassistant.util import dt as dt_util
 
-from . import store_guard as SG
+from . import pvcorr, store_guard as SG
 from .helpers import ThrottledStore
 
 _LOGGER = logging.getLogger(__name__)
@@ -55,10 +55,6 @@ SNOW_END_H = 15            # do tej godziny wpływ wygasa
 PV_LIMIT_SOC = 97.0           # bateria pełna i brak eksportu → PV było ucięte, „wykonanie” nie mówi nic o prognozie
 PV_LIMIT_EXP_KWH = 0.1
 PV_DAY_LIMITED_SHARE = 0.25   # dzień, w którym tyle prognozowanej energii przypada na godziny z ucięciem, nie uczy modelu
-PV_TUNE_WINDOWS = (7, 14, 30)    # samostrojenie (0.9.3): z ilu ostatnich dni uczyć współczynnik
-PV_TUNE_MODES = ("median", "ewma")
-PV_TUNE_MIN_EVAL = 8
-PV_TUNE_MIN_GAIN = 0.03
 PV_SPREAD_DEFAULT = (0.12, 0.18, 0.25, 0.30, 0.35, 0.40, 0.45)
 
 # indeksy w koszyku godzinowym
@@ -352,6 +348,17 @@ class Insights:
             out[d] = [None if b is None or not isinstance(b[PV], (int, float)) else float(b[PV]) for b in self._buckets(d)]
         return out
 
+    def pv_made(self, today: date, days: int = 30) -> dict[str, float]:
+        """Produkcja PV na dobę (kWh) z ostatnich `days` dni, bez dób, w których falownik ucinał panele (pvweek)."""
+        out: dict[str, float] = {}
+        for i in range(1, days + 1):
+            d = (today - timedelta(days=i)).isoformat()
+            rec = self.fc.get(d) or {}
+            act, lim = _f(rec.get("pv_act")), _f(rec.get("pv_lim"))
+            if act is not None and act > 0 and not (lim is not None and lim > PV_DAY_LIMITED_SHARE):
+                out[d] = act
+        return out
+
     def pv_caution_pairs(self, today: date, h: int = 1) -> list[tuple[str, float, float]]:
         """(data, prognoza wydana h dni wcześniej po korekcie z historii — bez ostrożności, wykonanie) — baza autokorekty ostrożności PV."""
         return [((today - timedelta(days=i)).isoformat(), f_, a_) for i, f_, a_ in self._pv_pairs_dated(h, today, "adj")]
@@ -508,90 +515,15 @@ class Insights:
             out.append((i, f_, a_))
         return out
 
-    @staticmethod
-    def _pv_ratio(pairs: list[tuple[float, float]], mode: str) -> float | None:
-        """Typowy stosunek wykonanie/prognoza z par (od najnowszej): mediana albo średnia ważona wiekiem (świeższe ważą więcej)."""
-        rs = [a / f_ for f_, a in pairs if f_ > 0]
-        if not rs:
-            return None
-        if mode == "ewma":
-            w = [0.7 ** k for k in range(len(rs))]        # rs[0] = najnowsza
-            return sum(r * x for r, x in zip(rs, w)) / sum(w)
-        return _median(rs)
-
-    def _pv_factor_from(self, pairs: list[tuple[float, float]], mode: str, prior: float = 1.0) -> tuple[float, float] | None:
-        if len(pairs) < PV_MODEL_MIN_DAYS:
-            return None
-        med = self._pv_ratio(pairs, mode)
-        if med is None:
-            return None
-        w = min(1.0, len(pairs) / 10.0)
-        if med > prior and w < 1.0:
-            w *= 0.6          # krótki szereg podnoszący prognozę ponad ogólny błąd: ostrożniej (zawyżone PV kosztuje więcej niż zaniżone)
-        return min(PV_MODEL_HI, max(PV_MODEL_LO, prior + (med - prior) * w)), med
-
-    def _pv_pooled_prior(self, today: date) -> float:
-        """Typowy stosunek wykonanie/prognoza ze WSZYSTKICH horyzontów razem. Krótkie szeregi dalszych dni (5–9 par) są szumem, więc
-        zamiast ciągnąć je ku 1,0 ciągniemy ku temu, jak prognoza myli się w ogóle (np. ×0,6 jesienią); mało par → 1,0."""
-        rs = []
-        for hh in range(PV_HORIZONS):
-            rs += [a / f_ for f_, a in self._pv_pairs(hh, today) if f_ > 0]
-        if len(rs) < 2 * PV_MODEL_MIN_DAYS:
-            return 1.0
-        return min(PV_MODEL_HI, max(PV_MODEL_LO, _median(rs)))
-
-    def pv_tuning(self, h: int, today: date) -> dict[str, Any]:
-        """Wybór okna uczenia (7 / 14 / 30 dni) i sposobu liczenia (mediana / ważona wiekiem) dla horyzontu h na podstawie
-        „prognoz wstecz”: dla każdego dnia współczynnik liczony tylko z dni wcześniejszych. Wariant standardowy: 30 dni, mediana."""
-        key = (today.isoformat(), h)
-        cache = getattr(self, "_pv_tune_cache", None)
-        if cache is None:
-            cache = self._pv_tune_cache = {}
-        if key in cache:
-            return cache[key]
-        dated = self._pv_pairs_dated(h, today)          # najnowsze pierwsze: (wiek, f, a)
-        res: dict[str, Any] = {"window": 30, "mode": "median", "n": 0}
-        if len(dated) >= PV_MODEL_MIN_DAYS + PV_TUNE_MIN_EVAL:
-            scores: dict[tuple[int, str], float] = {}
-            for win in PV_TUNE_WINDOWS:
-                for mode in PV_TUNE_MODES:
-                    errs = []
-                    for idx, (age, f_, a_) in enumerate(dated):
-                        prior = [(pf, pa) for page, pf, pa in dated[idx + 1:] if page - age <= win]
-                        r = self._pv_factor_from(prior, mode)
-                        if r is not None:
-                            errs.append(abs(f_ * r[0] - a_))
-                    if len(errs) >= PV_TUNE_MIN_EVAL:
-                        scores[(win, mode)] = sum(errs) / len(errs)
-            dflt = scores.get((30, "median"))
-            if dflt is not None and scores:
-                best = min(scores, key=scores.get)
-                use = best if (dflt - scores[best]) >= PV_TUNE_MIN_GAIN * dflt and scores[best] < dflt else (30, "median")
-                res = {"window": use[0], "mode": use[1], "mae": round(scores[use], 2), "mae_default": round(dflt, 2),
-                       "n": len(dated)}
-        cache.clear() if len(cache) > 50 else None
-        cache[key] = res
-        return res
-
-    def pv_correction_helps(self, h: int, today: date, window: int, mode: str) -> bool | None:
-        """Uczciwy test „na przód”: czy korekta horyzontu h, liczona tylko z dni wcześniejszych, zmniejsza średni błąd bezwzględny
-        względem surowej prognozy. None = za mało dni do oceny (wtedy korekta działa jak dotąd)."""
-        dated = self._pv_pairs_dated(h, today)
-        if len(dated) < PV_MODEL_MIN_DAYS + PV_TUNE_MIN_EVAL:
-            return None
-        prior_all = self._pv_pooled_prior(today)
-        raw_err: list[float] = []
-        adj_err: list[float] = []
-        for idx, (age, f_, a_) in enumerate(dated):
-            prior = [(pf, pa) for page, pf, pa in dated[idx + 1:] if page - age <= window]
-            r = self._pv_factor_from(prior, mode, prior_all)
-            if r is None:
-                continue
-            raw_err.append(abs(f_ - a_))
-            adj_err.append(abs(f_ * r[0] - a_))
-        if len(raw_err) < PV_TUNE_MIN_EVAL:
-            return None
-        return sum(adj_err) < 0.98 * sum(raw_err)
+    def _pv_choice(self, h: int, today: date) -> tuple[dict[int, list], dict[str, Any]]:
+        """(pary wszystkich horyzontów, wynik próby wstecz dla h); próba liczy się od nowa tylko po zmianie danych."""
+        pairs = {hh: self._pv_pairs_dated(hh, today) for hh in range(PV_HORIZONS)}
+        cache = getattr(self, "_pv_cache", None)
+        if cache is None or cache["pairs"] != pairs:
+            cache = self._pv_cache = {"pairs": pairs, "bt": {}}
+        if h not in cache["bt"]:
+            cache["bt"][h] = pvcorr.backtest(cache["pairs"], h)
+        return cache["pairs"], cache["bt"][h]
 
     def pv_source_weights(self, today: date | None = None, days: int = 14) -> dict[str, float]:
         """Wagi źródeł prognozy PV ~ 1 / średni błąd względny z ostatnich dni (min. 4 doby ze źródłem i wykonaniem). Brak danych → {}."""
@@ -612,24 +544,17 @@ class Insights:
             return {}
         return {k: round(1.0 / max(0.03, m), 3) for k, m in mae.items()}
 
-    def pv_horizon_factor(self, h: int, today: date | None = None) -> tuple[float, int, float | None]:
-        """(współczynnik, liczba dni, typowy stosunek wykonanie/prognoza) dla prognozy na h dni do przodu. Brak danych dla h → h−1.
-        Okno i sposób liczenia wybiera samostrojenie (pv_tuning)."""
+    def pv_horizon_factor(self, h: int, today: date | None = None, kwh: float | None = None) -> tuple[float, int, float | None]:
+        """(współczynnik, liczba dni, typowy stosunek wykonanie/prognoza) dla prognozy na h dni do przodu. Sposób korekty wybiera próba
+        wstecz (pvcorr); `kwh` = surowa prognoza tego dnia, potrzebna, gdy korekta zależy od jej wysokości."""
         today = today or dt_util.now().date()
         h = max(0, min(PV_HORIZONS - 1, int(h)))
-        prior = self._pv_pooled_prior(today)
-        for hh in range(h, -1, -1):
-            tun = self.pv_tuning(hh, today)
-            pairs = [(f_, a_) for age, f_, a_ in self._pv_pairs_dated(hh, today) if age <= tun["window"]]
-            r = self._pv_factor_from(pairs, tun["mode"], prior)
-            if r is None and tun["window"] != 30:
-                pairs = self._pv_pairs(hh, today)
-                r = self._pv_factor_from(pairs, "median", prior)
-            if r is not None:
-                if h > 0 and self.pv_correction_helps(hh, today, tun["window"], tun["mode"]) is False:
-                    return 1.0, len(pairs), round(r[1], 3)     # korekta tego horyzontu w teście „na przód” nie poprawia błędu
-                return round(r[0], 3), len(pairs), round(r[1], 3)
-        return 1.0, 0, None
+        pairs, bt = self._pv_choice(h, today)
+        rows = pairs[h] or next((pairs[hh] for hh in range(h - 1, -1, -1) if pairs[hh]), [])
+        k = pvcorr.day_factor(pairs, h, kwh, bt["kind"])
+        if k is None or not rows:
+            return 1.0, len(rows), None
+        return round(k, 3), len(rows), round(_median([a / f_ for _i, f_, a in rows if f_ > 0]) or 0.0, 3)
 
     def pv_shape(self, today: date | None = None) -> tuple[list[float], int]:
         """Mnożniki kształtu godzinowego (średnio 1,0): stały wzorzec błędu prognozy (zacienienie, kąt paneli)."""
@@ -687,14 +612,13 @@ class Insights:
         (przeskalowany tak, by suma dnia zgadzała się ze współczynnikiem) × korekta „na żywo” dla dzisiejszych godzin."""
         now = now or dt_util.now()
         today = dt_util.as_local(now).date()
-        fac, n, _med = self.pv_horizon_factor(offset, today)
         shape, shape_days = self.pv_shape(today)
         shade = self._hook("shade_src", today + timedelta(days=offset))       # mapa cieni: tylko gdy użytkownik ją włączył
         if shade:
             shape = [b if f is None else f for f, b in zip(shade, shape)]
         vals = [(_f(v) or 0.0) if isinstance(raw, list) and h < len(raw) else 0.0 for h, v in enumerate(raw or [None] * 24)]
         vals = (vals + [0.0] * 24)[:24]
-        fac, level_adj = self._pv_level_adjust(offset, today, fac, n, sum(vals))
+        fac, n, _med = self.pv_horizon_factor(offset, today, sum(vals))
         base = [fac * shape[h] for h in range(24)]
         tot = sum(vals)
         wshape = sum(v * shape[h] for h, v in enumerate(vals))
@@ -712,7 +636,7 @@ class Insights:
             for h, kwh in (self._hook("radar_src") or {}).items():               # radar chmur: tylko gdy użytkownik go włączył
                 if h >= loc.hour and vals[h] > 0.05:
                     mult[h] = min(3.0, max(0.0, kwh / vals[h]))
-        return {"mult": mult, "factor": fac, "days": n, "shape_days": shape_days, "live": round(live, 3), "level": level_adj, "snow": round(snow, 2)}
+        return {"mult": mult, "factor": fac, "days": n, "shape_days": shape_days, "live": round(live, 3), "snow": round(snow, 2)}
 
     def _hook(self, name: str, *args) -> Any:
         fn = getattr(self, name, None)
@@ -744,35 +668,6 @@ class Insights:
         if r > 0.35:
             return 0.0
         return 1.0 if r <= 0.15 else (0.35 - r) / 0.2
-
-    def _pv_level_adjust(self, offset: int, today: date, fac: float, n: int, day_kwh: float) -> tuple[float, float]:
-        """Współczynnik zależny od poziomu prognozy: prognoza myli się inaczej w dni słabe (chmury, śnieg) i mocne (pełne słońce).
-        Bierzemy stosunek wykonanie/prognoza z dni o PODOBNYM poziomie prognozy (ta sama połowa względem mediany) i mieszamy go
-        z ogólnym współczynnikiem w połowie; tylko gdy różnica ≥ 8% i obie połowy mają ≥ 5 dni. Zwraca (współczynnik, korekta ×)."""
-        if day_kwh <= 0:
-            return fac, 1.0
-        pairs = [(f_, a_) for f_, a_ in self._pv_pairs(offset, today) if f_ > 0]
-        if len(pairs) < 10:
-            return fac, 1.0
-        med_f = _median([f_ for f_, _ in pairs])
-        low = day_kwh <= med_f
-        side = [a / f_ for f_, a in pairs if (f_ <= med_f) == low]
-        other = [a / f_ for f_, a in pairs if (f_ <= med_f) != low]
-        if len(side) < 5 or len(other) < 5:
-            return fac, 1.0
-        r_all = _median([a / f_ for f_, a in pairs])
-        r_side = _median(side)
-        if not r_all or r_all <= 0 or abs(r_side / r_all - 1.0) < 0.08:
-            return fac, 1.0
-        r_low = _median([a / f_ for f_, a in pairs if f_ <= med_f])
-        r_high = _median([a / f_ for f_, a in pairs if f_ > med_f])
-        e_all = sum(abs(f_ * r_all - a) for f_, a in pairs)
-        e_lvl = sum(abs(f_ * (r_low if f_ <= med_f else r_high) - a) for f_, a in pairs)
-        if e_lvl > 0.9 * e_all:
-            return fac, 1.0           # poziomy nie tłumaczą błędu (mniej niż 10% poprawy) — zostaje jeden współczynnik
-        base = fac if fac != 1.0 else r_all       # korekta horyzontu wyłączona testem „na przód”: poziom daje własną
-        new = min(PV_MODEL_HI, max(PV_MODEL_LO, base * (1.0 + 0.5 * (r_side / r_all - 1.0))))
-        return new, round(new / fac, 3) if fac else 1.0
 
     def _pv_live(self, loc: datetime, vals: list[float], base: list[float]) -> tuple[float, list[float]]:
         d = loc.date().isoformat()
@@ -837,7 +732,7 @@ class Insights:
             fac, n, med = self.pv_horizon_factor(h, today)
             out.append({"h": h, "n": len(raw), "mape": _mape(raw, 0.5), "wape": _wape(raw), "wape_adj": _wape(adj), "bias": _bias(raw),
                         "n_adj": len(adj), "mape_adj": _mape(adj, 0.5), "factor": fac, "ratio": med,
-                        "tune": {k: v for k, v in self.pv_tuning(h, today).items()},
+                        "test": self._pv_choice(h, today)[1],
                         "spread": self.pv_spread(h, today)})
         return out
 
@@ -920,8 +815,8 @@ class Insights:
         corr = self.pv_correction(today)
         return {
             "days": rows,
-            "pv": {"mape": _mape(pv_pairs, 0.5), "bias": _bias(pv_pairs), "n": len(pv_pairs)},
-            "load": {"mape": _mape(load_pairs, 0.5), "bias": _bias(load_pairs), "n": len(load_pairs)},
+            "pv": {"mape": _mape(pv_pairs, 0.5), "wape": _wape(pv_pairs), "adj": self._pv_choice(0, today)[1].get("adj"), "bias": _bias(pv_pairs), "n": len(pv_pairs)},
+            "load": {"mape": _mape(load_pairs, 0.5), "wape": _wape(load_pairs), "bias": _bias(load_pairs), "n": len(load_pairs)},
             "soc": {"mae": round(sum(soc_err) / len(soc_err), 1) if soc_err else None, "n": len(soc_err)},
             "pv_correction": corr,
             "pv_by_horizon": self.pv_horizon_stats(today),

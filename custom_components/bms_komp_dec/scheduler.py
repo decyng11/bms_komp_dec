@@ -97,6 +97,7 @@ class ScheduleOptimizer:
         self._buy_cache: tuple[tuple, dict] | None = None
         self._rce_cache: tuple[tuple, dict] | None = None
         self.pv_fc = PvForecast(hass)                      # Solcast albo Forecast.Solar — jedno źródło dla planu i karty
+        self.pv_fc.week.made = self._pv_made
 
     # ---------------------------------------------------------------- I/O
     async def async_load(self) -> None:
@@ -190,6 +191,11 @@ class ScheduleOptimizer:
                 return list(fb["hourly"])
         return got
 
+    def _pv_made(self) -> dict[str, float]:
+        """Produkcja PV z ostatnich dni (kWh na dobę), bez dób, w których falownik ucinał panele."""
+        ins = self._insights()
+        return ins.pv_made(dt_util.now().date()) if ins is not None and hasattr(ins, "pv_made") else {}
+
     def pv_card_payload_raw(self) -> dict[str, Any]:
         """Prognoza PV bez korekty (do zapisu „prognoza vs wykonanie” i do oceny, czy korekta pomaga) — zawsze tylko ze źródeł prognozy."""
         return self.pv_fc.card_payload(self.config.get(CONF_PV_FORECAST_TODAY, DEFAULT_PV_FORECAST_TODAY),
@@ -239,9 +245,12 @@ class ScheduleOptimizer:
         for i, row in enumerate(daily):
             raw_kwh = row.get("kwh")
             row["raw"] = raw_kwh
+            if row.get("wx"):                               # z nasłonecznienia i własnej produkcji: korekta byłaby liczona drugi raz
+                row["range"] = "szac."
+                continue
             if raw_kwh is None or not on or ins is None or not hasattr(ins, "pv_horizon_factor") or i in fb_offs:
                 continue
-            fac, n, _med = ins.pv_horizon_factor(i)
+            fac, n, _med = ins.pv_horizon_factor(i, None, raw_kwh)
             adj = raw_kwh * fac
             adj_h = out.get("pv_hourly_today_adj") if i == 0 else None
             if adj_h and i == 0 and out.get("pv_hourly_today"):

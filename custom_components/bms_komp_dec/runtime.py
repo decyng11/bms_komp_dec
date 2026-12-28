@@ -2406,12 +2406,12 @@ class BmsRuntime:
                   if e.get("kind") == "command" and str(e.get("ts", "")).startswith(day)]
         return dict(res, date=day, days=days, events=events[-40:])
 
-    def energy_dash(self, start: Any = None, end: Any = None) -> dict[str, Any]:
+    def energy_dash(self, start: Any = None, end: Any = None, series: bool = False) -> dict[str, Any]:
         """Ekran „Energia” w karcie: złotówki i prognoza PV dla zakresu dni (kWh karta czyta ze statystyk)."""
         today = dt_util.now().date()
         a, b = energydash.parse_range(start, end, today)
         res = energydash.build(self.ledger.days, self.insights._buckets, self.insights.fc, today, a, b,  # noqa: SLF001
-                               lambda offset: self.optimizer._read_pv_hourly(offset))  # noqa: SLF001
+                               lambda offset: self.optimizer._read_pv_hourly(offset), series)  # noqa: SLF001
         return dict(res, start=a.isoformat(), end=b.isoformat())
 
     def soc_history(self, days: int = 7) -> list[dict[str, Any]]:
@@ -4343,8 +4343,8 @@ class BmsRuntime:
         if not hasattr(opt, "pv_card_payload_raw"):
             return
         try:
-            raw = [r.get("kwh") for r in (opt.pv_card_payload_raw().get("pv_daily") or [])]
-            adj = [r.get("kwh") for r in (opt.pv_card_payload().get("pv_daily") or [])]
+            raw = [None if r.get("wx") else r.get("kwh") for r in (opt.pv_card_payload_raw().get("pv_daily") or [])]
+            adj = [None if r.get("wx") else r.get("kwh") for r in (opt.pv_card_payload().get("pv_daily") or [])]
         except Exception as err:  # noqa: BLE001
             _LOGGER.debug("EMS: zapis prognoz PV na 7 dni: %s", err)
             return

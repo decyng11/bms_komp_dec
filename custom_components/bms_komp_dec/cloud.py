@@ -5,7 +5,7 @@ Zasady:
 - plan i zapis do falownika zostają tutaj; chmura tylko przekazuje kliknięcia zalogowanego właściciela,
 - brak chmury niczego nie zatrzymuje, a brakująca historia dosyła się z lokalnej bazy po powrocie łączności,
 - na zewnątrz wychodzą wyłącznie encje EMS i falownika; zamki, alarmy, obecność i kamery nigdy,
-- wersję programu przyjmujemy tylko z podpisem klucza zapamiętanego przy pierwszym połączeniu."""
+- nową wersję programu instaluje dopiero kliknięcie i hasło; o tym, co jest wydaniem, decyduje administrator chmury."""
 from __future__ import annotations
 
 import asyncio
@@ -46,6 +46,7 @@ BACKFILL_DAYS = 800
 CHUNK = 4000
 MAX_TRACK = 120
 ENTITY = re.compile(r"[a-z_]+\.[a-z0-9_]+")
+FIND = re.compile(r"(?<![a-z0-9_.])[a-z_]+\.[a-z0-9_]+(?![a-z0-9_])")
 CONTROL = {"number": {"set_value"}, "select": {"select_option"}, "switch": {"turn_on", "turn_off", "toggle"}, "time": {"set_value"},
            "button": {"press"}}
 # czego nigdy nie pokazujemy ani nie ruszamy przez chmurę, nawet gdy ktoś wskaże to w ustawieniach EMS
@@ -55,6 +56,7 @@ ROLES = ("soc", "pv_power", "load_power", "grid_power", "battery_power", "batter
          "pv2_voltage", "pv2_current", "grid_voltage_l1", "grid_voltage_l2", "grid_voltage_l3", "energy_pv_today", "energy_load_today",
          "energy_grid_import_today", "energy_grid_export_today", "energy_batt_charge_today", "energy_batt_discharge_today")
 MORE_ROLES = {"soh": re.compile(r"_battery(_1)?_soh$"), "cell_max": re.compile(r"_max_cell_voltage$"), "cell_min": re.compile(r"_min_cell_voltage$")}
+CLOUD_URL = "https://decspec.eu"          # serwer właściciela systemu; inny można wpisać w panelu
 LOCAL_ONLY = {"cloud_pair", "cloud_unpair", "cloud_update"}     # łączenie tylko z domu; instalacja wersji z chmury idzie ścieżką z hasłem
 WS_KINDS = {"history/history_during_period", "recorder/statistics_during_period", "energy/get_prefs", "energy/info", "energy/solar_forecast",
             "frontend/get_user_data", "frontend/set_user_data", "config/entity_registry/get"}
@@ -72,7 +74,7 @@ def check_url(url: str) -> str:
     except ValueError:
         host = ""
     if u.scheme not in ("http", "https") or not host or u.username or u.query or u.fragment or u.path:
-        raise ValueError("Adres chmury ma wyglądać tak: https://ems.twojadomena.pl")
+        raise ValueError("Adres chmury ma wyglądać tak: https://decspec.eu")
     if u.scheme == "http":
         try:
             local = ipaddress.ip_address(host).is_private
@@ -115,6 +117,27 @@ def walk_ids(value: Any, out: set[str], depth: int = 0) -> None:
     elif isinstance(value, (list, tuple, set)):
         for v in value:
             walk_ids(v, out, depth + 1)
+
+
+def every_id(value: Any) -> set[str]:
+    """Wszystko, co mogłoby być encją, w dowolnym miejscu polecenia: także duże litery, spacje, listy po przecinku, klucze i JSON w tekście.
+
+    Home Assistant sam zamienia „ Lock.Front ” na lock.front, więc granica zaufania musi patrzeć tak samo."""
+    out, todo, seen = set(), [value], 0
+    while todo:
+        v = todo.pop()
+        seen += 1
+        if seen > 3_000_000:
+            raise Refused("Za dużo danych")
+        if isinstance(v, str):
+            if "." in v:
+                out.update(m[0] for m in FIND.finditer(v.lower()))
+        elif isinstance(v, dict):
+            todo.extend(v.keys())
+            todo.extend(v.values())
+        elif isinstance(v, (list, tuple, set, frozenset)):
+            todo.extend(v)
+    return out
 
 
 class Refused(Exception):
@@ -202,7 +225,7 @@ class CloudLink:
     async def pair(self, url: str, name: str, user_id: str | None) -> dict[str, Any]:
         if self.cfg.get("owner"):
             raise ValueError("Ta instalacja jest już połączona. Najpierw ją odłącz.")
-        url = check_url(url)
+        url = check_url(url or CLOUD_URL)
         try:
             async with async_get_clientsession(self.hass).post(f"{url}/agent/pair", json={"kind": "pi" if self.pi else "ha", "name": str(name or "")[:40], "version": VERSION},
                                                                timeout=aiohttp.ClientTimeout(total=20), allow_redirects=False) as r:
@@ -261,7 +284,7 @@ class CloudLink:
     async def _connect(self) -> bool:
         """Jedno połączenie. True = instalacja została odłączona i nie łączymy się ponownie."""
         url = self.cfg["url"].replace("http", "ws", 1) + "/agent"
-        async with async_get_clientsession(self.hass).ws_connect(url, headers=self._headers(), heartbeat=30, max_msg_size=2 * 1024 * 1024, compress=15,
+        async with async_get_clientsession(self.hass).ws_connect(url, headers=self._headers(), heartbeat=30, max_msg_size=8 * 1024 * 1024, compress=15,
                                                                  timeout=aiohttp.ClientWSTimeout(ws_close=10)) as ws:
             self._ws, self._watch, self._changed = ws, False, {}
             tasks: list[asyncio.Task] = []
@@ -277,8 +300,6 @@ class CloudLink:
                         self.online, self.error, self.code = True, "", None
                         self.cfg.update(owner=str(m.get("owner") or "")[:80], name=str(m.get("name") or "")[:40])
                         self.cfg.setdefault("since", int(time.time()))
-                        if m.get("key") and not self.cfg.get("key"):
-                            self.cfg["key"] = str(m["key"])[:2000]       # zapamiętany raz; późniejsza zmiana po stronie serwera jest ignorowana
                         await self._save()
                         self._watch = bool(m.get("watch"))
                         for x in tasks:
@@ -303,9 +324,6 @@ class CloudLink:
                     elif t == "track":
                         await self._track(m.get("ids") or [])
                     elif t == "release":
-                        if m.get("key") and not self.cfg.get("key"):
-                            self.cfg["key"] = str(m["key"])[:2000]
-                            await self._save()
                         await self._offer(m.get("release"))
                     elif t == "bye":
                         await self._removed()
@@ -652,6 +670,7 @@ class CloudLink:
             raise Refused("To można zrobić tylko w domu, w lokalnym panelu EMS")
         if path == "ws":
             self._check_ws(body)
+            await self._check_backup(body)
         if self.pi:
             return await self._pi(method, path, body)
         if path == "ws":
@@ -666,6 +685,30 @@ class CloudLink:
             await self.hass.services.async_call("homeassistant", "restart", {}, blocking=False)
             return 200, {"ok": True}
         raise Refused("W Home Assistant ustawisz to w jego ustawieniach")
+
+    def _only_ours(self, data: Any, why: str) -> None:
+        """Żadna encja spoza EMS nie może wejść do ustawień przez chmurę: potem dałoby się nią sterować."""
+        from homeassistant.helpers import entity_registry as er
+        seen, reg = self.visible(), er.async_get(self.hass).entities
+        if any(i not in seen and (self.hass.states.get(i) is not None or i in reg) for i in every_id(data)):
+            raise Refused(why)
+
+    async def _check_backup(self, m: dict[str, Any]) -> None:
+        """Kopia przychodzi spakowana, więc zaglądamy do środka przed przywróceniem."""
+        data = m.get("service_data") or {}
+        if self.pi or m.get("type") != "call_service" or m.get("domain") != DOMAIN or m.get("service") != "backup_restore":
+            return
+        from .backup import unpack
+
+        def read() -> dict[str, Any]:
+            try:
+                return unpack(base64.b64decode(str(data.get("data") or ""), validate=True))["parts"]
+            except (ValueError, TypeError, RecursionError) as err:
+                raise ValueError("To nie jest kopia EMS albo plik jest uszkodzony") from err
+        parts = await self.hass.async_add_executor_job(read)
+        # historia i dzienniki niczego nie włączają; konfiguracji i urządzeń przez chmurę nie przywracamy wcale
+        self._only_ours({k: v for k, v in parts.items() if k in (data.get("parts") or []) and k == "settings"},
+                        "W kopii są urządzenia spoza EMS. Taką kopię przywrócisz tylko w domu.")
 
     def _check_ws(self, m: Any) -> None:
         """Granica zaufania: nawet przejęty serwer nie ruszy niczego poza EMS i falownikiem."""
@@ -695,10 +738,7 @@ class CloudLink:
                         raise Refused("Nowe urządzenia z Home Assistanta dodasz tylko w domu")
                     if service == "backup_restore" and parts & {"config", "devices"}:
                         raise Refused("Konfigurację integracji i listę urządzeń przywrócisz tylko w domu")
-                    ids: set[str] = set()
-                    walk_ids(data, ids)
-                    if any(i not in self.visible() and self.hass.states.get(i) is not None for i in ids):
-                        raise Refused("Nowe urządzenia z Home Assistanta dodasz tylko w domu")
+                    self._only_ours(data, "Nowe urządzenia z Home Assistanta dodasz tylko w domu")
                 return
             if domain == "weather" and service in ("get_forecasts", "get_forecast"):
                 pass
@@ -800,13 +840,11 @@ class CloudLink:
 
     def source(self) -> dict[str, Any]:
         """Skąd wersja bez Home Assistanta pobiera wydanie."""
-        return {"url": f"{self.cfg['url']}/agent/wydanie/ems.json", "key": self.cfg.get("key", ""), "headers": self._headers()} if self.cfg.get("owner") else {}
+        return {"url": f"{self.cfg['url']}/agent/wydanie/ems.json", "headers": self._headers()} if self.cfg.get("owner") else {}
 
     async def install(self) -> dict[str, Any]:
         if not self.release or not self.newer(self.release):
             raise ValueError("Masz już najnowszą wersję")
-        if not self.cfg.get("key"):
-            raise ValueError("Nie znam klucza wydań. Połącz instalację z chmurą ponownie.")
         if self.pi:
             status, body = await self._pi("POST", "release", {"install": True, "cloud": True})
             if status != 200:
@@ -822,7 +860,7 @@ class CloudLink:
                 blob += part
                 if len(blob) > selfupdate.MAX_ZIP:
                     raise ValueError("Paczka jest za duża")
-        await selfupdate.stage(self.hass, dict(self.release), bytes(blob), self.cfg["key"])
+        await selfupdate.stage(self.hass, dict(self.release), bytes(blob))
         rt = self.rt
         if rt is not None:
             rt.log.add("system", f"Nowa wersja {self.release['version']} sprawdzona i gotowa. Home Assistant uruchamia się ponownie.", "ok")

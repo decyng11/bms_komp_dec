@@ -1,5 +1,5 @@
 /**
- * EMS DecSpec EMS — moduł Diagnostyki
+ * DecSpec EMS — moduł Diagnostyki
  * Ładowany na żądanie przez bms-panel.js (kontrakt modułu: 1). Nie dodawaj tego pliku do zasobów dashboardu ręcznie.
  */
 (function () {
@@ -1947,6 +1947,6 @@
 
   };
   install.contract = 1;
-  install.version = '0.9.6.18';
+  install.version = '0.9.6.19';
   window.__bmsDiagInstall = install;
 })();

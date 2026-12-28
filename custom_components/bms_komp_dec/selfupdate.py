@@ -1,11 +1,11 @@
 """Nowa wersja integracji z chmury, dla Home Assistanta.
 
-Paczka musi mieć podpis Ed25519 kluczem zapamiętanym przy łączeniu z chmurą. Najpierw sprawdzamy ją i rozpakowujemy obok, a podmiana folderu
-następuje dopiero przy zamykaniu Home Assistanta: do restartu działa spójna stara wersja, a po nim spójna nowa. Poprzednia zostaje w folderze
+O tym, co jest wydaniem, decyduje chmura (administrator podaje hasło przy wgrywaniu). Tutaj sprawdzamy, czy paczka dotarła cała i jest nowszą
+wersją tej integracji, i rozpakowujemy ją obok. Podmiana folderu następuje dopiero przy zamykaniu Home Assistanta: do restartu działa spójna
+stara wersja, a po nim spójna nowa. Poprzednia zostaje w folderze
 `bms_komp_dec_poprzednia` obok konfiguracji."""
 from __future__ import annotations
 
-import base64
 import hashlib
 import io
 import json
@@ -31,25 +31,11 @@ def ver(text: Any) -> tuple[int, ...]:
     return tuple(int(x) for x in re.findall(r"\d+", str(text or "0"))[:5])
 
 
-def signed_part(manifest: dict[str, Any]) -> bytes:
-    return json.dumps({k: v for k, v in manifest.items() if k != "sig"}, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
-
-
-def verify(manifest: dict[str, Any], blob: bytes, pem: str) -> None:
-    from cryptography.exceptions import InvalidSignature
-    from cryptography.hazmat.primitives import serialization
-    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
-    try:
-        key = serialization.load_pem_public_key(pem.encode())
-        if not isinstance(key, Ed25519PublicKey):
-            raise ValueError("zły rodzaj klucza")
-        key.verify(base64.b64decode(str(manifest.get("sig") or "")), signed_part(manifest))
-    except (InvalidSignature, ValueError) as err:
-        raise ValueError("Zły podpis aktualizacji, nie instaluję") from err
+def verify(manifest: dict[str, Any], blob: bytes) -> None:
     if manifest.get("kind") != "ha":
         raise ValueError("To nie jest paczka dla Home Assistanta")
     if hashlib.sha256(blob).hexdigest() != manifest.get("sha256"):
-        raise ValueError("Pobrana paczka różni się od podpisanej")
+        raise ValueError("Paczka pobrała się z błędem, spróbuj ponownie")
     if ver(manifest.get("version")) <= ver(VERSION):
         raise ValueError("Ta wersja nie jest nowsza")
 
@@ -97,12 +83,12 @@ def swap(new: Path, here: Path, old: Path) -> None:
         raise
 
 
-async def stage(hass: HomeAssistant, manifest: dict[str, Any], blob: bytes, pem: str) -> None:
+async def stage(hass: HomeAssistant, manifest: dict[str, Any], blob: bytes) -> None:
     base = Path(hass.config.path())
     new, old = base / "bms_komp_dec_nowa", base / "bms_komp_dec_poprzednia"
 
     def prepare() -> None:
-        verify(manifest, blob, pem)
+        verify(manifest, blob)
         if HERE.is_symlink() or not os.access(HERE.parent, os.W_OK):
             raise ValueError("Nie mogę zapisać do folderu custom_components")
         unpack(manifest, blob, new)

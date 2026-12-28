@@ -1,5 +1,5 @@
-"""Łącznik z chmurą: co wolno serwerowi, czego nie widać z zewnątrz, adres, klucz wydań; bezpieczna podmiana wersji (selfupdate)."""
-import asyncio, base64, hashlib, io, json, pathlib, sys, tempfile, types, zipfile
+"""Łącznik z chmurą: co wolno serwerowi, czego nie widać z zewnątrz, adres; bezpieczna podmiana wersji (selfupdate)."""
+import asyncio, hashlib, io, json, pathlib, sys, tempfile, types, zipfile
 import common
 from common import build, check
 
@@ -58,6 +58,24 @@ async def run():
     check("reszta odmówiona", all(refused(l, m) for m in no), [m for m in no if not refused(l, m)])
     m = svc(C.DOMAIN, "batteries", {"op": "live"}); check("baterie BMS przez chmurę: odczyt i kabel tak, urządzenia Home Assistanta nie", not refused(l, m) and m["service_data"]["cloud"] is True
           and not refused(l, svc(C.DOMAIN, "batteries", {"op": "scan", "src": "cable"})) and "tylko w domu" in refused(l, svc(C.DOMAIN, "batteries", {"op": "scan", "src": "ha"})) and refused(l, svc(C.DOMAIN, "batteries", {"op": "probe", "src": "ha", "device_id": "d2"})))
+    D = lambda x: svc(C.DOMAIN, "devices_set", {"devices": [{"id": "x", "switch_eid": x}]})
+    sly = [D(x) for x in (" switch.brama", "Switch.Brama", "switch.bojler,switch.brama", "switch.brama" + " " * 30000, "\tswitch.brama\n", {"switch.brama": 1}, '{"a":"switch.brama"}', [[[[[[[[[[["switch.brama"]]]]]]]]]]])] + [
+           svc(C.DOMAIN, "settings_import", {"data": json.dumps({"x": "switch.brama"}), "apply": True}), svc(C.DOMAIN, "fleet_set", {"cfg": {"ups_eid": "SWITCH.BRAMA"}})]
+    check("obca encja ukryta w poleceniu też odmówiona", all(refused(l, m) for m in sly), [i for i, m in enumerate(sly) if not refused(l, m)])
+    import base64
+    from custom_components.bms_komp_dec import backup as BK
+    hass.async_add_executor_job = getattr(hass, "async_add_executor_job", None) or (lambda f, *a: asyncio.sleep(0, f(*a)))
+    async def restore(parts, want=("settings",)):
+        m = svc(C.DOMAIN, "backup_restore", {"parts": list(want), "data": base64.b64encode(BK.pack(parts, "x")).decode()})
+        l._check_ws(m)
+        try: await l._check_backup(m); return ""
+        except (C.Refused, ValueError) as e: return str(e)
+    evil = await restore({"settings": {"state": {"fleet": {"inverters": [{"relay": "switch.brama"}]}}}})
+    fine = await restore({"settings": {"state": {"fleet": {"inverters": [{"relay": "switch.bojler"}]}}}, "energy": {}})
+    broken = svc(C.DOMAIN, "backup_restore", {"parts": ["settings"], "data": "zzz"})
+    try: await l._check_backup(broken); b2 = ""
+    except ValueError as e: b2 = str(e)
+    check("kopia z obcym urządzeniem nie przejdzie przez chmurę, własna tak", "spoza EMS" in evil and fine == "" and "uszkodzony" in b2, (evil, fine, b2))
     snap = l._snapshot(); check("zrzut stanów bez zamków, osób i telefonów", not any(x in json.dumps(snap, default=str) for x in ("lock.drzwi", "person.jan", "telefon_jana", "alarm_control_panel")), list(snap["states"]))
     try: await l._local("POST", "update", {}); bad = False
     except C.Refused: bad = True
@@ -81,6 +99,7 @@ async def run():
     def fails(u):
         try: C.check_url(u); return False
         except ValueError: return True
+    check("domyślny serwer", C.CLOUD_URL == C.check_url(C.CLOUD_URL) == "https://decspec.eu")
     check("adres chmury: http w internecie, ścieżka, hasło w adresie i śmieci odrzucone", all(fails(u) for u in ("http://ems.dom.pl", "https://a.pl/x", "https://u:p@a.pl", "ftp://a.pl", "", "javascript:x", "https://a.pl?x=1")))
 
     # wydania: przypomnienie raz, zły rodzaj ignorowany, klucz zapamiętany
@@ -107,21 +126,17 @@ async def run():
     check("same punkty 5-minutowe, tylko nowsze niż ostatni znany", all(r[1] % 300 == 0 for r in rows))
 
     # ------------------------------------------------------------ selfupdate
-    from cryptography.hazmat.primitives import serialization as ser
-    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-    k, k2 = Ed25519PrivateKey.generate(), Ed25519PrivateKey.generate(); pem = k.public_key().public_bytes(ser.Encoding.PEM, ser.PublicFormat.SubjectPublicKeyInfo).decode()
-    def pack(files, key=k, **over):
+    def pack(files, **over):
         b = io.BytesIO()
         with zipfile.ZipFile(b, "w") as z:
             for n, t in files.items(): z.writestr(n, t)
-        blob = b.getvalue(); m = {"kind": "ha", "version": "99.0.0", "build": 2, "file": "a.zip", "sha256": hashlib.sha256(blob).hexdigest(), **over}
-        m["sig"] = base64.b64encode(key.sign(U.signed_part(m))).decode(); return m, blob
+        blob = b.getvalue(); return {"kind": "ha", "version": "99.0.0", "build": 2, "file": "a.zip", "sha256": hashlib.sha256(blob).hexdigest(), **over}, blob
     files = {"bms_komp_dec/manifest.json": json.dumps({"domain": "bms_komp_dec", "version": "99.0.0"}), "bms_komp_dec/__init__.py": "X = 1\n", "bms_komp_dec/frontend/bms-panel.js": "1"}
-    def bad_verify(m, b, p=pem):
-        try: U.verify(m, b, p); return False
+    def bad_verify(m, b):
+        try: U.verify(m, b); return False
         except ValueError: return True
-    m, b = pack(files); U.verify(m, b, pem)
-    check("zły klucz, zmieniony opis, zmieniona paczka, inny rodzaj i starsza wersja odrzucone", bad_verify(*pack(files, k2)) and bad_verify({**m, "version": "99.0.1"}, b) and bad_verify(m, b + b"x") and bad_verify(*pack(files, kind="pi")) and bad_verify(*pack(files, version="0.0.1")) and bad_verify({**m, "sig": ""}, b))
+    m, b = pack(files); U.verify(m, b)
+    check("uszkodzona paczka, inny rodzaj i starsza wersja odrzucone", bad_verify(m, b + b"x") and bad_verify(*pack(files, kind="pi")) and bad_verify(*pack(files, version="0.0.1")))
     with tempfile.TemporaryDirectory() as d:
         d = pathlib.Path(d); here, new, old = d / "cc" / "bms_komp_dec", d / "nowa", d / "stara"; here.mkdir(parents=True); (here / "manifest.json").write_text('{"version":"1"}'); (here / "x.py").write_text("")
         def bad_unpack(f, **o):

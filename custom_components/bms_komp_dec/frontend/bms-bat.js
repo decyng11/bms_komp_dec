@@ -1,5 +1,5 @@
 /**
- * EMS DecSpec EMS — moduł „Baterie BMS”: zakładka z bateriami (ogniwa, temperatury, stan), dodawanie i wykresy w zakładce Wykresy.
+ * DecSpec EMS — moduł „Baterie BMS”: zakładka z bateriami (ogniwa, temperatury, stan), dodawanie i wykresy w zakładce Wykresy.
  * Ładowany na żądanie przez bms-panel.js (kontrakt modułu: 1). Nie dodawaj tego pliku do zasobów dashboardu ręcznie.
  * Dane liczy integracja (usługa bms_komp_dec.batteries). Panel niczego do baterii nie wysyła.
  */
@@ -125,7 +125,7 @@
           if (!this._btVisible()) { this._btT = null; return; }
           const run = this._btRun = (this._btRun || 0) + 1;
           try { const d = await this._btCall('live'); if (run !== this._btRun) return; s.live = d; s.err = ''; s.at = Date.now(); } catch (e) { if (run !== this._btRun) return; s.err = errText(e); }
-          if (s.view === 'list' && !s.edit) this._safe(() => this._btRender());
+          if (s.view === 'list' && !s.edit && !this._typing(this._el('batRoot'))) this._safe(() => this._btRender());
           const wait = s.live && s.live.bats && s.live.bats.length ? Math.max(3, Math.min(10, (s.live.opts || {}).poll || 3)) : 10;
           if (this._btVisible()) this._btT = setTimeout(go, wait * 1000);
         };
@@ -370,6 +370,6 @@
     BmsPanel._btTest = { flow, hours, scale, lineSvg, barSvg };
   };
   install.contract = 1;
-  install.version = '0.9.6.18';
+  install.version = '0.9.6.19';
   window.__bmsBatInstall = install;
 })();

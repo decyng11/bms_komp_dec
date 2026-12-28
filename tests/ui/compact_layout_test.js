@@ -37,8 +37,8 @@ const { chromium } = require('playwright'); const fs = require('fs'); const path
   ok('ikona (animowane SVG) i temperatura w jednym wierszu', r.rowOk);
   ok('ostrzeżenie o blokadzie ukryte, gdy brak blokady, widoczne po włączeniu', r.hidden0 === 'none' && r.shown === 'block', [r.hidden0, r.shown]);
   ok('ostrzeżenie poza rzędem chipów', !r.warnInRow);
-  ok('chipy w jednym przewijanym rzędzie', r.nowrap === 'nowrap' && r.ovx === 'auto', r);
-  ok('bez włączonych funkcji widać tylko informację', JSON.stringify(r.none0) === '["badge-none"]', r.none0);
+  ok('chipy zawijają się na telefonie, nic nie jest ucięte', r.nowrap === 'wrap' && r.ovx === 'visible', r);
+  ok('bez włączonych funkcji nic nie widać', r.none0.length === 0, r.none0);
   ok('widoczne tylko włączone funkcje (bez wyłączonych)', JSON.stringify(r.vis.sort()) === '["badge-laduj-1","badge-sprzedaz-2"]', r.vis);
   ok('zaplanowana funkcja pokazuje okno godzin i jest „soon”, o ile teraz poza oknem', /Ładowanie \(1\) 05:00–06:00/.test(r.l1txt) && r.l1soon === (r.hrs < 5 || r.hrs >= 6), [r.l1txt, r.l1soon, r.hrs]);
   ok('funkcja w trakcie okna (cała doba) jest aktywna teraz, z kropką', /Sprzedaż \(2\) 00:00–23:59/.test(r.s2txt) && !r.s2soon && r.dot !== 'none', [r.s2txt, r.s2soon, r.dot]);

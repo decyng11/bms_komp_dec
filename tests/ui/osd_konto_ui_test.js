@@ -44,8 +44,8 @@ const fake = (e) => e.q(() => {
   const calls = (n) => e.q((n) => window.__osdCalls.filter((c) => c.type === 'bms_komp_dec/' + n), n);
 
   await tab(e, 'settings');
-  ok(await e.q(() => { const x = __el.shadowRoot.getElementById('hubOsd'); return x ? x.style.display : 'brak'; }) === '', 'w Ustawieniach jest „Licznik operatora” dla administratora');
-  await e.q(() => __el.shadowRoot.getElementById('hubOsd').click()); await sleep(2000);
+  ok(await e.q(() => { const x = __el.shadowRoot.getElementById('hubPge'); return x ? x.style.display : 'brak'; }) === '', 'w Ustawieniach jest „Konto PGE i licznik operatora” dla administratora');
+  await e.q(() => __el.shadowRoot.getElementById('hubPge').click()); await sleep(2000);
   let t = await txt();
   ok(/Tauron/.test(t) && /Enea/.test(t) && !/Stoen/.test(t) && /nieoficjaln/i.test(t) && /kopi(i|ach) zapasow/i.test(t), 'formularz z wyborem operatora i uczciwym opisem: ' + t.slice(0, 200));
   ok(await e.q(() => __el.shadowRoot.querySelector('#osdRoot [data-osf="password"]').type) === 'password', 'pole hasła zakryte');
@@ -103,7 +103,7 @@ const fake = (e) => e.q(() => {
   const g = await openCard(b, { admin: false });
   await seed(g, {});
   await tab(g, 'settings');
-  ok(await g.q(() => __el.shadowRoot.getElementById('hubOsd').style.display) === 'none', 'domownik bez praw administratora nie widzi „Licznika operatora”');
+  ok(await g.q(() => __el.shadowRoot.getElementById('hubPge').style.display) === 'none', 'domownik bez praw administratora nie widzi „Licznika operatora”');
   await b.close();
   console.log('OSD-UI fails=' + fails); process.exit(fails ? 1 : 0);
 })();

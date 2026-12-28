@@ -51,7 +51,7 @@ let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m);
   ok(!(await shown('main-active')) && await shown('main-flow') && await shown('main-plan'), 'ukryty kafelek niewidoczny, pozostałe widoczne');
   ok(await e.q(() => JSON.parse(localStorage.getItem('bms_panel_layout')).hidden.join() === 'main-active'), 'ukrycie zapisane');
   // alerty i okno „dlaczego” nie są kafelkami
-  ok(await e.q(() => ['priceBar', 'floorAlert', 'statusBanner', 'whyBox'].every(id => !__el.shadowRoot.getElementById(id).hasAttribute('data-tile') && !__el.shadowRoot.getElementById(id).hasAttribute('data-tile-off'))), 'alerty (cena, próg, status, „dlaczego”) nie są kafelkami i nie da się ich ukryć');
+  ok(await e.q(() => ['priceBar', 'floorAlert', 'statusBanner'].every(id => !__el.shadowRoot.getElementById(id).hasAttribute('data-tile') && !__el.shadowRoot.getElementById(id).hasAttribute('data-tile-off'))), 'alerty (cena, próg, status) nie są kafelkami i nie da się ich ukryć');
   // pogoda
   ok(await e.q(() => __el._layoutToggle('weather')) && !(await shown('weather')), 'pogodę można ukryć');
   await e.q(() => __el._layoutToggle('weather'));

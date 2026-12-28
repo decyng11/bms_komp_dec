@@ -1,5 +1,5 @@
 /**
- * EMS DecSpec EMS — moduł „Energia” w zakładce Wykresy (wykresy jak w panelu Energia Home Assistanta).
+ * DecSpec EMS — moduł „Energia” w zakładce Wykresy (wykresy jak w panelu Energia Home Assistanta).
  * Ładowany na żądanie przez bms-panel.js (kontrakt modułu: 1). Nie dodawaj tego pliku do zasobów dashboardu ręcznie.
  *
  * Dane: ustawienia panelu Energia (energy/get_prefs) i statystyki długoterminowe recordera — te same, z których korzysta
@@ -236,6 +236,27 @@
         }
         return out;
       },
+      // Home Assistant zamyka godzinę dopiero po jej upływie, więc tuż po północy „Dzisiaj” było puste. Godziny bez zapisu
+      // składamy ze statystyk 5-minutowych. Zwraca dodatkowe wiersze [{start, change}] dla każdej serii.
+      async _enFresh(src) {
+        const ids = []; BASE_KEYS.forEach((k) => (src[k] || []).forEach((id) => ids.push(id))); src.devices.forEach((d) => ids.push(d.id));
+        const list = [...new Set(ids)], from = new Date(); from.setMinutes(0, 0, 0); from.setHours(from.getHours() - 1);
+        const ask = async (period) => {
+          const out = {};
+          for (let i = 0; i < list.length; i += 40) Object.assign(out, await this._hass.callWS({ type: 'recorder/statistics_during_period', start_time: from.toISOString(), statistic_ids: list.slice(i, i + 40), period, units: { energy: 'kWh' }, types: ['change'] }) || {});
+          return out;
+        };
+        const hourOf = (row) => Math.floor(new Date(row.start).getTime() / 3600000);
+        try {
+          const [five, hour] = await Promise.all([ask('5minute'), ask('hour')]), out = {};
+          list.forEach((id) => {
+            const done = new Set((hour[id] || []).map(hourOf)), sums = {};
+            (five[id] || []).forEach((row) => { const h = hourOf(row), v = num(row.change); if (!done.has(h) && v !== null) sums[h] = (sums[h] || 0) + v; });
+            out[id] = Object.keys(sums).map((h) => ({ start: h * 3600000, change: sums[h] }));
+          });
+          return out;
+        } catch (e) { return {}; }
+      },
       async _enExtra(r) {
         try {
           const res = await this._hass.callWS({ type: 'call_service', domain: 'bms_komp_dec', service: 'energy_dash_get', service_data: { start: dkey(r.start), end: dkey(r.end) }, return_response: true });
@@ -249,7 +270,8 @@
         try {
           const { src, own } = await this._enPrefs();
           const prev = compare ? shifted(r, -1) : null;
-          const jobs = [this._enStats(src, r, period), this._enExtra(r), prev ? this._enStats(src, prev, period) : null, prev ? this._enExtra(prev) : null];
+          const live = day0(r.start) <= new Date() && day0(r.end) >= day0(new Date());
+          const jobs = [Promise.all([this._enStats(src, r, period), live ? this._enFresh(src) : {}]).then(([a, b]) => { Object.keys(b).forEach((id) => { if (b[id].length) a[id] = (a[id] || []).concat(b[id]); }); return a; }), this._enExtra(r), prev ? this._enStats(src, prev, period) : null, prev ? this._enExtra(prev) : null];
           if (src.forecast.length) jobs.push(this._hass.callWS({ type: 'energy/solar_forecast' }).catch(() => null));
           const [stats, extra, prevStats, prevExtra, haFc] = await Promise.all(jobs);
           if (seq !== s.seq) return;                                 // w międzyczasie wybrano inny okres
@@ -352,7 +374,7 @@
         const anything = BASE_KEYS.some((k) => has[k]) || d.cur.devices.some((x) => x.total > 0);
         let h = '';
         if (d.own) h += '<div class="en-note">Panel Energia w Home Assistant nie jest skonfigurowany — wykresy liczą z liczników EMS.</div>';
-        if (!anything) h += '<div class="en-note">Brak zapisanych statystyk z tego okresu.</div>';
+        if (!anything) { const now = new Date(); h += dkey(d.r.end) >= dkey(now) && now.getHours() < 1 ? '<div class="en-note">Nowy dzień dopiero się zaczął. Pierwsze dane pojawią się po kilku minutach. <button type="button" class="en-b" data-en="preset" data-v="yesterday">Pokaż wczoraj</button></div>' : '<div class="en-note">Brak zapisanych statystyk z tego okresu.</div>'; }
 
         h += card('dist', 'Dystrybucja energii', this._enDistribution(t));
 
@@ -398,8 +420,10 @@
       _enDistribution(t) {
         const home = t.home;
         const node = (x, y, col, icon, lines, name, below) => `<g transform="translate(${x} ${y})"><circle r="40" fill="none" stroke="${col}" stroke-width="2.5"/>
-          <text y="-14" text-anchor="middle" font-size="17">${icon}</text>${lines.map((l, i) => `<text y="${6 + i * 15}" text-anchor="middle" font-size="12" font-weight="600" fill="${l[1] || 'currentColor'}">${l[0]}</text>`).join('')}
+          ${pic(icon, col)}${lines.map((l, i) => `<text y="${6 + i * 15}" text-anchor="middle" font-size="${lines.length > 1 ? 10.5 : 12}" font-weight="600" fill="${l[1] || 'currentColor'}">${l[0]}</text>`).join('')}
           <text y="${below ? 58 : -50}" text-anchor="middle" font-size="12" fill="var(--muted)">${name}</text></g>`;
+        const ICON = { sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4', grid: 'M12 2.5 8 21.5M12 2.5l4 19M5 7.5h14M6.5 12h11M5 7.5v2M19 7.5v2M6.5 12v2M17.5 12v2M10.6 9.5l3.8 5M13.4 9.5l-3.8 5M9.3 16l5.6 5.2M14.7 16l-5.6 5.2', home: 'M3.5 11.5 12 4l8.5 7.5M6 9.8V20h12V9.8M10 20v-5.5h4V20', bat: 'M7 6.5h10a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-13a1 1 0 0 1 1-1zM10 6.5v-3h4v3M12.6 10l-2.4 4h3.6l-2.4 4' };
+        const pic = (k, col) => `<g transform="translate(-10 -33) scale(.84)" fill="none" stroke="${col}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${ICON[k]}"/></g>`;
         const flows = [   // linie kończą się na brzegu kółek, nie pod napisami
           ['M160 101 C160 145 195 162 233 168', t.usedSolar, C.solar], ['M145 101 C145 145 120 163 84 168', t.solarToGrid, C.gridOut], ['M152 102 L152 230', t.solarToBat, C.batIn],
           ['M88 182 L230 182', t.usedGrid, C.gridIn], ['M178 240 C185 205 205 197 233 196', t.usedBat, C.batOut], ['M85 199 C112 200 132 210 137 233', t.gridToBat, C.gridIn], ['M124 242 C118 220 100 210 79 209', t.batToGrid, C.gridOut],
@@ -415,10 +439,10 @@
           off += len; return seg;
         }).join('') : '';
         return `<svg class="en-dist" viewBox="0 0 320 320" role="img" aria-label="Dystrybucja energii: PV ${kwh(t.solar)}, z sieci ${kwh(t.gridIn)}, do sieci ${kwh(t.gridOut)}, dom ${kwh(home)}">${paths}
-          ${node(152, 62, C.solar, '☀️', [[kwh(t.solar)]], 'PV', false)}
-          ${node(48, 186, C.gridIn, '🗼', [['← ' + kwh(t.gridOut), C.gridOut], ['→ ' + kwh(t.gridIn), C.gridIn]], 'Sieć', true)}
-          <g transform="translate(270 182)">${ring || `<circle r="${R}" fill="none" stroke="var(--line)" stroke-width="2.5"/>`}<text y="-14" text-anchor="middle" font-size="17">🏠</text><text y="8" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">${kwh(home)}</text><text y="58" text-anchor="middle" font-size="12" fill="var(--muted)">Dom</text></g>
-          ${node(152, 270, C.batOut, '🔋', [['↓ ' + kwh(t.batIn), C.batIn], ['↑ ' + kwh(t.batOut), C.batOut]], '', true)}
+          ${node(152, 62, C.solar, 'sun', [[kwh(t.solar)]], 'PV', false)}
+          ${node(48, 186, C.gridIn, 'grid', [['← ' + kwh(t.gridOut), C.gridOut], ['→ ' + kwh(t.gridIn), C.gridIn]], 'Sieć', true)}
+          <g transform="translate(270 182)">${ring || `<circle r="${R}" fill="none" stroke="var(--line)" stroke-width="2.5"/>`}${pic('home', 'var(--text2)')}<text y="8" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">${kwh(home)}</text><text y="58" text-anchor="middle" font-size="12" fill="var(--muted)">Dom</text></g>
+          ${node(152, 270, C.batOut, 'bat', [['↓ ' + kwh(t.batIn), C.batIn], ['↑ ' + kwh(t.batOut), C.batOut]], '', true)}
         </svg>`;
       },
       _enDevTop(d) { return d.cur.devices.filter((x) => x.total > 0.001).sort((a, b) => b.total - a.total).slice(0, 9); },
@@ -466,12 +490,13 @@
             ${frac === null ? '' : `<path d="M10 50 A40 40 0 0 1 90 50" fill="none" stroke="${color}" stroke-width="10" stroke-dasharray="${(L * frac).toFixed(1)} ${L.toFixed(1)}"/>`}
             <text x="50" y="50" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor">${esc(val)}</text></svg><div class="en-gt">${title}</div><div class="en-note">${sub}</div></div>`;
         };
-        const self = t.home > 0.01 ? pct((1 - t.usedGrid / t.home) * 100) : null;
+        // cały pobór z sieci, także ten, który naładował baterię (tak liczy panel Energia HA i raport EMS); inaczej noc na tanim prądzie udawała własną energię
+        const self = t.home > 0.01 ? pct((1 - t.gridIn / t.home) * 100) : null;
         const own = t.solar > 0.01 ? pct((t.solar - t.solarToGrid) / t.solar * 100) : null;
         const net = t.gridOut - t.gridIn, flow = t.gridOut + t.gridIn;
         const col = (v) => (v >= 66 ? C.plus : v >= 33 ? '#ffb300' : C.minus);
         return `<div class="en-gauges">
-          ${gauge(self === null ? '—' : Math.round(self) + ' %', self === null ? null : self / 100, col(self), 'Samowystarczalność', 'tyle zużycia bez poboru z sieci')}
+          ${gauge(self === null ? '—' : Math.round(self) + ' %', self === null ? null : self / 100, col(self), 'Samowystarczalność', t.home > 0.01 && t.gridIn >= t.home ? `z sieci ${kwh(t.gridIn)}, dom zużył ${kwh(t.home)}` : 'tyle zużycia nie pochodzi z sieci')}
           ${gauge(own === null ? '—' : Math.round(own) + ' %', own === null ? null : own / 100, col(own), 'Autokonsumpcja PV', 'tyle produkcji zostało u Ciebie')}
           ${gauge(flow > 0.01 ? kwh(Math.abs(net)) : '—', flow > 0.01 ? Math.abs(net) / flow : null, net >= 0 ? C.gridOut : C.gridIn, 'Bilans z siecią', net >= 0 ? 'więcej oddane niż pobrane' : 'więcej pobrane niż oddane')}
         </div>`;
@@ -563,6 +588,6 @@
     BmsPanel._enTest = { rangeFor, shifted, periodOf, rangeLabel, buckets, parsePrefs, split, summarise };
   };
   install.contract = 1;
-  install.version = '0.9.6.18';
+  install.version = '0.9.6.19';
   window.__bmsEnergyInstall = install;
 })();

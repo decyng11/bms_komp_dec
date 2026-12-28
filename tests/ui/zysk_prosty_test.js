@@ -106,7 +106,7 @@ const hub = async (e, k) => { await tab(e, 'settings'); await q(e, (k) => __el.s
   await q(e, () => __el.shadowRoot.querySelector('#exSavBox [data-exi="period"][data-p="month"]').click()); await sleep(200);
   ok(/\+85,00 zł/.test(await sr(e, '#exSavBox')), 'zmiana okresu');
   ok(await q(e, () => !!__el.shadowRoot.querySelector('#exSimBox table')), 'symulacja roczna');
-  ok(/18,5%/.test(await sr(e, '#exAccBox')), 'trafność prognoz');
+  ok(/19%/.test(await sr(e, '#exAccBox')), 'trafność prognoz');
   ok(/Test zaniku sieci/.test(await sr(e, '#exToolsBox')) && /rozbudowa/.test(await sr(e, '#exToolsBox')), 'test zaniku sieci i rozbudowa');
   ok(/89,2%/.test(await sr(e, '#exHealthBox')), 'zdrowie baterii');
   ok(await q(e, () => __el.shadowRoot.querySelectorAll('#journalBox [data-role="journal-row"]').length === 9), 'pełny dziennik');

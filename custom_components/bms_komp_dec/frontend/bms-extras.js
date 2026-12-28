@@ -1,5 +1,5 @@
 /**
- * EMS DecSpec EMS — moduł dodatków (plan 24 h, raport, zdrowie baterii, kreator)
+ * DecSpec EMS — moduł dodatków (plan 24 h, raport, zdrowie baterii, kreator)
  * Ładowany na żądanie przez bms-panel.js (kontrakt modułu: 1). Nie dodawaj tego pliku do zasobów dashboardu ręcznie.
  */
 (function () {
@@ -9,6 +9,15 @@
     const BMS_INFO = { card: shared.version || '', url: shared.urlVersion || '' };
     // Co nowego po aktualizacji: pokazywane raz na przeglądarkę, po zmianie wersji karty. Dopisuj nową wersję na górze.
     const WHATS_NEW = {
+      '0.9.6.19': {
+        items: [
+          ['Bezpieczeństwo', 'System przeszedł próby włamania, a znalezione luki są usunięte. Szczegóły w opisie zmian.'],
+          ['Prognoza PV na 7 dni', 'Gdy źródło podaje tylko dziś i jutro, dalsze dni liczy EMS i oznacza je „~”. Korekta uczy się osobno dla każdego dnia do przodu.'],
+          ['Wykresy', 'Przedziały 7, 30 i 90 dni działają. Słońce i chmury oraz prognoza i wykonanie są narysowane od nowa.'],
+          ['Pisanie bez migania', 'Klawiatura nie znika podczas wpisywania danych.'],
+          ['Kolorystyka AMOLED', 'Całkiem czarne tło. Ustawienia → Wygląd panelu.'],
+        ]
+      },
       '0.9.6.18': {
         items: [
           ['Nowy ekran na telefonie i menu na dole', 'Przepływ energii mieści się na pierwszym ekranie. Miejsce menu, styl i trzy nowe kolorystyki wybierzesz w Ustawienia → Wygląd panelu.'],
@@ -209,6 +218,7 @@
       .ex-plan { position:relative; }
       .ex-plan canvas { width:100%; height:250px; display:block; touch-action:pan-y; }
       .ex-tip { position:absolute; z-index:3; pointer-events:none; background:var(--card); color:var(--text); border:1px solid var(--line); border-radius:10px; padding:8px 10px; font-size:11px; line-height:1.5; box-shadow:0 6px 18px rgba(0,0,0,.35); white-space:nowrap; }
+      .ex-pill { border:1px solid var(--line); background:var(--surface); color:var(--text2); border-radius:999px; padding:0 14px; min-height:36px; font:inherit; font-size:13px; font-weight:600; cursor:pointer; } .ex-pill.on { background:var(--accent,#0a84ff); color:var(--on-accent,#fff); border-color:transparent; }
       .ex-leg { display:flex; flex-wrap:wrap; gap:6px 14px; font-size:11px; color:var(--muted); margin-top:8px; }
       .ex-leg i { display:inline-block; width:12px; height:8px; border-radius:2px; margin-right:5px; vertical-align:middle; }
       .ex-leg i.line { height:2px; border-radius:0; }
@@ -542,7 +552,7 @@
         finally { s.loading = false; s.busy = false; s.at = Date.now(); this._exOsd(); }
       },
       _exOsd() {
-        if (this._activeTab !== 'osd') return;
+        if (this._activeTab !== 'pge') return;
         const root = this._el('osdRoot'); if (!root) return;
         const s = this._exOsdState(), admin = this._dgIsAdmin();
         const live = !s.data || (s.data.connected && !s.data.need_login);   // formularza logowania nie przebudowujemy pod palcami
@@ -665,7 +675,7 @@
         const vw = s.data.vt_watch && typeof s.data.vt_watch === 'object' ? s.data.vt_watch : null;
         let vtHtml = '';
         if (vw && Array.isArray(vw.rows) && vw.rows.length) {
-          const f1 = (v, u) => (exNum(v) === null ? '—' : exFmt(v, u === '°C' ? 1 : 0) + ' ' + u);
+          const f1 = (v, u) => (exNum(v) === null ? '—' : exFmt(v, u === '°C' ? 1 : 0) + ' ' + exEsc(u));
           const rng = (a, u) => (Array.isArray(a) && a.length === 2 ? (Number(a[0]) === Number(a[1]) ? f1(a[0], u) : `${exFmt(a[0], u === '°C' ? 1 : 0)}–${f1(a[1], u)}`) : '—');
           const rowsV = vw.rows.map((r) => `<tr><td>${exEsc(r.label)}</td><td style="text-align:right;"><b>${f1(r.now, r.unit)}</b></td><td style="text-align:right;">${rng(r.today, r.unit)}</td><td style="text-align:right;">${rng(r.week, r.unit)}</td><td style="text-align:right;">${f1(r.record, r.unit)}</td></tr>`).join('');
           vtHtml = `<div data-role="vt-watch" style="margin:8px 0;"><div style="font-size:12px;font-weight:600;margin-bottom:2px;">🌡 Napięcia i temperatury</div>`
@@ -1156,17 +1166,16 @@
           + (w.mape_b !== null && w.mape_b !== undefined ? tile('Śr. błąd — mieszany', fmt(w.mape_b) + '%', 'z ' + w.n + ' dni') : '')
           + (w.mape_n !== null && w.mape_n !== undefined ? tile('Śr. błąd — tydzień temu', fmt(w.mape_n) + '%', 'prosty model odniesienia') : '')
           + tile('Wygrane dni', `${w.wins_c} : ${w.wins_l}`, 'klasyczny : uczący')
-          + tile('Odchylenie', `${pc(w.bias_c)} / ${pc(w.bias_l)}`, 'klasyczny / uczący') : '<div class="ex-note">Za mało dni do porównania.</div>';
+          + tile('Odchylenie', `<span style="font-size:.8em;white-space:nowrap;">${pc(w.bias_c)} / ${pc(w.bias_l)}</span>`, 'klasyczny / uczący') : '<div class="ex-note">Za mało dni do porównania.</div>';
         const wd = ['pn', 'wt', 'śr', 'cz', 'pt', 'so', 'nd'];
         const rows = (m.rows || []).slice(0, this._mdlWin).map(r => {
           const d = r.date.slice(8, 10) + '.' + r.date.slice(5, 7);
-          const cell = (v, e, src) => `${fmt(v, 1)} <small style="color:var(--muted);">${e === null || e === undefined ? '' : pc(e)}${src === 'retro' ? ' ·retro' : ''}</small>`;
-          const b = r.better === 'learned' ? 'Uczący' : r.better === 'classic' ? 'Klasyczny' : '—';
+          const cell = (v, e, src, best) => `<span${best ? ' class="best"' : ''}>${fmt(v, 1)}</span> <small style="color:var(--muted);">${e === null || e === undefined ? '' : pc(e)}${src === 'retro' ? ' ·retro' : ''}</small>`;
           const flag = r.away ? ' <small title="tryb urlopowy: dzień nie uczy modelu">🏖</small>' : (r.anomaly ? ' <small title="anomalia: oba modele pomyliły się o ponad 40%" style="color:var(--orange);">⚠</small>' : '');
-          return `<tr data-row="${r.date}"><td>${wd[r.weekday] || ''} ${d}${flag}</td><td>${fmt(r.actual, 1)}</td><td>${cell(r.classic, r.err_c, r.src_c)}</td><td>${cell(r.learned, r.err_l, r.src_l)}</td><td>${cell(r.mixed, r.err_b, r.src_b)}</td><td>${cell(r.naive, r.err_n)}</td><td>${b}</td></tr>`;
+          return `<tr data-row="${r.date}"><td>${wd[r.weekday] || ''} ${d}${flag}</td><td>${fmt(r.actual, 1)}</td><td>${cell(r.classic, r.err_c, r.src_c, r.better === 'classic')}</td><td>${cell(r.learned, r.err_l, r.src_l, r.better === 'learned')}</td><td>${cell(r.mixed, r.err_b, r.src_b)}</td><td>${cell(r.naive, r.err_n)}</td></tr>`;
         }).join('');
-        root.innerHTML = `<style>.mdl-card{background:var(--surface);border-radius:14px;padding:12px 14px;border:2px solid transparent;flex:1 1 220px}.mdl-card.on{border-color:var(--green)}.mdl-w{border:0;background:var(--surface);color:var(--text2);border-radius:999px;padding:5px 12px;margin-right:6px;cursor:pointer}.mdl-w.on{background:var(--green);color:#fff}.mdl-t{width:100%;border-collapse:collapse;font-size:12px}.mdl-t th,.mdl-t td{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line)}</style>`
-          + `<div class="card"><h3 style="margin:0 0 8px;">Model prognozy zużycia</h3>`
+        root.innerHTML = `<style>.mdl-card{background:var(--surface);border-radius:14px;padding:12px 14px;border:2px solid transparent;flex:1 1 220px}.mdl-card.on{border-color:var(--green)}.mdl-w{border:0;background:var(--surface);color:var(--text2);border-radius:999px;padding:5px 12px;margin-right:6px;cursor:pointer}.mdl-w.on{background:var(--green);color:#fff}.mdl-t{width:100%;border-collapse:collapse;font-size:12px}.mdl-t th,.mdl-t td{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line)}.mdl-t .best{color:var(--green);font-weight:700}.mdl-t small{display:block}@media (max-width:560px){.mdl-t{table-layout:fixed;font-size:12px}.mdl-t th{font-size:10.5px;font-weight:600;overflow-wrap:anywhere;hyphens:auto}.mdl-t th,.mdl-t td{padding:7px 2px}}</style>`
+          + `<div class="chart-card full" style="padding:16px;margin-bottom:12px;"><h3 style="margin:0 0 8px;">Model prognozy zużycia</h3>`
           + `<div style="display:flex;gap:10px;flex-wrap:wrap;" data-role="mdl-cards">`
           + card('classic', 'Klasyczny', 'Średnia z podobnych dni, korekta o temperaturę i poziom ostatnich dni. Działa od pierwszego dnia.', `<div class="ex-note">Dni w historii: ${m.classic_days || 0}</div>`)
           + card('learned', 'Uczący się', 'Regresja na własnej historii: typ dnia, temperatura, zachmurzenie, poziom ostatnich dni i ta sama doba tygodnia; osobny kształt godzinowy. Dni urlopu i anomalie go nie uczą.', notReady)
@@ -1174,10 +1183,10 @@
           + `</div>`
           + iv
           + (admin ? '' : '<div class="ex-note">Zmiana modelu: tylko administrator.</div>') + `</div>`
-          + `<div class="card"><h3 style="margin:0 0 8px;">Porównanie</h3><div style="margin-bottom:10px;">${wb}</div><div class="ex-tiles" data-role="mdl-tiles">${tiles}</div>`
-          + `<div style="overflow-x:auto;margin-top:12px;"><table class="mdl-t" data-role="mdl-table"><thead><tr><th>Dzień</th><th>Rzecz. kWh</th><th>Klasyczny</th><th>Uczący się</th><th>Mieszany</th><th>Tydzień temu</th><th>Lepszy</th></tr></thead><tbody>${rows || '<tr><td colspan="7">Brak dni do porównania.</td></tr>'}</tbody></table></div>`
-          + `<div class="ex-note">„retro” = prognoza policzona wstecz z wiedzy sprzed tego dnia (nie była wcześniej wydana). Błąd = (prognoza − rzeczywiste) / rzeczywiste.</div></div>`
-          + `<div class="card"><button type="button" class="btn" data-mdl="chart" style="padding:10px 14px;">📈 Wykres dzisiejszych godzin — w zakładce Wykresy</button></div>`;
+          + `<div class="chart-card full" style="padding:16px;margin-bottom:12px;"><h3 style="margin:0 0 8px;">Porównanie</h3><div style="margin-bottom:10px;">${wb}</div><div class="ex-tiles" data-role="mdl-tiles">${tiles}</div>`
+          + `<div style="overflow-x:auto;margin-top:12px;"><table class="mdl-t" data-role="mdl-table"><thead><tr><th>Dzień</th><th>Zużycie</th><th>Klasycz.</th><th>Uczący</th><th>Mieszany</th><th>Tydz. temu</th></tr></thead><tbody>${rows || '<tr><td colspan="6">Brak dni do porównania.</td></tr>'}</tbody></table></div>`
+          + `<div class="ex-note">Zielony = bliżej prawdy (klasyczny albo uczący się). Wszystkie wartości w kWh. „retro” = prognoza policzona wstecz z wiedzy sprzed tego dnia (nie była wcześniej wydana). Błąd = (prognoza − rzeczywiste) / rzeczywiste.</div></div>`
+          + `<div class="chart-card full" style="padding:16px;margin-bottom:12px;"><button type="button" class="btn" data-mdl="chart" style="padding:10px 14px;">📈 Wykres dzisiejszych godzin — w zakładce Wykresy</button></div>`;
       },
       // wykres „dziś godzina po godzinie” obu modeli (zakładka Wykresy → Prognozy)
       _statsModels() {
@@ -1710,20 +1719,29 @@
     // =====================================================================
     const EX_PERIODS = [['today', 'dziś'], ['last30', '30 dni'], ['month', 'ten miesiąc'], ['year', 'ten rok'], ['total', 'od początku']];
     const exDay = (iso) => { const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(String(iso || '')); return m ? `${m[3]}.${m[2]}` : String(iso || ''); };
-    const exPairBars = (rows, fk, ak, unit, colAct) => {
-      const vals = []; rows.forEach((r) => { [r[fk], r[ak]].forEach((v) => { if (exNum(v) !== null) vals.push(Number(v)); }); });
-      if (!vals.length) return '<div class="chart-empty">Brak danych.</div>';
-      const mx = Math.max(...vals, 0.01);
-      const cols = rows.map((r) => {
-        const f = exNum(r[fk]), a = exNum(r[ak]);
-        const h = (v) => (v === null ? 0 : Math.max(1, Math.round(v / mx * 100)));
-        const tip = `${exDay(r.date)}: prognoza ${exFmt(f, 1)} ${unit}, wykonanie ${exFmt(a, 1)} ${unit}`;
-        return `<div title="${exEsc(tip)}" style="flex:1;display:flex;align-items:flex-end;gap:1px;height:100%;min-width:0;">
-          <div style="flex:1;height:${h(f)}%;background:var(--muted);opacity:.45;border-radius:2px 2px 0 0;"></div>
-          <div style="flex:1;height:${h(a)}%;background:${a === null ? 'transparent' : colAct};border-radius:2px 2px 0 0;"></div></div>`;
+    // Prognoza i wykonanie dzień po dniu: słupek = wykonanie, kreska = prognoza. Kolor mówi, czy prognoza trafiła. Dotknięcie dnia pokazuje liczby.
+    const exFcChart = (rows, fk, ak, sel) => {
+      const list = rows.map((r) => ({ d: r.date, f: exNum(r[fk]), a: exNum(r[ak]) })).filter((r) => r.f !== null || r.a !== null);
+      if (list.length < 2) return '<div class="chart-empty">Dane pojawią się po kilku dniach pracy EMS.</div>';
+      const both = list.filter((r) => r.f !== null && r.a !== null), sa = both.reduce((x, r) => x + r.a, 0), sf = both.reduce((x, r) => x + r.f, 0);
+      const err = sa > 0 ? both.reduce((x, r) => x + Math.abs(r.f - r.a), 0) / sa * 100 : null, bias = sa > 0 ? (sf - sa) / sa * 100 : 0;
+      const top = Math.max(1, ...list.map((r) => Math.max(r.f || 0, r.a || 0))), raw = top / 4, p10 = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].map((k) => k * p10).find((k) => k >= raw), max = Math.ceil(top / step) * step;
+      const W = 340, H = 200, L = 28, B = 22, w = (W - L) / list.length, Y = (v) => 8 + (H - B - 8) * (1 - v / max), X = (i) => L + w * i;
+      const tone = (r) => (r.f === null || r.a === null ? 'var(--muted)' : Math.abs(r.f - r.a) <= Math.max(0.15 * r.a, 0.02 * max) ? 'var(--green)' : Math.abs(r.f - r.a) <= Math.max(0.3 * r.a, 0.05 * max) ? 'var(--orange)' : 'var(--red)');
+      let g = ''; for (let v = 0; v <= max + 1e-9; v += step) g += `<line x1="${L}" x2="${W}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--line)"/><text x="${L - 5}" y="${(Y(v) + 3.5).toFixed(1)}" text-anchor="end" font-size="10" fill="var(--muted)">${String(+v.toFixed(1)).replace('.', ',')}</text>`;
+      const at = list.findIndex((r) => r.d === sel), cur = at < 0 ? list.length - 1 : at, every = Math.max(1, Math.ceil(list.length / 6)), bw = Math.min(26, w * 0.72);
+      const bars = list.map((r, i) => {
+        const cx = X(i) + w / 2, lab = (list.length - 1 - i) % every === 0 ? `<text x="${Math.min(W - 13, Math.max(L + 11, cx)).toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="10" fill="var(--muted)">${exEsc(exDay(r.d))}</text>` : '';
+        return `<g data-fcd="${exEsc(r.d)}" style="cursor:pointer;" opacity="${i === cur ? 1 : 0.72}">${i === cur ? `<rect x="${X(i).toFixed(1)}" y="4" width="${w.toFixed(1)}" height="${H - B - 4}" rx="4" fill="var(--surface)"/>` : ''}`
+          + (r.a !== null ? `<rect x="${(cx - bw / 2).toFixed(1)}" y="${Y(r.a).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1, H - B - Y(r.a)).toFixed(1)}" rx="${Math.min(4, bw / 3).toFixed(1)}" fill="${tone(r)}"/>` : '')
+          + (r.f !== null ? `<line x1="${(cx - w * 0.46).toFixed(1)}" x2="${(cx + w * 0.46).toFixed(1)}" y1="${Y(r.f).toFixed(1)}" y2="${Y(r.f).toFixed(1)}" stroke="var(--text)" stroke-width="2.4" stroke-linecap="round"/>` : '')
+          + `${lab}<rect x="${X(i).toFixed(1)}" y="0" width="${w.toFixed(1)}" height="${H}" fill="transparent"/></g>`;
       }).join('');
-      return `<div style="display:flex;align-items:flex-end;gap:2px;height:90px;">${cols}</div>
-        <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--muted);margin-top:3px;"><span>${exEsc(exDay(rows[0].date))}</span><span>${exEsc(exDay(rows[rows.length - 1].date))}</span></div>`;
+      const c = list[cur], df = c.f !== null && c.a ? (c.f - c.a) / c.a * 100 : null;
+      return `<div class="ex-lines"><div class="ex-prop"><span><b>${exEsc(exDay(c.d))}</b></span><span>prognoza <b>${c.f === null ? '—' : exFmt(c.f, 1, ' kWh')}</b>, wykonanie <b>${c.a === null ? '—' : exFmt(c.a, 1, ' kWh')}</b>${df === null ? '' : ` <span style="color:${tone(c)};font-weight:600;">${df > 0 ? '+' : df < 0 ? '−' : ''}${exPct(Math.abs(df), 0)}</span>`}</span></div></div>
+        <svg viewBox="0 0 ${W} ${H}" style="width:100%;max-height:340px;display:block;margin-top:6px;" role="img" aria-label="Prognoza i wykonanie, kWh na dzień, ${list.length} dni">${g}${bars}</svg>
+        <div class="ex-leg"><span><i class="line" style="background:var(--text);"></i>prognoza</span><span><i style="background:var(--green);"></i>trafiona do 15%</span><span><i style="background:var(--orange);"></i>do 30%</span><span><i style="background:var(--red);"></i>większy błąd</span></div>
+        ${err === null ? '' : `<div class="ex-note" style="font-size:13px;">Średni błąd z ${both.length} dni: <b>${exPct(err, 0)}</b>. ${Math.abs(bias) < 3 ? 'Prognoza nie jest stale zawyżona ani zaniżona.' : `Prognoza była ${bias > 0 ? 'zawyżona' : 'zaniżona'} średnio o ${exPct(Math.abs(bias), 0)}.`}</div>`}`;
     };
 
     Object.assign(BmsPanel.prototype, {
@@ -2007,27 +2025,35 @@
         const box = this._el('statsAccBox'); if (!box || !this._hass) return;
         const s = this._exS().ins;
         if (!s.loading && Date.now() - s.at > 300000) this._exInsLoad();
-        const key = JSON.stringify([s.at, s.err, TC('text')]);
+        const v = this._fcView || (this._fcView = { what: 'load', n: 14, day: '' });
+        const key = JSON.stringify([s.at, s.err, TC('text'), v]);
         if (box.dataset.key === key) return;
         box.dataset.key = key;
         if (!s.data) { box.innerHTML = `<div class="chart-empty">${s.err ? 'Nie udało się wczytać: ' + exEsc(s.err) : 'Ładowanie…'}</div>`; return; }
-        const rows = ((s.data.accuracy || {}).days || []).slice(-30).filter((r) => r.load_fc !== null || r.load_act !== null);
-        box.innerHTML = rows.length > 1
-          ? `<div style="font-size:11px;color:var(--muted);margin-bottom:6px;">Prognoza (szary) i wykonanie, kWh/dzień</div>${exPairBars(rows, 'load_fc', 'load_act', 'kWh', 'var(--accent,#0a84ff)')}`
-          : '<div class="chart-empty">Dane pojawią się po kilku dniach pracy EMS.</div>';
+        const rows = ((s.data.accuracy || {}).days || []).slice(-v.n), pv = v.what === 'pv';
+        const b = (k, val, name) => `<button type="button" class="ex-pill${String(v[k]) === String(val) ? ' on' : ''}" data-fcv="${k}|${val}" aria-pressed="${String(v[k]) === String(val)}">${name}</button>`;
+        box.innerHTML = `<div class="ex-nav" style="justify-content:space-between;flex-wrap:wrap;gap:8px;"><span style="display:flex;gap:6px;">${b('what', 'load', 'Zużycie domu')}${b('what', 'pv', 'Panele')}</span><span style="display:flex;gap:6px;">${b('n', 7, '7 dni')}${b('n', 14, '14')}${b('n', 30, '30')}</span></div>${exFcChart(rows, pv ? 'pv_fc' : 'load_fc', pv ? 'pv_act' : 'load_act', v.day)}`;
+        if (!box.dataset.bound) {
+          box.dataset.bound = '1';
+          box.addEventListener('click', (ev) => {
+            const q = ev.target.closest && ev.target.closest('[data-fcv],[data-fcd]'); if (!q) return;
+            if (q.dataset.fcd) this._fcView.day = q.dataset.fcd; else { const [k, val] = q.dataset.fcv.split('|'); this._fcView[k] = k === 'n' ? Number(val) : val; }
+            this._statsAccuracy();
+          });
+        }
       },
       _exAccHtml() {
         const s = this._exS().ins;
         if (!s.data) return s.err ? `<div class="chart-empty" style="color:var(--red);">Nie udało się wczytać: ${exEsc(s.err)}</div>` : '<div class="chart-empty">Ładowanie…</div>';
         const ac = s.data.accuracy || {};
         const pv = ac.pv || {}, ld = ac.load || {}, so = ac.soc || {}, pc = ac.pv_correction || {};
-        const bias = (b) => { const n = exNum(b); return n === null ? '' : (n > 0 ? `prognoza zawyżona o ${exPct(n)}` : (n < 0 ? `prognoza zaniżona o ${exPct(-n)}` : 'bez stałego odchylenia')); };
+        const bias = (b) => { const n = exNum(b); return n === null ? '' : Math.abs(n) < 1 ? 'bez stałego odchylenia' : (n > 0 ? `prognoza zawyżona o ${exPct(n)}` : (n < 0 ? `prognoza zaniżona o ${exPct(-n)}` : 'bez stałego odchylenia')); };
         const errCol = (m) => { const n = exNum(m); return n === null ? 'inherit' : (n <= 15 ? 'var(--green)' : (n <= 30 ? 'var(--orange)' : 'var(--red)')); };
         const fac = exNum(pc.factor);
         const corrTxt = !s.data.pv_correction_on ? 'wyłączona przełącznikiem' : (pc.days >= 5 ? `z ${pc.days} dni${exNum(pc.ratio) !== null ? `, wykonanie / prognoza ${exFmt(pc.ratio, 2)}` : ''}` : `czeka na ≥ 5 dni z prognozą ≥ 1 kWh (jest ${pc.days || 0})`);
         const tiles = [
-          exTile('Prognoza PV — błąd', `<span style="color:${errCol(pv.mape)}">${exPct(pv.mape, 1)}</span>`, pv.n ? `${bias(pv.bias)} · ${pv.n} dni` : 'zbiera dane (prognoza z rana vs wykonanie)'),
-          exTile('Prognoza zużycia — błąd', `<span style="color:${errCol(ld.mape)}">${exPct(ld.mape, 1)}</span>`, ld.n ? `${bias(ld.bias)} · ${ld.n} dni` : 'brak historii'),
+          exTile('Prognoza PV — błąd', `<span style="color:${errCol(exNum(pv.adj) === null ? (pv.wape === undefined ? pv.mape : pv.wape) : pv.adj)}">${exPct(exNum(pv.adj) === null ? (pv.wape === undefined ? pv.mape : pv.wape) : pv.adj, 0)}</span>`, pv.n ? `${exNum(pv.adj) === null ? '' : `po korekcie; bez niej ${exPct(pv.wape, 0)} · `}${bias(pv.bias)} · ${pv.n} dni` : 'zbiera dane (prognoza z rana vs wykonanie)'),
+          exTile('Prognoza zużycia — błąd', `<span style="color:${errCol(ld.wape === undefined ? ld.mape : ld.wape)}">${exPct(ld.wape === undefined ? ld.mape : ld.wape, 0)}</span>`, ld.n ? `${bias(ld.bias)} · ${ld.n} dni` : 'brak historii'),
           exTile('Plan SOC — błąd', exNum(so.mae) === null ? '—' : exFmt(so.mae, 1, ' pp'), so.n ? `średnio na godzinę · ${so.n} dni` : 'zbiera dane (plan z rana vs SOC)'),
           exTile('Korekta PV dziś', s.data.pv_correction_on && fac !== null ? '× ' + exFmt(fac, 2) : '—', corrTxt),
         ];
@@ -2035,25 +2061,13 @@
         const charts = rows.length > 1 ? '<button type="button" class="btn" data-exi="acc-chart" style="margin-top:12px;padding:10px 14px;">📈 Wykresy prognoz — w zakładce Wykresy</button>' : '';
         const hz = Array.isArray(ac.pv_by_horizon) ? ac.pv_by_horizon : [];
         const hzName = (h) => h === 0 ? 'dziś' : h === 1 ? 'jutro' : `za ${h} dni`;
-        const hzRows = hz.map((r) => `<tr><td>${hzName(r.h)}</td><td style="text-align:right;">${r.n || 0}</td>
-            <td style="text-align:right;color:${errCol(r.mape)}">${exPct(r.mape, 1)}</td>
-            <td style="text-align:right;color:${errCol(r.mape_adj)}">${r.n_adj >= 3 ? exPct(r.mape_adj, 1) : '—'}</td>
-            <td style="text-align:right;">${s.data.pv_correction_on ? '× ' + exFmt(r.factor, 2) : '—'}</td>
-            <td style="text-align:right;">± ${exPct((exNum(r.spread) || 0) * 100)}</td></tr>`).join('');
-        const hzTable = hz.length ? `<div style="font-size:11px;color:var(--muted);margin-top:12px;">Prognoza PV: błąd osobno dla każdego dnia do przodu</div>
-          <div style="overflow-x:auto;"><table data-role="pv-horizon" style="width:100%;border-collapse:collapse;font-size:12px;margin-top:4px;">
-            <thead><tr style="color:var(--muted);text-align:right;"><th style="text-align:left;font-weight:600;">Dzień</th><th style="font-weight:600;">Dni danych</th><th style="font-weight:600;">Błąd surowej</th><th style="font-weight:600;">Błąd po korekcie</th><th style="font-weight:600;">Korekta</th><th style="font-weight:600;">Zakres</th></tr></thead>
-            <tbody>${hzRows}</tbody></table></div>
-          <div data-role="pv-wape" style="font-size:11px;color:var(--muted);margin-top:4px;line-height:1.4;">Błąd ważony (WAPE, nie zawyżają go słabe dni): ${hz.filter((r) => r.wape !== null && r.wape !== undefined).map((r) => `${hzName(r.h)} ${exPct(r.wape, 0)}`).join(' · ') || 'za mało danych'}. Korekta dalszego dnia włącza się tylko wtedy, gdy w teście na wcześniejszych dniach zmniejsza błąd.</div>` : '';
-        const hzTune = (() => {
-          const tn = hz.filter((r) => r.tune && r.tune.mae != null);
-          if (!tn.length) return '';
-          const ch = tn.filter((r) => r.tune.window !== 30 || r.tune.mode !== 'median');
-          const nm = (t) => `${t.window} dni${t.mode === 'ewma' ? ', świeższe dni ważniejsze' : ''}`;
-          return `<div class="ex-note" data-role="pv-tune">🎯 Samostrojenie PV: EMS co dobę sprawdza okno uczenia (7, 14 albo 30 dni) na Twojej historii. ${ch.length
-            ? ch.map((r) => `${hzName(r.h)}: ${nm(r.tune)} (błąd ${exFmt(r.tune.mae, 2)} kWh zamiast ${exFmt(r.tune.mae_default, 2)} kWh)`).join('; ') + '.'
-            : 'Na razie standardowe 30 dni jest najlepsze albo żaden wariant nie był wyraźnie lepszy.'}</div>`;
-        })();
+        const HOW = { raw: 'bez korekty', factor: 'mnożnik', level: 'mnożnik z podobnych dni', mix: 'mieszanka' };
+        const how = (r) => { const k = (r.test || {}).kind || ['factor', 1]; return k[0] === 'mix' ? `${Math.round(k[1] * 100)}% prognozy, ${Math.round(100 - k[1] * 100)}% typowej produkcji` : HOW[k[0]] || ''; };
+        const hzRows = hz.map((r) => { const q = r.test || {}, a = exNum(q.adj), w = exNum(q.raw) === null ? exNum(r.wape) : q.raw, mx = 100;
+          return `<div class="hz-row"><div><b>${hzName(r.h)}</b><small>${s.data.pv_correction_on ? how(r) : 'korekta wyłączona'}</small></div><div class="hz-bars"><i style="width:${Math.min(100, (w || 0) / mx * 100)}%;background:var(--muted);opacity:.45;"></i><i style="width:${Math.min(100, (a === null ? 0 : a) / mx * 100)}%;background:${errCol(a)};"></i></div><div class="hz-n"><b style="color:${errCol(a)}">${a === null ? '—' : exPct(a, 0)}</b><small>${w === null ? '—' : exPct(w, 0)}</small></div></div>`; }).join('');
+        const hzTable = hz.length ? `<style>.hz-row{display:grid;grid-template-columns:minmax(92px,1.1fr) 2fr 48px;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line);font-size:13px}.hz-row small{display:block;font-size:11px;color:var(--muted);line-height:1.35}.hz-bars i{display:block;height:8px;border-radius:4px;margin:3px 0;min-width:2px}.hz-n{text-align:right;font-variant-numeric:tabular-nums}</style>
+          <div style="font-size:14px;font-weight:700;margin:16px 0 2px;">Prognoza PV: błąd na każdy dzień do przodu</div><div class="ex-note" style="margin:0 0 8px;">Kolorowy pasek: po korekcie. Szary: sama prognoza pogody. EMS sprawdza to wstecz na Twoich danych i codziennie wybiera sposób, który mylił się najmniej.</div><div data-role="pv-horizon">${hzRows}</div>` : '';
+        const hzTune = '';
         const rv = (Array.isArray(s.data.reviews) ? s.data.reviews : []).filter((r) => r && typeof r === 'object' && Array.isArray(r.items)).slice(0, 7);
         const vCol = (v) => v === 'trafny' ? 'var(--green)' : (v === 'chybiony' ? 'var(--red)' : 'var(--orange)');
         const lCol = (l) => l === 'ok' ? 'var(--green)' : (l === 'bad' ? 'var(--red)' : 'var(--orange)');
@@ -2077,9 +2091,8 @@
               <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">${tallyTxt}</div>${rv.map(revRow).join('')}</div>`
           : `<div class="ex-note" data-role="plan-review">📋 Ocena planu po dobie: pierwsza pojawi się po północy — EMS porówna wtedy plan z rana (prognoza PV, zużycie, poziom baterii, sprzedaż) z tym, co się faktycznie stało, i wskaże, co zawiodło.</div>`;
         return `${reviewHtml}<div class="ex-tiles">${tiles.join('')}</div>${hzTable}${hzTune}${charts}
-          <div class="ex-note">Błąd to średnia różnica prognozy i wykonania w procentach (dni z co najmniej 0,5 kWh), z ostatnich 30 dni. Prognoza PV jest zapisywana rano (od 6:00) dla każdego z 7 dni do przodu, prognoza zużycia — dzień wcześniej.
-            Korekta PV jest liczona osobno dla każdego dnia do przodu (mediana wykonania do prognozy z 30 dni, w granicach 0,5–1,4), uwzględnia stały wzorzec godzinowy i poprawia dzisiejszy dzień na podstawie godzin, które już minęły.
-            Dni, w których bateria była pełna i falownik ucinał produkcję, nie uczą modelu. „Błąd po korekcie” liczony jest z prognoz faktycznie wydanych po korekcie, więc pokazuje, czy korekta pomaga. Zakres to typowy błąd tego dnia.</div>`;
+          <div class="ex-note">Błąd to suma pomyłek podzielona przez całą produkcję albo zużycie z 30 dni. Dzięki temu pochmurny dzień z 1 kWh nie waży tyle co słoneczny.
+            Prognoza PV jest zapisywana rano na 7 dni do przodu, prognoza zużycia dzień wcześniej. Dni, w których bateria była pełna i falownik ucinał produkcję, nie uczą korekty. Zimą nawet dobra prognoza myli się o 25–40%, bo o wyniku decydują pojedyncze chmury.</div>`;
       },
     });
 
@@ -2949,6 +2962,6 @@
 
   };
   install.contract = 1;
-  install.version = '0.9.6.18';
+  install.version = '0.9.6.19';
   window.__bmsExtrasInstall = install;
 })();

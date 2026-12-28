@@ -47,6 +47,14 @@ def _hour_money(x: list | None) -> list[float] | None:
     return [round(exp * sell, 3), round(imp * buy, 3)]
 
 
+def _hour_series(x: list | None) -> list[float | None] | None:
+    """[zużycie, PV, eksport (kWh w godzinie = średnie kW), SOC na koniec godziny, cena sprzedaży] do wykresu mocy z wielu dni."""
+    if not x:
+        return None
+    sell = x[_SELL_S] / x[_SELL_T] if x[_SELL_T] > 0 else None
+    return [None if v is None else round(v, 3) for v in (_num(x[0]), _num(x[1]), _num(x[_EXP]), _num(x[10]), sell)]
+
+
 def _hours24(v: Any) -> list[float | None] | None:
     if not isinstance(v, list) or len(v) != 24:
         return None
@@ -55,7 +63,7 @@ def _hours24(v: Any) -> list[float | None] | None:
 
 
 def build(ledger_days: dict[str, dict], buckets_of: Callable[[str], list], fc: dict[str, dict], today: date,
-          start: date, end: date, live_fc: Callable[[int], list | None]) -> dict[str, Any]:
+          start: date, end: date, live_fc: Callable[[int], list | None], series: bool = False) -> dict[str, Any]:
     """{"money": {"days": {dzień: [przychód, koszt]}, "hours": {dzień: [[przychód, koszt] | None] * 24}},
     "forecast": {"days": {dzień: kWh}, "hours": {dzień: [kWh | None] * 24}}}."""
     money_days: dict[str, list[float]] = {}
@@ -89,4 +97,8 @@ def build(ledger_days: dict[str, dict], buckets_of: Callable[[str], list], fc: d
                     money_hours[k] = hours
             if hourly is not None and offset <= 1:
                 fc_hours[k] = hourly
-    return {"money": {"days": money_days, "hours": money_hours}, "forecast": {"days": fc_days, "hours": fc_hours}}
+    out = {"money": {"days": money_days, "hours": money_hours}, "forecast": {"days": fc_days, "hours": fc_hours}}
+    if series:
+        rows = {(start + timedelta(days=i)).isoformat(): None for i in range(n) if start + timedelta(days=i) <= today}
+        out["series"] = {k: v for k in rows if (v := [_hour_series(x) for x in buckets_of(k)]) and any(x is not None for x in v)}
+    return out
