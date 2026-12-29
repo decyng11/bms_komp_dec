@@ -9,6 +9,14 @@
     const BMS_INFO = { card: shared.version || '', url: shared.urlVersion || '' };
     // Co nowego po aktualizacji: pokazywane raz na przeglądarkę, po zmianie wersji karty. Dopisuj nową wersję na górze.
     const WHATS_NEW = {
+      '0.9.6.20': {
+        items: [
+          ['Falowniki off-grid', 'Axpert, MPP Solar, Anenji, EASUN, PowMr, SRNE, MUST, LuxPower i Growatt SPF, z instrukcją przy każdej marce. Nie były jeszcze sprawdzone na prawdziwym falowniku, więc startują w trybie próbnym.'],
+          ['Aplikacja na telefon', 'Android i iPhone, instalowana prosto z decspec.eu, z powiadomieniami. Najpierw połącz EMS z chmurą: Ustawienia → Chmura.'],
+          ['Doładuj z sieci', 'Pokazuje, o której bateria dojdzie do wybranego poziomu.'],
+          ['Poprawki', '„Serwis i diagnostyka” nie znika z Ustawień, a alarmy o liczniku i o zmianie ustawień falownika nie włączają się fałszywie.'],
+        ]
+      },
       '0.9.6.19': {
         items: [
           ['Bezpieczeństwo', 'System przeszedł próby włamania, a znalezione luki są usunięte. Szczegóły w opisie zmian.'],
@@ -2965,6 +2973,6 @@
 
   };
   install.contract = 1;
-  install.version = '0.9.6.19';
+  install.version = '0.9.6.20';
   window.__bmsExtrasInstall = install;
 })();
