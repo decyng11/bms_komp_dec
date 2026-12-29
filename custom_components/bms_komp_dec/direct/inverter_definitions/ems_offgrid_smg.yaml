@@ -1,0 +1,54 @@
+ems_map: 1
+brand: SMG-II
+label: Anenji / EASUN / PowMr SMG-II (off-grid, moduł SmartESS)
+models: Anenji ANJ, EASUN SMG-II, PowMr i inne z protokołem „SMG” (3,6–12 kW, 1-fazowe)
+connect: {transport: eybond, port: 8899, slave: 1, span: 6, size: 34, gap: 0.15, poll: 10}
+guide:
+  - "Podłącz moduł Wi-Fi do falownika i połącz go z domową siecią aplikacją SmartESS (albo WatchPower / DessMonitor). Sieć 2,4 GHz, ta sama, w której działa EMS."
+  - "W routerze znajdź moduł, zarezerwuj mu stały adres IP i wpisz ten adres w EMS. Zarezerwuj też stały adres dla urządzenia, na którym działa EMS."
+  - "Na ekranie falownika ustaw źródło zasilania domu na SBU, a źródło ładowania na „tylko słońce” (OSO). Tego EMS używa jako pracy normalnej."
+  - "Pierwsze połączenie trwa do minuty. Potem porównaj odczyty z ekranem falownika."
+notes:
+  - "Ten falownik nie oddaje prądu do sieci. EMS sam wyłącza sprzedaż i blokadę ładowania z PV, a resztę robi normalnie: ładuje z sieci w tanich godzinach i trzyma baterię na drogie."
+  - "To moduł łączy się z EMS (port TCP 8899), a nie odwrotnie. Zapora na urządzeniu z EMS musi to przepuścić, a Home Assistant w Dockerze musi działać w trybie sieci „host”."
+  - "Moduł rozmawia z jednym odbiorcą naraz. Dopóki korzysta z niego EMS, aplikacja SmartESS może nie pokazywać świeżych danych. Po wyłączeniu EMS i odłączeniu modułu na chwilę od prądu wraca do niej sam."
+  - "Nowsze modele z inną listą rejestrów (protokół 3–6) EMS rozpozna i odmówi połączenia, zamiast pokazywać błędne liczby."
+also:
+  - id: ems_offgrid_smg_rs485
+    label: Anenji / EASUN / PowMr SMG-II (off-grid, konwerter RS485)
+    transport: modbus_rtu
+    port: 8899
+    guide:
+      - "Podłącz konwerter RS485 → Wi-Fi/LAN (np. Elfin EW11, Waveshare) do złącza RS485 falownika. Przewody A i B, a gdy nie odpowiada, zamień je miejscami."
+      - "W konwerterze ustaw 9600 b/s, 8N1, tryb „TCP Server”, przezroczysty (bez protokołu), port 8899."
+      - "W routerze zarezerwuj konwerterowi stały adres IP i wpisz go w EMS."
+      - "Na ekranie falownika ustaw źródło zasilania domu na SBU, a źródło ładowania na „tylko słońce” (OSO)."
+    notes:
+      - "Ten falownik nie oddaje prądu do sieci. EMS sam wyłącza sprzedaż i blokadę ładowania z PV, a resztę robi normalnie: ładuje z sieci w tanich godzinach i trzyma baterię na drogie."
+      - "Nowsze modele z inną listą rejestrów (protokół 3–6) EMS rozpozna i odmówi połączenia, zamiast pokazywać błędne liczby."
+rare: {proto: H184 u16, rated: H643 u16}
+check:
+  - {if: "first(proto, 1) <= 1 or proto == 11", text: "ten model ma inną listę rejestrów (protokół 3–6), której EMS jeszcze nie zna. Niczego w nim nie zmieniłem."}
+raw: {gw: H204 s16}
+read:
+  soc: H229 u16
+  battery_power: H217 s16 -1
+  battery_voltage: H215 u16 0.1
+  battery_current: H216 s16 -0.1
+  pv_power: H223 s16
+  pv1_voltage: H219 u16 0.1
+  pv1_current: H220 u16 0.1
+  load_power: H213 s16
+  grid_power: "= max(0, gw)"
+  grid_l1_voltage: H202 u16 0.1
+  temperature: H226 s16
+control:
+  limit: first(rated, 6000)
+  state: {out: H301 u16, chg: H331 u16, ac: H333 u16 0.1}
+  keep: {out: 2, chg: 3, ac: 30}
+  detect: {import: out == 0 and chg == 2, hold: out == 0 and chg == 3}
+  power: {import: "ac * first(battery_voltage, 48)"}
+  auto: ["301 = u16 out_keep", "331 = u16 chg_keep", "333 = u16 ac_keep * 10"]
+  import: ["333 = u16 10 * int(max(2, min(150, w / max(10, first(battery_voltage, 48)))))", "331 = u16 2", "301 = u16 0"]
+  hold: ["331 = u16 3", "301 = u16 0"]
+sources: [ha-dessmonitor (MIT), Anenji Modbus register list]

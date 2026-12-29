@@ -86,11 +86,13 @@
           "host": "Adres IP loggera lub nazwa hosta",
           "port": "Port",
           "transport": "Transport",
+          "serials": "Numery seryjne modułu i falownika (tylko LuxPower / EG4)",
           "lookup_file": "Profil falownika",
           "allow_write": "Zezwól na zapis do falownika"
         },
         "data_description": {
-          "allow_write": "Gdy wyłączone, integracja tylko czyta. Włącz, aby encje number / select / switch / time mogły zapisywać do rejestrów falownika."
+          "allow_write": "Gdy wyłączone, integracja tylko czyta. Włącz, aby encje number / select / switch / time mogły zapisywać do rejestrów falownika.",
+          "serials": "Dwa numery po 10 znaków, rozdzielone spacją: najpierw modułu Wi-Fi, potem falownika. Przy innych markach zostaw puste."
         },
         "sections": {
           "additional_options": {
@@ -190,11 +192,13 @@
           "host": "Adres IP loggera lub nazwa hosta",
           "port": "Port",
           "transport": "Transport",
+          "serials": "Numery seryjne modułu i falownika (tylko LuxPower / EG4)",
           "lookup_file": "Profil falownika",
           "allow_write": "Zezwól na zapis do falownika"
         },
         "data_description": {
-          "allow_write": "Gdy wyłączone, integracja tylko czyta. Włącz, aby encje number / select / switch / time mogły zapisywać do rejestrów falownika."
+          "allow_write": "Gdy wyłączone, integracja tylko czyta. Włącz, aby encje number / select / switch / time mogły zapisywać do rejestrów falownika.",
+          "serials": "Dwa numery po 10 znaków, rozdzielone spacją: najpierw modułu Wi-Fi, potem falownika. Przy innych markach zostaw puste."
         },
         "sections": {
           "additional_options": {
@@ -353,11 +357,13 @@
           "host": "Adres IP loggera lub nazwa hosta",
           "port": "Port",
           "transport": "Transport",
+          "serials": "Numery seryjne modułu i falownika (tylko LuxPower / EG4)",
           "lookup_file": "Profil falownika",
           "allow_write": "Zezwól na zapis do falownika"
         },
         "data_description": {
-          "allow_write": "Gdy wyłączone, integracja tylko czyta. Włącz, aby encje number / select / switch / time mogły zapisywać do rejestrów falownika."
+          "allow_write": "Gdy wyłączone, integracja tylko czyta. Włącz, aby encje number / select / switch / time mogły zapisywać do rejestrów falownika.",
+          "serials": "Dwa numery po 10 znaków, rozdzielone spacją: najpierw modułu Wi-Fi, potem falownika. Przy innych markach zostaw puste."
         },
         "sections": {
           "additional_options": {
@@ -391,11 +397,13 @@
           "host": "Adres IP loggera lub nazwa hosta",
           "port": "Port",
           "transport": "Transport",
+          "serials": "Numery seryjne modułu i falownika (tylko LuxPower / EG4)",
           "lookup_file": "Profil falownika",
           "allow_write": "Zezwól na zapis do falownika"
         },
         "data_description": {
-          "allow_write": "Gdy wyłączone, integracja tylko czyta. Włącz, aby encje number / select / switch / time mogły zapisywać do rejestrów falownika."
+          "allow_write": "Gdy wyłączone, integracja tylko czyta. Włącz, aby encje number / select / switch / time mogły zapisywać do rejestrów falownika.",
+          "serials": "Dwa numery po 10 znaków, rozdzielone spacją: najpierw modułu Wi-Fi, potem falownika. Przy innych markach zostaw puste."
         },
         "sections": {
           "additional_options": {
@@ -441,7 +449,8 @@
       "port_failed": "To urządzenie nie działa jako port szeregowy.",
       "port_in_use": "Ten kabel jest już używany przez inny falownik w EMS.",
       "no_reply": "Falownik nie odpowiada na kablu. Sprawdź gniazdo RS485, zamień przewody A i B oraz upewnij się, że w menu Deye numer Modbus SN to 1, a nie 0.",
-      "not_recognized": "Pod tym adresem nie rozpoznałem falownika. Sprawdź adres i to, czy Modbus TCP jest włączony, albo wybierz markę z listy: zobaczysz instrukcję krok po kroku."
+      "not_recognized": "Pod tym adresem nie rozpoznałem falownika. Sprawdź adres i to, czy Modbus TCP jest włączony, albo wybierz markę z listy: zobaczysz instrukcję krok po kroku.",
+      "serials": "Wpisz dwa numery seryjne po 10 znaków: najpierw modułu Wi-Fi (z jego naklejki), potem falownika."
     }
   },
   "options": {
@@ -520,11 +529,13 @@
           "host": "Adres IP loggera lub nazwa hosta",
           "port": "Port",
           "transport": "Transport",
+          "serials": "Numery seryjne modułu i falownika (tylko LuxPower / EG4)",
           "lookup_file": "Profil falownika",
           "allow_write": "Zezwól na zapis do falownika"
         },
         "data_description": {
-          "allow_write": "Gdy wyłączone, integracja tylko czyta. Włącz, aby encje number / select / switch / time mogły zapisywać do rejestrów falownika."
+          "allow_write": "Gdy wyłączone, integracja tylko czyta. Włącz, aby encje number / select / switch / time mogły zapisywać do rejestrów falownika.",
+          "serials": "Dwa numery po 10 znaków, rozdzielone spacją: najpierw modułu Wi-Fi, potem falownika. Przy innych markach zostaw puste."
         },
         "sections": {
           "additional_options": {
@@ -601,7 +612,8 @@
       "port_failed": "To urządzenie nie działa jako port szeregowy.",
       "port_in_use": "Ten kabel jest już używany przez inny falownik w EMS.",
       "no_reply": "Falownik nie odpowiada na kablu. Sprawdź gniazdo RS485, zamień przewody A i B oraz upewnij się, że w menu Deye numer Modbus SN to 1, a nie 0.",
-      "not_recognized": "Pod tym adresem nie rozpoznałem falownika. Sprawdź adres i to, czy Modbus TCP jest włączony, albo wybierz markę z listy: zobaczysz instrukcję krok po kroku."
+      "not_recognized": "Pod tym adresem nie rozpoznałem falownika. Sprawdź adres i to, czy Modbus TCP jest włączony, albo wybierz markę z listy: zobaczysz instrukcję krok po kroku.",
+      "serials": "Wpisz dwa numery seryjne po 10 znaków: najpierw modułu Wi-Fi (z jego naklejki), potem falownika."
     }
   },
   "selector": {
@@ -610,7 +622,9 @@
         "tcp": "Solarman V5 (TCP)",
         "modbus_tcp": "Modbus TCP",
         "modbus_rtu": "Modbus RTU przez TCP",
-        "goodwe_udp": "GoodWe Wi-Fi (UDP 8899)"
+        "goodwe_udp": "GoodWe Wi-Fi (UDP 8899)",
+        "eybond": "Moduł SmartESS / WatchPower (łączy się sam z EMS)",
+        "luxpower": "LuxPower / EG4 (port 8000)"
       }
     },
     "tariff_mode": {

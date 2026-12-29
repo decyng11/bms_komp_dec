@@ -56,3 +56,16 @@ marki:
       - "Połącz logger z domową siecią aplikacją Azzurro."
       - "W routerze zarezerwuj stały adres IP loggera i wpisz go w EMS."
     notes: ["Do ładowania i sprzedaży EMS używa trybu pasywnego (Passive), a potem przywraca „Self Use”."]
+  - id: deye_og
+    profile: Auto
+    brand: Deye
+    label: Deye SUN OG (off-grid)
+    models: SUN-3…6K-OG01LP1 z loggerem Solarman LSW-3 / LSE-3
+    connect: {transport: tcp, port: 8899, slave: 1}
+    guide:
+      - "Połącz logger (moduł Wi-Fi lub LAN w falowniku) z domową siecią aplikacją Deye Cloud albo Solarman."
+      - "W routerze zarezerwuj loggerowi stały adres IP i wpisz go w EMS. Profil zostaw „Auto”."
+      - "W EMS wyłącz przełącznik „Sprzedawaj z baterii”, bo ten falownik nie oddaje prądu do sieci."
+    notes:
+      - "Rejestry są takie jak w Deye hybrydowym, więc EMS nie odróżni go sam. Dlatego sprzedaż trzeba wyłączyć ręcznie."
+      - "Logger przyjmuje jedno połączenie naraz. Usuń albo wyłącz integrację ha-solarman dla tego falownika."

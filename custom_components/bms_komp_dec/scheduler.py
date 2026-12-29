@@ -907,6 +907,8 @@ class ScheduleOptimizer:
         tomorrow = today + timedelta(days=1)
         pv_k = self.pv_factor(0)
         rce = self._read_rce_arrays()
+        if "pv" in self._blocked():              # falownik off-grid: nadwyżka PV nie trafia do sieci, więc nie ma żadnej wartości
+            rce = {k: [0.0 if isinstance(p, (int, float)) else p for p in v] for k, v in rce.items()}
         rce_days = [rce.get(today.isoformat(), []), rce.get(tomorrow.isoformat(), [])]
         (pv0, sun0), (pv1, sun1) = self._pv_day(0), self._pv_day(1)
         pv_days = [pv0, pv1]
@@ -1379,19 +1381,24 @@ class ScheduleOptimizer:
             _LOGGER.debug("EMS: plan wstrzymania baterii: %s", err)
             ctx["hold"] = set()
 
+    def _blocked(self) -> dict[str, str]:
+        fn = getattr(self, "block_fn", None)
+        try:
+            return dict(fn()) if fn else {}
+        except Exception:  # noqa: BLE001
+            return {}
+
     def _apply_blocks(self, proposals: dict, ctx: dict) -> None:
         """Przełączniki trybu prostego i ręczne nadpisania: zablokowanego rodzaju (sprzedaż / ładowanie z sieci) plan nie
         proponuje i nie pokazuje w krzywej."""
-        fn = getattr(self, "block_fn", None)
-        try:
-            blocked = dict(fn()) if fn else {}
-        except Exception:  # noqa: BLE001
-            blocked = {}
+        blocked = self._blocked()
         if "sell" in blocked:
             for keys in (("bateria_sprzedaz_start", "bateria_sprzedaz_stop"), ("bateria_sprzedaz_start_2", "bateria_sprzedaz_stop_2")):
                 self._skip_pair(proposals, keys, f"Pomiń — {blocked['sell']}.")
             ctx["sold"] = set()
             ctx["sale_windows"] = []
+        if "pv" in blocked:
+            self._skip_pair(proposals, ("pv_export_start", "pv_export_stop"), f"Pomiń — {blocked['pv']}.")
         if "grid" in blocked:
             for keys in (("start_grid_charge", "stop_grid_charge"), ("start_grid_charge_2", "stop_grid_charge_2")):
                 self._skip_pair(proposals, keys, f"Pomiń — {blocked['grid']}.")

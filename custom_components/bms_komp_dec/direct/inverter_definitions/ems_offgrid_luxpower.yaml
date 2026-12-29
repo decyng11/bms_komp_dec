@@ -1,0 +1,45 @@
+ems_map: 1
+brand: LuxPower
+label: LuxPower SNA / EG4 6000XP (off-grid)
+models: LuxPower SNA 3000–12K, EG4 6000XP i 12000XP z modułem Wi-Fi albo LAN
+connect: {transport: luxpower, port: 8000, slave: 1, span: 30, size: 40, poll: 15}
+ask: serials
+guide:
+  - "Połącz moduł z domową siecią 2,4 GHz aplikacją LuxPowerTek (EG4: aplikacja EG4)."
+  - "Na stronie serwisu (ustawienia modułu) albo na stronie samego modułu sprawdź, czy ma włączone połączenie lokalne: tryb TCP Server, port 8000."
+  - "W routerze zarezerwuj modułowi stały adres IP i wpisz go w EMS."
+  - "Wpisz oba numery seryjne po 10 znaków: modułu (naklejka na module) i falownika (naklejka na obudowie albo aplikacja). Bez nich falownik nie odpowie."
+notes:
+  - "Ten falownik nie oddaje prądu do sieci. EMS sam wyłącza sprzedaż i blokadę ładowania z PV, a resztę robi normalnie: ładuje z sieci w tanich godzinach i trzyma baterię na drogie."
+  - "Moduły z oznaczeniem „E-WIFI ENC” szyfrują połączenie i lokalnie nie działają. Wtedy pomaga moduł LAN albo starszy moduł Wi-Fi."
+  - "Ładowanie z sieci EMS włącza na całą dobę w oknie „AC Charge”, a potem przywraca Twoje godziny i limity. Wstrzymanie baterii robi oknem „AC First”."
+raw: {s5: I5 u16}
+read:
+  soc: "= s5 & 255"
+  battery_voltage: I4 u16 0.1
+  battery_power: [I11 u16, I10 u16 -1]
+  pv1_power: I7 u16
+  pv2_power: I8 u16
+  pv_power: [I7 u16, I8 u16]
+  pv1_voltage: I1 u16 0.1
+  pv2_voltage: I2 u16 0.1
+  grid_power: [I27 u16, I26 u16 -1]
+  grid_l1_voltage: I12 u16 0.1
+  pv_today: [I28 u16 0.1, I29 u16 0.1]
+  charge_today: I33 u16 0.1
+  discharge_today: I34 u16 0.1
+  export_today: I36 u16 0.1
+  import_today: I37 u16 0.1
+  temperature: I64 u16
+  battery_temperature: I67 u16
+  min_soc: H125 u16
+control:
+  limit: 6000
+  state: {f21: H21 u16, f120: H120 u16, lim: H67 u16, t1: H68 u16, t2: H69 u16, ac: H168 u16, a1: H152 u16, a2: H153 u16}
+  keep: {f21: 0, f120: f120, lim: 100, t1: 0, t2: 0, ac: 30, a1: 0, a2: 0}
+  detect: {import: (f21 & 128) > 0 and t1 == 0 and t2 == 15127 and (f120 & 14) == 2, hold: a1 == 0 and a2 == 15127}
+  power: {import: "ac * first(battery_voltage, 48)"}
+  auto: &auto ["6 21 = u16 f21 - (f21 & 128) + (f21_keep & 128) ; f21 >= 0", "6 120 = u16 f120 - (f120 & 14) + (f120_keep & 14) ; f120 >= 0", "6 67 = u16 lim_keep", "6 68 = u16 t1_keep", "6 69 = u16 t2_keep", "6 168 = u16 ac_keep", "6 152 = u16 a1_keep", "6 153 = u16 a2_keep"]
+  import: ["6 168 = u16 int(max(2, min(140, w / max(10, first(battery_voltage, 48)))))", "6 67 = u16 100", "6 152 = u16 a1_keep", "6 153 = u16 a2_keep", "6 120 = u16 f120 - (f120 & 14) + 2 ; f120 >= 0", "6 68 = u16 0", "6 69 = u16 15127", "6 21 = u16 f21 - (f21 & 128) + 128 ; f21 >= 0"]
+  hold: ["6 21 = u16 f21 - (f21 & 128) ; f21 >= 0", "6 152 = u16 0", "6 153 = u16 15127"]
+sources: [LuxPython / lxp_modbus (MIT), Lux Modbus RTU Protocol]

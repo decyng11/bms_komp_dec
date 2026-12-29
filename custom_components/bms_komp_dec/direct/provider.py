@@ -58,6 +58,10 @@ class ConfigurationProvider:
         return int(self._options.get(CONF_BAUD, DEFAULT_[CONF_BAUD]))
 
     @cached_property
+    def serials(self) -> str:
+        return str(self._options.get(CONF_SERIALS, DEFAULT_[CONF_SERIALS]) or "")
+
+    @cached_property
     def filename(self) -> str:
         return self._options.get(CONF_LOOKUP_FILE, DEFAULT_[CONF_LOOKUP_FILE])
 
@@ -105,7 +109,7 @@ class EndPointProvider:
         try:
             # nazwa hosta → adres przez DNS w wątku roboczym (nie blokuje pętli zdarzeń HA)
             ip = await async_execute(lambda: getipaddress(self.host))
-            if "modbus" not in self.transport and ip.is_private and (d := await anext((v async for v in await discover(self.hass, str(ip)) if v["ip"] == str(ip)))):
+            if self.transport in ("tcp", "goodwe_udp") and ip.is_private and (d := await anext((v async for v in await discover(self.hass, str(ip)) if v["ip"] == str(ip)))):
                 self.serial = d["serial"]
                 self.host = d["ip"]
                 self.mac = d["mac"]

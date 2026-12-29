@@ -13,10 +13,11 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.selector import BooleanSelector, SelectSelector, SelectSelectorConfig
 
 from .common import async_listdir, strepr
+from .luxpower import TRANSPORT as LUX, serials
 from .serialrtu import BAUDS, TRANSPORT as SERIAL, SerialPortError, list_ports, probe, valid_port
 from .const import (
     BRANDS_FILE, CONF_ADDITIONAL_OPTIONS, CONF_ALLOW_WRITE, CONF_BAUD, CONF_BATTERY_LIFE_CYCLE_RATING, CONF_BATTERY_NOMINAL_VOLTAGE,
-    CONF_HOST, CONF_LOOKUP_FILE, CONF_MB_SLAVE_ID, CONF_MOD, CONF_MPPT, CONF_PACK, CONF_PHASE, CONF_PORT,
+    CONF_HOST, CONF_LOOKUP_FILE, CONF_MB_SLAVE_ID, CONF_MOD, CONF_MPPT, CONF_PACK, CONF_PHASE, CONF_PORT, CONF_SERIALS,
     CONF_TRANSPORT, DEFAULT_, IP_ANY, LOOKUP_CUSTOM_DIRECTORY_PATH, LOOKUP_DIRECTORY_PATH, SUGGESTED_VALUE,
 )
 
@@ -33,13 +34,15 @@ def _d(key, **extra):
     return {"default": DEFAULT_[key], "description": {SUGGESTED_VALUE: DEFAULT_[key]}, **extra}
 
 
-def configuration_schema() -> dict:
+def configuration_schema(serials: bool = True) -> dict:
+    """Pola połączenia. `serials` = numery seryjne LuxPower: przy marce z listy pokazujemy je tylko, gdy ich potrzebuje."""
     d = _d
     return {
         vol.Required(CONF_HOST, **d(CONF_HOST)): str,
         vol.Optional(CONF_PORT, **d(CONF_PORT)): cv.port,
         vol.Optional(CONF_TRANSPORT, **d(CONF_TRANSPORT)): SelectSelector(SelectSelectorConfig(
-            options=["tcp", "modbus_tcp", "modbus_rtu", "goodwe_udp"], mode="dropdown", translation_key="transport")),
+            options=["tcp", "modbus_tcp", "modbus_rtu", "goodwe_udp", "eybond", "luxpower"], mode="dropdown", translation_key="transport")),
+        **({vol.Optional(CONF_SERIALS, **d(CONF_SERIALS)): str} if serials else {}),
         vol.Optional(CONF_LOOKUP_FILE, **d(CONF_LOOKUP_FILE)): str,
         vol.Optional(CONF_ALLOW_WRITE, default=DEFAULT_[CONF_ALLOW_WRITE]): BooleanSelector(),
         **additional_schema(),
@@ -151,6 +154,11 @@ async def data_schema(hass: HomeAssistant, schema: dict[str, Any]) -> vol.Schema
 def validate_connection(user_input: dict[str, Any]) -> dict[str, str] | None:
     """Sprawdza tylko, czy host da się zamienić na adres; nie łączy się z falownikiem."""
     error = "unknown"
+    if user_input.get(CONF_TRANSPORT) == LUX:
+        try:
+            serials(user_input.get(CONF_SERIALS))
+        except ValueError:
+            return {"base": "serials"}
     try:
         if host := user_input.get(CONF_HOST, IP_ANY):
             getaddrinfo(host, user_input.get(CONF_PORT, DEFAULT_[CONF_PORT]), family=0, type=0, proto=0, flags=0)

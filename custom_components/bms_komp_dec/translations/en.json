@@ -86,11 +86,13 @@
           "host": "Logger IP address or host name",
           "port": "Port",
           "transport": "Transport",
+          "serials": "Dongle and inverter serial numbers (LuxPower / EG4 only)",
           "lookup_file": "Inverter profile",
           "allow_write": "Allow writing to the inverter"
         },
         "data_description": {
-          "allow_write": "When off, the integration only reads. Turn on to let number / select / switch / time entities write to the inverter registers."
+          "allow_write": "When off, the integration only reads. Turn on to let number / select / switch / time entities write to the inverter registers.",
+          "serials": "Two 10-character numbers separated by a space: Wi-Fi dongle first, then the inverter. Leave empty for other brands."
         },
         "sections": {
           "additional_options": {
@@ -190,11 +192,13 @@
           "host": "Logger IP address or host name",
           "port": "Port",
           "transport": "Transport",
+          "serials": "Dongle and inverter serial numbers (LuxPower / EG4 only)",
           "lookup_file": "Inverter profile",
           "allow_write": "Allow writing to the inverter"
         },
         "data_description": {
-          "allow_write": "When off, the integration only reads. Turn on to let number / select / switch / time entities write to the inverter registers."
+          "allow_write": "When off, the integration only reads. Turn on to let number / select / switch / time entities write to the inverter registers.",
+          "serials": "Two 10-character numbers separated by a space: Wi-Fi dongle first, then the inverter. Leave empty for other brands."
         },
         "sections": {
           "additional_options": {
@@ -353,11 +357,13 @@
           "host": "Logger IP address or host name",
           "port": "Port",
           "transport": "Transport",
+          "serials": "Dongle and inverter serial numbers (LuxPower / EG4 only)",
           "lookup_file": "Inverter profile",
           "allow_write": "Allow writing to the inverter"
         },
         "data_description": {
-          "allow_write": "When off, the integration only reads. Turn on to let number / select / switch / time entities write to the inverter registers."
+          "allow_write": "When off, the integration only reads. Turn on to let number / select / switch / time entities write to the inverter registers.",
+          "serials": "Two 10-character numbers separated by a space: Wi-Fi dongle first, then the inverter. Leave empty for other brands."
         },
         "sections": {
           "additional_options": {
@@ -391,11 +397,13 @@
           "host": "Logger IP address or host name",
           "port": "Port",
           "transport": "Transport",
+          "serials": "Dongle and inverter serial numbers (LuxPower / EG4 only)",
           "lookup_file": "Inverter profile",
           "allow_write": "Allow writing to the inverter"
         },
         "data_description": {
-          "allow_write": "When off, the integration only reads. Turn on to let number / select / switch / time entities write to the inverter registers."
+          "allow_write": "When off, the integration only reads. Turn on to let number / select / switch / time entities write to the inverter registers.",
+          "serials": "Two 10-character numbers separated by a space: Wi-Fi dongle first, then the inverter. Leave empty for other brands."
         },
         "sections": {
           "additional_options": {
@@ -441,7 +449,8 @@
       "port_failed": "This device does not work as a serial port.",
       "port_in_use": "This cable is already used by another inverter in EMS.",
       "no_reply": "The inverter does not answer on the cable. Check the RS485 socket, swap wires A and B, and make sure Modbus SN in the Deye menu is 1, not 0.",
-      "not_recognized": "No known inverter answered at this address. Check the address and that Modbus TCP is enabled, or choose the brand from the list to see step-by-step instructions."
+      "not_recognized": "No known inverter answered at this address. Check the address and that Modbus TCP is enabled, or choose the brand from the list to see step-by-step instructions.",
+      "serials": "Enter two 10-character serial numbers: the Wi-Fi dongle (from its label) first, then the inverter."
     }
   },
   "options": {
@@ -520,11 +529,13 @@
           "host": "Logger IP address or host name",
           "port": "Port",
           "transport": "Transport",
+          "serials": "Dongle and inverter serial numbers (LuxPower / EG4 only)",
           "lookup_file": "Inverter profile",
           "allow_write": "Allow writing to the inverter"
         },
         "data_description": {
-          "allow_write": "When off, the integration only reads. Turn on to let number / select / switch / time entities write to the inverter registers."
+          "allow_write": "When off, the integration only reads. Turn on to let number / select / switch / time entities write to the inverter registers.",
+          "serials": "Two 10-character numbers separated by a space: Wi-Fi dongle first, then the inverter. Leave empty for other brands."
         },
         "sections": {
           "additional_options": {
@@ -601,7 +612,8 @@
       "port_failed": "This device does not work as a serial port.",
       "port_in_use": "This cable is already used by another inverter in EMS.",
       "no_reply": "The inverter does not answer on the cable. Check the RS485 socket, swap wires A and B, and make sure Modbus SN in the Deye menu is 1, not 0.",
-      "not_recognized": "No known inverter answered at this address. Check the address and that Modbus TCP is enabled, or choose the brand from the list to see step-by-step instructions."
+      "not_recognized": "No known inverter answered at this address. Check the address and that Modbus TCP is enabled, or choose the brand from the list to see step-by-step instructions.",
+      "serials": "Enter two 10-character serial numbers: the Wi-Fi dongle (from its label) first, then the inverter."
     }
   },
   "selector": {
@@ -610,7 +622,9 @@
         "tcp": "Solarman V5 (TCP)",
         "modbus_tcp": "Modbus TCP",
         "modbus_rtu": "Modbus RTU over TCP",
-        "goodwe_udp": "GoodWe Wi-Fi (UDP 8899)"
+        "goodwe_udp": "GoodWe Wi-Fi (UDP 8899)",
+        "eybond": "SmartESS / WatchPower module (connects to EMS by itself)",
+        "luxpower": "LuxPower / EG4 (port 8000)"
       }
     },
     "tariff_mode": {

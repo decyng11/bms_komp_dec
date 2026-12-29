@@ -429,7 +429,7 @@ class BmsConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             CONF_NAME, brand_values, configuration_schema, creation_schema, data_schema, guide_text, remove_defaults, validate_connection,
         )
         from .direct.const import (
-            CONF_ALLOW_WRITE, CONF_HOST, CONF_KIND, CONF_ADDITIONAL_OPTIONS, CONF_LOOKUP_FILE, CONF_PORT,
+            CONF_ALLOW_WRITE, CONF_HOST, CONF_KIND, CONF_ADDITIONAL_OPTIONS, CONF_LOOKUP_FILE, CONF_PORT, CONF_SERIALS,
             CONF_TRANSPORT, DEFAULT_, KIND_INVERTER,
         )
 
@@ -453,7 +453,7 @@ class BmsConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                         break
             except Exception as err:  # noqa: BLE001
                 _LOGGER.debug("EMS: wyszukiwanie loggera Solarman nieudane: %s", err)
-            schema = await data_schema(self.hass, creation_schema() | configuration_schema())
+            schema = await data_schema(self.hass, creation_schema() | configuration_schema(not picked or bool(picked[0].get("ask"))))
             return self.async_show_form(
                 step_id=step_id,
                 data_schema=self.add_suggested_values_to_schema(schema, {CONF_NAME: name, **(brand_values(*picked) if picked else {CONF_HOST: ip})}),
@@ -471,14 +471,14 @@ class BmsConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             if not errors and user_input.get(CONF_NAME) in taken_names:
                 errors = {"base": "name_in_use"}
         if errors:
-            schema = await data_schema(self.hass, creation_schema() | configuration_schema())
+            schema = await data_schema(self.hass, creation_schema() | configuration_schema(not picked or bool(picked[0].get("ask"))))
             return self.async_show_form(
                 step_id=step_id,
                 data_schema=self.add_suggested_values_to_schema(schema, user_input),
                 errors=errors,
                 **text,
             )
-        keys = (CONF_HOST, CONF_PORT, CONF_TRANSPORT, CONF_LOOKUP_FILE, CONF_ALLOW_WRITE, CONF_ADDITIONAL_OPTIONS)
+        keys = (CONF_HOST, CONF_PORT, CONF_TRANSPORT, CONF_SERIALS, CONF_LOOKUP_FILE, CONF_ALLOW_WRITE, CONF_ADDITIONAL_OPTIONS)
         options = remove_defaults({k: v for k, v in user_input.items() if k in keys})
         if wizard:
             return await self._wizard_add_inverter(user_input, user_input[CONF_NAME], options, step_id=step_id)

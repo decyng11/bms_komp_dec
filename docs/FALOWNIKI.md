@@ -13,7 +13,8 @@ Ten dokument powstaje z tych samych plików, z których korzysta formularz w pro
 3. Zapisz i porównaj odczyty z aplikacją producenta: bateria na minusie = ładowanie, sieć na minusie = oddawanie.
 4. Włącz zapis do falownika, ale przełącznik „Falownik inny niż Deye: tryb próbny” zostaw włączony. Uruchom Diagnostyka → Zaawansowane → „Test sterowania falownikiem”. EMS przez kilka minut wydaje krótkie polecenia i sprawdza, co naprawdę robi bateria. Zrób to raz wieczorem i raz w słoneczny dzień, przy baterii naładowanej w 30–90%. Sofar i Azzurro nie mają jeszcze tego testu: porównaj wpisy w Dzienniku i sprawdź jedno polecenie ręcznie.
 5. Gdy test pokaże ✅ przy każdym poleceniu, wyłącz tryb próbny. Przy ❌ zostaw go włączony: odczyty i wykresy działają bez zmian. Pierwszego dnia EMS może wstrzymać sprzedaż, bo nie zna jeszcze całego dnia.
-6. Wyłącz inne programy, które sterują tym samym falownikiem. Dwa sterowniki naraz to pewny kłopot.
+6. Falownik off-grid nie oddaje prądu do sieci: EMS sam wyłącza przy nim sprzedaż i blokadę ładowania z PV, a test sterowania je pomija.
+7. Wyłącz inne programy, które sterują tym samym falownikiem. Dwa sterowniki naraz to pewny kłopot.
 
 Nazwy w menu falownika mogą się różnić zależnie od wersji aplikacji i języka.
 
@@ -22,17 +23,26 @@ Nazwy w menu falownika mogą się różnić zależnie od wersji aplikacji i jęz
 | Falownik | Połączenie | Port | Numer |
 |---|---|---|---|
 | AlphaESS SMILE | Modbus TCP | 502 | 85 |
+| Anenji / EASUN / PowMr SMG-II (off-grid, konwerter RS485) | konwerter (TCP Server) | 8899 | 1 |
+| Anenji / EASUN / PowMr SMG-II (off-grid, moduł SmartESS) | moduł SmartESS | 8899 | 1 |
+| Axpert / MPP Solar / Voltronic (off-grid, konwerter RS232) | konwerter (TCP Server) | 8899 | 1 |
+| Axpert / MPP Solar / Voltronic (off-grid, moduł SmartESS) | moduł SmartESS | 8899 | 1 |
 | Deye (hybrydowe) | logger Solarman | 8899 | 1 |
+| Deye SUN OG (off-grid) | logger Solarman | 8899 | 1 |
 | FoxESS H1 / AC1 / AIO-H1 (jednofazowy) | Modbus TCP | 502 | 247 |
 | FoxESS H3 (trójfazowy) | Modbus TCP | 502 | 247 |
 | FoxESS H3 Pro / H3 Smart | Modbus TCP | 502 | 247 |
 | Fronius Symo/Primo GEN24 Plus i Verto Plus | Modbus TCP | 502 | 1 |
-| GoodWe ET / EH / BT / BH / ESA (Modbus TCP) | Modbus TCP | 502 | 247 |
 | GoodWe ET / EH / BT / BH (starszy moduł Wi-Fi) | GoodWe Wi-Fi (UDP) | 8899 | 247 |
+| GoodWe ET / EH / BT / BH / ESA (Modbus TCP) | Modbus TCP | 502 | 247 |
 | Growatt MIN / MOD / MID TL-XH | Modbus TCP | 502 | 1 |
+| Growatt SPF (off-grid, konwerter RS485) | konwerter (TCP Server) | 8899 | 1 |
 | Growatt SPH / SPA | Modbus TCP | 502 | 1 |
 | Huawei SUN2000 z baterią LUNA2000 | Modbus TCP | 502 | 1 |
 | Kostal Plenticore plus / G2 / G3 | Modbus TCP | 1502 | 71 |
+| LuxPower SNA / EG4 6000XP (off-grid) | moduł LuxPower | 8000 | 1 |
+| MUST PV18 / PH18 / PV3300 (off-grid, konwerter RS485) | konwerter (TCP Server) | 8899 | 4 |
+| MUST PV18 / PH18 / PV3300 (off-grid, moduł SmartESS) | moduł SmartESS | 8899 | 4 |
 | SAJ H2 / HS2 (także Ampere.StoragePro, EKD) | Modbus TCP | 502 | 1 |
 | Sigenergy SigenStor | Modbus TCP | 502 | 247 |
 | SMA Smart Energy (STP SE, SB SE) i Sunny Boy Storage | Modbus TCP | 502 | 3 |
@@ -42,11 +52,15 @@ Nazwy w menu falownika mogą się różnić zależnie od wersji aplikacji i jęz
 | SolaX X1/X3 Hybrid G4 i nowsze (także Qcells Q.VOLT HYB-G3-3P) | Modbus TCP | 502 | 1 |
 | Solinteg / M-TEC / Wattsonic / Sunways Gen2 | Modbus TCP | 502 | 247 |
 | Solinteg / M-TEC / Wattsonic / Sunways Gen3 | Modbus TCP | 502 | 255 |
-| Solis RHI / S5 / S6 hybrydowe (sterowanie baterią) | Modbus TCP | 502 | 1 |
 | Solis hybrydowe przez logger Solarman (port 8899) | logger Solarman | 8899 | 1 |
+| Solis RHI / S5 / S6 hybrydowe (sterowanie baterią) | Modbus TCP | 502 | 1 |
 | Solplanet (AISWEI) ASW hybrydowe z portem Modbus TCP | Modbus TCP | 502 | 1 |
+| SRNE (off-grid, konwerter RS485) | konwerter (TCP Server) | 8899 | 1 |
+| SRNE (off-grid, logger Solarman) | logger Solarman | 8899 | 1 |
+| SRNE i EASUN SMX-II (off-grid, moduł SmartESS) | moduł SmartESS | 8899 | 1 |
 | Sungrow SH (hybrydowe) | Modbus TCP | 502 | 1 |
 | Sunsynk / Sol-Ark (to samo co Deye) | logger Solarman | 8899 | 1 |
+| Victron bez ESS (off-grid, tylko odczyt) | Modbus TCP | 502 | 100 |
 | Victron z Cerbo GX / Venus OS (ESS) | Modbus TCP | 502 | 100 |
 | ZCS Azzurro 3PH HYD i 1PH HYD-ZSS-HP (to samo co Sofar G3) | logger Solarman | 8899 | 1 |
 
@@ -66,6 +80,78 @@ Warto wiedzieć:
 - EMS ponawia polecenie co minutę. Gdy EMS zamilknie, AlphaESS sam wróci do pracy normalnej po 3 minutach.
 - Sprzedaż z baterii zatrzymuje się najpóźniej przy 10% naładowania.
 
+## Anenji / EASUN / PowMr SMG-II (off-grid, konwerter RS485)
+
+Modele: Anenji ANJ, EASUN SMG-II, PowMr i inne z protokołem „SMG” (3,6–12 kW, 1-fazowe).
+
+Połączenie: konwerter (TCP Server), port 8899, numer urządzenia 1.
+
+1. Podłącz konwerter RS485 → Wi-Fi/LAN (np. Elfin EW11, Waveshare) do złącza RS485 falownika. Przewody A i B, a gdy nie odpowiada, zamień je miejscami.
+2. W konwerterze ustaw 9600 b/s, 8N1, tryb „TCP Server”, przezroczysty (bez protokołu), port 8899.
+3. W routerze zarezerwuj konwerterowi stały adres IP i wpisz go w EMS.
+4. Na ekranie falownika ustaw źródło zasilania domu na SBU, a źródło ładowania na „tylko słońce” (OSO).
+
+Warto wiedzieć:
+
+- Ten falownik nie oddaje prądu do sieci. EMS sam wyłącza sprzedaż i blokadę ładowania z PV, a resztę robi normalnie: ładuje z sieci w tanich godzinach i trzyma baterię na drogie.
+- Nowsze modele z inną listą rejestrów (protokół 3–6) EMS rozpozna i odmówi połączenia, zamiast pokazywać błędne liczby.
+
+## Anenji / EASUN / PowMr SMG-II (off-grid, moduł SmartESS)
+
+Modele: Anenji ANJ, EASUN SMG-II, PowMr i inne z protokołem „SMG” (3,6–12 kW, 1-fazowe).
+
+Połączenie: moduł SmartESS, port 8899, numer urządzenia 1.
+
+1. Podłącz moduł Wi-Fi do falownika i połącz go z domową siecią aplikacją SmartESS (albo WatchPower / DessMonitor). Sieć 2,4 GHz, ta sama, w której działa EMS.
+2. W routerze znajdź moduł, zarezerwuj mu stały adres IP i wpisz ten adres w EMS. Zarezerwuj też stały adres dla urządzenia, na którym działa EMS.
+3. Na ekranie falownika ustaw źródło zasilania domu na SBU, a źródło ładowania na „tylko słońce” (OSO). Tego EMS używa jako pracy normalnej.
+4. Pierwsze połączenie trwa do minuty. Potem porównaj odczyty z ekranem falownika.
+
+Warto wiedzieć:
+
+- Ten falownik nie oddaje prądu do sieci. EMS sam wyłącza sprzedaż i blokadę ładowania z PV, a resztę robi normalnie: ładuje z sieci w tanich godzinach i trzyma baterię na drogie.
+- To moduł łączy się z EMS (port TCP 8899), a nie odwrotnie. Zapora na urządzeniu z EMS musi to przepuścić, a Home Assistant w Dockerze musi działać w trybie sieci „host”.
+- Moduł rozmawia z jednym odbiorcą naraz. Dopóki korzysta z niego EMS, aplikacja SmartESS może nie pokazywać świeżych danych. Po wyłączeniu EMS i odłączeniu modułu na chwilę od prądu wraca do niej sam.
+- Nowsze modele z inną listą rejestrów (protokół 3–6) EMS rozpozna i odmówi połączenia, zamiast pokazywać błędne liczby.
+
+## Axpert / MPP Solar / Voltronic (off-grid, konwerter RS232)
+
+Modele: Axpert VM, MKS, King, Max i kopie (PI30), InfiniSolar V (PI18); także MPP Solar, EASUN i PowMr z ekranem w stylu Axpert.
+
+Połączenie: konwerter (TCP Server), port 8899, numer urządzenia 1.
+
+1. Podłącz konwerter RS232 → Wi-Fi/LAN (np. Elfin EW10) do gniazda COM / RS232 falownika. Kabel RS485 tu nie zadziała.
+2. W konwerterze ustaw 2400 b/s, 8N1, tryb „TCP Server”, przezroczysty (bez protokołu), port 8899.
+3. W routerze zarezerwuj konwerterowi stały adres IP i wpisz go w EMS.
+4. Na ekranie falownika ustaw źródło zasilania domu (program 01) na SBU, a źródło ładowania (program 16) na „tylko słońce” (OSO).
+
+Warto wiedzieć:
+
+- Ten falownik nie oddaje prądu do sieci. EMS sam wyłącza sprzedaż i blokadę ładowania z PV, a resztę robi normalnie: ładuje z sieci w tanich godzinach i trzyma baterię na drogie.
+- Falownik nie mierzy poboru z sieci. Gdy dom jest zasilany z sieci, EMS liczy go: dom + ładowanie baterii − PV.
+- Prąd baterii falownik podaje co 1 A, więc moc baterii zmienia się skokami po około 50 W. Bez komunikacji z BMS procent naładowania jest szacowany z napięcia i bywa mylący.
+
+## Axpert / MPP Solar / Voltronic (off-grid, moduł SmartESS)
+
+Modele: Axpert VM, MKS, King, Max i kopie (PI30), InfiniSolar V (PI18); także MPP Solar, EASUN i PowMr z ekranem w stylu Axpert.
+
+Połączenie: moduł SmartESS, port 8899, numer urządzenia 1.
+
+1. Podłącz moduł Wi-Fi do falownika i połącz go z domową siecią aplikacją SmartESS (albo WatchPower / DessMonitor). Sieć 2,4 GHz, ta sama, w której działa EMS.
+2. W routerze znajdź moduł, zarezerwuj mu stały adres IP i wpisz ten adres w EMS. Zarezerwuj też stały adres dla urządzenia, na którym działa EMS.
+3. Na ekranie falownika ustaw źródło zasilania domu (program 01) na SBU, a źródło ładowania (program 16) na „tylko słońce” (OSO). Tego EMS używa jako pracy normalnej.
+4. Pierwsze połączenie trwa do minuty. Potem porównaj odczyty z ekranem falownika.
+
+Warto wiedzieć:
+
+- Ten falownik nie oddaje prądu do sieci. EMS sam wyłącza sprzedaż i blokadę ładowania z PV, a resztę robi normalnie: ładuje z sieci w tanich godzinach i trzyma baterię na drogie.
+- To moduł łączy się z EMS (port TCP 8899), a nie odwrotnie. Zapora na urządzeniu z EMS musi to przepuścić, a Home Assistant w Dockerze musi działać w trybie sieci „host”.
+- Moduł rozmawia z jednym odbiorcą naraz. Dopóki korzysta z niego EMS, aplikacja SmartESS może nie pokazywać świeżych danych. Po wyłączeniu EMS i odłączeniu modułu na chwilę od prądu wraca do niej sam.
+- Falownik nie mierzy poboru z sieci. Gdy dom jest zasilany z sieci, EMS liczy go: dom + ładowanie baterii − PV.
+- Prąd baterii falownik podaje co 1 A, więc moc baterii zmienia się skokami po około 50 W. Bez komunikacji z BMS procent naładowania jest szacowany z napięcia i bywa mylący.
+- Prąd ładowania z sieci falownik przyjmuje tylko z własnej listy (np. 2, 10, 20, 30 A), a EMS bierze najbliższy niższy.
+- Przy wstrzymanej baterii dom bierze prąd z sieci, a PV ładuje baterię. Na starszych modelach PV nie zasila wtedy domu.
+
 ## Deye (hybrydowe)
 
 Modele: SUN-3…50K-SG (1- i 3-fazowe, LV i HV) z loggerem Solarman LSW-3 / LSE-3.
@@ -79,6 +165,21 @@ Połączenie: logger Solarman, port 8899, numer urządzenia 1.
 
 Warto wiedzieć:
 
+- Logger przyjmuje jedno połączenie naraz. Usuń albo wyłącz integrację ha-solarman dla tego falownika.
+
+## Deye SUN OG (off-grid)
+
+Modele: SUN-3…6K-OG01LP1 z loggerem Solarman LSW-3 / LSE-3.
+
+Połączenie: logger Solarman, port 8899, numer urządzenia 1.
+
+1. Połącz logger (moduł Wi-Fi lub LAN w falowniku) z domową siecią aplikacją Deye Cloud albo Solarman.
+2. W routerze zarezerwuj loggerowi stały adres IP i wpisz go w EMS. Profil zostaw „Auto”.
+3. W EMS wyłącz przełącznik „Sprzedawaj z baterii”, bo ten falownik nie oddaje prądu do sieci.
+
+Warto wiedzieć:
+
+- Rejestry są takie jak w Deye hybrydowym, więc EMS nie odróżni go sam. Dlatego sprzedaż trzeba wyłączyć ręcznie.
 - Logger przyjmuje jedno połączenie naraz. Usuń albo wyłącz integrację ha-solarman dla tego falownika.
 
 ## FoxESS H1 / AC1 / AIO-H1 (jednofazowy)
@@ -178,6 +279,22 @@ Warto wiedzieć:
 - „Blokada ładowania z PV” zatrzymuje baterię całkowicie: nie ładuje się i nie zasila domu, a nadwyżka PV idzie do sieci.
 - Gdy EMS zamilknie, falownik sam wróci do pracy normalnej po 5 minutach.
 
+## Growatt SPF (off-grid, konwerter RS485)
+
+Modele: SPF 3000–6000 ES / ES Plus, SPF 5000 TL HVM i pokrewne.
+
+Połączenie: konwerter (TCP Server), port 8899, numer urządzenia 1.
+
+1. Moduł ShineWiFi wysyła dane tylko do Growatta, więc potrzebny jest konwerter RS485 → Wi-Fi/LAN (np. Elfin EW11, Waveshare). Podłącz go do gniazda RS485 falownika: styk 1 = B, styk 2 = A.
+2. W konwerterze ustaw 9600 b/s, 8N1, tryb „TCP Server”, przezroczysty (bez protokołu), port 8899.
+3. W routerze zarezerwuj konwerterowi stały adres IP i wpisz go w EMS.
+4. Na ekranie falownika ustaw program 01 na SBU, program 14 na „tylko słońce” (OSO), a numer urządzenia (program 23) na 1. Tego EMS używa jako pracy normalnej.
+
+Warto wiedzieć:
+
+- Ten falownik nie oddaje prądu do sieci. EMS sam wyłącza sprzedaż i blokadę ładowania z PV, a resztę robi normalnie: ładuje z sieci w tanich godzinach i trzyma baterię na drogie.
+- Bez komunikacji z BMS procent naładowania jest szacowany z napięcia i bywa mylący.
+
 ## Growatt SPH / SPA
 
 Modele: SPH 3000–6000 (1-fazowe), SPH 4000–10000TL3 BH-UP, SPA; moduł ShineWiLan-X2 albo konwerter RS485.
@@ -225,6 +342,57 @@ Warto wiedzieć:
 
 - Falownik nie podaje EMS progu, przy którym przestaje rozładowywać baterię. Wpisz go sam w ustawieniach EMS: „Próg odcięcia baterii w falowniku”.
 - EMS ponawia polecenie co 15 s. Gdy EMS zamilknie, falownik sam wróci do pracy normalnej po ok. 30 s.
+
+## LuxPower SNA / EG4 6000XP (off-grid)
+
+Modele: LuxPower SNA 3000–12K, EG4 6000XP i 12000XP z modułem Wi-Fi albo LAN.
+
+Połączenie: moduł LuxPower, port 8000, numer urządzenia 1.
+
+1. Połącz moduł z domową siecią 2,4 GHz aplikacją LuxPowerTek (EG4: aplikacja EG4).
+2. Na stronie serwisu (ustawienia modułu) albo na stronie samego modułu sprawdź, czy ma włączone połączenie lokalne: tryb TCP Server, port 8000.
+3. W routerze zarezerwuj modułowi stały adres IP i wpisz go w EMS.
+4. Wpisz oba numery seryjne po 10 znaków: modułu (naklejka na module) i falownika (naklejka na obudowie albo aplikacja). Bez nich falownik nie odpowie.
+
+Warto wiedzieć:
+
+- Ten falownik nie oddaje prądu do sieci. EMS sam wyłącza sprzedaż i blokadę ładowania z PV, a resztę robi normalnie: ładuje z sieci w tanich godzinach i trzyma baterię na drogie.
+- Moduły z oznaczeniem „E-WIFI ENC” szyfrują połączenie i lokalnie nie działają. Wtedy pomaga moduł LAN albo starszy moduł Wi-Fi.
+- Ładowanie z sieci EMS włącza na całą dobę w oknie „AC Charge”, a potem przywraca Twoje godziny i limity. Wstrzymanie baterii robi oknem „AC First”.
+
+## MUST PV18 / PH18 / PV3300 (off-grid, konwerter RS485)
+
+Modele: MUST PV18, PH18, PV3300, PV3900.
+
+Połączenie: konwerter (TCP Server), port 8899, numer urządzenia 4.
+
+1. Podłącz konwerter RS485 → Wi-Fi/LAN (np. Elfin EW11, Waveshare) do złącza RS485 falownika. Przewody A i B, a gdy nie odpowiada, zamień je miejscami.
+2. W konwerterze ustaw 9600 b/s, 8N1, tryb „TCP Server”, przezroczysty (bez protokołu), port 8899.
+3. W routerze zarezerwuj konwerterowi stały adres IP i wpisz go w EMS.
+4. W konwerterze użyj 19200 b/s, jeśli falownik nie odpowiada na 9600. Na ekranie falownika ustaw SBU i ładowanie „tylko słońce” (OSO).
+
+Warto wiedzieć:
+
+- Ten falownik nie oddaje prądu do sieci. EMS sam wyłącza sprzedaż i blokadę ładowania z PV, a resztę robi normalnie: ładuje z sieci w tanich godzinach i trzyma baterię na drogie.
+- Procent naładowania falownik podaje tylko przy podłączonym BMS baterii. Bez niego EMS nie może sterować: dodaj baterię osobno (Ustawienia → Baterie, BMS) i wskaż jej poziom w konfiguracji.
+
+## MUST PV18 / PH18 / PV3300 (off-grid, moduł SmartESS)
+
+Modele: MUST PV18, PH18, PV3300, PV3900.
+
+Połączenie: moduł SmartESS, port 8899, numer urządzenia 4.
+
+1. Podłącz moduł Wi-Fi do falownika i połącz go z domową siecią aplikacją SmartESS (albo WatchPower / DessMonitor). Sieć 2,4 GHz, ta sama, w której działa EMS.
+2. W routerze znajdź moduł, zarezerwuj mu stały adres IP i wpisz ten adres w EMS. Zarezerwuj też stały adres dla urządzenia, na którym działa EMS.
+3. Na ekranie falownika ustaw źródło zasilania domu na SBU, a źródło ładowania na „tylko słońce” (OSO). Tego EMS używa jako pracy normalnej.
+4. Pierwsze połączenie trwa do minuty. Potem porównaj odczyty z ekranem falownika.
+
+Warto wiedzieć:
+
+- Ten falownik nie oddaje prądu do sieci. EMS sam wyłącza sprzedaż i blokadę ładowania z PV, a resztę robi normalnie: ładuje z sieci w tanich godzinach i trzyma baterię na drogie.
+- To moduł łączy się z EMS (port TCP 8899), a nie odwrotnie. Zapora na urządzeniu z EMS musi to przepuścić, a Home Assistant w Dockerze musi działać w trybie sieci „host”.
+- Moduł rozmawia z jednym odbiorcą naraz. Dopóki korzysta z niego EMS, aplikacja SmartESS może nie pokazywać świeżych danych. Po wyłączeniu EMS i odłączeniu modułu na chwilę od prądu wraca do niej sam.
+- Procent naładowania falownik podaje tylko przy podłączonym BMS baterii. Bez niego EMS nie może sterować: dodaj baterię osobno (Ustawienia → Baterie, BMS) i wskaż jej poziom w konfiguracji.
 
 ## SAJ H2 / HS2 (także Ampere.StoragePro, EKD)
 
@@ -400,6 +568,57 @@ Warto wiedzieć:
 - „Blokada ładowania z PV” zatrzymuje baterię całkowicie: nie ładuje się i nie zasila domu, a nadwyżka PV idzie do sieci.
 - Falownik nie wraca sam do pracy normalnej, gdy EMS zamilknie w trakcie ładowania albo sprzedaży. Pilnuje tego EMS po ponownym starcie.
 
+## SRNE (off-grid, konwerter RS485)
+
+Modele: SRNE HF, HFP, ASF, ASP, HYP i kopie (np. EASUN SMX-II).
+
+Połączenie: konwerter (TCP Server), port 8899, numer urządzenia 1.
+
+1. Podłącz konwerter RS485 → Wi-Fi/LAN (np. Elfin EW11, Waveshare) do złącza RS485 falownika. Przewody A i B, a gdy nie odpowiada, zamień je miejscami.
+2. W konwerterze ustaw 9600 b/s, 8N1, tryb „TCP Server”, przezroczysty (bez protokołu), port 8899.
+3. W routerze zarezerwuj konwerterowi stały adres IP i wpisz go w EMS.
+4. Na ekranie falownika ustaw źródło zasilania domu (parametr 01) na SBU, a źródło ładowania (parametr 06) na „tylko słońce” (OSO). Tego EMS używa jako pracy normalnej.
+
+Warto wiedzieć:
+
+- Ten falownik nie oddaje prądu do sieci. EMS sam wyłącza sprzedaż i blokadę ładowania z PV, a resztę robi normalnie: ładuje z sieci w tanich godzinach i trzyma baterię na drogie.
+- Falownik nie podaje poboru z sieci. Gdy dom jest zasilany z sieci, EMS liczy go: dom + ładowanie baterii − PV.
+- Sprawdź kierunek baterii: podczas ładowania moc w EMS ma być na minusie. Jeśli jest odwrotnie, daj znać i nie włączaj zapisu.
+- Część modeli wymaga hasła do zmiany ustawień. Wtedy odczyty działają, a test sterowania pokaże błąd.
+
+## SRNE (off-grid, logger Solarman)
+
+Modele: SRNE HF, HFP, ASF, ASP, HYP i kopie (np. EASUN SMX-II).
+
+Połączenie: logger Solarman, port 8899, numer urządzenia 1.
+
+1. Połącz logger z domową siecią aplikacją Solarman.
+2. W routerze zarezerwuj loggerowi stały adres IP i wpisz go w EMS.
+3. Na ekranie falownika ustaw źródło zasilania domu na SBU, a źródło ładowania na „tylko słońce” (OSO).
+
+Warto wiedzieć:
+
+- Ten falownik nie oddaje prądu do sieci. EMS sam wyłącza sprzedaż i blokadę ładowania z PV, a resztę robi normalnie: ładuje z sieci w tanich godzinach i trzyma baterię na drogie.
+- Falownik nie podaje poboru z sieci. Gdy dom jest zasilany z sieci, EMS liczy go: dom + ładowanie baterii − PV.
+- Sprawdź kierunek baterii: podczas ładowania moc w EMS ma być na minusie. Jeśli jest odwrotnie, daj znać i nie włączaj zapisu.
+- Część modeli wymaga hasła do zmiany ustawień. Wtedy odczyty działają, a test sterowania pokaże błąd.
+
+## SRNE i EASUN SMX-II (off-grid, moduł SmartESS)
+
+Modele: SRNE HF, HFP, ASF, ASP, HYP i kopie (np. EASUN SMX-II).
+
+Połączenie: moduł SmartESS, port 8899, numer urządzenia 1.
+
+1. Podłącz moduł Wi-Fi do falownika i połącz go z domową siecią aplikacją SmartESS (albo WatchPower / DessMonitor). Sieć 2,4 GHz, ta sama, w której działa EMS.
+2. W routerze znajdź moduł, zarezerwuj mu stały adres IP i wpisz ten adres w EMS. Zarezerwuj też stały adres dla urządzenia, na którym działa EMS.
+3. Na ekranie falownika ustaw źródło zasilania domu na SBU, a źródło ładowania na „tylko słońce” (OSO).
+
+Warto wiedzieć:
+
+- Ten falownik nie oddaje prądu do sieci. EMS sam wyłącza sprzedaż i blokadę ładowania z PV, a resztę robi normalnie: ładuje z sieci w tanich godzinach i trzyma baterię na drogie.
+- To moduł łączy się z EMS (port TCP 8899), a nie odwrotnie. Zapora na urządzeniu z EMS musi to przepuścić, a Home Assistant w Dockerze musi działać w trybie sieci „host”.
+- Moduł rozmawia z jednym odbiorcą naraz. Dopóki korzysta z niego EMS, aplikacja SmartESS może nie pokazywać świeżych danych. Po wyłączeniu EMS i odłączeniu modułu na chwilę od prądu wraca do niej sam.
+
 ## Sungrow SH (hybrydowe)
 
 Modele: SH5.0–10RT, SH3.0–6.0RS, SH5–25T z baterią SBR/SBH; port LAN falownika albo moduł WiNet-S/S2 (Wi-Fi).
@@ -429,6 +648,21 @@ Połączenie: logger Solarman, port 8899, numer urządzenia 1.
 Warto wiedzieć:
 
 - Logger przyjmuje jedno połączenie naraz.
+
+## Victron bez ESS (off-grid, tylko odczyt)
+
+Modele: MultiPlus, Quattro, EasySolar z Cerbo GX, Ekrano GX lub Raspberry z Venus OS, bez asystenta ESS.
+
+Połączenie: Modbus TCP, port 502, numer urządzenia 100.
+
+1. Połącz urządzenie GX z domową siecią (Wi-Fi albo LAN) i zarezerwuj mu w routerze stały adres IP.
+2. Ustawienia → Usługi → Modbus TCP → włącz (port 502). W nowym interfejsie: Ustawienia → Integracje → Modbus TCP Server.
+3. Wpisz adres urządzenia GX w EMS. Zapis do falownika zostaw wyłączony.
+
+Warto wiedzieć:
+
+- Bez asystenta ESS Victron nie przyjmuje poleceń mocy, więc EMS pokazuje dane i wykresy, ale nie ładuje z sieci ani nie wstrzymuje baterii.
+- Żeby EMS mógł sterować, instalator musi dodać asystenta ESS w VEConfigure i ustawić kod kraju. Wtedy wybierz na liście „Victron z Cerbo GX / Venus OS (ESS)”.
 
 ## Victron z Cerbo GX / Venus OS (ESS)
 
@@ -462,7 +696,7 @@ Warto wiedzieć:
 
 ## Tylko odczyt
 
-Te profile czytają falownik przez logger Solarman, ale EMS nie steruje przez nie baterią: Afore, Anenji, Astro-Energy, CHINT, Hinen, INVT, Kstar, Maxge, Megarevo, Pylontech, Renon, SRNE, Swatten, TSUN, Solis stringowe i Sofar stringowe. Znajdziesz je w ustawieniach ręcznych, w polu „Profil”.
+Te profile czytają falownik przez logger Solarman, ale EMS nie steruje przez nie baterią: Afore, Anenji (hybrydowe), Astro-Energy, CHINT, Hinen, INVT, Kstar, Maxge, Megarevo, Pylontech, Renon, Swatten, TSUN, Solis stringowe i Sofar stringowe. Znajdziesz je w ustawieniach ręcznych, w polu „Profil”.
 
 ## Nie dodane
 

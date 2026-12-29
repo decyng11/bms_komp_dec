@@ -13,6 +13,18 @@ guide:
 notes:
   - "Victron steruje mocą na przyłączu: przy ładowaniu EMS dolicza dom i odejmuje PV (poprawia to co 2 minuty), a przy sprzedaży ustawia moc oddawaną do sieci."
   - "Falownik nie wraca sam do pracy normalnej, gdy EMS zamilknie w trakcie ładowania albo sprzedaży. Pilnuje tego EMS po ponownym starcie."
+also:
+  - id: ems_victron_gx_offgrid
+    label: Victron bez ESS (off-grid, tylko odczyt)
+    models: MultiPlus, Quattro, EasySolar z Cerbo GX, Ekrano GX lub Raspberry z Venus OS, bez asystenta ESS
+    transport: modbus_tcp
+    guide:
+      - "Połącz urządzenie GX z domową siecią (Wi-Fi albo LAN) i zarezerwuj mu w routerze stały adres IP."
+      - "Ustawienia → Usługi → Modbus TCP → włącz (port 502). W nowym interfejsie: Ustawienia → Integracje → Modbus TCP Server."
+      - "Wpisz adres urządzenia GX w EMS. Zapis do falownika zostaw wyłączony."
+    notes:
+      - "Bez asystenta ESS Victron nie przyjmuje poleceń mocy, więc EMS pokazuje dane i wykresy, ale nie ładuje z sieci ani nie wstrzymuje baterii."
+      - "Żeby EMS mógł sterować, instalator musi dodać asystenta ESS w VEConfigure i ustawić kod kraju. Wtedy wybierz na liście „Victron z Cerbo GX / Venus OS (ESS)”."
 read:
   soc: I843 u16
   battery_power: I842 s16 -1
@@ -27,6 +39,7 @@ read:
   grid_l3_power: I822 s16
 control:
   limit: 30000
+  needs: {if: "first(sp, 99999) < 99999", text: "ten Victron pracuje bez asystenta ESS, więc nie przyjmuje poleceń ładowania. Odczyty działają bez zmian."}
   repeat: 120
   state: {sp: H2700 s16, mc: H2705 s16, dp: H2704 u16}
   keep: {sp: 50, mc: -1, dp: 65535}

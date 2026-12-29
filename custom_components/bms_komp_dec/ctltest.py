@@ -105,6 +105,7 @@ async def run_map(rt, sleep=asyncio.sleep) -> dict[str, Any]:
         return done("nie widzę encji sterujących falownika")
     mode_eid, mode = m
     res["entity"] = mode_eid
+    off_grid = brands.no_export(hass, rt.cfg)
     names = {k: brands.pick(hass, mode_eid, k) for k in ("auto", "import_ac", "export_ac", "discharge_pv", "hold")}
     if mode is None:
         return done("falownik nie podaje teraz trybu pracy, sprawdź połączenie")
@@ -154,7 +155,9 @@ async def run_map(rt, sleep=asyncio.sleep) -> dict[str, Any]:
         publish()
         # 1. sprzedaż (przed ładowaniem z sieci: energii z sieci nie wolno potem sprzedać)
         reason = rt.sell_block_reason(strict_grid=True)
-        if soc <= floor + 10:
+        if off_grid:
+            step("Sprzedaż z baterii", None, f"pominięta: {brands.NO_EXPORT}")
+        elif soc <= floor + 10:
             step("Sprzedaż z baterii", None, f"pominięta, bo bateria ma tylko {soc:.0f}%")
         elif reason:
             step("Sprzedaż z baterii", None, f"pominięta: {reason}")
@@ -175,12 +178,15 @@ async def run_map(rt, sleep=asyncio.sleep) -> dict[str, Any]:
             else:
                 step("Wstrzymanie baterii", ok, ("bateria stoi" if idle else "bateria nie oddaje energii") + ", dom bierze prąd z sieci" if ok else "bateria dalej zasila dom")
         # 3. blokada ładowania z PV
-        await send("discharge_pv")
-        ok, f = await observe(lambda x: x["charge"] <= MAP_STILL_W, MAP_WAIT_S)
-        if ok and f and f["pv"] - f["load"] < MAP_MOVE_W:
-            step("Blokada ładowania z PV", None, "nie da się teraz ocenić, bo nie ma nadwyżki PV (powtórz test w słoneczny dzień)")
+        if off_grid:
+            step("Blokada ładowania z PV", None, f"pominięta: {brands.NO_EXPORT}")
         else:
-            step("Blokada ładowania z PV", ok, "nadwyżka PV idzie do sieci" if ok else "bateria dalej się ładuje")
+            await send("discharge_pv")
+            ok, f = await observe(lambda x: x["charge"] <= MAP_STILL_W, MAP_WAIT_S)
+            if ok and f and f["pv"] - f["load"] < MAP_MOVE_W:
+                step("Blokada ładowania z PV", None, "nie da się teraz ocenić, bo nie ma nadwyżki PV (powtórz test w słoneczny dzień)")
+            else:
+                step("Blokada ładowania z PV", ok, "nadwyżka PV idzie do sieci" if ok else "bateria dalej się ładuje")
         # 4. ładowanie z sieci
         cap = brands.charge_power_w(hass, rt.optimizer.config)
         lim_kw = number_value(hass, "grid_import_limit_kw", 0.0)

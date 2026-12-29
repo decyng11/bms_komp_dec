@@ -1,0 +1,61 @@
+ems_map: 1
+brand: Voltronic
+label: Axpert / MPP Solar / Voltronic (off-grid, moduł SmartESS)
+models: Axpert VM, MKS, King, Max i kopie (PI30), InfiniSolar V (PI18); także MPP Solar, EASUN i PowMr z ekranem w stylu Axpert
+connect: {transport: eybond, port: 8899, slave: 1, proto: voltronic, span: 60, size: 60, poll: 15}
+guide:
+  - "Podłącz moduł Wi-Fi do falownika i połącz go z domową siecią aplikacją SmartESS (albo WatchPower / DessMonitor). Sieć 2,4 GHz, ta sama, w której działa EMS."
+  - "W routerze znajdź moduł, zarezerwuj mu stały adres IP i wpisz ten adres w EMS. Zarezerwuj też stały adres dla urządzenia, na którym działa EMS."
+  - "Na ekranie falownika ustaw źródło zasilania domu (program 01) na SBU, a źródło ładowania (program 16) na „tylko słońce” (OSO). Tego EMS używa jako pracy normalnej."
+  - "Pierwsze połączenie trwa do minuty. Potem porównaj odczyty z ekranem falownika."
+notes:
+  - "Ten falownik nie oddaje prądu do sieci. EMS sam wyłącza sprzedaż i blokadę ładowania z PV, a resztę robi normalnie: ładuje z sieci w tanich godzinach i trzyma baterię na drogie."
+  - "To moduł łączy się z EMS (port TCP 8899), a nie odwrotnie. Zapora na urządzeniu z EMS musi to przepuścić, a Home Assistant w Dockerze musi działać w trybie sieci „host”."
+  - "Moduł rozmawia z jednym odbiorcą naraz. Dopóki korzysta z niego EMS, aplikacja SmartESS może nie pokazywać świeżych danych. Po wyłączeniu EMS i odłączeniu modułu na chwilę od prądu wraca do niej sam."
+  - "Falownik nie mierzy poboru z sieci. Gdy dom jest zasilany z sieci, EMS liczy go: dom + ładowanie baterii − PV."
+  - "Prąd baterii falownik podaje co 1 A, więc moc baterii zmienia się skokami po około 50 W. Bez komunikacji z BMS procent naładowania jest szacowany z napięcia i bywa mylący."
+  - "Prąd ładowania z sieci falownik przyjmuje tylko z własnej listy (np. 2, 10, 20, 30 A), a EMS bierze najbliższy niższy."
+  - "Przy wstrzymanej baterii dom bierze prąd z sieci, a PV ładuje baterię. Na starszych modelach PV nie zasila wtedy domu."
+also:
+  - id: ems_offgrid_axpert_rs232
+    label: Axpert / MPP Solar / Voltronic (off-grid, konwerter RS232)
+    transport: modbus_rtu
+    port: 8899
+    guide:
+      - "Podłącz konwerter RS232 → Wi-Fi/LAN (np. Elfin EW10) do gniazda COM / RS232 falownika. Kabel RS485 tu nie zadziała."
+      - "W konwerterze ustaw 2400 b/s, 8N1, tryb „TCP Server”, przezroczysty (bez protokołu), port 8899."
+      - "W routerze zarezerwuj konwerterowi stały adres IP i wpisz go w EMS."
+      - "Na ekranie falownika ustaw źródło zasilania domu (program 01) na SBU, a źródło ładowania (program 16) na „tylko słońce” (OSO)."
+    notes:
+      - "Ten falownik nie oddaje prądu do sieci. EMS sam wyłącza sprzedaż i blokadę ładowania z PV, a resztę robi normalnie: ładuje z sieci w tanich godzinach i trzyma baterię na drogie."
+      - "Falownik nie mierzy poboru z sieci. Gdy dom jest zasilany z sieci, EMS liczy go: dom + ładowanie baterii − PV."
+      - "Prąd baterii falownik podaje co 1 A, więc moc baterii zmienia się skokami po około 50 W. Bez komunikacji z BMS procent naładowania jest szacowany z napięcia i bywa mylący."
+rare: {rated: H400 f32, proto: H402 f32, vb: H114 f32}
+raw: {mode: H300 f32, chg_a: H116 f32, dis_a: H118 f32}
+read:
+  soc: H120 f32
+  battery_voltage: H114 f32
+  battery_current: "= dis_a - chg_a"
+  battery_power: "= (dis_a - chg_a) * battery_voltage"
+  pv1_power: H124 f32
+  pv2_power: H200 f32
+  pv_power: "= pv1_power + first(pv2_power, 0)"
+  load_power: H110 f32
+  grid_power: "= max(0, load_power - battery_power - pv_power) if mode == 1 else 0"
+  pv1_voltage: H126 f32
+  pv1_current: H128 f32
+  pv2_voltage: H202 f32
+  pv2_current: H204 f32
+  grid_l1_voltage: H100 f32
+  temperature: H122 f32
+  pv_today: H500 f32
+control:
+  limit: first(rated, 5000)
+  state: {out: H1000 u16, chg: H1001 u16, ac: H1002 u16}
+  keep: {out: 2, chg: 3, ac: 30}
+  detect: {import: "chg == 2 and out == (0 if proto == 30 else 1)", hold: "chg == 3 and out == (0 if proto == 30 else 1)"}
+  power: {import: "ac * first(battery_voltage, 48)"}
+  auto: ["6 1000 = u16 out_keep", "6 1001 = u16 chg_keep", "6 1002 = u16 ac_keep"]
+  import: ["6 1002 = u16 int(max(2, min(99, w / max(10, first(battery_voltage, vb, 48)))))", "6 1001 = u16 2", "6 1000 = u16 0 if proto == 30 else 1"]
+  hold: ["6 1001 = u16 3", "6 1000 = u16 0 if proto == 30 else 1"]
+sources: [ha-dessmonitor (MIT), mpp-solar PI30/PI18 (MIT)]

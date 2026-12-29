@@ -2616,7 +2616,7 @@
             onSub: 'Sprzedaż do ' + ((qk.sell && qk.sell.until_hm) || ''), end: 'sell', opts: opt(qk.sell && qk.sell.options, [0.5, 1, 2, 3]), svc: 'quick_set', kind: 'sell' },
           { id: 'pv', icon: 'M17 6h-1V4h-4v2H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V8a2 2 0 00-2-2zM3 3l18 18', title: 'Zablokuj ładowanie z PV', sub: 'PV idzie do domu i sieci', on: !!(qk.pv && qk.pv.active),
             onSub: 'Blokada do ' + ((qk.pv && qk.pv.until_hm) || ''), end: 'pv', opts: opt(qk.pv && qk.pv.options, [1, 2, 3, 4, 6]), svc: 'quick_set', kind: 'pv' },
-        ];
+        ].filter(r => !(qk[r.id] && qk[r.id].off));
         const key = JSON.stringify([rows.map(r => [r.on, r.onSub]), px.q.open, TC('text'), a.charge_speed_kw, px.q.open === 'charge' ? this._num('soc') : 0]);
         if (box.dataset.exKey === key) return;
         box.dataset.exKey = key;

@@ -47,7 +47,7 @@ for l, t in tr.items():
         check(f"{l}: błąd {e} ma tekst", e in t["config"]["error"] and e in t["options"]["error"])
     errs = set(re.findall(r'"base": "(\w+)"', src + (ROOT / "direct/flow.py").read_text())) | set(re.findall(r'errors\[[^\]]+\] = "(\w+)"', src)) | {"unknown", "cannot_connect", "invalid_host", "timeout_connect"}
     check(f"{l}: każdy błąd używany w kreatorze ma tekst (config i options)", errs <= set(t["config"]["error"]) and errs <= set(t["options"]["error"]), errs - set(t["config"]["error"]))
-    check(f"{l}: opcje transportu przetłumaczone", set(t["selector"]["transport"]["options"]) == {"tcp", "modbus_tcp", "modbus_rtu", "goodwe_udp"})
+    check(f"{l}: opcje transportu przetłumaczone", set(t["selector"]["transport"]["options"]) == {"tcp", "modbus_tcp", "modbus_rtu", "goodwe_udp", "eybond", "luxpower"})
     # pola formularzy
     inv_keys = {k.key for k in dflow.configuration_schema() if hasattr(k, "key")}
     sec = [v for k, v in dflow.configuration_schema().items() if getattr(k, "key", None) == "additional_options"][0]

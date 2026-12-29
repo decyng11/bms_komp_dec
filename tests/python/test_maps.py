@@ -229,7 +229,8 @@ async def brand(name, unit, prepare, imp, exp, blk, hold):
 
 async def main():
     names = {p.stem for p in maps.FOLDER.glob("ems_*.yaml")}
-    check("każda mapa ma test", names == {c[0] for c in CASES}, names ^ {c[0] for c in CASES})
+    off = {n for n in names if n.startswith("ems_offgrid_")}            # te mają osobny test (test_offgrid.py): bez sprzedaży i blokady PV
+    check("każda mapa ma test", names - off == {c[0] for c in CASES} and all(n in open("test_offgrid.py", encoding="utf-8").read() for n in off), names ^ {c[0] for c in CASES})
     cat = maps.catalog()
     check("katalog: instrukcja, port i numer dla każdej marki", len(cat) >= 26 and all(c["guide"] and c["models"] and 0 < c["port"] < 65536 and 0 < c["slave"] < 256 for c in cat), len(cat))
     check("katalog: identyfikatory się nie powtarzają", len({c["id"] for c in cat}) == len(cat))
@@ -241,7 +242,7 @@ async def main():
         for e in ex:
             try: ast.parse(str(e).strip(), mode="eval")
             except SyntaxError: bad.append(e)
-        check(f"{n}: wszystkie wyrażenia są poprawne", not bad, bad); check(f"{n}: pięć trybów", set(m.steps) == set(maps.MODES), set(m.steps))
+        check(f"{n}: wszystkie wyrażenia są poprawne", not bad, bad); check(f"{n}: komplet trybów", set(m.steps) == ({"Auto", "Import AC", "No Discharge"} if n in off else set(maps.MODES)), set(m.steps))
     for c in CASES:
         try: await brand(*c)
         except Exception as e:  # noqa: BLE001

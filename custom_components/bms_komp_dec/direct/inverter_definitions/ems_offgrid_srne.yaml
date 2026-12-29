@@ -1,0 +1,65 @@
+ems_map: 1
+brand: SRNE
+label: SRNE (off-grid, konwerter RS485)
+models: SRNE HF, HFP, ASF, ASP, HYP i kopie (np. EASUN SMX-II)
+connect: {transport: modbus_rtu, port: 8899, slave: 1, span: 4, size: 30, gap: 0.1}
+guide:
+  - "Podłącz konwerter RS485 → Wi-Fi/LAN (np. Elfin EW11, Waveshare) do złącza RS485 falownika. Przewody A i B, a gdy nie odpowiada, zamień je miejscami."
+  - "W konwerterze ustaw 9600 b/s, 8N1, tryb „TCP Server”, przezroczysty (bez protokołu), port 8899."
+  - "W routerze zarezerwuj konwerterowi stały adres IP i wpisz go w EMS."
+  - "Na ekranie falownika ustaw źródło zasilania domu (parametr 01) na SBU, a źródło ładowania (parametr 06) na „tylko słońce” (OSO). Tego EMS używa jako pracy normalnej."
+notes:
+  - "Ten falownik nie oddaje prądu do sieci. EMS sam wyłącza sprzedaż i blokadę ładowania z PV, a resztę robi normalnie: ładuje z sieci w tanich godzinach i trzyma baterię na drogie."
+  - "Falownik nie podaje poboru z sieci. Gdy dom jest zasilany z sieci, EMS liczy go: dom + ładowanie baterii − PV."
+  - "Sprawdź kierunek baterii: podczas ładowania moc w EMS ma być na minusie. Jeśli jest odwrotnie, daj znać i nie włączaj zapisu."
+  - "Część modeli wymaga hasła do zmiany ustawień. Wtedy odczyty działają, a test sterowania pokaże błąd."
+also:
+  - id: ems_offgrid_srne_eybond
+    label: SRNE i EASUN SMX-II (off-grid, moduł SmartESS)
+    transport: eybond
+    port: 8899
+    guide:
+      - "Podłącz moduł Wi-Fi do falownika i połącz go z domową siecią aplikacją SmartESS (albo WatchPower / DessMonitor). Sieć 2,4 GHz, ta sama, w której działa EMS."
+      - "W routerze znajdź moduł, zarezerwuj mu stały adres IP i wpisz ten adres w EMS. Zarezerwuj też stały adres dla urządzenia, na którym działa EMS."
+      - "Na ekranie falownika ustaw źródło zasilania domu na SBU, a źródło ładowania na „tylko słońce” (OSO)."
+    notes:
+      - "Ten falownik nie oddaje prądu do sieci. EMS sam wyłącza sprzedaż i blokadę ładowania z PV, a resztę robi normalnie: ładuje z sieci w tanich godzinach i trzyma baterię na drogie."
+      - "To moduł łączy się z EMS (port TCP 8899), a nie odwrotnie. Zapora na urządzeniu z EMS musi to przepuścić, a Home Assistant w Dockerze musi działać w trybie sieci „host”."
+      - "Moduł rozmawia z jednym odbiorcą naraz. Dopóki korzysta z niego EMS, aplikacja SmartESS może nie pokazywać świeżych danych. Po wyłączeniu EMS i odłączeniu modułu na chwilę od prądu wraca do niej sam."
+  - id: ems_offgrid_srne_solarman
+    label: SRNE (off-grid, logger Solarman)
+    transport: tcp
+    port: 8899
+    guide:
+      - "Połącz logger z domową siecią aplikacją Solarman."
+      - "W routerze zarezerwuj loggerowi stały adres IP i wpisz go w EMS."
+      - "Na ekranie falownika ustaw źródło zasilania domu na SBU, a źródło ładowania na „tylko słońce” (OSO)."
+raw: {mode: H528 u16}
+read:
+  soc: H256 u16
+  battery_voltage: H257 u16 0.1
+  battery_current: H258 s16 0.1
+  battery_power: "= battery_current * battery_voltage"
+  pv1_voltage: H263 u16 0.1
+  pv1_current: H264 u16 0.1
+  pv1_power: H265 u16
+  pv2_voltage: H271 u16 0.1
+  pv2_current: H272 u16 0.1
+  pv2_power: H273 u16
+  pv_power: "= pv1_power + first(pv2_power, 0)"
+  load_power: [H539 u16, H562 u16, H563 u16]
+  grid_power: "= max(0, load_power - battery_power - pv_power) if mode == 4 or mode == 7 else 0"
+  grid_l1_voltage: H531 u16 0.1
+  grid_l2_voltage: H554 u16 0.1
+  grid_l3_voltage: H555 u16 0.1
+  temperature: H544 s16 0.1
+control:
+  limit: 10000
+  state: {out: H57860 u16, chg: H57871 u16, ac: H57861 u16 0.1}
+  keep: {out: 2, chg: 3, ac: 30}
+  detect: {import: out == 1 and chg == 2, hold: out == 1 and chg == 3}
+  power: {import: "ac * first(battery_voltage, 48)"}
+  auto: ["6 57860 = u16 out_keep", "6 57871 = u16 chg_keep", "6 57861 = u16 ac_keep * 10"]
+  import: ["6 57861 = u16 10 * int(max(2, min(150, w / max(10, first(battery_voltage, 48)))))", "6 57871 = u16 2", "6 57860 = u16 1"]
+  hold: ["6 57871 = u16 3", "6 57860 = u16 1"]
+sources: [ha-solarman srne_asf (MIT), SRNE Modbus V1.7]

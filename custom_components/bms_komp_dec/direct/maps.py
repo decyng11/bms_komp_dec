@@ -32,12 +32,15 @@ from homeassistant.util import dt as dt_util
 from .common import entity_key
 from .const import LOOKUP_DIRECTORY
 from .device import Device, WRITE_CODES
-from .mbnet import NetClient, TCP, UDP
+from .eybond import EybondModbus, TRANSPORT as EYBOND
+from .luxpower import LuxClient, TRANSPORT as LUX
+from .mbnet import NetClient, RTU, TCP, UDP
 from .provider import EndPointProvider
 from .pysolarman import Solarman
 from .pysolarman.umodbus.exceptions import (GatewayPathUnavailableError, GatewayTargetDeviceFailedToRespondError, IllegalDataAddressError, IllegalDataValueError, IllegalFunctionError, ModbusError,
                                             ServerDeviceFailureError)
 from .serialrtu import TRANSPORT as SERIAL, SerialRtu
+from .voltronic import PROTO as VOLTRONIC, VoltronicClient
 
 _LOGGER = getLogger(__name__)
 
@@ -323,7 +326,7 @@ def catalog() -> list[dict[str, Any]]:
         for d in (data["marki"] if p.name == "marki.yaml" else [{**data, "profile": p.name}]):
             c = {"transport": TCP, "port": 502, "slave": 1, **(d.get("connect") or {})}
             one = {"id": d.get("id") or p.stem, "profile": d["profile"], "label": d["label"], "brand": d["brand"], "models": d.get("models", ""),
-                   "transport": c["transport"], "port": c["port"], "slave": c["slave"], "guide": d.get("guide") or [], "notes": d.get("notes") or []}
+                   "transport": c["transport"], "port": c["port"], "slave": c["slave"], "guide": d.get("guide") or [], "notes": d.get("notes") or [], "ask": d.get("ask") or ""}
             out.append(one)
             out += [{**one, **x} for x in d.get("also") or []]         # to samo urządzenie, inny sposób połączenia
     return sorted(out, key=lambda x: x["label"].lower())
@@ -628,6 +631,14 @@ class MapDevice(Device):
 
     def _client(self):
         c, conf, t = self.map.connect, self.config, self.config.transport
+        if c.get("proto") == VOLTRONIC:
+            if t not in (EYBOND, RTU):
+                raise HomeAssistantError("ten falownik rozmawia przez moduł SmartESS albo konwerter RS232 → Wi-Fi, a nie przez kabel RS485 ani logger")
+            return VoltronicClient(self.endpoint.host, conf.port, t)
+        if t == EYBOND:
+            return EybondModbus(self.endpoint.host, conf.mb_slave_id, float(c["gap"]))
+        if t == LUX:
+            return LuxClient(self.endpoint.host, conf.port, conf.serials)
         if t == SERIAL:
             return SerialRtu(conf.host, conf.baud, conf.mb_slave_id)
         if t == "tcp":
@@ -664,7 +675,7 @@ class MapDevice(Device):
     async def execute(self, code, address, unit=None, **kwargs):
         if code in WRITE_CODES and not self.config.allow_write:
             raise HomeAssistantError(WRITE_OFF.format(self.config.name))
-        if isinstance(self.modbus, NetClient):
+        if isinstance(self.modbus, (NetClient, EybondModbus, LuxClient, VoltronicClient)):
             return await self.modbus.execute(code, address, unit=unit, **kwargs)
         return await self.modbus.execute(code, address, **kwargs)
 

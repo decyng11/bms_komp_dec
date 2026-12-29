@@ -1,0 +1,50 @@
+ems_map: 1
+brand: MUST
+label: MUST PV18 / PH18 / PV3300 (off-grid, moduł SmartESS)
+models: MUST PV18, PH18, PV3300, PV3900
+connect: {transport: eybond, port: 8899, slave: 4, span: 2, size: 20, gap: 0.15}
+guide:
+  - "Podłącz moduł Wi-Fi do falownika i połącz go z domową siecią aplikacją SmartESS (albo WatchPower / DessMonitor). Sieć 2,4 GHz, ta sama, w której działa EMS."
+  - "W routerze znajdź moduł, zarezerwuj mu stały adres IP i wpisz ten adres w EMS. Zarezerwuj też stały adres dla urządzenia, na którym działa EMS."
+  - "Na ekranie falownika ustaw źródło zasilania domu na SBU, a źródło ładowania na „tylko słońce” (OSO). Tego EMS używa jako pracy normalnej."
+  - "Pierwsze połączenie trwa do minuty. Potem porównaj odczyty z ekranem falownika."
+notes:
+  - "Ten falownik nie oddaje prądu do sieci. EMS sam wyłącza sprzedaż i blokadę ładowania z PV, a resztę robi normalnie: ładuje z sieci w tanich godzinach i trzyma baterię na drogie."
+  - "To moduł łączy się z EMS (port TCP 8899), a nie odwrotnie. Zapora na urządzeniu z EMS musi to przepuścić, a Home Assistant w Dockerze musi działać w trybie sieci „host”."
+  - "Moduł rozmawia z jednym odbiorcą naraz. Dopóki korzysta z niego EMS, aplikacja SmartESS może nie pokazywać świeżych danych. Po wyłączeniu EMS i odłączeniu modułu na chwilę od prądu wraca do niej sam."
+  - "Procent naładowania falownik podaje tylko przy podłączonym BMS baterii. Bez niego EMS nie może sterować: dodaj baterię osobno (Ustawienia → Baterie, BMS) i wskaż jej poziom w konfiguracji."
+also:
+  - id: ems_offgrid_must_rs485
+    label: MUST PV18 / PH18 / PV3300 (off-grid, konwerter RS485)
+    transport: modbus_rtu
+    port: 8899
+    guide:
+      - "Podłącz konwerter RS485 → Wi-Fi/LAN (np. Elfin EW11, Waveshare) do złącza RS485 falownika. Przewody A i B, a gdy nie odpowiada, zamień je miejscami."
+      - "W konwerterze ustaw 9600 b/s, 8N1, tryb „TCP Server”, przezroczysty (bez protokołu), port 8899."
+      - "W routerze zarezerwuj konwerterowi stały adres IP i wpisz go w EMS."
+      - "W konwerterze użyj 19200 b/s, jeśli falownik nie odpowiada na 9600. Na ekranie falownika ustaw SBU i ładowanie „tylko słońce” (OSO)."
+    notes:
+      - "Ten falownik nie oddaje prądu do sieci. EMS sam wyłącza sprzedaż i blokadę ładowania z PV, a resztę robi normalnie: ładuje z sieci w tanich godzinach i trzyma baterię na drogie."
+      - "Procent naładowania falownik podaje tylko przy podłączonym BMS baterii. Bez niego EMS nie może sterować: dodaj baterię osobno (Ustawienia → Baterie, BMS) i wskaż jej poziom w konfiguracji."
+read:
+  soc: H113 u16
+  battery_voltage: H25205 u16 0.1
+  battery_power: H25273 s16
+  battery_current: H25274 s16
+  pv_power: H15208 u16
+  pv1_voltage: H15205 u16 0.1
+  pv1_current: H15207 u16 0.1
+  load_power: H25215 u16
+  grid_power: H25214 s16 -1
+  grid_l1_voltage: H25207 u16 0.1
+  temperature: H25233 s16
+control:
+  limit: 5000
+  state: {out: H20109 u16, chg: H20143 u16, ac: H20125 u16 0.1, gce: H20106 u16}
+  keep: {out: 1, chg: 3, ac: 30, gce: 1}
+  detect: {import: out == 3 and chg == 2, hold: out == 3 and chg == 3}
+  power: {import: "ac * first(battery_voltage, 48)"}
+  auto: ["6 20109 = u16 out_keep", "6 20143 = u16 chg_keep", "6 20125 = u16 ac_keep * 10", "6 20106 = u16 gce_keep ; gce >= 0"]
+  import: ["6 20125 = u16 10 * int(max(2, min(80, w / max(10, first(battery_voltage, 48)))))", "6 20106 = u16 1 ; gce >= 0", "6 20143 = u16 2", "6 20109 = u16 3"]
+  hold: ["6 20143 = u16 3", "6 20109 = u16 3"]
+sources: [PH PV RS485 Modbus RTU 1.4.15 (rejestry)]

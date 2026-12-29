@@ -190,6 +190,8 @@ def steps_for(hass, mode_eid: str, action: str, w: float, soc: float | None = No
                 raw = [(mode_eid, opt(mode_eid, "zero")), (t := eid("select", "time_of_use"), opt(t, "tou_on"))]
         else:
             key = {"sell": "sprzedaz_6000w", "grid": "wlacz_ladowanie_siec", "block": "zablokuj_ladowanie", "normal": "nadwyzka_9700w"}.get(action)
+            if action in ("sell", "block") and brand == brands.MAPPED and brands.pick(hass, mode_eid, "export_ac") is None:
+                return [], "Ten falownik nie oddaje prądu do sieci."
             if action == "hold":
                 v = brands.pick(hass, mode_eid, "hold")
                 if v is None:

@@ -14,6 +14,8 @@
 - **Zegar w nagłówku nie przesuwa już panelu.** Przy niektórych sekundach data łamała się na dwie linie i cała strona skakała.
 - **Aplikacja DecSpec na Androida i iPhone’a**, instalowana prosto z decspec.eu, bez sklepu: ikona, pełny ekran i powiadomienia z EMS na telefon, także bez aplikacji Home Assistant. Rodzaje wybierasz w: Konto → Aplikacja i powiadomienia.
 - **Powiadomienie „Ktoś zmienił ustawienia falownika”** nie przychodzi już przez współczynnik mocy sieci (Grid Power Factor). To pomiar, który zmienia się sam.
+- **Falowniki off-grid przez Wi-Fi:** Axpert / MPP Solar / Voltronic, Anenji / EASUN / PowMr SMG-II, SRNE, MUST, LuxPower SNA / EG4, Growatt SPF, Deye OG i Victron bez ESS (tylko odczyt). Każdy ma na liście marek własną instrukcję krok po kroku. Moduł SmartESS łączy się z EMS prosto w domowej sieci, bez chmury producenta.
+- **Falownik, który nie oddaje prądu do sieci:** EMS sam wyłącza przy nim sprzedaż i blokadę ładowania z PV, a w planie nie liczy zysku z nadwyżki. Ładowanie w tanich godzinach i trzymanie baterii na drogie działa. Nowe marki startują w trybie próbnym i nie były jeszcze sprawdzone na prawdziwym falowniku.
 - **„Serwis i diagnostyka”** (oraz Ochrona, Kopia i Chmura) nie znika już z Ustawień po otwarciu Serwisu i powrocie do panelu.
 - **Alarm „Licznik się nie zgadza”** nie włącza się już fałszywie zaraz po starcie ładowania: EMS wie, że licznik falownika pokazuje pełne kWh i nadąża z opóźnieniem.
 - **„Doładuj z sieci”** pokazuje, o której bateria dojdzie do wybranego poziomu, a nie limit czasu. Po osiągnięciu celu akcja sama znika.

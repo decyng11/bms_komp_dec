@@ -39,6 +39,7 @@ CONF_PACK = "pack"
 CONF_BATTERY_NOMINAL_VOLTAGE = "battery_nominal_voltage"
 CONF_BATTERY_LIFE_CYCLE_RATING = "battery_life_cycle_rating"
 CONF_MB_SLAVE_ID = "mb_slave_id"
+CONF_SERIALS = "serials"               # tylko LuxPower / EG4: numer modułu i numer falownika
 CONF_ALLOW_WRITE = "allow_write"       # zapis do rejestrów falownika: domyślnie wyłączony, włączany osobno dla każdego falownika
 CONF_KIND = "kind"
 KIND_INVERTER = "inverter"
@@ -61,6 +62,7 @@ DEFAULT_ = {
     CONF_TRANSPORT: "tcp",
     CONF_BAUD: 9600,
     CONF_MB_SLAVE_ID: 1,
+    CONF_SERIALS: "",
     CONF_ALLOW_WRITE: False,
     CONF_LOOKUP_FILE: "Auto",
     CONF_MOD: 0,

@@ -194,7 +194,7 @@ def health_check(rt) -> dict[str, Any]:
                 checks.append(_chk(f"ctl_{role}", label, "ok", f"{eid} = {st.state}"))
         mode = ctl.get("mode")
         if mode and hass.states.get(mode) is not None:
-            kinds = (("auto", "import_ac", "export_ac", "discharge_pv") if brand in (brands.GOODWE, brands.MAPPED)
+            kinds = (("auto", "import_ac") if brands.no_export(hass, cfg) else ("auto", "import_ac", "export_ac", "discharge_pv") if brand in (brands.GOODWE, brands.MAPPED)
                      else ("self_use", "passive") if brand == brands.SOFAR_G3 else ("auto", "timed"))
             bad = [k for k in kinds if brands.pick(hass, mode, k) is None]
             checks.append(_chk("opt_mode", f"Opcje {mode}", "error" if bad else "ok",

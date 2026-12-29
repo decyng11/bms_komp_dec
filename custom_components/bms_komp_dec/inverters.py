@@ -159,7 +159,7 @@ class Inverters:
             bats = {b["power_eid"]: b for b in res["batteries"]}
             others = [{"id": i["pv_eid"], "name": i["name"], "soc_eid": (bats.get(i.get("batt_eid")) or {}).get("soc_eid", "")} for i in res["inverters"]]
         return {"found": found, "others": others, "ports": [p for p in ports if port_key(p["path"]) not in used],
-                "brands": [{k: b[k] for k in ("id", "label", "models", "guide", "notes", "port", "slave")} for b in {b["id"]: b for b in reversed(brands)}.values()][::-1],
+                "brands": [{k: b[k] for k in ("id", "label", "models", "guide", "notes", "port", "slave", "ask")} for b in {b["id"]: b for b in reversed(brands)}.values()][::-1],
                 "free": fl.MAX_INVERTERS - len(self.rt.fleet_cfg()[0]["inverters"])}
 
     # ------------------------------------------------------------------ krok 2: próbny odczyt
@@ -237,6 +237,13 @@ class Inverters:
                 b = next((x for x in await loop.run_in_executor(None, catalog) if x["id"] == hit[0]["id"] and x["profile"] == hit[0]["profile"]), b)
         opts = {"host": host, "port": _int(data.get("port"), 1, 65535) or (b["port"] if b else 8899), "transport": b["transport"] if b else "tcp",
                 "lookup_file": b["profile"] if b else "Auto", "allow_write": False, "additional_options": {"mb_slave_id": slave or (b["slave"] if b else 1)}}
+        if b and b["ask"] == "serials":
+            from .direct.luxpower import serials
+            try:
+                serials(data.get("serials"))
+            except ValueError as err:
+                raise HomeAssistantError(str(err)) from None
+            opts["serials"] = str(data["serials"]).strip()
         key = self._key(opts)
         if key in taken and key != mine:
             raise HomeAssistantError(f"Ten falownik jest już dodany jako „{taken[key]}”")

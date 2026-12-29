@@ -1,0 +1,37 @@
+ems_map: 1
+brand: Growatt
+label: Growatt SPF (off-grid, konwerter RS485)
+models: SPF 3000–6000 ES / ES Plus, SPF 5000 TL HVM i pokrewne
+connect: {transport: modbus_rtu, port: 8899, slave: 1, span: 6, size: 45, gap: 0.2}
+guide:
+  - "Moduł ShineWiFi wysyła dane tylko do Growatta, więc potrzebny jest konwerter RS485 → Wi-Fi/LAN (np. Elfin EW11, Waveshare). Podłącz go do gniazda RS485 falownika: styk 1 = B, styk 2 = A."
+  - "W konwerterze ustaw 9600 b/s, 8N1, tryb „TCP Server”, przezroczysty (bez protokołu), port 8899."
+  - "W routerze zarezerwuj konwerterowi stały adres IP i wpisz go w EMS."
+  - "Na ekranie falownika ustaw program 01 na SBU, program 14 na „tylko słońce” (OSO), a numer urządzenia (program 23) na 1. Tego EMS używa jako pracy normalnej."
+notes:
+  - "Ten falownik nie oddaje prądu do sieci. EMS sam wyłącza sprzedaż i blokadę ładowania z PV, a resztę robi normalnie: ładuje z sieci w tanich godzinach i trzyma baterię na drogie."
+  - "Bez komunikacji z BMS procent naładowania jest szacowany z napięcia i bywa mylący."
+read:
+  soc: I18 u16
+  battery_voltage: I17 u16 0.01
+  battery_power: I77 s32 0.1
+  pv1_power: I3 u32 0.1
+  pv2_power: I5 u32 0.1
+  pv_power: [I3 u32 0.1, I5 u32 0.1]
+  pv1_voltage: I1 u16 0.1
+  pv2_voltage: I2 u16 0.1
+  load_power: I9 u32 0.1
+  grid_power: I36 u32 0.1
+  grid_l1_voltage: I20 u16 0.1
+  temperature: I25 u16 0.1
+  pv_today: [I48 u32 0.1, I52 u32 0.1]
+control:
+  limit: 5000
+  state: {out: H1 u16, chg: H2 u16, ac: H38 u16}
+  keep: {out: 0, chg: 2, ac: 30}
+  detect: {import: out == 2 and chg == 1, hold: out == 2 and chg == 2}
+  power: {import: "ac * first(battery_voltage, 48)"}
+  auto: ["6 1 = u16 out_keep", "6 2 = u16 chg_keep", "6 38 = u16 ac_keep"]
+  import: ["6 38 = u16 int(max(2, min(80, w / max(10, first(battery_voltage, 48)))))", "6 2 = u16 1", "6 1 = u16 2"]
+  hold: ["6 2 = u16 2", "6 1 = u16 2"]
+sources: [Growatt_ModbusTCP (MIT), Growatt OffGrid SPF5000 Modbus RS485 RTU Protocol]

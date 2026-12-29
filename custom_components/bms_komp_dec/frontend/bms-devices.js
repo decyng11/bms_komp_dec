@@ -590,7 +590,7 @@
       _ivStart(extra) {
         const iv = this._ivS();
         iv.view = 'step'; iv.step = 1; iv.err = ''; iv.msg = ''; iv.probe = null; iv.busy = '';
-        iv.f = Object.assign({ pick: '', brand: 'auto', host: '', port: '', slave: '', cable: '', battery: '', mate: '', lead: 'old', name: '', kwp: '', cap: '', meter: 'auto', replace: '' }, extra || {});
+        iv.f = Object.assign({ pick: '', brand: 'auto', host: '', port: '', slave: '', serials: '', cable: '', battery: '', mate: '', lead: 'old', name: '', kwp: '', cap: '', meter: 'auto', replace: '' }, extra || {});
         if (iv.f.stepOnly) iv.step = iv.f.stepOnly; else this._ivScan();
         this._ivRender();
       },
@@ -630,6 +630,7 @@
           ${list ? '<h3 class="iv-h3">Nie ma go na liście?</h3>' : ''}
           ${this._ivFld('Marka', brands)}
           ${this._ivFld('Adres w sieci', `<input class="iv-i" type="text" data-iv="host" value="${dvEsc(f.host)}" placeholder="np. 192.168.1.50" inputmode="decimal" autocomplete="off">`)}
+          ${b && b.ask === 'serials' ? this._ivFld('Numery seryjne: moduł, potem falownik', `<input class="iv-i" type="text" data-iv="serials" value="${dvEsc(f.serials)}" placeholder="np. BA12345678 1234567890" autocomplete="off" autocapitalize="characters">`) : ''}
           ${guide}
           ${needBrand ? `<details class="iv-adv"${f.port || f.slave ? ' open' : ''}><summary>Ustawienia zaawansowane</summary><div class="iv-two">${this._ivFld('Port', this._ivTxt('port', b ? String(b.port) : 'sam', 'numeric'))}${this._ivFld('Numer Modbus', this._ivTxt('slave', b ? String(b.slave) : '1', 'numeric'))}</div></details>` : ''}`;
       },
@@ -686,7 +687,7 @@
           const kind = f.pick.slice(0, 2); const val = f.pick.slice(2); const q = {};
           if (kind === 'o:') q.other = val; else {
             q.brand = f.brand; if (kind === 'c:') q.cable = val; else q.host = f.pick === 'manual' ? String(f.host).trim() : val;
-            if (String(f.port).trim()) q.port = f.port; if (String(f.slave).trim()) q.slave = f.slave;
+            if (String(f.port).trim()) q.port = f.port; if (String(f.slave).trim()) q.slave = f.slave; if (String(f.serials).trim()) q.serials = String(f.serials).trim();
           }
           if (f.replace) q.replace = f.replace;
           await run('Łączę się z falownikiem…', async () => {

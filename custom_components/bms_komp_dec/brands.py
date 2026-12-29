@@ -407,6 +407,15 @@ def can_hold(hass: HomeAssistant, cfg: dict[str, Any]) -> bool:
     return m is not None and pick(hass, m[0], "hold") is not None
 
 
+NO_EXPORT = "ten falownik nie oddaje prądu do sieci"
+
+
+def no_export(hass: HomeAssistant, cfg: dict[str, Any]) -> bool:
+    """Falownik off-grid z mapy: nie ma trybu sprzedaży, więc odpada też blokada ładowania z PV (nadwyżka nie miałaby gdzie iść)."""
+    m = map_mode(hass, cfg)
+    return m is not None and bool(_opts(hass, m[0])) and pick(hass, m[0], "export_ac") is None
+
+
 def charge_power_w(hass: HomeAssistant, cfg: dict[str, Any]) -> float:
     """Moc ładowania z sieci [W] dla falownika bez prądu ładowania: maksimum z konfiguracji, a gdy ustawiono „Moc ładowania z sieci”, to ona."""
     chg, cap_kw = powers(hass, cfg if isinstance(cfg, dict) else {})[1], number_value(hass, "grid_charge_power_kw", 0.0)

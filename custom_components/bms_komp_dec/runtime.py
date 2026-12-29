@@ -147,6 +147,7 @@ SOC_DEFAULTS = {
 
 DEFAULT_SELL_BLOCK_W = 2000.0
 # awaryjny STOP: co zapamiętujemy przy starcie z harmonogramu i która komenda kończy okno
+NO_EXPORT_KEYS = ("sprzedaz_6000w", "eksport_pv_blokada", "zablokuj_ladowanie")      # tego falownik off-grid nie umie
 SCHED_START_CMD = {"wlacz_ladowanie_siec": "gc_sched", "sprzedaz_6000w": "sale_sched"}
 SCHED_END_CMD = {"wylacz_ladowanie_siec": "gc_sched", "nadwyzka_9700w": "sale_sched"}
 SCHED_STOP_CMD = {"gc_sched": "wylacz_ladowanie_siec", "sale_sched": "nadwyzka_9700w"}
@@ -814,6 +815,8 @@ class BmsRuntime:
         strict_grid=True: brak odczytu mocy sieci również blokuje (start z harmonogramu)."""
         if not switch_on(self.hass, "sell_enabled", True):
             return "sprzedaż z baterii wyłączona w ustawieniach (przełącznik „Sprzedawaj z baterii”)"
+        if self.no_export():
+            return brands.NO_EXPORT
         ov = self.override_active(dt_util.now(), "no_sell")
         if ov:
             return f"ręczne nadpisanie: nie sprzedawaj do {self._hm(ov[0]['end'])}"
@@ -1023,6 +1026,9 @@ class BmsRuntime:
     async def run_command(self, key: str, source: str = "ręcznie", enforce_guard: bool = True) -> None:
         """Wykonuje komendę przycisku. Zgłasza HomeAssistantError przy zakazie/błędzie."""
         label = COMMAND_LABELS.get(key, key)
+        if key in NO_EXPORT_KEYS and self.no_export():
+            self.log.add("command", f"{label} ({source}): {brands.NO_EXPORT}", "info")
+            raise HomeAssistantError(f"{label}: {brands.NO_EXPORT}.")
         only_logs = self.only_logs(key)
         if not only_logs:
             try:
@@ -1305,6 +1311,10 @@ class BmsRuntime:
 
             if button_key == "wlacz_ladowanie_siec" and "grid" in self.blocked_kinds():
                 self._log_skip(time_key, now_hm, self.blocked_kinds()["grid"])
+                continue
+
+            if button_key in NO_EXPORT_KEYS and self.no_export():
+                self._log_skip(time_key, now_hm, brands.NO_EXPORT)
                 continue
 
             # --- zabezpieczenia startu sprzedaży
@@ -2120,7 +2130,11 @@ class BmsRuntime:
     def quick_view(self, now: datetime | None = None) -> dict[str, Any]:
         now = now or dt_util.now()
         out: dict[str, Any] = {}
+        off = self.no_export()
         for kind, spec in self.QUICK.items():
+            if off:                              # panel nie pokazuje przycisków, których falownik nie wykona
+                out[kind] = {"active": False, "until": None, "until_hm": None, "options": [], "label": spec["label"], "off": brands.NO_EXPORT}
+                continue
             end = self.quick_until(kind, now)
             out[kind] = {"active": end is not None, "until": end, "until_hm": self._hm(end) if end else None,
                          "options": list(spec["hours"]), "label": spec["label"]}
@@ -2177,13 +2191,22 @@ class BmsRuntime:
                 elif self.sell_block_reason(strict_grid=False):
                     await self._quick_end(kind, "zadziałało zabezpieczenie sprzedaży")
 
+    def no_export(self) -> bool:
+        """Czy steruje falownikiem off-grid, który nie umie oddać prądu do sieci."""
+        try:
+            return brands.no_export(self.hass, self.cfg)
+        except Exception:  # noqa: BLE001
+            return False
+
     def blocked_kinds(self) -> dict[str, str]:
-        """Co plan ma teraz pomijać: {"sell"|"grid": powód} — z przełączników trybu prostego albo z ręcznych nadpisań."""
+        """Co plan ma teraz pomijać: {"sell"|"grid"|"pv": powód} — z przełączników trybu prostego, ręcznych nadpisań albo z możliwości falownika."""
         out: dict[str, str] = {}
         now = dt_util.now()
         ts = now.timestamp()                                  # okno reguły blokuje cały plan tylko, gdy właśnie trwa
         kinds = {o.get("kind"): o for o in self.override_list(now) if not o.get("rule") or o["start"] <= ts}
-        if not switch_on(self.hass, "sell_enabled", True):
+        if self.no_export():
+            out["sell"] = out["pv"] = brands.NO_EXPORT
+        elif not switch_on(self.hass, "sell_enabled", True):
             out["sell"] = "sprzedaż z baterii wyłączona w ustawieniach"
         elif "no_sell" in kinds:
             how = "reguła tygodniowa" if kinds["no_sell"].get("rule") else "ręczne nadpisanie"
@@ -3064,7 +3087,7 @@ class BmsRuntime:
             except Exception as err:  # noqa: BLE001
                 _LOGGER.debug("EMS: stabilizacja planu nieudana: %s", err)
             for kind, why in self.blocked_kinds().items():
-                pref = {"sell": ("bateria_sprzedaz_",), "grid": ("start_grid_charge", "stop_grid_charge")}[kind]
+                pref = {"sell": ("bateria_sprzedaz_",), "grid": ("start_grid_charge", "stop_grid_charge"), "pv": ("pv_export_",)}[kind]
                 for k, p in self._plan["proposals"].items():
                     if k.startswith(pref) and p.get("proposed") and not p.get("skip"):
                         p["skip"] = True
