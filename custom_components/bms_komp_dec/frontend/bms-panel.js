@@ -2716,7 +2716,8 @@
         planSoc.push({ x: t.getTime(), y: v });
       }));
       planSoc.sort((a, b) => a.x - b.x);
-      if (data.long) planSoc.length = 0;                       // plan z rana dotyczy dzisiejszej doby
+      const planFrom = Date.now() - 24 * 3600000;                // historia planów ma wiele dni: bez obcięcia ściskała wykres doby do prawego brzegu
+      for (let i = planSoc.length - 1; i >= 0; i--) if (data.long || planSoc[i].x < planFrom) planSoc.splice(i, 1);
       const unit = data.daily ? 'kWh' : 'kW';
       this.shadowRoot.querySelectorAll('[data-hist1d]').forEach((e) => { e.style.display = data.long && (e.dataset.hist1d === 'plan' || data.daily) ? 'none' : ''; });
       const firstX = Math.min(...['pv', 'load', 'soc'].map((k) => (data[k] && data[k].length ? data[k][0].x : Infinity)));
@@ -6734,7 +6735,7 @@
   // =====================================================================
   // Wersja tego pliku (ustawiana skryptem pakującym z manifest.json). Każdy moduł niesie tę samą w install.version:
   // gdy się różnią, przeglądarka podała starą kopię modułu z pamięci podręcznej.
-  const CARD_VERSION = '0.9.6.20';
+  const CARD_VERSION = '0.9.6.21';
   const MOD_TIMEOUT_MS = 20000;
   const MODULES = {
     diag:   { file: 'bms-diag.js',   global: '__bmsDiagInstall',   contract: 1, label: 'Diagnostyki', p: null, ready: false, err: '', got: '' },

@@ -365,6 +365,6 @@
     BmsPanel._moTest = { plural, day };
   };
   install.contract = 1;
-  install.version = '0.9.6.20';
+  install.version = '0.9.6.21';
   window.__bmsMoreInstall = install;
 })();

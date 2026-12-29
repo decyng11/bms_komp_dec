@@ -588,6 +588,6 @@
     BmsPanel._enTest = { rangeFor, shifted, periodOf, rangeLabel, buckets, parsePrefs, split, summarise };
   };
   install.contract = 1;
-  install.version = '0.9.6.20';
+  install.version = '0.9.6.21';
   window.__bmsEnergyInstall = install;
 })();

@@ -1,3 +1,11 @@
+# DecSpec EMS 0.9.6.21
+
+## Poprawki
+- **Panel przez chmurę na nowym Home Assistant:** wykresy, konto PGE, licznik operatora i zapis ustawień panelu znowu działają. Wcześniej kończyły się komunikatem „TypeError”. W domu, bezpośrednio w Home Assistant, działały cały czas.
+- **Pogoda w panelu przez chmurę** pojawia się także wtedy, gdy Home Assistant wczyta ją później niż EMS.
+- **Wykres mocy, baterii i cen:** gdy historia się nie wczyta, panel mówi dlaczego i sam próbuje ponownie. Wcześniej zostawało puste miejsce.
+- **Wykres „1D”** pokazuje ostatnią dobę na całej szerokości. Linia planu z poprzednich dni ściskała go do prawego brzegu.
+
 # DecSpec EMS 0.9.6.20
 
 ## Nowe

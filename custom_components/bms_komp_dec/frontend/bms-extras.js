@@ -9,6 +9,12 @@
     const BMS_INFO = { card: shared.version || '', url: shared.urlVersion || '' };
     // Co nowego po aktualizacji: pokazywane raz na przeglądarkę, po zmianie wersji karty. Dopisuj nową wersję na górze.
     const WHATS_NEW = {
+      '0.9.6.21': {
+        items: [
+          ['Panel przez chmurę', 'Na nowym Home Assistant znowu działają wykresy, konto PGE i licznik operatora.'],
+          ['Wykres mocy', 'Gdy historia się nie wczyta, zobaczysz powód, a panel sam spróbuje ponownie.'],
+        ]
+      },
       '0.9.6.20': {
         items: [
           ['Falowniki off-grid', 'Axpert, MPP Solar, Anenji, EASUN, PowMr, SRNE, MUST, LuxPower i Growatt SPF, z instrukcją przy każdej marce. Nie były jeszcze sprawdzone na prawdziwym falowniku, więc startują w trybie próbnym.'],
@@ -2973,6 +2979,6 @@
 
   };
   install.contract = 1;
-  install.version = '0.9.6.20';
+  install.version = '0.9.6.21';
   window.__bmsExtrasInstall = install;
 })();

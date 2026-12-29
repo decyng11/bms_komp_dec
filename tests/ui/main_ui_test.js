@@ -23,8 +23,20 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   await sleep(300);
   const m = await e.q(() => { const b = __el.shadowRoot.getElementById('exMainBox'); return { bill: b.querySelector('.mp-bill').textContent, svg: !!b.querySelector('.mp-chart svg'), paths: b.querySelectorAll('.mp-chart path').length, chips: b.querySelectorAll('.mp-chip').length, btns: b.querySelectorAll('[data-mp]').length }; });
   ok(/4,20 zł/.test(m.bill) && /1,10 zł/.test(m.bill) && /6,05 zł/.test(m.bill), 'rachunek dnia: oszczędzone, sprzedałem, bez PV: ' + m.bill);
+  // wykres doby: plany z wielu dni nie mogą rozciągać osi czasu
+  const span = await e.q(() => {
+    const C = window.Chart, ready = __el._chartReady, el0 = __el._el, now = Date.now(), pa = __el._pvAttrs; let got = null;
+    const hist = Array.from({ length: 9 }, (_, i) => ({ date: new Date(now - (8 - i) * 864e5).toLocaleDateString('sv-SE'), soc: [], plan: Array(24).fill(50) }));
+    const cv = document.createElement('canvas'), box = document.createElement('div'); box.append(cv);
+    window.Chart = class { constructor(c, o) { got = o; } destroy() {} }; __el._pvAttrs = () => ({ soc_history: hist }); __el._chartReady = () => true; __el._el = (id) => (id === 'historyChart' ? cv : el0.call(__el, id));
+    const hd = __el._historyData, ci = __el._chartJsInstance; __el._chartJsInstance = null; let err = null;
+    try { __el._historyData = { pv: [{ x: now - 864e5, y: 1 }, { x: now, y: 1 }], load: [], soc: [], price: [], sell: [] }; __el._renderHistoryChart(); } catch (x) { err = x.message; }
+    window.Chart = C; __el._chartReady = ready; __el._el = el0; __el._historyData = hd; __el._chartJsInstance = ci; __el._pvAttrs = pa;
+    const p = got && got.data.datasets.find((d) => /PLAN SOC/.test(d.label)).data; return { err, n: p && p.length, back: p && p.length ? (now - p[0].x) / 36e5 : null };
+  });
+  ok(span.n >= 20 && span.back <= 24.1, 'wykres doby: plan tylko z ostatniej doby ' + JSON.stringify(span));
   const wn1 = await e.q(() => { const x = __el.shadowRoot.querySelector('#exMainBox [data-role="whatsnew"]'); return x ? x.textContent : null; });
-  ok(wn1 && /Nowości w wersji/.test(wn1) && /off-grid/.test(wn1) && /Aplikacja na telefon/.test(wn1), 'nowości po aktualizacji widoczne: ' + (wn1 || '').slice(0, 50));
+  ok(wn1 && /Nowości w wersji/.test(wn1) && /Panel przez chmurę/.test(wn1) && /Wykres mocy/.test(wn1), 'nowości po aktualizacji widoczne: ' + (wn1 || '').slice(0, 50));
   await e.q(() => __el.shadowRoot.querySelector('#exMainBox [data-mp-wn]').click()); await sleep(300);
   ok(await e.q(() => !__el.shadowRoot.querySelector('#exMainBox [data-role="whatsnew"]') && !!localStorage.getItem('bms_whatsnew_seen')), '„Rozumiem” chowa nowości i zapamiętuje wersję');
   const td = await e.q(() => { const x = __el.shadowRoot.querySelector('#exMainBox [data-role="plan-today"]'); return x ? x.textContent : null; });
