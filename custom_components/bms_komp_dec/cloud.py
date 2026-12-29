@@ -163,6 +163,7 @@ class CloudLink:
         self._slots = asyncio.Semaphore(8)
         self._send_lock = asyncio.Lock()
         self._bg: set[asyncio.Task] = set()
+        self._notes: list[dict[str, Any]] = []         # powiadomienia czekające na wysłanie do aplikacji na telefonie
 
     # ------------------------------------------------------------------ podstawy
     @property
@@ -307,6 +308,7 @@ class CloudLink:
                         have = {str(k): int(v) for k, v in (m.get("have") or {}).items()}
                         tasks = [asyncio.create_task(self._guarded(x)) for x in (self._pump(), self._history(have), self._daily())]
                         await self._offer(m.get("release"))
+                        self._spawn(self._send_notes())
                         if self._watch:
                             await self._full()
                     elif t == "wait":
@@ -827,6 +829,26 @@ class CloudLink:
             return int(rel.get("build") or 0) > int(self.pi.get("build") or 0)
         from .selfupdate import ver
         return ver(rel.get("version")) > ver(VERSION)
+
+    # ------------------------------------------------------------------ powiadomienia w aplikacji na telefonie
+    def note(self, kind: str, group: str, title: str, text: str, crit: bool) -> None:
+        """Powiadomienie EMS idzie do chmury, a stamtąd na telefon właściciela. Po awarii łączności dosyłamy tylko świeże."""
+        if not self.cfg.get("owner"):
+            return
+        self._notes = [*self._notes, {"kind": kind[:40], "group": group, "title": str(title)[:200], "text": str(text)[:800], "crit": bool(crit), "ts": int(time.time())}][-20:]
+        if self.online:
+            self._spawn(self._send_notes())
+
+    async def _send_notes(self) -> None:
+        while self._notes and self.online:
+            v = self._notes.pop(0)
+            if time.time() - v["ts"] > 1800:
+                continue
+            try:
+                await self._send({"t": "note", "v": v})
+            except (aiohttp.ClientError, ConnectionError, RuntimeError):
+                self._notes.insert(0, v)
+                return
 
     async def _offer(self, rel: Any) -> None:
         self.release = rel if isinstance(rel, dict) and rel.get("kind") == ("pi" if self.pi else "ha") else None

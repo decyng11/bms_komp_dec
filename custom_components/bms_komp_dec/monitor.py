@@ -188,6 +188,10 @@ class Notifier:
         svc = self._service()
         loc = dt_util.as_local(now)
         quiet = not force and not kc.get("quiet_ok") and ncfg.in_quiet(cfg, loc.hour, loc.minute)
+        if kc.get("phone", True) and not quiet:              # aplikacja z decspec.eu: te same zasady co telefon, także bez aplikacji Home Assistant
+            link = (getattr(rt.hass, "data", None) or {}).get("bms_komp_dec_cloud")
+            if link is not None:
+                link.note(kind, ncfg.CATALOG[kind][0] if kind in ncfg.CATALOG else "", title, message, force or bool(kc.get("quiet_ok")))
         if svc and kc.get("phone", True) and not quiet:
             try:
                 data = {"title": title, "message": message}

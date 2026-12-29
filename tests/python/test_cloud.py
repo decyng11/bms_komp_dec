@@ -149,5 +149,23 @@ async def run():
         check("podmiana: nowa na miejscu, poprzednia zachowana", json.loads((here / "manifest.json").read_text())["version"] == "99.0.0" and not (here / "x.py").exists() and (old / "x.py").exists() and not new.exists())
         U.swap(new, here, old); check("brak przygotowanej wersji → nic się nie dzieje", (here / "__init__.py").exists() and (old / "x.py").exists())
 
+async def notes():
+    """Powiadomienia EMS w aplikacji na telefonie: te same zasady co telefon, także bez aplikacji Home Assistant."""
+    hass, rt, l = link(); hass.data[C.DATA] = l; hass.states.set("switch.bms_notifications_enabled", "on"); out = []; N = rt.monitor.notifier; rt.cfg.pop("notify_service", None)
+    async def wire(d): out.append(d)
+    l._send = wire; l.online = True
+    await N.send("battery_temp_high", "x", "y"); await asyncio.sleep(0); check("bez konta w chmurze nic nie wychodzi", not out and not l._notes)
+    l.cfg["owner"] = "a***@x.pl"; await N.send("alarm", "🔴 EMS: alarm", "F56"); await asyncio.sleep(.01)
+    check("alarm idzie do aplikacji, choć nie wybrano telefonu", len(out) == 1 and out[0]["t"] == "note" and out[0]["v"]["group"] == "Falownik" and out[0]["v"]["crit"] is True and out[0]["v"]["text"] == "F56", out)
+    rt.state["notify_cfg"] = {"kinds": {"alarm": {"on": True, "phone": False, "cooldown": 0}, "comm_loss": {"on": False}}}; await N.send("alarm", "x", "y"); await N.send("comm_loss", "x", "y"); await asyncio.sleep(.01); check("rodzaj „tylko HA” i wyłączony nie idą", len(out) == 1, out)
+    rt.state["notify_cfg"] = {}; hass.states.set("switch.bms_notifications_enabled", "off"); await N.send("grid_outage", "x", "y"); await asyncio.sleep(.01); check("główny wyłącznik działa", len(out) == 1, out)
+    hass.states.set("switch.bms_notifications_enabled", "on"); l.online = False
+    for i in range(30): l.note("alarm", "Falownik", f"n{i}", "", True)
+    l._notes[0]["ts"] -= 4000; check("bez łączności czeka najwyżej 20", len(l._notes) == 20 and len(out) == 1)
+    l.online = True; await l._send_notes(); check("po powrocie dosyła tylko świeże, po kolei", [x["v"]["title"] for x in out[1:]] == [f"n{i}" for i in range(11, 30)], out[1:])
+    async def broken(d): raise ConnectionResetError
+    l._send = broken; l.note("alarm", "Falownik", "z", "", True); await asyncio.sleep(.01); check("zerwane połączenie: powiadomienie zostaje do dosłania", [x["title"] for x in l._notes] == ["z"])
+
 asyncio.run(run())
+asyncio.run(notes())
 print(f"CLOUD PASS={common.PASS} FAIL={common.FAIL}"); raise SystemExit(1 if common.FAIL else 0)
