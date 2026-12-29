@@ -2625,6 +2625,7 @@
         const est = (t) => { if (!isFinite(cap) || cap <= 0 || typeof soc !== 'number' || t <= soc) return ''; const kwh = (t - soc) / 100 * cap / 0.9; const kw = Number(a.charge_speed_kw), mins = kw > 0 ? (Math.max(0, Math.min(t, 95) - soc) + 2 * Math.max(0, t - Math.max(soc, 95))) / 100 * cap / kw * 60 : 0;
           const end = mins ? hmOf((Math.floor((Date.now() / 1000 + mins * 60) / 300) + 1) * 300) : '';
           return (end ? 'Gotowe ok. ' + end + '. ' : '') + 'Z sieci ok. ' + kwh.toFixed(1).replace('.', ',') + ' kWh. Kończy się samo po osiągnięciu celu.'; };
+        box._est = est;                       // nasłuch suwaka jest podpięty raz, a SOC i moc się zmieniają
         box.innerHTML = rows.map(r => {
           const body = r.id === 'charge'
             ? `<div class="px-q-sl"><span>Doładuj do</span><b id="exQv">${px.q.target}%</b></div><input type="range" id="exQr" min="30" max="100" step="5" value="${px.q.target}" style="width:100%" /><div class="px-note" id="exQe" style="margin:6px 0;">${exEsc(est(px.q.target))}</div><button class="btn" data-q-chg="1" style="width:100%;padding:10px 0;">Ładuj do <span id="exQb">${px.q.target}</span>%</button>`
@@ -2641,7 +2642,7 @@
             if (ev.target && ev.target.id === 'exQr') {
               px.q.target = Number(ev.target.value);
               const v = box.querySelector('#exQv'), b = box.querySelector('#exQb'), e = box.querySelector('#exQe');
-              if (v) v.textContent = px.q.target + '%'; if (b) b.textContent = px.q.target; if (e) e.textContent = est(px.q.target);
+              if (v) v.textContent = px.q.target + '%'; if (b) b.textContent = px.q.target; if (e) e.textContent = box._est(px.q.target);
             }
           });
           box.addEventListener('click', async (ev) => {
