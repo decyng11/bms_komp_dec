@@ -412,6 +412,8 @@ class CloudLink:
 
     @callback
     def _on_state(self, event) -> None:
+        if event.data.get("old_state") is None:              # nowa encja (np. pogoda, która wczytała się po EMS): policz listę widocznych od nowa
+            self._visible = None
         if self._watch and self.cfg.get("owner"):
             self._changed[event.data["entity_id"]] = event.data.get("new_state")
 
@@ -791,7 +793,9 @@ class CloudLink:
             if not answer.done() and data.get("type") == "result":
                 answer.set_result(data)
 
-        conn = ActiveConnection(_LOGGER, self.hass, send, user, SimpleNamespace(id="ems_chmura"))
+        # od 2026 roku Home Assistant wymaga też adresu klienta; starsze wersje go nie znają
+        extra = {"remote": None} if "remote" in ActiveConnection.__init__.__code__.co_varnames else {}
+        conn = ActiveConnection(_LOGGER, self.hass, send, user, SimpleNamespace(id="ems_chmura"), **extra)
         try:
             conn.async_handle({**m, "id": 1})
             data = await asyncio.wait_for(answer, 85)

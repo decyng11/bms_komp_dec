@@ -1522,6 +1522,7 @@
       if (!weatherEid) {
         this._weatherForecast = null;
         this._weatherError = 'Nie znaleziono encji weather.* w HA';
+        this._lastWeatherFetch = Date.now() - 14 * 60 * 1000;      // encja może się wczytać chwilę później: sprawdź znowu za minutę
         this._renderWeather();
         return;
       }
