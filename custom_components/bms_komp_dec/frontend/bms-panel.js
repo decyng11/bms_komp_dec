@@ -2636,6 +2636,13 @@
 
       } catch (e) {
         console.warn('EMS history data fetch error:', e);
+        const parent = !this._historyData && (this._el('historyChart') || {}).parentElement;      // bez tego zostawał pusty wykres bez słowa wyjaśnienia
+        if (parent && !parent.querySelector('.chart-empty')) {
+          const m = document.createElement('div'); m.className = 'chart-empty';
+          m.textContent = 'Nie udało się wczytać historii: ' + ((e && (e.message || e.error)) || 'brak odpowiedzi') + '. Kolejna próba za minutę.';
+          parent.appendChild(m);
+        }
+        clearTimeout(this._histRetry); this._histRetry = setTimeout(() => { if (this.isConnected && !this._historyData) this._fetchHistoryData(this._historyRange); }, 60000);
       }
     }
 
