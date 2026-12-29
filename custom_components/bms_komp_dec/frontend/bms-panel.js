@@ -3342,6 +3342,12 @@
       this._render();
     }
     // wejście na zakładkę (kliknięcie w pasek): rysujemy to, czego potrzebują kafelki, które na niej leżą (własne i przeniesione)
+    // Pozycje Ustawień tylko dla administratora. Osobno od _dgSyncTab, bo tamtą funkcję podmienia wczytany moduł Diagnostyki
+    _hubSync() {
+      const show = this._dgIsAdmin() ? '' : 'none';
+      ['hubDiag', 'hubPge', 'hubGuard', 'hubBackup', 'hubCloud'].forEach((id) => { const h = this._el(id); if (h && h.style.display !== show) h.style.display = show; });
+    }
+
     _tabEnter(tab) {
       if (this._layEdit) this._layEditBar();
       if (tab === 'bill' && this._ex && this._ex.bill) this._ex.bill.sub = 'main';   // Rachunek zawsze zaczyna od paragonu
@@ -3351,7 +3357,7 @@
       if (this._tabNeeds('log')) { this._lastLogKey = null; this._safe(() => this._renderLogTab()); }
       this._safe(() => this._renderMoved());
       if (this._tileOn('main-flow')) this._startFlowLoop(); else this._stopFlowLoop();
-      this._safe(() => this._dgSyncTab());          // widoczność Serwisu i diagnostyki przy każdym wejściu w zakładkę
+      this._safe(() => this._dgSyncTab()); this._safe(() => this._hubSync());          // widoczność Serwisu i diagnostyki przy każdym wejściu w zakładkę
       if (tab === 'diag') this._safe(() => this._dgOpen());
       else if (this._dg) this._dgDestroyChart();
       if (tab === 'ems' || tab === 'diag' || tab === 'charts' || tab === 'stats' || this._tabNeeds('ems') || this._tabNeeds('charts') || this._tabNeeds('stats')) this._safe(() => this._exEnsure());
@@ -4883,7 +4889,7 @@
       this._safe(() => this._renderPriceTable());
       this._safe(() => this._renderPlan());
       this._safe(() => this._renderInbox());
-      this._safe(() => this._dgSyncTab());
+      this._safe(() => this._dgSyncTab()); this._safe(() => this._hubSync());
       this._safe(() => this._devTabSync());
       this._safe(() => this._modelsTabSync());
       this._safe(() => this._batTabSync());
@@ -7023,9 +7029,6 @@
       const b = this._el('tabDiag');
       if (b) {
         b.style.display = this._dgIsAdmin() ? '' : 'none';
-        const hg = this._el('hubDiag'); if (hg) hg.style.display = this._dgIsAdmin() ? '' : 'none';
-        const hp = this._el('hubPge'); if (hp) hp.style.display = this._dgIsAdmin() ? '' : 'none';
-        ['hubGuard', 'hubBackup', 'hubCloud'].forEach((id) => { const h = this._el(id); if (h) h.style.display = this._dgIsAdmin() ? '' : 'none'; });
         // alarm z integracji widać na zakładce, zanim załaduje się moduł Diagnostyki
         const ms = this._hass && this._hass.states[this._eid('sensor', 'monitor_status')];
         const be = ms && ms.attributes && Array.isArray(ms.attributes.alarms) ? ms.attributes.alarms.length : 0;

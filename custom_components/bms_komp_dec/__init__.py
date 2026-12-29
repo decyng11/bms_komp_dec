@@ -559,7 +559,11 @@ def _register_services(hass: HomeAssistant) -> None:
                     raise ValueError("podaj liczbę godzin (hours) albo start i end")
                 st, en = now.timestamp(), now.timestamp() + hours * 3600
             tgt = call.data.get("target")
-            items = rt.override_add(kind, st, en, None if tgt in (None, "") else float(tgt))
+            tgt = None if tgt in (None, "") else float(tgt)
+            until = kind == "charge" and tgt is not None and bool(call.data.get("until_target"))
+            if until and (mins := rt.charge_minutes(tgt)):          # duża bateria: limit czasu nie może uciąć ładowania przed celem
+                en = max(en, st + min(47.0, mins / 60.0 * 1.3 + 1) * 3600)
+            items = rt.override_add(kind, st, en, tgt, until_target=until)
         except (ValueError, TypeError) as err:
             raise HomeAssistantError(f"Nadpisanie: {err}") from err
         await rt.override_tick(now)

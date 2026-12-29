@@ -39,6 +39,7 @@ from . import pvwatch as pvwatch_mod
 from . import vtwatch as vtwatch_mod
 from . import batteryhold as hold_mod
 from .batteryhold import BatteryHold
+from . import chargelearn as chargelearn_mod
 from .chargelearn import ChargeLearner
 from . import voice as voice_mod
 from . import warranty as warranty_mod
@@ -2000,20 +2001,53 @@ class BmsRuntime:
     def override_active(self, now: datetime, kind: str | None = None) -> list[dict]:
         return ovr_mod.active(self.override_list(now), now.timestamp(), kind)
 
+    def charge_speed_kw(self) -> float:
+        """Moc ładowania z sieci do szacowania czasu: zmierzona teraz albo ostatnio, a bez pomiaru ta, z którą liczy plan."""
+        seen = chargelearn_mod.seen_kw(self.state.get("charge_learn"))
+        plan = getattr(self.optimizer, "_grid_chg_kw", None)
+        return seen or (plan() if plan else self._requested_charge_kw())
+
+    def charge_minutes(self, target: float | None) -> float | None:
+        cap = float(self.optimizer.config.get(CONF_BATTERY_CAPACITY_KWH, DEFAULT_BATTERY_CAPACITY_KWH))
+        return chargelearn_mod.minutes_to(self.soc(), target, cap, self.charge_speed_kw())
+
+    def charge_eta(self, o: dict) -> dict | None:
+        """Kiedy „ładuj z sieci” dojdzie do celu: {"end": znacznik czasu, "done": bool}; None = nie wiadomo albo nie dotyczy."""
+        mins = self.charge_minutes(o.get("target")) if o.get("kind") == "charge" else None
+        if mins is None:
+            return None
+        begin = max(dt_util.now().timestamp(), float(o["start"]))
+        end = (int(begin + mins * 60) // 300 + 1) * 300                   # pełne 5 minut w górę
+        return {"end": float(end), "done": mins <= 0 or self.state.get("ovr_charge_done") == o.get("id")}
+
     def override_text(self, o: dict) -> str:
         what = {"charge": "ładuję z sieci", "no_sell": "nie sprzedaję", "no_grid": "nie ładuję z sieci"}.get(o.get("kind"), "?")
-        tgt = f" (do {o['target']:.0f}%)" if o.get("target") else ""
         head = "Reguła tygodniowa" if o.get("rule") else "Ręczne nadpisanie"
+        eta = self.charge_eta(o)
+        if eta:                                              # ważne jest, kiedy bateria dojdzie do celu, a nie limit czasu
+            if eta["done"]:
+                return f"{head}: bateria ma już {o['target']:.0f}%, ładowanie z sieci zakończone."
+            if eta["end"] < o["end"]:
+                return f"{head}: {what} do {o['target']:.0f}%, gotowe ok. {self._hm(eta['end'])}."
+        tgt = f" (do {o['target']:.0f}%)" if o.get("target") else ""
         return f"{head}: {what}{tgt} do {self._hm(o['end'])}."
 
-    def override_add(self, kind: str, start_ts: float, end_ts: float, target: float | None = None, why: str = "ręcznie") -> list[dict]:
+    def override_add(self, kind: str, start_ts: float, end_ts: float, target: float | None = None, why: str = "ręcznie",
+                     until_target: bool = False) -> list[dict]:
+        """until_target = „ładuj do X%”: kończy się po osiągnięciu celu, a koniec okna to tylko limit bezpieczeństwa."""
         now = dt_util.now()
         items = ovr_mod.add(self.manual_overrides(now), kind, start_ts, end_ts, now.timestamp(), target)
+        new = next((o for o in items if o["id"] == f"{int(now.timestamp())}-{kind}"), None)
+        if new and until_target and new.get("target"):
+            new["until_target"] = True
         self.state["overrides"] = items
         self.state.pop("ovr_charge_done", None)
         self._save_state()
-        self.log.add("command", f"Nadpisanie planu: {ovr_mod.KINDS[kind]} {self._hm(start_ts)}–{self._hm(end_ts)}"
-                                + (f", cel {target:.0f}%" if target else "") + f" ({why})", "ok")
+        eta = self.charge_eta(new) if new else None
+        when = (f"od {self._hm(start_ts)} do {target:.0f}%, gotowe ok. {self._hm(eta['end'])} (najpóźniej {self._hm(end_ts)})"
+                if eta and not eta["done"] and eta["end"] < end_ts else
+                f"{self._hm(start_ts)}–{self._hm(end_ts)}" + (f", cel {target:.0f}%" if target else ""))
+        self.log.add("command", f"Nadpisanie planu: {ovr_mod.KINDS[kind]} {when} ({why})", "ok")
         self._plan_ts = 0.0                                  # plan i propozycje liczą się od nowa z uwzględnieniem nadpisania
         return items
 
@@ -2187,6 +2221,10 @@ class BmsRuntime:
                     await self.run_command("wylacz_ladowanie_siec", source="nadpisanie (cel osiągnięty)")
                 self.state.pop("ovr_charge_on", None)
                 self.state["ovr_charge_done"] = o["id"]
+                if o.get("until_target"):                    # cel osiągnięty: nadpisanie znika, a nie wisi do końca limitu
+                    self.state["overrides"] = ovr_mod.remove(self.manual_overrides(now), o["id"])
+                    self.state.pop("ovr_charge_done", None)
+                    self._plan_ts = 0.0
                 self._save_state()
             elif not gc_on and self.state.get("ovr_charge_done") != o["id"]:
                 if self.is_selling():
@@ -4070,6 +4108,8 @@ class BmsRuntime:
         active = self.grid_charging_on() or self.in_grid_charge_window(now)
         grid = None if "grid_power" in stale else data.get("grid_power")
         cap_kwh = float(self.optimizer.config.get(CONF_BATTERY_CAPACITY_KWH, DEFAULT_BATTERY_CAPACITY_KWH))
+        if self.grid_charging_on() and grid is not None and grid > chargelearn_mod.MIN_IMPORT_W and (self.soc() or 100) < 95:
+            chargelearn_mod.note_seen(self.state.setdefault("charge_learn", {}), charge_kw)
         if self.charge_learner.add(self.state.setdefault("charge_learn", {}), now, active=active, soc=self.soc(), charge_kw=charge_kw,
                                    import_w=grid, requested_kw=self._requested_charge_kw() if active else None, cap_kwh=cap_kwh):
             self._save_state()

@@ -37,6 +37,22 @@ check("licznik stoi przy 2 kW przez 3 h", kinds(run(pv=(2000, flat))) == [("ener
 p = run(pv=(2000, flat)).problems()[0]
 check("podaje obie wartości", abs(p["power_kwh"] - 6.0) < 0.2 and p["counter_kwh"] == 0.0 and p["label"] == "PV", p)
 check("licznik w pełnych kWh nadąża", kinds(run(pv=(2000, lambda h: float(int(5.4 + 2 * h))))) == [])
+# raport z 29.12: ładowanie 8 kW ruszyło 18 min temu, licznik w pełnych kWh jeszcze nie nadążył (2,5 kWh z mocy, 1,0 na liczniku)
+def burst(kw, start_h, end_h, counter, hours=3.0, step=30, sign=1):
+    w = CW.CounterWatch()
+    for i in range(int(hours * 3600 / step) + 1):
+        h = i * step / 3600
+        on = start_h <= h <= end_h
+        w.add(T0 + timedelta(seconds=i * step), {"battery_power": sign * kw * 1000 if on else 0, "energy_battery_charge_today": counter(h),
+              "energy_battery_discharge_today": 0.0 if sign > 0 else counter(h)}, 1)
+    return w
+
+
+check("start ładowania przed chwilą: bez alarmu", kinds(burst(8.3, 2.7, 3.0, lambda h: 20.0 + (1.0 if h > 2.85 else 0.0))) == [])
+check("rozładowanie 1,4 kW, licznik w pełnych kWh: bez alarmu",
+      kinds(burst(1.4, 1.2, 3.0, lambda h: 4.0 + (1.0 if h > 2.0 else 0.0), sign=-1)) == [])
+check("prawdziwa usterka: 8 kW przez godzinę, licznik +1 kWh → alarm",
+      ("energy_battery_charge_today", "diff") in kinds(burst(8.0, 2.0, 3.0, lambda h: 20.0 + (1.0 if h > 2.2 else 0.0))))
 check("mała energia: nie oceniamy", kinds(run(pv=(300, flat))) == [])
 check("za krótko (30 min): nie oceniamy", kinds(run(hours=0.5, pv=(8000, flat))) == [])
 check("zaniżony licznik", kinds(run(pv=(2500, pace(0.8)))) == [("energy_pv_today", "diff")])

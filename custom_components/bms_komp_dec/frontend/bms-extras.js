@@ -2617,12 +2617,14 @@
           { id: 'pv', icon: 'M17 6h-1V4h-4v2H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V8a2 2 0 00-2-2zM3 3l18 18', title: 'Zablokuj ładowanie z PV', sub: 'PV idzie do domu i sieci', on: !!(qk.pv && qk.pv.active),
             onSub: 'Blokada do ' + ((qk.pv && qk.pv.until_hm) || ''), end: 'pv', opts: opt(qk.pv && qk.pv.options, [1, 2, 3, 4, 6]), svc: 'quick_set', kind: 'pv' },
         ];
-        const key = JSON.stringify([rows.map(r => [r.on, r.onSub]), px.q.open, TC('text')]);
+        const key = JSON.stringify([rows.map(r => [r.on, r.onSub]), px.q.open, TC('text'), a.charge_speed_kw, px.q.open === 'charge' ? this._num('soc') : 0]);
         if (box.dataset.exKey === key) return;
         box.dataset.exKey = key;
         const soc = this._num('soc'), rs = this._hass && this._hass.states[this._eid('sensor', 'reserve_soc')];
         const cap = rs && rs.attributes ? Number(rs.attributes.capacity_kwh) : NaN;
-        const est = (t) => { if (!isFinite(cap) || cap <= 0 || typeof soc !== 'number' || t <= soc) return ''; const kwh = (t - soc) / 100 * cap / 0.9; return 'Ok. ' + kwh.toFixed(1).replace('.', ',') + ' kWh z sieci, kończy się samo po osiągnięciu celu.'; };
+        const est = (t) => { if (!isFinite(cap) || cap <= 0 || typeof soc !== 'number' || t <= soc) return ''; const kwh = (t - soc) / 100 * cap / 0.9; const kw = Number(a.charge_speed_kw), mins = kw > 0 ? (Math.max(0, Math.min(t, 95) - soc) + 2 * Math.max(0, t - Math.max(soc, 95))) / 100 * cap / kw * 60 : 0;
+          const end = mins ? hmOf((Math.floor((Date.now() / 1000 + mins * 60) / 300) + 1) * 300) : '';
+          return (end ? 'Gotowe ok. ' + end + '. ' : '') + 'Z sieci ok. ' + kwh.toFixed(1).replace('.', ',') + ' kWh. Kończy się samo po osiągnięciu celu.'; };
         box.innerHTML = rows.map(r => {
           const body = r.id === 'charge'
             ? `<div class="px-q-sl"><span>Doładuj do</span><b id="exQv">${px.q.target}%</b></div><input type="range" id="exQr" min="30" max="100" step="5" value="${px.q.target}" style="width:100%" /><div class="px-note" id="exQe" style="margin:6px 0;">${exEsc(est(px.q.target))}</div><button class="btn" data-q-chg="1" style="width:100%;padding:10px 0;">Ładuj do <span id="exQb">${px.q.target}</span>%</button>`
@@ -2658,7 +2660,7 @@
                 else await exCall(this, 'quick_set', { kind: r.kind, hours: Number(h) });
                 done('✅ ' + r.title + ': ' + lbl(h));
               } else if (chgB) {
-                await exCall(this, 'override_set', { kind: 'charge', hours: 6, target: px.q.target });
+                await exCall(this, 'override_set', { kind: 'charge', hours: 6, target: px.q.target, until_target: true });
                 done('✅ Ładowanie z sieci do ' + px.q.target + '%');
               } else if (hd) {
                 px.q.open = px.q.open === hd.dataset.qHd ? '' : hd.dataset.qHd;

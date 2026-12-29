@@ -49,6 +49,28 @@ def limit_kw(state: Any) -> float | None:
     return round(max(FLOOR_KW, value), 1)
 
 
+def seen_kw(state: Any) -> float | None:
+    """Moc zmierzona przy ostatnim ładowaniu z sieci (kW)."""
+    v = state.get("seen_kw") if isinstance(state, dict) else None
+    return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and FLOOR_KW <= v <= 200 else None
+
+
+def note_seen(state: dict[str, Any], charge_kw: float | None) -> None:
+    """Średnia krocząca mocy ładowania z sieci: z niej liczymy, o której bateria dojdzie do celu."""
+    if charge_kw is None or not FLOOR_KW <= charge_kw <= 200:
+        return
+    old = seen_kw(state)
+    state["seen_kw"] = round(charge_kw if old is None else old * 0.9 + charge_kw * 0.1, 2)
+
+
+def minutes_to(soc: float | None, target: float | None, cap_kwh: float, kw: float | None) -> float | None:
+    """Ile minut do celu przy mocy kW mierzonej na baterii; ostatnie 5% ładuje się wolniej (liczymy połowę mocy)."""
+    if soc is None or target is None or not kw or kw <= 0 or cap_kwh <= 0:
+        return None
+    need = max(0.0, min(target, 95.0) - soc) + 2 * max(0.0, target - max(soc, 95.0))
+    return need / 100.0 * cap_kwh / kw * 60.0
+
+
 def view(state: Any, configured_kw: float) -> dict[str, Any]:
     lim = limit_kw(state)
     return {"limit_kw": lim, "configured_kw": round(configured_kw, 1),

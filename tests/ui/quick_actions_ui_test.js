@@ -7,7 +7,7 @@ const seed = (attrs) => {
   __states['sensor.bms_plan_view'] = { state: 'pv', attributes: Object.assign({ table: [], generated_at: t0 }, attrs), last_updated: t0, last_changed: t0 };
   __el.hass = __mk(); __el.shadowRoot.querySelector('.tab[data-tab="charts"]').click(); __el._planGo('manual');
 };
-const IDLE = { pause: { active: false, options: [4, 8, 12, 24] }, quick: { sell: { active: false, options: [0.5, 1, 2, 3] }, pv: { active: false, options: [1, 2, 3, 4, 6] } }, overrides: [] };
+const IDLE = { pause: { active: false, options: [4, 8, 12, 24] }, quick: { sell: { active: false, options: [0.5, 1, 2, 3] }, pv: { active: false, options: [1, 2, 3, 4, 6] } }, overrides: [], charge_speed_kw: 5 };
 (async () => {
   const b = await chromium.launch();
   const m = await openCard(b, { mobile: true, admin: true });
@@ -40,12 +40,14 @@ const IDLE = { pause: { active: false, options: [4, 8, 12, 24] }, quick: { sell:
   sv = await m.q(() => window.__sv);
   ok(sv[2] && sv[2][0] === 'plan_pause_set' && String(sv[2][1].hours) === '8', 'klik „8 h”: plan_pause_set hours=8');
   await m.q(seed, IDLE); await sleep(300);
+  await m.q(() => { const r = __states['sensor.bms_reserve_soc'] || { state: '20', attributes: {} }; r.attributes = Object.assign({}, r.attributes, { capacity_kwh: 20 }); __states['sensor.bms_reserve_soc'] = r; const s = __states[__el._entities ? __el._entities.soc : ''] || Object.entries(__states).filter(([k]) => /battery$|soc$/.test(k) && k !== 'sensor.bms_reserve_soc').map((x) => x[1])[0]; if (s) s.state = '40'; __el.hass = __mk(); }); await sleep(300);
   await open('charge');
   await m.q(() => { const r = __el.shadowRoot.getElementById('exQr'); r.value = '70'; r.dispatchEvent(new Event('input', { bubbles: true })); });
   ok(await m.q(() => /70%/.test(__el.shadowRoot.getElementById('exQv').textContent)), 'suwak pokazuje wybrany cel 70%');
+  const est = await m.q(() => __el.shadowRoot.getElementById('exQe').textContent);
   await m.q(() => __el.shadowRoot.querySelector('[data-q-chg]').click()); await sleep(500);
   sv = await m.q(() => window.__sv);
-  ok(sv[3] && sv[3][0] === 'override_set' && sv[3][1].kind === 'charge' && Number(sv[3][1].target) === 70, 'klik „Ładuj do 70%”: override_set charge target 70: ' + JSON.stringify(sv[3]));
+  ok(sv[3] && sv[3][0] === 'override_set' && sv[3][1].kind === 'charge' && Number(sv[3][1].target) === 70 && sv[3][1].until_target === true && /Gotowe ok\. \d\d:\d\d/.test(est), 'klik „Ładuj do 70%”: override_set charge target 70: ' + JSON.stringify(sv[3]) + ' ' + est);
   // aktywne: podświetlone, z godziną końca i „Zakończ”
   await m.q(seed, { pause: { active: true, until_hm: '07:30', next_day: true, options: [4, 8, 12, 24] },
     quick: { sell: { active: true, until_hm: '23:59', options: [0.5, 1, 2, 3] }, pv: { active: true, until_hm: '02:15', options: [1, 2, 3, 4, 6] } },

@@ -21,6 +21,8 @@ LOW_RATIO = 0.6
 HIGH_DIFF_KWH = 2.0
 HIGH_RATIO = 1.8
 STALL_KWH = 0.05
+WHOLE_KWH = 1.0            # licznik w pełnych kWh: różnica do 1 kWh to tylko zaokrąglenie
+LAG_S = 600               # licznik odświeża się rzadziej niż moc, więc ostatnich minut nie porównujemy
 
 # licznik: (czujnik mocy, kierunek, nazwa, licznik przeciwny, czy zgłaszać licznik WYŻSZY niż moc)
 # „Wyższy” zgłaszamy tylko dla domu: PV bywa wyższe (mikrofalowniki na GEN), sieć — gdy fazy płyną w przeciwne strony.
@@ -87,6 +89,16 @@ class CounterWatch:
         first = track.samples[0]
         return track.last[0] - first[0], track.last[1] - first[1], track.last[2] - first[2]
 
+    def _settled(self, key: str) -> float:
+        """Energia z mocy bez ostatnich 10 minut, których licznik mógł jeszcze nie pokazać."""
+        track = self._tracks[key]
+        old = [s for s in track.samples if s[0] <= track.last[0] - LAG_S]
+        return (old[-1][2] if old else track.samples[0][2]) - track.samples[0][2]
+
+    def _whole(self, key: str) -> bool:
+        track = self._tracks[key]
+        return all(abs(s[1] - round(s[1])) < 1e-6 for s in (*track.samples, track.last))
+
     def problems(self) -> list[dict[str, Any]]:
         out = []
         for key, (_power, _direction, label, opposite, check_high) in COUNTERS.items():
@@ -94,8 +106,9 @@ class CounterWatch:
             if d is None or d[0] < MIN_SPAN_S:
                 continue
             span, counter, power = d
-            low = power >= MIN_KWH and power - counter >= LOW_DIFF_KWH and counter < LOW_RATIO * power
-            high = check_high and counter >= MIN_KWH and counter - power >= HIGH_DIFF_KWH and counter > HIGH_RATIO * power
+            sure, slack = self._settled(key), WHOLE_KWH if self._whole(key) else 0.0
+            low = sure >= MIN_KWH and sure - counter >= LOW_DIFF_KWH + slack and counter < LOW_RATIO * sure
+            high = check_high and counter >= MIN_KWH and counter - power >= HIGH_DIFF_KWH + slack and counter > HIGH_RATIO * power
             if not (low or high):
                 continue
             other = self._delta(opposite) if opposite else None

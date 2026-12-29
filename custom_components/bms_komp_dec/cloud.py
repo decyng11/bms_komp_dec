@@ -223,12 +223,13 @@ class CloudLink:
                 "standalone": self.pi is not None, "sent": c.get("sent_ts")}
 
     # ------------------------------------------------------------------ łączenie z kontem
-    async def pair(self, url: str, name: str, user_id: str | None) -> dict[str, Any]:
+    async def pair(self, url: str, name: str, user_id: str | None, firm: str = "") -> dict[str, Any]:
+        """`firm`: kod firmy instalatora. Urządzenie zgłasza się wtedy do niej i czeka na przyjęcie, bez przepisywania kodu."""
         if self.cfg.get("owner"):
             raise ValueError("Ta instalacja jest już połączona. Najpierw ją odłącz.")
         url = check_url(url or CLOUD_URL)
         try:
-            async with async_get_clientsession(self.hass).post(f"{url}/agent/pair", json={"kind": "pi" if self.pi else "ha", "name": str(name or "")[:40], "version": VERSION},
+            async with async_get_clientsession(self.hass).post(f"{url}/agent/pair", json={"kind": "pi" if self.pi else "ha", "name": str(name or "")[:40], "version": VERSION, **({"firm": firm} if firm else {})},
                                                                timeout=aiohttp.ClientTimeout(total=20), allow_redirects=False) as r:
                 d = await r.json(content_type=None)
                 if r.status != 200:
@@ -241,7 +242,7 @@ class CloudLink:
         self.error = ""
         await self._save()
         self._start()
-        return self.view()
+        return {**self.view(), "firm": d.get("firm"), "firm_known": "firm" in d}
 
     async def unpair(self) -> dict[str, Any]:
         await self.async_stop()

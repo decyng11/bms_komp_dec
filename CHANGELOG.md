@@ -14,6 +14,9 @@
 - **Zegar w nagłówku nie przesuwa już panelu.** Przy niektórych sekundach data łamała się na dwie linie i cała strona skakała.
 - **Aplikacja DecSpec na Androida i iPhone’a**, instalowana prosto z decspec.eu, bez sklepu: ikona, pełny ekran i powiadomienia z EMS na telefon, także bez aplikacji Home Assistant. Rodzaje wybierasz w: Konto → Aplikacja i powiadomienia.
 - **Powiadomienie „Ktoś zmienił ustawienia falownika”** nie przychodzi już przez współczynnik mocy sieci (Grid Power Factor). To pomiar, który zmienia się sam.
+- **„Serwis i diagnostyka”** (oraz Ochrona, Kopia i Chmura) nie znika już z Ustawień po otwarciu Serwisu i powrocie do panelu.
+- **Alarm „Licznik się nie zgadza”** nie włącza się już fałszywie zaraz po starcie ładowania: EMS wie, że licznik falownika pokazuje pełne kWh i nadąża z opóźnieniem.
+- **„Doładuj z sieci”** pokazuje, o której bateria dojdzie do wybranego poziomu, a nie limit czasu. Po osiągnięciu celu akcja sama znika.
 - **Chmura:** domyślny serwer to decspec.eu. Instalator, któremu klient da dostęp „podgląd i sterowanie”, steruje falownikiem zdalnie.
 
 ## Bezpieczeństwo
